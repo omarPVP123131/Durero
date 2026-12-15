@@ -1,0 +1,12 @@
+[package]
+name = "durero-verify"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Durero · verificación: Ábada in-process, oráculo de valores exactos, contratos editoriales y re-mapeo de diagnósticos al .dur"
+
+[dependencies]
+durero-doc = { workspace = true }
+durero-synth = { workspace = true }
+abada_checker = { workspace = true }
