@@ -109,6 +109,10 @@ fn run(path: &str, only_html: bool, no_pdf: bool, out_dir: Option<PathBuf>) -> i
     let dir = out_dir.unwrap_or_else(|| {
         Path::new(path).parent().map(|p| p.to_path_buf()).unwrap_or_else(|| PathBuf::from("."))
     });
+    if let Err(e) = std::fs::create_dir_all(&dir) {
+        eprintln!("durero: no se pudo crear el directorio {}: {}", dir.display(), e);
+        return 1;
+    }
     let stem = Path::new(path).file_stem().and_then(|s| s.to_str()).unwrap_or("documento");
 
     let html = render_html(&parsed, &verified.values, &syn);
