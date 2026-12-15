@@ -1,0 +1,10 @@
+[package]
+name = "durero-synth"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Durero · síntesis del módulo Ábada desde el documento: azúcar → funciones, asserts → Boolean, mapas de span"
+
+[dependencies]
+durero-doc = { workspace = true }
