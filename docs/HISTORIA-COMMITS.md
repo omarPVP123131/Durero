@@ -131,4 +131,29 @@ Date:   2026-12-15 22:58
  experimentos/puente-typst/plantilla.typ | 60 ++++++++++++++++++++
  experimentos/puente-typst/puente.py     | 69 +++++++++++++++++++++++
  8 files changed, 444 insertions(+)
+commit 6914278
+Author: Omar Palomares Velasco <omar@durero.local>
+Date:   2026-12-15 23:04
+
+    docs: historia legible de los commits (git log --stat renderizado)
+
+Copia estática de la historia para leerla sin clonar el repo; la fuente
+de verdad sigue siendo `git log` dentro de durero/.
+
+
+ docs/HISTORIA-COMMITS.md | 134 +++++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 134 insertions(+)
+commit ce3b40d
+Author: Omar Palomares Velasco <omar@durero.local>
+Date:   2026-12-15 23:08
+
+    fix(cli): --out crea el directorio de salida si no existe
+
+Detectado en la verificación final: `durero x.dur --out /tmp/nuevo` fallaba
+al escribir el HTML con «No such file or directory». Ahora create_dir_all
+antes de emitir; el PDF sigue siendo byte a byte idéntico (sha256 8519d8c2…).
+
+
+ crates/durero-cli/src/main.rs | 4 ++++
+ 1 file changed, 4 insertions(+)
 ```
