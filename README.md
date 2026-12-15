@@ -23,38 +23,29 @@ durero informe.dur --out dir  # directorio de salida
 
 ## El marcado `.dur`
 
-```
-# Título                              encabezados (hasta 6 niveles)
+**La sintaxis está en definición** — ver [`docs/SINTAXIS.md`](docs/SINTAXIS.md)
+(propuesta abierta, aún no congelada).
 
-Párrafo con {total} y {total:sep=,}   interpolación de valores verificados
+```
+# Título
+
+Un párrafo con {total} y {total:sep=,}.
 
 ~~~aba
 unit USD;
 type Monto = Decimal<12, 2>[USD] where 0.00 .. 99999999.99;
 const subtotal : Monto = 1250.00;
-total : Monto = (subtotal * 1.16)'round(2, half_even);   -- azúcar: binding → función
+total : Monto = (subtotal * 1.16)'round(2, half_even);
 ~~~
 
 ~~~assert total == 1450.00
 ~~~
 ```
 
-### Reglas del dialecto
-
-- **Mixto**: dentro de `~~~aba~~~` vale Ábada literal (`unit`, `type`,
-  `const`, `function`, `property`…) más **azúcar de binding**:
-  `nombre : Tipo = expr;` se sintetiza a `function nombre() -> Tipo`.
-- En prosa, `{nombre}` interpola una `const`, un binding o una **función
-  sin parámetros** (el `()` se repone en la síntesis).
-- `{nombre:sep=,}` presenta con separador de miles: cambia la escritura,
-  nunca el valor.
-- `~~~assert expr~~~` es un **contrato editorial**: se evalúa con el valor
-  real; si es `false` → **no se emite nada**.
-
 ## Arquitectura
 
 ```
-durero-doc     (hoja)  parser .dur: bloques, párrafos, spans con línea, {interp}
+durero-doc     (hoja)  parser .dur: bloques, párrafos, {interp}, spans por línea
    ↑
 durero-synth           síntesis del módulo Ábada + mapa de spans (.aba → .dur)
    ↑
@@ -89,12 +80,13 @@ cargo test -p durero-cli     # 4 de integración: determinismo, D0210, D0101+spa
 ## Estructura
 
 ```
-crates/            los 5 crates
-ejemplos/          presupuesto.dur + salidas verificadas (html/pdf/png)
-docs/              IDEA.md (visión original) · HALLAZGOS-v0.md (frontera con Ábada rc.1)
-experimentos/      puente-typst/ (probaron que Durero puede usar tipografía de Typst)
+crates/      los 5 crates
+docs/        SINTAXIS.md (en definición) · IDEA.md · HALLAZGOS-v0.md
+ejemplos/    presupuesto.dur (el ejemplo canónico)
 ```
 
 ## Historia
 
-Ver `git log` (los commits cuentan la construcción en orden).
+`git log` — cada commit es un paso compilable de la construcción.
+El experimento del puente Typst (2026-12-15) quedó en la historia git y
+resumido en `docs/HALLAZGOS-v0.md` §6.
