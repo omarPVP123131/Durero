@@ -1,0 +1,10 @@
+[package]
+name = "durero-pdf"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Durero · emisor PDF mínimo propio: A4, Helvetica/WinAnsi, multipágina, determinista byte a byte"
+
+[dependencies]
+durero-doc = { workspace = true }
