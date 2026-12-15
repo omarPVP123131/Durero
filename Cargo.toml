@@ -1,0 +1,24 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/durero-doc",
+    "crates/durero-synth",
+    "crates/durero-verify",
+    "crates/durero-pdf",
+    "crates/durero-cli",
+]
+
+[workspace.package]
+version = "0.0.1"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+authors = ["Omar Palomares Velasco <@omarPVP123131>"]
+
+[workspace.dependencies]
+# La única dependencia externa del workspace: el facade de Ábada (rc.1),
+# por path. Cero crates.io.
+abada_checker = { path = "../abada-src/checker" }
+durero-doc = { path = "crates/durero-doc" }
+durero-synth = { path = "crates/durero-synth" }
+durero-verify = { path = "crates/durero-verify" }
+durero-pdf = { path = "crates/durero-pdf" }
