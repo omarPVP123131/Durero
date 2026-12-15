@@ -1,0 +1,17 @@
+[package]
+name = "durero-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Durero · el binario `durero`: documento .dur → verificación → HTML + PDF"
+
+[[bin]]
+name = "durero"
+path = "src/main.rs"
+
+[dependencies]
+durero-doc = { workspace = true }
+durero-synth = { workspace = true }
+durero-verify = { workspace = true }
+durero-pdf = { workspace = true }
