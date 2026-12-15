@@ -60,7 +60,9 @@ fn run(path: &str, only_html: bool, no_pdf: bool, out_dir: Option<PathBuf>) -> i
     };
 
     let syn = synth::synthesize(&parsed);
-    let work_dir = std::env::temp_dir().join("durero-work");
+    // directorio de trabajo por proceso: dos `durero` en paralelo (p. ej. los
+    // tests) no deben pisarse el módulo sintetizado.
+    let work_dir = std::env::temp_dir().join(format!("durero-work-{}", std::process::id()));
 
     let verified = match verify::verify(&parsed, &syn, path, &work_dir) {
         verify::VerifyOutcome::Ok(v) => v,
