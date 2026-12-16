@@ -86,7 +86,7 @@ pub fn verify(
     }
 
     // 1) Ábada: check + lower + link
-    let ir = match cargar_ir(&aba_path) {
+    let ir = match load_ir(&aba_path) {
         Ok(ir) => ir,
         Err(diags) => {
             let mut mapped = Vec::new();
@@ -186,7 +186,7 @@ pub fn verify(
     VerifyOutcome::Ok(Verified { values, contract_results: results })
 }
 
-fn cargar_ir(path: &Path) -> Result<IrModule, Vec<Diagnostic>> {
+fn load_ir(path: &Path) -> Result<IrModule, Vec<Diagnostic>> {
     let p = path.to_str().unwrap_or("");
     let project = link::discover(p).map_err(|e| vec![synthetic_diag(e)])?;
     let flat = link::flatten(&project.deps);
