@@ -17,7 +17,7 @@
 
 | Área | Prefijo | Fases | Hechas | RFC |
 |---|---|---:|---:|---|
-| Ingeniería y calidad | ING | 24 | 8 | — |
+| Ingeniería y calidad | ING | 24 | 9 | — |
 | Lenguaje `.dur` | LEN | 30 | 11 | — |
 | Verificación y contratos | VER | 24 | 10 | — |
 | Tipografía y composición | TIP | 36 | 11 | 0002, 0003 |
@@ -34,7 +34,7 @@
 | QA (fuzz, benchmarks, cobertura) | QA | 16 | 3 | — |
 | Documentación | DOC | 14 | 5 | — |
 | Gobernanza y versionado | GOB | 12 | 5 | — |
-| **Total** | | **340** | **94** | |
+| **Total** | | **340** | **95** | |
 
 ---
 
