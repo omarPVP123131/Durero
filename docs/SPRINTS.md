@@ -99,14 +99,30 @@ synth 2, verify 2); arnés **29 conformes / 0 fallos** (25 casos: 11 ok + 14 err
 
 ---
 
-## Sprint 3 — «Documento que se lee» (12 fases) · siguiente
+## Sprint 3 — «Documento que se lee» (12 fases) · en curso · 1 commit por fase
 
-| # | Fase | Criterio de aceptación |
-|---|---|---|
-| 24–26 | PDF-04 Flate de streams | el PDF de la revista baja de tamaño y `/Filter /FlateDecode` aparece en contenidos |
-| 27–29 | PDF-09/10 Tagged PDF + PDF/A-2b | `qpdf --check` OK; estructura lógica presente |
-| 30–32 | TIP-33/34 fuentes TrueType subseteadas + ToUnicode | una fuente del sistema se incrusta y el texto se copia bien |
-| 33–35 | OUT-06 EPUB 3 | `durero libro.dur --epub` produce un zip válido con `mimetype` |
+Todas independientes entre sí salvo donde se anota la dependencia blanda (la
+fase 25 usa el módulo de la 24, pero cada una es su commit y se puede revertir
+la 25 dejando la 24 en pie). Rama de trabajo: `main`.
+
+| # | Fase | Qué hace | Criterio de aceptación | Prueba |
+|---|---|---|---|---|
+| 24 | **PDF-04a** | Módulo `zlib.rs`: deflate propio (bloques almacenados + Huffman fijo + LZ77, ventana 32 KiB) | `deflate(b)` devuelve un stream zlib válido; un `inflate` de prueba recupera el original en 200 casos LCG | unit `zlib::tests::roundtrip` + vector zlib conocido |
+| 25 | **PDF-04b** | Flate en streams de contenido de página (`/Filter /FlateDecode`) | el PDF de la revista baja de tamaño y `/Filter /FlateDecode` aparece en los contenidos | integración `flate_comprime_los_contenidos` + medido |
+| 26 | **REN-07** | Medición del ahorro de Flate: `durero pdfinfo` informa `contenido: N B → M B (−X %)` | informe de tamaño por corrida; cifras reales | `pdfinfo` sobre la revista + script `tools/bench-size.sh` |
+| 27 | **PDF-09a** | Tagged PDF: `/StructTreeRoot`, `/MarkInfo <</Marked true>>`, `/StructElem` de documento y encabezados (H1–H3), `BDC/EMC` en el contenido | el PDF declara `/MarkInfo` y el catálogo lleva `/StructTreeRoot`; el texto no cambia | integración `pdf_etiquetado_declara_estructura` |
+| 28 | **PDF-09b** | StructElem de párrafos, listas, tablas, figuras y notas al pie + `ParentTree` | cada `BDC` del contenido apunta a un `/StructElem` existente | unit/integ con conteo `BDC` = `StructElem` |
+| 29 | **PDF-10** | PDF/A-2b básico: `/OutputIntent` sRGB, `/ID` en el trailer, sin transparencias, fuentes base + `/Metadata` | `durero pdfinfo` y fitz aceptan el PDF; claves de PDF/A presentes | integración `pdf_a_declara_output_intent_y_id` |
+| 30 | **PDF-08** | XMP `/Metadata` determinista (dc:title, dc:creator, xmp:CreateDate del `.dur`) | el PDF lleva el paquete XMP y no depende del reloj | integración + determinismo |
+| 31 | **TIP-33** | Lector de fuentes TrueType (`.ttf`): tablas `head/hhea/hmtx/cmap/glyf/loca/maxp`, anchos y cmap Unicode | `Ttf::parse(bytes)` da unidades/em, ascendente, descendente y ancho de `A` exactos | unit `ttf::tests::lee_liberation_sans` (fuente del sistema si existe) + vector embebido |
+| 32 | **TIP-34** | Subset de TrueType incrustado: `/Type /Font /Subtype /TrueType` con `/FontFile2`, `/Widths`, `/FirstChar/LastChar`, `/ToUnicode` CMap | una fuente `.ttf` del sistema se incrusta y el texto se copia bien (`ToUnicode`) | integración `fuente_truetype_incrustada_con_tounicode` |
+| 33 | **PDF-12** | `ToUnicode` para las 9 fuentes base (WinAnsi → Unicode) para copiar bien `—`, `–`, `«»`, `€` | `pdfinfo --tounicode` lista los mapas; el texto copiado de un PDF base es correcto | unit de tabla WinAnsi→Unicode + integración |
+| 34 | **OUT-06** | EPUB 3 desde `book`: `mimetype` (stored) + `META-INF/container.xml` + `OEBPS/content.opf` + `nav.xhtml` + un XHTML por sección; ZIP propio (stored) | `durero libro.dur --epub` produce un zip con `mimetype` primero y sin compresión | integración `epub_tres_archivos_minimos` + `unzip -l` |
+| 35 | **OUT-06b** | EPUB con imágenes y CSS de la plantilla; `nav.xhtml` con el índice real | el EPUB abre y contiene figuras; `unzip -l` lista `OEBPS/images/…` | integración `epub_incluye_figuras` |
+
+> Nota: el desglose numérico (24…35) es el orden en que se harán los commits;
+> cada fila es **un commit** con su prueba. Sumadas al cierre de sprint en
+> `CHANGELOG.md` y `ROADMAP`.
 
 ## Sprint 4 — «Herramientas» (12 fases)
 
@@ -138,6 +154,12 @@ numeración por secciones · `MAT-09` `\left/\right` · `MAT-13` teoremas ·
 2. **La prueba se escribe en la misma fase** (no se deja para después).
 3. **Si una fase necesita algo que no existe, se cambia de sprint** y se anota
    en la columna «Dependencias».
-4. **Al cerrar**: `tools/check-all.sh` (fmt+check+tests+arnés+ejemplos) en
-   verde; entonces se marca `hecho` en `docs/ROADMAP.md` y se hace el commit.
-5. Las fases que cambian el lenguaje o las plantillas pasan antes por RFC.
+4. **Una fase = un commit.** Cada fase se cierra con **su propio commit**
+   (`feat(Sprint N, FASE-ID): …`): compila, pasa su prueba y queda aislada
+   para poder revertirla (`git revert <sha>`) sin tocar las demás fases del
+   sprint. El cierre de sprint (tag, tarball, CHANGELOG) es un commit aparte
+   que no mezcla código de ninguna fase.
+5. **Al cerrar la fase**: `cargo check --workspace` sin avisos, la prueba de
+   la fase en verde y `git status` limpio; al cerrar el sprint,
+   `tools/check-all.sh` (check+tests+arnés+ejemplos+determinismo) en verde.
+6. Las fases que cambian el lenguaje o las plantillas pasan antes por RFC.
