@@ -23,7 +23,7 @@ durero informe.dur --out dir  # directorio de salida
 
 ## El marcado `.dur`
 
-**La sintaxis está en definición** — ver [`docs/SINTAXIS.md`](docs/SINTAXIS.md)
+**La sintaxis está en definición** — ver [`docs/SPEC.md`](docs/SPEC.md) y [`grammar.ebnf`](grammar.ebnf)
 (propuesta abierta, aún no congelada).
 
 ```
@@ -81,7 +81,8 @@ cargo test -p durero-cli     # 4 de integración: determinismo, D0210, D0101+spa
 
 ```
 crates/      los 5 crates
-docs/        SINTAXIS.md (en definición) · IDEA.md · HALLAZGOS-v0.md
+docs/        SPEC.md (sintaxis, en definición) · IDEA.md · HALLAZGOS-v0.md
+grammar.ebnf gramática formal del .dur
 ejemplos/    presupuesto.dur (el ejemplo canónico)
 ```
 
