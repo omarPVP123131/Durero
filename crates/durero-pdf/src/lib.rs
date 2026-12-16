@@ -634,9 +634,27 @@ struct MathEl {
     num: Option<String>,
 }
 
+/// PDF-09: papel estructural de una línea para el árbol lógico (Tagged PDF).
+#[derive(Clone, Copy, PartialEq)]
+enum Tag {
+    P,
+    H(u8),
+}
+
+impl Tag {
+    fn name(self) -> &'static str {
+        match self {
+            Tag::P => "P",
+            Tag::H(1) => "H1",
+            Tag::H(2) => "H2",
+            Tag::H(_) => "H3",
+        }
+    }
+}
+
 #[derive(Clone)]
 enum El {
-    Line { spans: Vec<(f64, Seg)>, h: f64, size: f64, gap: f64, color: Option<Color>, drop: Option<DropCap> },
+    Line { spans: Vec<(f64, Seg)>, h: f64, size: f64, gap: f64, color: Option<Color>, drop: Option<DropCap>, tag: Tag },
     Math { m: MathEl, gap: f64 },
     Img { idx: usize, x: f64, w: f64, h: f64, gap: f64 },
     Rule { x: f64, w: f64, h: f64, color: Color, gap: f64 },
@@ -725,6 +743,21 @@ fn push_lines(
     drop: Option<DropCap>,
     first_line_x: f64,
 ) {
+    push_lines_tag(out, lines, size, x_off, gap_last, color, drop, first_line_x, Tag::P);
+}
+
+#[allow(clippy::too_many_arguments)]
+fn push_lines_tag(
+    out: &mut Out,
+    lines: Vec<LineLay>,
+    size: f64,
+    x_off: f64,
+    gap_last: f64,
+    color: Option<Color>,
+    drop: Option<DropCap>,
+    first_line_x: f64,
+    tag: Tag,
+) {
     let n = lines.len();
     for (i, mut l) in lines.into_iter().enumerate() {
         let xo = if i == 0 { x_off + first_line_x } else { x_off };
@@ -740,6 +773,7 @@ fn push_lines(
             gap: if i + 1 == n { gap_last } else { 0.0 },
             color,
             drop: if i == 0 { drop.clone() } else { None },
+            tag,
         });
     }
 }
@@ -834,7 +868,7 @@ fn heading_els(out: &mut Out, ctx: &Ctx, h: &doc::Heading) {
         }
     }
     let gap_last = if p.double_space { 0.0 } else { 3.5 };
-    push_lines(out, lines, size, 0.0, gap_last, color, None, 0.0);
+    push_lines_tag(out, lines, size, 0.0, gap_last, color, None, 0.0, Tag::H(h.level));
     if p.h1_rule && h.level == 1 {
         out.vspace(2.5);
         out.rule(0.0, col_w, 1.3, p.pal.accent);
@@ -959,6 +993,7 @@ fn list_els(out: &mut Out, ctx: &Ctx, notes: &mut Vec<FootNote>, l: &doc::ListBl
                 gap: if i + 1 == n { 2.5 } else { 0.0 },
                 color: None,
                 drop: None,
+                tag: Tag::P,
             });
         }
     }
@@ -1077,6 +1112,7 @@ fn table_els(out: &mut Out, ctx: &Ctx, t: &doc::TableBlock) {
                 gap: if li + 1 == nlines { 2.0 } else { 0.0 },
                 color: if bold { Some(p.pal.accent) } else { None },
                 drop: None,
+                tag: Tag::P,
             });
         }
     };
@@ -1170,6 +1206,7 @@ fn figure_els(
                 gap: if i + 1 == n { p.para_gap + 5.0 } else { 0.0 },
                 color: None,
                 drop: None,
+                tag: Tag::P,
             });
         }
     } else {
@@ -1268,6 +1305,7 @@ fn cover_els(doc: &Document, ctx: &Ctx, numbering: &Numbering) -> Vec<El> {
                 gap: 0.0,
                 color: if e.level == 1 { Some(p.pal.ink) } else { Some(p.pal.soft) },
                 drop: None,
+                tag: Tag::P,
             });
         }
     }
@@ -1338,6 +1376,7 @@ fn article_head_els(doc: &Document, ctx: &Ctx, numbering: &Numbering) -> Vec<El>
                 gap: 0.0,
                 color: None,
                 drop: None,
+                tag: Tag::P,
             });
         }
         out.vspace(12.0);
@@ -1482,7 +1521,8 @@ fn book_toc_els(_doc: &Document, ctx: &Ctx, numbering: &Numbering) -> Vec<El> {
             gap: 0.0,
             color: None,
             drop: None,
-        });
+                tag: Tag::P,
+            });
     }
     out.vspace(10.0);
     out.els
@@ -1494,7 +1534,7 @@ fn book_toc_els(_doc: &Document, ctx: &Ctx, numbering: &Numbering) -> Vec<El> {
 
 #[derive(Clone)]
 enum PK {
-    Line { spans: Vec<(f64, Seg)>, size: f64, color: Option<Color>, drop: Option<DropCap> },
+    Line { spans: Vec<(f64, Seg)>, size: f64, color: Option<Color>, drop: Option<DropCap>, tag: Tag },
     Math(MathEl),
     Img { idx: usize, w: f64, h: f64 },
     Rect { w: f64, h: f64, color: Color },
@@ -1611,7 +1651,7 @@ fn paginate(
                     });
                     cur.y -= h + gap;
                 }
-                El::Line { spans, h, size, gap, color, drop } => {
+                El::Line { spans, h, size, gap, color, drop, tag } => {
                     // anotar notas de esta línea en la página
                     for (_, seg) in spans {
                         if let Seg::Note { n, .. } = seg {
@@ -1622,7 +1662,7 @@ fn paginate(
                     pages[cur.page].placed.push(Placed {
                         x: colx,
                         y: baseline,
-                        kind: PK::Line { spans: spans.clone(), size: *size, color: *color, drop: drop.clone() },
+                        kind: PK::Line { spans: spans.clone(), size: *size, color: *color, drop: drop.clone(), tag: *tag },
                     });
                     cur.y -= h + gap;
                 }
@@ -2079,6 +2119,9 @@ fn emit(
     }
     let mut contents: Vec<Vec<u8>> = Vec::with_capacity(n_pages);
     let mut page_annots: Vec<Vec<LinkSpec>> = Vec::with_capacity(n_pages);
+    // PDF-09: elementos de estructura lógica (Tagged PDF) — (etiqueta, página, mcid)
+    let mut structs: Vec<(Tag, usize, u32)> = Vec::new();
+    let mut mcid_next: Vec<u32> = vec![0; n_pages];
     let title_txt = doc
         .meta
         .title
@@ -2113,8 +2156,17 @@ fn emit(
                 PK::Rect { w, h, color } => {
                     st.rect(pl.x, pl.y, *w, *h, *color);
                 }
-                PK::Line { spans, size, color, drop } => {
+                PK::Line { spans, size, color, drop, tag } => {
                     let col = color.unwrap_or(p.pal.ink);
+                    // PDF-09: el encabezado va marcado con su etiqueta lógica
+                    let mut mcid_here: Option<u32> = None;
+                    if matches!(tag, Tag::H(_)) {
+                        let mcid = mcid_next[pi];
+                        mcid_next[pi] += 1;
+                        mcid_here = Some(mcid);
+                        structs.push((*tag, pi, mcid));
+                        st.s(&format!("/{} <</MCID {}>> BDC\n", tag.name(), mcid));
+                    }
                     // capitular
                     if let Some(d) = drop {
                         st.text(d.font, d.size, d.color, pl.x + 1.0, pl.y, &d.text);
@@ -2152,6 +2204,9 @@ fn emit(
                                 }
                             }
                         }
+                    }
+                    if mcid_here.is_some() {
+                        st.s("EMC\n");
                     }
                 }
                 PK::Math(m) => {
@@ -2219,7 +2274,14 @@ fn emit(
     let toc_entries: Vec<&doc::TocEntry> = ctx.numbering.toc.iter().collect();
     let outline_root_id = next_id;
     let outline_first_id = next_id + 1;
-    next_id += 1 + toc_entries.len();
+    if !toc_entries.is_empty() {
+        next_id += 1 + toc_entries.len();
+    }
+    // PDF-09: árbol de estructura (StructTreeRoot → Document → encabezados)
+    let struct_root_id = next_id;
+    let doc_elem_id = next_id + 1;
+    let first_struct_elem = next_id + 2;
+    next_id += 2 + structs.len();
     let info_id = next_id;
     let _ = info_id;
 
@@ -2227,11 +2289,15 @@ fn emit(
     let content_ids: Vec<usize> = (0..n_pages).map(|i| first_page_obj + i * 2 + 1).collect();
 
     let mut objs: Vec<Vec<u8>> = Vec::new();
-    let catalog = if toc_entries.is_empty() {
-        "<</Type /Catalog /Pages 2 0 R>>".to_string()
-    } else {
-        format!("<</Type /Catalog /Pages 2 0 R /Outlines {} 0 R /PageMode /UseOutlines>>", outline_root_id)
-    };
+    let mut catalog = String::from("<</Type /Catalog /Pages 2 0 R");
+    if !toc_entries.is_empty() {
+        catalog.push_str(&format!(" /Outlines {} 0 R /PageMode /UseOutlines", outline_root_id));
+    }
+    // PDF-09a: documento etiquetado (lectores de pantalla con orden lógico)
+    catalog.push_str(&format!(
+        " /MarkInfo <</Marked true>> /StructTreeRoot {} 0 R>>",
+        struct_root_id
+    ));
     objs.push(catalog.into_bytes());
     let kids: Vec<String> = page_ids.iter().map(|id| format!("{} 0 R", id)).collect();
     objs.push(format!("<</Type /Pages /Kids [{}] /Count {}>>", kids.join(" "), n_pages).into_bytes());
@@ -2360,6 +2426,46 @@ fn emit(
             }
             dict.push_str(">>");
             objs.push(dict.into_bytes());
+        }
+    }
+    // PDF-09a: StructTreeRoot → Document → un StructElem por encabezado
+    {
+        // StructTreeRoot
+        let mut root = format!(
+            "<</Type /StructTreeRoot /K [{} 0 R] /ParentTree <</Nums [0 0]>>",
+            doc_elem_id
+        );
+        root.push_str(">>");
+        objs.push(root.into_bytes());
+        // Document
+        let kids: Vec<String> = (0..structs.len()).map(|i| format!("{} 0 R", first_struct_elem + i)).collect();
+        let doc_elem = if kids.is_empty() {
+            format!(
+                "<</Type /StructElem /S /Document /P {} 0 R /K []>>",
+                struct_root_id
+            )
+        } else {
+            format!(
+                "<</Type /StructElem /S /Document /P {} 0 R /K [{}]>>",
+                struct_root_id,
+                kids.join(" ")
+            )
+        };
+        objs.push(doc_elem.into_bytes());
+        // un StructElem por encabezado, con su página y su MCID
+        for (i, (tag, pi, mcid)) in structs.iter().enumerate() {
+            let pid = page_ids[*pi.min(&(n_pages.saturating_sub(1)))];
+            objs.push(
+                format!(
+                    "<</Type /StructElem /S /{} /P {} 0 R /Pg {} 0 R /K {}>>",
+                    tag.name(),
+                    doc_elem_id,
+                    pid,
+                    mcid
+                )
+                .into_bytes(),
+            );
+            let _ = i;
         }
     }
     // /Info (PDF-07): Title / Author / CreationDate (del .dur) / Producer

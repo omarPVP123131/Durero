@@ -548,6 +548,34 @@ fn ren07_pdfinfo_informa_del_ahorro_de_flate() {
     assert!(pct < -30.0, "el texto repetido debe comprimir >30 %: {line}");
 }
 
+
+#[test]
+fn pdf_etiquetado_declara_estructura() {
+    // PDF-09a: Tagged PDF — /MarkInfo, /StructTreeRoot y BDC/EMC de los encabezados
+    let d = tmpdir("tagged");
+    let f = d.join("doc.dur");
+    std::fs::write(
+        &f,
+        "title Etiquetado\n\ndate 2026-12-16\n\nsection Uno\n\nTexto del primer apartado con algo de prosa para que haya linea.\n\nsubsection Uno y medio\n\nMas prosa del subapartado.\n\nsection Dos\n\nOtra seccion con su texto.\n",
+    )
+    .unwrap();
+    let out = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
+    assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
+    let pdf = std::fs::read(d.join("doc.pdf")).unwrap();
+    let raw = String::from_utf8_lossy(&pdf);
+    assert!(raw.contains("/MarkInfo <</Marked true>>"), "MarkInfo");
+    assert!(raw.contains("/StructTreeRoot"), "StructTreeRoot");
+    assert!(raw.contains("/Type /StructTreeRoot"), "objeto raíz del árbol");
+    assert!(raw.contains("/S /Document"), "elemento Document");
+    assert!(raw.contains("/S /H1"), "encabezado H1 en el árbol");
+    assert!(raw.contains("/S /H2"), "encabezado H2 en el árbol");
+    let text = contenido(&pdf);
+    assert!(text.contains("/H1 <</MCID 0>> BDC"), "BDC de H1 en el contenido: {:.160}", text);
+    assert!(text.contains("EMC"), "EMC cierra cada marcado");
+    // cada BDC tiene su EMC
+    assert_eq!(text.matches(" BDC").count(), text.matches("EMC").count(), "BDC/EMC equilibrados");
+}
+
 fn crc32(data: &[u8]) -> u32 {
     let mut crc = 0xFFFF_FFFFu32;
     for &b in data {
