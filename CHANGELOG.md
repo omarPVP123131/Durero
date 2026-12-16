@@ -63,6 +63,8 @@ cinco plantillas. A partir de aquí, añadir cualquier cosa es romper la versió
   una sola «palabra»).
 - El folio no sale duplicado en `magazine` (vive en la cornisa).
 - La raya `—` se medía como guion corto y dejaba huecos falsos en las líneas.
+- `footnote` no es palabra clave de línea (la nota al pie es la marca `[^texto]`): una
+  prosa que empiece por esa palabra ya no choca con el parser.
 
 ## [v0.4] — 2026-12-15
 

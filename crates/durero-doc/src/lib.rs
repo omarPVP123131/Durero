@@ -18,7 +18,7 @@ pub mod math;
 use std::collections::BTreeMap;
 
 /// Palabras clave de la capa de documento (lista cerrada, SPEC §1).
-pub const KEYWORDS: [&str; 15] = [
+pub const KEYWORDS: [&str; 14] = [
     "title",
     "author",
     "date",
@@ -32,7 +32,6 @@ pub const KEYWORDS: [&str; 15] = [
     "math",
     "table",
     "figure",
-    "footnote",
     "end",
 ];
 

@@ -450,7 +450,7 @@ sola palabra clave, con cinco valores cerrados; no hay más opciones:
 
 La especificación **v1.0** congela:
 
-1. la lista de palabras clave de línea (§1) — 16 palabras, ninguna más;
+1. la lista de palabras clave de línea (§1) — 14 palabras, ninguna más (`footnote` no es palabra clave: la nota al pie es la marca en línea `[^texto]`);
 2. las marcas en línea (§3.2, §6.3): `**`, `*`, `` ` ``, `[...](url)`, `{…}`, `{ref:…}`, `$…$`, `[^…]`;
 3. la gramática de la Parte A de `grammar.ebnf` (imports y `figure` incluidos);
 4. las cinco plantillas (§12) y sus nombres;

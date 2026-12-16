@@ -1,0 +1,8 @@
+% conformidad: palabras que parecen keyword (footnote) al inicio de línea son prosa
+title Prosa con palabras que parecen keyword
+author Ana Prueba
+date 2026-12-16
+
+footnote es la marca en línea de las notas, no una palabra clave de línea.
+
+También `template` y `figure` lo son solo en la columna 1 y en minúsculas; aquí van en prosa.
