@@ -25,7 +25,7 @@ fn main() {
              uso: durero <archivo.dur> [--html | --no-pdf | --epub] [--out <dir>]\n\
              flags: --check · --stats · --timings · --typography-report · --embed · --no-color\n\
              · --ttf <fuente.ttf>   incrusta un subconjunto de la fuente en el PDF\n\
-             otros: durero pdfinfo <archivo.pdf> [--tounicode] · durero --version\n\n\
+             otros: durero check <archivo.dur> · durero pdfinfo <archivo.pdf> [--tounicode] · durero --version\n\n\
              · calc … end   bloque de cálculo: Ábada literal (RFC-0003), sin azúcar\n\
              · assert …     contrato editorial: si es falso NO se emite el documento\n\
              · {{nombre}}     interpolación de un valor verificado\n\
@@ -50,6 +50,31 @@ fn main() {
             args.get(1).map(|s| s.as_str()).filter(|a| !a.starts_with("--")),
             tounicode,
         ));
+    }
+    // HER-03: `durero check x.dur` es alias de `durero x.dur --check` (verifica
+    // y no emite artefactos). Sin archivo, error de uso.
+    if args[0] == "check" {
+        if args.len() < 2 || args[1].starts_with("--") {
+            eprintln!("uso: durero check <archivo.dur>");
+            std::process::exit(1);
+        }
+        let mut a: Vec<String> = vec![args[1].clone(), "--check".to_string()];
+        a.extend(args[2..].iter().cloned());
+        let code = run(
+            &a[0],
+            a.iter().any(|x| x == "--html"),
+            a.iter().any(|x| x == "--no-pdf"),
+            true,
+            a.iter().any(|x| x == "--timings"),
+            a.iter().any(|x| x == "--stats"),
+            a.iter().any(|x| x == "--typography-report"),
+            a.iter().any(|x| x == "--embed"),
+            use_color(&a),
+            a.iter().position(|x| x == "--out").and_then(|i| a.get(i + 1)).map(PathBuf::from),
+            a.iter().position(|x| x == "--ttf").and_then(|i| a.get(i + 1)).map(PathBuf::from),
+            a.iter().any(|x| x == "--epub"),
+        );
+        std::process::exit(code);
     }
     let color = use_color(&args);
     let path = args[0].clone();

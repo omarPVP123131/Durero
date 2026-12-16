@@ -971,3 +971,27 @@ fn epub_incluye_figuras() {
     assert_eq!(z[8], 0);
     assert_eq!(&z[z.len() - 22..z.len() - 18], &[0x50, 0x4b, 0x05, 0x06]);
 }
+
+#[test]
+fn subcomando_check_verifica_sin_emitir() {
+    let d = tmpdir("subcheck");
+    let f = d.join("doc.dur");
+    std::fs::write(&f, DOC_OK).unwrap();
+    let out = bin().arg("check").arg(&f).arg("--out").arg(&d).output().unwrap();
+    assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
+    let s = String::from_utf8_lossy(&out.stdout);
+    assert!(s.contains("comprobado") && s.contains("--check"), "{s}");
+    assert!(!d.join("doc.pdf").exists() && !d.join("doc.html").exists(), "check no emite artefactos");
+    // con error de sintaxis: sale 1 y no emite
+    let bad = d.join("malo.dur");
+    std::fs::write(&bad, "title T\n\ncalc\n1 +\nend\n").unwrap();
+    let out2 = bin().arg("check").arg(&bad).arg("--out").arg(&d).output().unwrap();
+    assert!(!out2.status.success(), "un documento roto debe fallar");
+    let e = String::from_utf8_lossy(&out2.stderr);
+    assert!(e.contains("D0900") || e.contains("error"), "{e}");
+    assert!(!d.join("malo.pdf").exists());
+    // sin archivo: error de uso
+    let out3 = bin().arg("check").output().unwrap();
+    assert!(!out3.status.success());
+    assert!(String::from_utf8_lossy(&out3.stderr).contains("uso: durero check"));
+}
