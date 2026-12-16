@@ -1,6 +1,6 @@
 # Durero — el lenguaje de documentos `.dur`
 
-**Especificación, borrador v0.3 · 2026-12-15 · estado: en definición**
+**Especificación, borrador v0.4 · 2026-12-15 · estado: en definición**
 
 Gramática normativa: [`grammar.ebnf`](../grammar.ebnf)
 
@@ -68,12 +68,15 @@ Las palabras clave distinguen **mayúsculas y minúsculas**: `section Cálculo` 
 | palabra clave | qué es |
 |---|---|
 | `title` · `author` · `date` | información del documento (como mucho una vez cada una) |
-| `section` · `subsection` · `subsubsection` | los tres niveles de encabezado |
+| `section` · `subsection` · `subsubsection` | los tres niveles de encabezado — se **numeran solos** (§2.1) |
+| `label nombre` | nombre estable para `{ref:nombre}`; va tras un encabezado o una ecuación (§2.2) |
 | `calc` … `end` | bloque de cálculo: Ábada puro |
 | `assert` | contrato: una línea, o un bloque cerrado por `end` |
-| `math` … `end` | ecuación en bloque *(borrador, §6)* |
-| `table` … `end` | tabla *(borrador, §7)* |
+| `math` … `end` | ecuación en bloque (subconjunto TeX, §6) |
+| `table` … `end` | tabla (§7) |
 | `end` | cierra el bloque más interno |
+
+
 
 Un `end` en la columna 1 fuera de un bloque es un error de sintaxis.
 
@@ -99,6 +102,28 @@ subsubsection Redondeo bancario
 
 - Tres niveles: `section` → `subsection` → `subsubsection`. Nada más.
 - El texto tras la palabra clave es el encabezado; acepta `{…}`.
+
+### 2.1 Numeración automática e índice
+
+Los encabezados se numeran solos: `1`, `1.1`, `1.1.1`, `2`, `2.1`… El número no se escribe
+en el fuente: lo asigna `durero` antes de componer. El documento lleva
+automáticamente un **índice** (si hay dos o más encabezados) que en HTML es navegable.
+Una ecuación `math` con `label` recibe número `(1)`, `(2)`… en el margen derecho.
+
+### 2.2 `label` y referencias cruzadas
+
+```text
+section Cálculo
+label calc
+
+… como se vio en la sección {ref:calc} …
+```
+
+- `label nombre` va en la línea siguiente a un encabezado o a una ecuación, en la
+  columna 1. El nombre admite letras, dígitos, `_`, `-` y `:` (`eq:compuesto`).
+- `{ref:nombre}` en la prosa se sustituye por el número de esa sección o ecuación.
+- Una referencia a una etiqueta inexistente es un error de sintaxis (`D0900`): el
+  documento no se emite.
 
 ---
 
@@ -184,21 +209,27 @@ end
 
 ---
 
-## 6. `math` — ecuación en bloque *(borrador)*
+## 6. `math` — ecuación en bloque
 
 ```text
 math
-E = m c^2
+A = P (1 + r/n)^{n t}
 end
+label eq:compuesto
 ```
 
-- Cuerpo: notación matemática, subconjunto de TeX (`^`, `_`, `\frac{}{}`, `\sqrt{}`, `\sum_{}^{}`, letras griegas…). Matemática en línea dentro de la prosa: `$…$`.
-- **Las ecuaciones componen; nunca calculan.** Cualquier número que sea un resultado es un hueco `{…}`.
-- Si `math` entra en la v1 es una pregunta abierta (ver §10).
+- Cuerpo: **subconjunto de TeX**: `^` y `_` (exponente y subíndice), `\frac{a}{b}`,
+  `\sqrt{x}`, `\sum_{i=1}^{n}`, `\prod`, `\int`, letras griegas por su nombre
+  (`\alpha` `\beta` … `\Omega`, `\Sigma`), símbolos (`\cdot \times \pm \le \ge \ne \to \infty \partial`),
+  `\text{…}` y espacios `\,` `\;` `\quad` `\qquad`.
+- **Matemática en línea** dentro de la prosa: `$…$` (`$r = 0.16$`).
+- **Las ecuaciones componen; nunca calculan.** Cualquier número que sea un resultado es
+  un hueco `{…}`: `math` admite interpolaciones igual que la prosa y se verifican igual.
+- Un comando desconocido (`\foo`) o una fórmula mal cerrada es `D0900`.
+- En PDF se compone con las fuentes base (Helvetica/Helvetica-Oblique y Symbol, sin
+  incrustación); en HTML, con marcado semántico (`<sup>`, `<sub>`, fracciones en CSS).
 
----
-
-## 7. `table` — tabla *(borrador)*
+### 6.1 `table` — tabla
 
 ```text
 table
@@ -210,9 +241,11 @@ Total    | {total}
 end
 ```
 
-- Una fila por línea, celdas separadas por `|`, las celdas aceptan `{…}`.
+- Una fila por línea, celdas separadas por `|`, las celdas aceptan `{…}`, marcas y `{ref:…}`.
 - La fila `:---:` fija la alineación por columna (`:---` izquierda, `---:` derecha, `:---:` centro).
-- Alternativa por decidir: qué banda de la tabla va en negrita — regla a fijar en un borrador posterior.
+- La fila de encabezado va en negrita; la primera línea es el encabezado.
+
+---
 
 ---
 
@@ -279,13 +312,13 @@ assert total > subtotal
 | 5 | interpolación | tipo Python: `{total}` y `{total:,}` |
 | 6 | contrato | `assert` |
 | 7 | idioma de las palabras clave | inglés |
-| 8 | marcado | mínimo; el resto (marcas en línea, listas, tablas, matemáticas) está en borrador arriba y pendiente de confirmación |
+| 8 | marcado | mínimo; listas, tablas y matemáticas admitidas (§3.2, §6, §6.1) |
+| 9 | numeración | automática (`1`, `1.1`, `1.1.1`); ecuación con `label` → `(1)` |
+| 10 | referencias cruzadas | `{ref:nombre}` con `label nombre` tras encabezado o ecuación; etiqueta inexistente → `D0900` |
+| 11 | matemáticas | subconjunto de TeX: `^`, `_`, `\frac`, `\sqrt`, `\sum`/`\prod`/`\int`, griegas por nombre; `$…$` en línea |
 
 ## 11. Abierto
 
-- `math`: notación (subconjunto de TeX o notación propia) y si entra en la v1.
-- `table`: si entra en la v1 y su notación de alineación.
-- marcas en línea `*…*` / `**…**` / `` `…` `` / enlaces: incluir o posponer.
 - nombres de contrato, para que un `D0210` diga *cuál* contrato falló (`assert nombre: condición`).
-- referencias cruzadas (`{ref …}`), pies, figuras.
+- pies, figuras.
 - `import` dentro de `calc`.

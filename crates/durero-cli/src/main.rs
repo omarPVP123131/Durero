@@ -63,6 +63,16 @@ fn run(path: &str, only_html: bool, no_pdf: bool, out_dir: Option<PathBuf>) -> i
         }
     };
 
+    let mut parsed = parsed;
+    let numbering = doc::number_document(&mut parsed);
+    if let Some(e) = doc::check_refs(&parsed, &numbering) {
+        eprintln!(
+            "error[D0900]: error de sintaxis del documento\n  --> {}:{}:{}\n   |\n   | {}\n",
+            path, e.span.line, e.span.col, e.msg
+        );
+        return 1;
+    }
+
     let syn = synth::synthesize(&parsed);
     // directorio de trabajo por proceso: dos `durero` en paralelo (p. ej. los
     // tests) no deben pisarse el módulo sintetizado.
@@ -121,7 +131,7 @@ fn run(path: &str, only_html: bool, no_pdf: bool, out_dir: Option<PathBuf>) -> i
     }
     let stem = Path::new(path).file_stem().and_then(|s| s.to_str()).unwrap_or("documento");
 
-    let html = render_html(&parsed, &verified.values, &syn);
+    let html = render_html(&parsed, &verified.values, &syn, &numbering);
     let html_path = dir.join(format!("{}.html", stem));
     if let Err(e) = std::fs::write(&html_path, &html) {
         eprintln!("durero: no se pudo escribir {}: {}", html_path.display(), e);
@@ -130,7 +140,7 @@ fn run(path: &str, only_html: bool, no_pdf: bool, out_dir: Option<PathBuf>) -> i
     println!("[ok] HTML emitido: {}", html_path.display());
 
     if !only_html && !no_pdf {
-        let pdf_bytes = durero_pdf::render(&parsed, &verified.values);
+        let pdf_bytes = durero_pdf::render(&parsed, &verified.values, &numbering);
         let pdf_path = dir.join(format!("{}.pdf", stem));
         if let Err(e) = std::fs::write(&pdf_path, &pdf_bytes) {
             eprintln!("durero: no se pudo escribir {}: {}", pdf_path.display(), e);
@@ -176,77 +186,186 @@ fn html_escape(s: &str) -> String {
     s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
 }
 
-/// Render de una secuencia en línea → HTML: texto, marcas e interpolaciones.
-fn inline_html(inlines: &[doc::Inline], values: &BTreeMap<String, String>) -> String {
+/// Render de una secuencia en línea → HTML: texto, marcas, interpolaciones,
+/// referencias y fórmulas.
+struct Ctx<'a> {
+    values: &'a BTreeMap<String, String>,
+    labels: &'a BTreeMap<String, String>,
+}
+
+fn inline_html(inlines: &[doc::Inline], cx: &Ctx) -> String {
     let mut out = String::new();
     for inl in inlines {
         match inl {
             doc::Inline::Text(t) => out.push_str(&html_escape(t)),
             doc::Inline::Code(c) => out.push_str(&format!("<code>{}</code>", html_escape(c))),
             doc::Inline::Bold(v) => {
-                out.push_str(&format!("<strong>{}</strong>", inline_html(v, values)))
+                out.push_str(&format!("<strong>{}</strong>", inline_html(v, cx)))
             }
             doc::Inline::Italic(v) => {
-                out.push_str(&format!("<em>{}</em>", inline_html(v, values)))
+                out.push_str(&format!("<em>{}</em>", inline_html(v, cx)))
             }
             doc::Inline::Link { text, href } => {
                 out.push_str(&format!(
                     "<a href=\"{}\">{}</a>",
                     html_escape(href),
-                    inline_html(text, values)
+                    inline_html(text, cx)
                 ))
             }
             doc::Inline::Interp { name, thousands, .. } => {
-                let raw = values.get(name).cloned().unwrap_or_else(|| "¿?".into());
+                let raw = cx.values.get(name).cloned().unwrap_or_else(|| "¿?".into());
                 out.push_str(&format!(
                     "<span class=\"v\">{}</span>",
                     html_escape(&doc::present(&raw, *thousands))
                 ));
+            }
+            doc::Inline::Ref { label, .. } => {
+                let num = cx.labels.get(label).cloned().unwrap_or_default();
+                let display = if num.is_empty() { label.clone() } else { num };
+                out.push_str(&format!("<a class=\"ref\" href=\"#{}\">{}</a>", html_escape(label), html_escape(&display)));
+            }
+            doc::Inline::Math { node, .. } => {
+                out.push_str(&format!("<span class=\"m\">{}</span>", math_html(node, cx)));
             }
         }
     }
     out
 }
 
+/// Fórmula en línea → HTML plano (subconjunto TeX: itálica, ^, _, frac, sqrt).
+fn math_html(node: &doc::math::MathNode, cx: &Ctx) -> String {
+    use doc::math::MathNode as M;
+    let rec = |n: &M| math_html(n, cx);
+    match node {
+        M::Row(v) => v.iter().map(rec).collect(),
+        M::Ident(s) => format!("<i>{}</i>", html_escape(s)),
+        M::Number(s) | M::Op(s) | M::Text(s) => html_escape(s),
+        M::Greek(s) | M::Symbol(s) => html_escape(s),
+        M::Frac(a, b) => format!("<span class=\"frac\"><span>{}</span><span>{}</span></span>", rec(a), rec(b)),
+        M::Sqrt(x) => format!("<span class=\"sqrt\">√<span>{}</span></span>", rec(x)),
+        M::Script { base, sup, sub } => {
+            let mut s = rec(base);
+            if let Some(x) = sub {
+                s.push_str(&format!("<sub>{}</sub>", rec(x)));
+            }
+            if let Some(x) = sup {
+                s.push_str(&format!("<sup>{}</sup>", rec(x)));
+            }
+            s
+        }
+        M::BigOp { kind, sup, sub } => {
+            let g = match kind.as_str() {
+                "sum" => "∑",
+                "prod" => "∏",
+                _ => "∫",
+            };
+            let mut s = g.to_string();
+            if let Some(x) = sub {
+                s.push_str(&format!("<sub>{}</sub>", rec(x)));
+            }
+            if let Some(x) = sup {
+                s.push_str(&format!("<sup>{}</sup>", rec(x)));
+            }
+            s
+        }
+        M::Interp { name } => {
+            let raw = cx.values.get(name).cloned().unwrap_or_else(|| "?".into());
+            format!("<span class=\"v\">{}</span>", html_escape(&raw))
+        }
+        M::Space(em) => {
+            if *em > 0.0 {
+                "&thinsp;".to_string()
+            } else {
+                String::new()
+            }
+        }
+    }
+}
+
 fn render_html(
     docm: &doc::Document,
     values: &BTreeMap<String, String>,
     syn: &synth::Synthesis,
+    numbering: &doc::Numbering,
 ) -> String {
+    let cx = Ctx { values, labels: &numbering.labels };
     let mut body = String::new();
 
     if let Some(t) = &docm.meta.title {
-        body.push_str(&format!("<h1 class=\"doc\">{}</h1>\n", inline_html(t, values)));
+        body.push_str(&format!("<h1 class=\"doc\">{}</h1>\n", inline_html(t, &cx)));
     }
     let mut by: Vec<String> = Vec::new();
     if let Some(a) = &docm.meta.author {
-        by.push(inline_html(a, values));
+        by.push(inline_html(a, &cx));
     }
     if let Some(d) = &docm.meta.date {
-        by.push(inline_html(d, values));
+        by.push(inline_html(d, &cx));
     }
     if !by.is_empty() {
         body.push_str(&format!("<p class=\"byline\">{}</p>\n", by.join(" · ")));
+    }
+
+    if numbering.toc.len() >= 2 {
+        body.push_str("<nav class=\"toc\"><div class=\"toc-title\">Índice</div><ol>\n");
+        for e in &numbering.toc {
+            body.push_str(&format!(
+                "<li class=\"l{}\"><a href=\"#{}\"><span class=\"n\">{}</span> {}</a></li>\n",
+                e.level,
+                html_escape(&e.anchor),
+                html_escape(&e.number),
+                inline_html(&e.title, &cx)
+            ));
+        }
+        body.push_str("</ol></nav>\n");
     }
 
     for block in &docm.blocks {
         match block {
             doc::Block::Heading(h) => {
                 let tag = format!("h{}", h.level + 1);
+                let anchor = match &h.label {
+                    Some(l) => l.clone(),
+                    None => format!(
+                        "sec-{}",
+                        h.number.clone().unwrap_or_default().replace('.', "-")
+                    ),
+                };
+                let num = match &h.number {
+                    Some(n) => format!("<span class=\"hn\">{}</span> ", html_escape(n)),
+                    None => String::new(),
+                };
                 body.push_str(&format!(
-                    "<{0}>{1}</{0}>\n",
+                    "<{0} id=\"{1}\">{2}{3}</{0}>\n",
                     tag,
-                    inline_html(&h.content, values)
+                    html_escape(&anchor),
+                    num,
+                    inline_html(&h.content, &cx),
                 ));
             }
             doc::Block::Paragraph(p) => {
-                body.push_str(&format!("<p>{}</p>\n", inline_html(&p.content, values)));
+                body.push_str(&format!("<p>{}</p>\n", inline_html(&p.content, &cx)));
+            }
+            doc::Block::Math(m) => {
+                let num = match &m.number {
+                    Some(n) => format!("<span class=\"mn\">{}</span>", html_escape(n)),
+                    None => String::new(),
+                };
+                let anchor = match &m.label {
+                    Some(l) => format!(" id=\"{}\"", html_escape(l)),
+                    None => String::new(),
+                };
+                body.push_str(&format!(
+                    "<div class=\"eq\"{0}><span class=\"eqbody\">{1}</span>{2}</div>\n",
+                    anchor,
+                    math_html(&m.ast, &cx),
+                    num
+                ));
             }
             doc::Block::List(l) => {
                 let tag = if l.ordered { "ol" } else { "ul" };
                 body.push_str(&format!("<{tag}>\n"));
                 for item in &l.items {
-                    body.push_str(&format!("<li>{}</li>\n", inline_html(item, values)));
+                    body.push_str(&format!("<li>{}</li>\n", inline_html(item, &cx)));
                 }
                 body.push_str(&format!("</{tag}>\n"));
             }
@@ -258,7 +377,7 @@ fn render_html(
                         doc::Align::Right => " class=\"r\"",
                         doc::Align::Center => " class=\"c\"",
                     };
-                    body.push_str(&format!("<th{al}>{}</th>", inline_html(cell, values)));
+                    body.push_str(&format!("<th{al}>{}</th>", inline_html(cell, &cx)));
                 }
                 body.push_str("</tr>\n</thead>\n<tbody>\n");
                 for row in &t.rows {
@@ -269,7 +388,7 @@ fn render_html(
                             doc::Align::Right => " class=\"r\"",
                             doc::Align::Center => " class=\"c\"",
                         };
-                        body.push_str(&format!("<td{al}>{}</td>", inline_html(cell, values)));
+                        body.push_str(&format!("<td{al}>{}</td>", inline_html(cell, &cx)));
                     }
                     body.push_str("</tr>\n");
                 }
@@ -329,6 +448,25 @@ td { border-bottom: 1px solid #ddd; padding: .25rem .6rem; }
 th.r, td.r { text-align: right; } th.c, td.c { text-align: center; }
 code { font-family: ui-monospace, Consolas, monospace; font-size: .9em; background: #f0f0ee; padding: .05em .25em; border-radius: 3px; }
 a { color: #1a4d8f; }
+.toc { border-top: 1px solid #ddd; border-bottom: 1px solid #ddd; padding: 1rem 0 .6rem; margin: 2rem 0 2.5rem; font-size: .95rem; }
+.toc-title { font-family: ui-sans-serif, system-ui, sans-serif; font-size: .78rem; text-transform: uppercase; letter-spacing: .08em; color: #777; margin-bottom: .5rem; }
+.toc ol { list-style: none; margin: 0; padding: 0; }
+.toc li { margin: .18em 0; }
+.toc li.l2 { padding-left: 1.4em; } .toc li.l3 { padding-left: 2.8em; }
+.toc a { text-decoration: none; color: #1a1a1a; }
+.toc a:hover { color: #1a4d8f; }
+.toc .n { display: inline-block; min-width: 2.2em; font-family: ui-monospace, Consolas, monospace; font-size: .85em; color: #666; }
+.hn { font-variant-numeric: tabular-nums; color: #555; margin-right: .2em; }
+a.ref { text-decoration: none; border-bottom: 1px dotted #1a4d8f; }
+.eq { display: flex; align-items: center; justify-content: center; gap: 1rem; margin: 1.4rem 0; position: relative; }
+.eq .eqbody { flex: 1; text-align: center; font-size: 1.15rem; }
+.eq .mn { position: absolute; right: 0; color: #555; font-family: ui-sans-serif, system-ui, sans-serif; font-size: .85rem; }
+.m { font-family: Georgia, 'Times New Roman', serif; }
+.m i { font-style: italic; }
+.frac { display: inline-flex; flex-direction: column; vertical-align: middle; text-align: center; font-size: .85em; line-height: 1.1; }
+.frac > span:first-child { border-bottom: .07em solid currentColor; padding: 0 .25em; }
+.frac > span:last-child { padding: 0 .25em; }
+.sqrt { white-space: nowrap; }
 footer { max-width: 700px; margin: 2rem auto 0; padding: 0 1.5rem 4rem; font-size: .82rem; color: #555; font-family: ui-sans-serif, system-ui, sans-serif; }
 details { border-top: 1px solid #ddd; padding: 1rem 0; }
 summary { cursor: pointer; font-weight: 600; }

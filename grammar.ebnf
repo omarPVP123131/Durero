@@ -1,6 +1,6 @@
 (* ============================================================================
    Durero — gramática del lenguaje de documentos .dur
-   borrador v0.3 · 2026-12-15 · acompaña a docs/SPEC.md
+   borrador v0.4 · 2026-12-15 · acompaña a docs/SPEC.md
 
    Notación: EBNF al estilo ISO.
      "x"   terminal          [ x ]   opcional
@@ -25,10 +25,12 @@ item           = blank_line
                | comment_line
                | info_line
                | heading_line
+               | label_line
                | calc_block
                | assert_block
                | math_block
                | table_block
+               | list_block
                | paragraph ;
 
 blank_line     = ws, newline ;                       (* separates paragraphs *)
@@ -42,6 +44,20 @@ info_line      = ("title" | "author" | "date"), ws1, inline_text, newline ;
 (* ---- encabezados: todo el sistema de encabezados son tres niveles -------- *)
 
 heading_line   = ("section" | "subsection" | "subsubsection"), ws1, inline_text, newline ;
+                 (* se numeran solos: 1, 1.1, 1.1.1 (SPEC §2.1) *)
+
+(* ---- label: nombre estable para {ref:nombre} (SPEC §2.2) ------------------- *)
+
+label_line     = "label", ws1, label_name, newline ;
+                 (* justo después de un encabezado o de una ecuación; si no,
+                    D0900. Admite letras, dígitos, "_", "-" y ":" — eq:comp *)
+
+(* ---- listas: dos marcas al inicio de línea -------------------------------- *)
+
+list_block     = bullet_item, { bullet_item }
+               | numbered_item, { numbered_item } ;
+bullet_item    = "-", ws1, inline_text, newline ;
+numbered_item  = digit, { digit }, ".", ws1, inline_text, newline ;
 
 (* ---- calc: el cálculo, Ábada puro (ver Parte C) --------------------------- *)
 
@@ -58,12 +74,14 @@ assert_block   = "assert", ws1, inline_text, newline        (* una línea *)
                | "assert", newline, { assert_line }, "end", newline ;   (* bloque *)
 assert_line    = nonblank_line ;
 
-(* ---- math: ecuación en bloque (borrador §6) ------------------------------- *)
+(* ---- math: ecuación en bloque (SPEC §6) ----------------------------------- *)
 
-math_block     = "math", newline, { math_line }, "end", newline ;
+math_block     = "math", newline, { math_line }, "end", [ newline, label_line ] ;
 math_line      = nonblank_line ;
+                 (* cuerpo: subconjunto de TeX — ^ _ \\frac \\sqrt \\sum \\prod
+                    \\int, griegas por nombre, \\text{…}, {nombre} interpolado *)
 
-(* ---- table: tabla (borrador §7) -------------------------------------------- *)
+(* ---- table: tabla (SPEC §6.1) ---------------------------------------------- *)
 
 table_block    = "table", newline, table_row, table_rule, { table_row }, "end", newline ;
 table_row      = cell, { "|", cell }, newline ;
@@ -77,12 +95,16 @@ prose_line     = any-char, { any-char }, newline ;   (* línea que no es en blan
 inline_text    = { inline } ;
 inline         = text
                | interpolation
+               | reference
+               | inline_math
                | escape
-               | inline_mark ;                        (* draft §3.2 *)
+               | inline_mark ;
 inline_mark    = "**", text, "**"                   (* negrita *)
                | "*", text, "*"                     (* cursiva *)
                | "`", text, "`"                     (* código: nada se interpreta *)
                | "[", text, "](", link_target, ")" ;  (* enlace *)
+reference      = "{", ws, "ref:", ws, label_name, ws, "}" ;   (* -> número resuelto *)
+inline_math    = "$", math_text, "$" ;               (* fórmula en línea *)
 escape         = "{{" | "}}" ;                      (* llaves literales *)
 
 (* ---- terminales usados por la Parte A -------------------------------------- *)
@@ -103,6 +125,7 @@ link_target    = { any-char - " " - "(" - ")" } ;
 interpolation  = "{", ws, name, ws, [ ":", format_spec ], "}" ;
 format_spec    = "," ;                              (* separador de miles: 1450.00 -> 1,450.00 *)
 name           = identifier ;                       (* const o función sin parámetros de los bloques calc *)
+label_name     = ( letter | "_" ), { letter | digit | "_" | "-" | ":" } ;
 
 (* {total}      -> el valor exactamente como lo rindió Ábada:  1450.00
    {total:,}    -> los mismos dígitos con separadores:        1,450.00
@@ -241,10 +264,11 @@ nonblank_line  = any-char, { any-char }, newline ;
    ----------------------------------------------------------------------------
    title  author  date
    section  subsection  subsubsection
+   label
    calc   end
    assert
-   math   (borrador)
-   table  (borrador)
+   math
+   table
    ----------------------------------------------------------------------------
    Un `end` en la columna 1 fuera de un bloque es error de sintaxis (D0900).
    ============================================================================ *)

@@ -105,3 +105,71 @@ fn calc_sin_end_es_error_de_sintaxis_d0900() {
     let err = String::from_utf8_lossy(&out.stderr);
     assert!(err.contains("D0900") || err.to_lowercase().contains("calc"), "sintaxis: {}", err);
 }
+
+const DOC_MATH: &str = r#"title Matemáticas
+
+section Introducción
+label intro
+
+En {ref:res} está la fórmula {ref:eq:comp}.
+
+section Resultado
+label res
+
+math
+A = P (1 + r/n)^{n t}
+end
+label eq:comp
+
+El interés simple sería $I = P r t$, y no cambia {base}.
+"#;
+
+#[test]
+fn math_numeracion_y_referencias_funcionan() {
+    let d = tmpdir("math");
+    let f = d.join("doc.dur");
+    let src = format!(
+        "{}\ncalc\ntype P = Decimal<10, 2> where 0.00 .. 99999999.99;\nconst base : P = 1000.00;\nend\n",
+        DOC_MATH
+    );
+    std::fs::write(&f, src).unwrap();
+    let out = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
+    assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
+    let html = std::fs::read_to_string(d.join("doc.html")).unwrap();
+    assert!(html.contains("Índice"), "debe haber índice");
+    assert!(html.contains("<span class=\"n\">1</span>"), "numeración 1");
+    assert!(html.contains("<span class=\"n\">2</span>"), "numeración 2");
+    assert!(html.contains("href=\"#res\">2</a>"), "referencia a sección resuelta a 2");
+    assert!(html.contains("href=\"#eq:comp\">(1)</a>"), "referencia a ecuación resuelta a (1)");
+    assert!(html.contains("class=\"eq\""), "bloque math presente");
+    assert!(html.contains("<sup>"), "exponentes presentes");
+    let pdf = std::fs::read(d.join("doc.pdf")).unwrap();
+    assert!(pdf.starts_with(b"%PDF-1.4"));
+    assert!(
+        pdf.windows(9).any(|w| w == b"/F5 6 0 R"),
+        "fuente Symbol declarada en los recursos"
+    );
+}
+
+#[test]
+fn referencia_a_etiqueta_inexistente_es_d0900() {
+    let d = tmpdir("ref404");
+    let f = d.join("doc.dur");
+    std::fs::write(&f, "title T\n\nVer {ref:no_existe}.\n").unwrap();
+    let out = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
+    assert!(!out.status.success());
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(err.contains("D0900"), "se esperaba D0900: {}", err);
+    assert!(err.contains("no_existe"), "debe citar la etiqueta: {}", err);
+}
+
+#[test]
+fn comando_matematico_desconocido_es_d0900() {
+    let d = tmpdir("mathbad");
+    let f = d.join("doc.dur");
+    std::fs::write(&f, "title T\n\nmath\nx = \\foo{y}\nend\n").unwrap();
+    let out = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
+    assert!(!out.status.success());
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(err.contains("D0900"), "se esperaba D0900: {}", err);
+}

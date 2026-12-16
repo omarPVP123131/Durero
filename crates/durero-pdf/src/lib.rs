@@ -1,11 +1,15 @@
 //! `durero-pdf` — emisor PDF mínimo, propio, determinista y sin dependencias.
 //!
-//! Fuentes estándar Helvetica / Helvetica-Bold (14 fuentes base del PDF: no
-//! requieren incrustación), codificación WinAnsi (Latin-1) para las tildes
-//! del español, sin metadatos de fecha (mismo `.dur` → mismo PDF byte a
-//! byte). Una columna, paginación simple con pie `n / N`.
+//! Fuentes estándar: Helvetica (F1), Helvetica-Bold (F2) y Helvetica-Oblique
+//! (F4) — las 14 fuentes base del PDF no requieren incrustación. Codificación
+//! WinAnsi (Latin-1) para las tildes del español. Sin metadatos de fecha:
+//! mismo `.dur` → mismo PDF byte a byte. Una columna, paginación con pie
+//! `n / N`, índice, numeración de secciones, tablas con reparto de anchos y
+//! fórmulas en bloque compuestas con `mathset`.
 
-use durero_doc::{self as doc, Align, Block, Document};
+pub mod mathset;
+
+use durero_doc::{self as doc, Align, Block, Document, Inline, Numbering};
 use std::collections::BTreeMap;
 
 const PAGE_W: f64 = 595.28; // A4
@@ -28,7 +32,7 @@ const W_HELV: [u16; 95] = [
     556,556,333,500,278,556,500,722,500,500,500,334,260,334,584,
 ];
 
-fn char_w(c: char, bold: bool) -> f64 {
+pub(crate) fn char_w(c: char, bold: bool) -> f64 {
     let base = if (c as u32) >= 32 && (c as u32) <= 126 {
         W_HELV[(c as usize) - 32] as f64
     } else {
@@ -61,6 +65,8 @@ fn char_w(c: char, bold: bool) -> f64 {
             '✓' => 'v',
             '✗' => 'x',
             '×' => 'x',
+            '±' => '+',
+            '√' => 'v',
             _ => '?',
         };
         let b = deacc as usize;
@@ -69,7 +75,7 @@ fn char_w(c: char, bold: bool) -> f64 {
     if bold { base * 1.07 } else { base }
 }
 
-fn text_w(s: &str, size: f64, bold: bool) -> f64 {
+pub(crate) fn text_w(s: &str, size: f64, bold: bool) -> f64 {
     s.chars().map(|c| char_w(c, bold)).sum::<f64>() * size / 1000.0
 }
 
@@ -87,6 +93,23 @@ fn winansi(c: char) -> u8 {
         '˜' => 0x98, '™' => 0x99, 'š' => 0x9A, '›' => 0x9B, 'œ' => 0x9C,
         'ž' => 0x9E, 'Ÿ' => 0x9F,
         _ => b'?',
+    }
+}
+
+/// Bytes de la fuente Symbol (Adobe) para los caracteres matemáticos.
+fn symbol_byte(c: char) -> u8 {
+    match c {
+        'α' => 0x61, 'β' => 0x62, 'γ' => 0x67, 'δ' => 0x64, 'ε' => 0x65,
+        'ζ' => 0x7A, 'η' => 0x68, 'θ' => 0x71, 'ι' => 0x69, 'κ' => 0x6B,
+        'λ' => 0x6C, 'μ' => 0x6D, 'ν' => 0x6E, 'ξ' => 0x78, 'ο' => 0x6F,
+        'π' => 0x70, 'ρ' => 0x72, 'σ' => 0x73, 'ς' => 0x56, 'τ' => 0x74,
+        'υ' => 0x75, 'φ' => 0x66, 'χ' => 0x63, 'ψ' => 0x79, 'ω' => 0x77,
+        'Γ' => 0x47, 'Δ' => 0x44, 'Θ' => 0x51, 'Λ' => 0x4C, 'Ξ' => 0x58,
+        'Π' => 0x50, 'Σ' => 0x53, 'Υ' => 0x55, 'Φ' => 0x46, 'Ψ' => 0x59,
+        'Ω' => 0x57,
+        '√' => 0xD6, '≤' => 0xA3, '≥' => 0xB3, '≠' => 0xB9, '→' => 0xAE,
+        '∞' => 0xA5, '∂' => 0xB6, '⋅' => 0xD7, '×' => 0xB4, '±' => 0xB1,
+        _ => 0x3F,
     }
 }
 
@@ -108,12 +131,22 @@ fn pdf_escape(bytes: &[u8]) -> Vec<u8> {
 // modelo intermedio de composición
 // ============================================================================
 
+enum Kind {
+    Text { text: String, bold: bool },
+    Math { glyphs: Vec<mathset::Glyph>, bars: Vec<mathset::Bar>, height: f64 },
+}
+
 struct LineItem {
-    text: String,
+    kind: Kind,
     x: f64,
     size: f64,
-    bold: bool,
     space_after: f64,
+}
+
+impl LineItem {
+    fn need(&self) -> f64 {
+        (self.size + self.space_after).max(self.size * 1.15)
+    }
 }
 
 /// Palabras de un texto ya interpolado → líneas envueltas por ancho.
@@ -144,45 +177,61 @@ fn n_spaces(width: f64, size: f64) -> usize {
     (width / sp).round().max(0.0) as usize
 }
 
-pub fn render(doc: &Document, values: &BTreeMap<String, String>) -> Vec<u8> {
+pub fn render(doc: &Document, values: &BTreeMap<String, String>, numbering: &Numbering) -> Vec<u8> {
     let max_w = PAGE_W - MARGIN_L - MARGIN_R;
+    let labels = &numbering.labels;
     let mut items: Vec<LineItem> = Vec::new();
+
+    let text_item = |text: String, x: f64, size: f64, bold: bool, space_after: f64| LineItem {
+        kind: Kind::Text { text, bold },
+        x,
+        size,
+        space_after,
+    };
 
     // ---- cabecera: título, autor · fecha -------------------------------------
     if let Some(title) = &doc.meta.title {
-        let text = doc::plain_text(title, values);
+        let text = doc::plain_text_in(title, values, labels);
         let size = 24.0;
         let lines = wrap(&text, size, true, max_w);
         let n = lines.len();
         for (i, l) in lines.into_iter().enumerate() {
-            items.push(LineItem {
-                text: l,
-                x: MARGIN_L,
+            items.push(text_item(
+                l,
+                MARGIN_L,
                 size,
-                bold: true,
-                space_after: if i + 1 == n { 6.0 } else { size * 0.3 },
-            });
+                true,
+                if i + 1 == n { 6.0 } else { size * 0.3 },
+            ));
         }
     }
     let mut byline: Vec<String> = Vec::new();
     if let Some(a) = &doc.meta.author {
-        byline.push(doc::plain_text(a, values));
+        byline.push(doc::plain_text_in(a, values, labels));
     }
     if let Some(d) = &doc.meta.date {
-        byline.push(doc::plain_text(d, values));
+        byline.push(doc::plain_text_in(d, values, labels));
     }
     if !byline.is_empty() {
         for l in wrap(&byline.join(" · "), 10.5, false, max_w) {
-            items.push(LineItem {
-                text: l,
-                x: MARGIN_L,
-                size: 10.5,
-                bold: false,
-                space_after: 2.0,
-            });
+            items.push(text_item(l, MARGIN_L, 10.5, false, 2.0));
         }
         if let Some(last) = items.last_mut() {
             last.space_after += 14.0;
+        }
+    }
+
+    // ---- índice ---------------------------------------------------------------
+    if numbering.toc.len() >= 2 {
+        items.push(text_item("Índice".to_string(), MARGIN_L, 13.5, true, 6.0));
+        for e in &numbering.toc {
+            let indent = MARGIN_L + 14.0 * (e.level.saturating_sub(1) as f64);
+            let title = doc::plain_text_in(&e.title, values, labels);
+            let line = format!("{}  {}", e.number, title);
+            items.push(text_item(line, indent, 10.0, false, 3.5));
+        }
+        if let Some(last) = items.last_mut() {
+            last.space_after += 12.0;
         }
     }
 
@@ -190,7 +239,11 @@ pub fn render(doc: &Document, values: &BTreeMap<String, String>) -> Vec<u8> {
     for block in &doc.blocks {
         match block {
             Block::Heading(h) => {
-                let text = doc::plain_text(&h.content, values);
+                let raw_title = doc::plain_text_in(&h.content, values, labels);
+                let text = match &h.number {
+                    Some(n) => format!("{}  {}", n, raw_title),
+                    None => raw_title,
+                };
                 let size = match h.level {
                     1 => 17.0,
                     2 => 13.5,
@@ -202,44 +255,72 @@ pub fn render(doc: &Document, values: &BTreeMap<String, String>) -> Vec<u8> {
                 let lines = wrap(&text, size, true, max_w);
                 let n = lines.len();
                 for (i, l) in lines.into_iter().enumerate() {
-                    items.push(LineItem {
-                        text: l,
-                        x: MARGIN_L,
+                    items.push(text_item(
+                        l,
+                        MARGIN_L,
                         size,
-                        bold: true,
-                        space_after: if i + 1 == n { 8.0 } else { size * 0.25 },
-                    });
+                        true,
+                        if i + 1 == n { 8.0 } else { size * 0.25 },
+                    ));
                 }
             }
             Block::Paragraph(p) => {
-                let text = doc::plain_text(&p.content, values);
+                let text = doc::plain_text_in(&p.content, values, labels);
                 let lines = wrap(&text, BODY_SIZE, false, max_w);
                 let n = lines.len();
                 for (i, l) in lines.into_iter().enumerate() {
+                    items.push(text_item(
+                        l,
+                        MARGIN_L,
+                        BODY_SIZE,
+                        false,
+                        if i + 1 == n { BODY_LEAD * 0.75 } else { BODY_LEAD - BODY_SIZE },
+                    ));
+                }
+            }
+            Block::Math(m) => {
+                // ecuación en bloque: compuesta, centrada; número a la derecha
+                let base = mathset::display_size();
+                let bx = mathset::layout(&m.ast, values, base);
+                let total_h = bx.height + bx.depth;
+                if let Some(last) = items.last_mut() {
+                    last.space_after += 6.0;
+                }
+                items.push(LineItem {
+                    kind: Kind::Math { glyphs: bx.glyphs, bars: bx.bars, height: bx.height },
+                    x: MARGIN_L + ((max_w - bx.width) / 2.0).max(0.0),
+                    size: total_h,
+                    space_after: 10.0,
+                });
+                if let Some(num) = &m.number {
+                    // el número va pegado a la derecha, en la línea base de la ecuación
+                    if let Some(last) = items.last_mut() {
+                        last.space_after = 0.0;
+                    }
+                    let nw = text_w(num, 10.0, false);
                     items.push(LineItem {
-                        text: l,
-                        x: MARGIN_L,
-                        size: BODY_SIZE,
-                        bold: false,
-                        space_after: if i + 1 == n { BODY_LEAD * 0.75 } else { BODY_LEAD - BODY_SIZE },
+                        kind: Kind::Text { text: num.clone(), bold: false },
+                        x: PAGE_W - MARGIN_R - nw,
+                        size: 10.0,
+                        space_after: 10.0,
                     });
                 }
             }
             Block::List(l) => {
                 for (k, item) in l.items.iter().enumerate() {
-                    let text = doc::plain_text(item, values);
+                    let text = doc::plain_text_in(item, values, labels);
                     let marker = if l.ordered { format!("{}.", k + 1) } else { "·".to_string() };
                     let first = format!("{} {}", marker, text);
                     let lines = wrap(&first, BODY_SIZE, false, max_w - 14.0);
                     let n = lines.len();
                     for (i, line) in lines.into_iter().enumerate() {
-                        items.push(LineItem {
-                            text: line,
-                            x: MARGIN_L + 14.0,
-                            size: BODY_SIZE,
-                            bold: false,
-                            space_after: if i + 1 == n { 3.0 } else { BODY_LEAD - BODY_SIZE },
-                        });
+                        items.push(text_item(
+                            line,
+                            MARGIN_L + 14.0,
+                            BODY_SIZE,
+                            false,
+                            if i + 1 == n { 3.0 } else { BODY_LEAD - BODY_SIZE },
+                        ));
                     }
                 }
                 if let Some(last) = items.last_mut() {
@@ -248,17 +329,19 @@ pub fn render(doc: &Document, values: &BTreeMap<String, String>) -> Vec<u8> {
             }
             Block::Table(t) => {
                 // reparto de anchos: las columnas estrechas conservan su ancho
-                // natural; el resto se reparte el espacio disponible (water-filling)
-                // y cada celda se envuelve dentro de su columna.
+                // natural; el resto se reparte el espacio disponible (water-fill)
                 let size = 10.0;
                 let ncol = t.header.len();
-                let pad = 4.0; // relleno horizontal por lado
-                let header_txt: Vec<String> =
-                    t.header.iter().map(|c| doc::plain_text(c, values)).collect();
+                let pad = 4.0;
+                let header_txt: Vec<String> = t
+                    .header
+                    .iter()
+                    .map(|c| doc::plain_text_in(c, values, labels))
+                    .collect();
                 let rows_txt: Vec<Vec<String>> = t
                     .rows
                     .iter()
-                    .map(|r| r.iter().map(|c| doc::plain_text(c, values)).collect())
+                    .map(|r| r.iter().map(|c| doc::plain_text_in(c, values, labels)).collect())
                     .collect();
 
                 let mut natural = vec![0.0f64; ncol];
@@ -270,7 +353,6 @@ pub fn render(doc: &Document, values: &BTreeMap<String, String>) -> Vec<u8> {
                         natural[c] = natural[c].max(text_w(cell, size, false));
                     }
                 }
-                // water-filling sobre el ancho útil
                 let mut remaining = max_w - 2.0 * pad * ncol as f64;
                 let mut w = vec![0.0f64; ncol];
                 let mut flexible: Vec<usize> = (0..ncol).collect();
@@ -299,7 +381,6 @@ pub fn render(doc: &Document, values: &BTreeMap<String, String>) -> Vec<u8> {
                     last.space_after += 4.0;
                 }
 
-                // una fila lógica → varias líneas visuales (altura = la de la celda más alta)
                 let emit_row = |cells: &[String], bold: bool, items: &mut Vec<LineItem>| {
                     let wrapped: Vec<Vec<String>> = cells
                         .iter()
@@ -320,23 +401,19 @@ pub fn render(doc: &Document, values: &BTreeMap<String, String>) -> Vec<u8> {
                                 Align::Right => (slack, 0.0),
                                 Align::Center => (slack / 2.0, slack / 2.0),
                             };
-                            if c == 0 {
-                                line.push_str(&" ".repeat(n_spaces(pad + lp, size)));
-                            } else {
-                                line.push_str(&" ".repeat(n_spaces(pad + lp, size)));
-                            }
+                            line.push_str(&" ".repeat(n_spaces(pad + lp, size)));
                             line.push_str(content);
                             if c != last_col {
                                 line.push_str(&" ".repeat(n_spaces(rp + pad, size)));
                             }
                         }
-                        items.push(LineItem {
-                            text: line,
-                            x: MARGIN_L,
+                        items.push(text_item(
+                            line,
+                            MARGIN_L,
                             size,
                             bold,
-                            space_after: if li + 1 == nlines { line_h - size + 2.2 } else { line_h - size },
-                        });
+                            if li + 1 == nlines { line_h - size + 2.2 } else { line_h - size },
+                        ));
                     }
                 };
                 emit_row(&header_txt, true, &mut items);
@@ -352,80 +429,134 @@ pub fn render(doc: &Document, values: &BTreeMap<String, String>) -> Vec<u8> {
     }
 
     // nota de verificación al pie del documento
-    items.push(LineItem {
-        text: String::new(),
-        x: MARGIN_L,
-        size: 4.0,
-        bold: false,
-        space_after: 8.0,
-    });
+    items.push(text_item(String::new(), MARGIN_L, 4.0, false, 8.0));
     let note = "Documento verificado por Durero 0.0.1 sobre Ábada rc.1: los valores se calcularon y verificaron antes de componerse; ninguno se transcribió a mano.";
     for l in wrap(note, 8.5, false, max_w) {
-        items.push(LineItem {
-            text: l,
-            x: MARGIN_L,
-            size: 8.5,
-            bold: false,
-            space_after: 3.0,
-        });
+        items.push(text_item(l, MARGIN_L, 8.5, false, 3.0));
     }
 
     // ---- paginación ---------------------------------------------------------
-    let mut pages: Vec<Vec<(f64, f64, String, f64, bool)>> = Vec::new();
-    let mut cur: Vec<(f64, f64, String, f64, bool)> = Vec::new();
+    // cada página: lista de (x, línea base, item)
+    struct Placed<'a> {
+        x: f64,
+        baseline: f64,
+        item: &'a LineItem,
+    }
+    let mut pages: Vec<Vec<Placed>> = Vec::new();
+    let mut cur: Vec<Placed> = Vec::new();
     let mut y = PAGE_H - MARGIN_T;
+    let mut math_baseline: Option<f64> = None;
     for it in &items {
-        let need = (it.size + it.space_after).max(it.size * 1.15);
+        let need = it.need();
         if y - need < MARGIN_B && !cur.is_empty() {
             pages.push(std::mem::take(&mut cur));
             y = PAGE_H - MARGIN_T;
+            math_baseline = None;
         }
-        let baseline = y - it.size * 0.86;
-        cur.push((it.x, baseline, it.text.clone(), it.size, it.bold));
-        y -= need;
+        match &it.kind {
+            Kind::Math { height, .. } => {
+                let baseline = y - *height;
+                math_baseline = Some(baseline);
+                cur.push(Placed { x: it.x, baseline, item: it });
+                y -= need;
+            }
+            Kind::Text { .. } => {
+                if let Some(lb) = math_baseline {
+                    if it.size <= 10.6 && it.x > PAGE_W / 2.0 {
+                        cur.push(Placed { x: it.x, baseline: lb, item: it });
+                        y -= it.space_after;
+                        math_baseline = None;
+                        continue;
+                    }
+                }
+                math_baseline = None;
+                let baseline = y - it.size * 0.86;
+                cur.push(Placed { x: it.x, baseline, item: it });
+                y -= need;
+            }
+        }
     }
     if !cur.is_empty() || pages.is_empty() {
         pages.push(cur);
     }
 
     // ---- serialización PDF ---------------------------------------------------
+    // objetos: 1 catálogo · 2 páginas · 3 F1 · 4 F2 · 5 F4 · luego página/contenido
     let mut objs: Vec<Vec<u8>> = Vec::new();
     let n_pages = pages.len();
-    let page_obj_ids: Vec<usize> = (0..n_pages).map(|i| 5 + i * 2).collect();
-    let content_ids: Vec<usize> = (0..n_pages).map(|i| 6 + i * 2).collect();
+    let page_obj_ids: Vec<usize> = (0..n_pages).map(|i| 7 + i * 2).collect();
+    let content_ids: Vec<usize> = (0..n_pages).map(|i| 8 + i * 2).collect();
 
     objs.push(b"<< /Type /Catalog /Pages 2 0 R >>".to_vec());
     let kids: Vec<String> = page_obj_ids.iter().map(|id| format!("{} 0 R", id)).collect();
     objs.push(format!("<< /Type /Pages /Kids [{}] /Count {} >>", kids.join(" "), n_pages).into_bytes());
     objs.push(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>".to_vec());
     objs.push(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>".to_vec());
+    objs.push(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Oblique /Encoding /WinAnsiEncoding >>".to_vec());
+    objs.push(b"<< /Type /Font /Subtype /Type1 /BaseFont /Symbol >>".to_vec());
+
+    let winansi_bytes = |s: &str| -> Vec<u8> { s.chars().map(winansi).collect() };
 
     for (pi, page) in pages.iter().enumerate() {
         let mut stream: Vec<u8> = Vec::new();
-        stream.extend_from_slice(b"BT\n");
-        for (x, yb, text, size, bold) in page {
-            let font = if *bold { "/F2" } else { "/F1" };
-            let mut bytes: Vec<u8> = Vec::new();
-            for c in text.chars() {
-                bytes.push(winansi(c));
+        for placed in page {
+            match &placed.item.kind {
+                Kind::Text { text, bold } => {
+                    let font = if *bold { "/F2" } else { "/F1" };
+                    let esc = pdf_escape(&winansi_bytes(text));
+                    stream.extend_from_slice(
+                        format!(
+                            "BT {} {} Tf 1 0 0 1 {:.2} {:.2} Tm (",
+                            font, placed.item.size, placed.x, placed.baseline
+                        )
+                        .as_bytes(),
+                    );
+                    stream.extend_from_slice(&esc);
+                    stream.extend_from_slice(b") Tj ET\n");
+                }
+                Kind::Math { glyphs, bars, .. } => {
+                    for (gi, g) in glyphs.iter().enumerate() {
+                        let esc = if g.font == mathset::F_SYM {
+                            let bytes: Vec<u8> = g.text.chars().map(symbol_byte).collect();
+                            pdf_escape(&bytes)
+                        } else {
+                            pdf_escape(&winansi_bytes(&g.text))
+                        };
+                        stream.extend_from_slice(
+                            format!(
+                                "BT {} {} Tf 1 0 0 1 {:.2} {:.2} Tm (",
+                                g.font,
+                                g.size,
+                                placed.x + g.x,
+                                placed.baseline + g.y
+                            )
+                            .as_bytes(),
+                        );
+                        stream.extend_from_slice(&esc);
+                        stream.extend_from_slice(b") Tj ET\n");
+                        let _ = gi;
+                    }
+                    for b in bars {
+                        let thick = 0.6;
+                        stream.extend_from_slice(
+                            format!(
+                                "{:.2} {:.2} {:.2} {:.2} re f\n",
+                                placed.x + b.x,
+                                placed.baseline + b.y - thick / 2.0,
+                                b.w,
+                                thick
+                            )
+                            .as_bytes(),
+                        );
+                    }
+                }
             }
-            let esc = pdf_escape(&bytes);
-            stream.extend_from_slice(
-                format!("{} {} Tf 1 0 0 1 {:.2} {:.2} Tm (", font, size, x, yb).as_bytes(),
-            );
-            stream.extend_from_slice(esc.as_slice());
-            stream.extend_from_slice(b") Tj\n");
         }
-        stream.extend_from_slice(b"ET\n");
 
         let footer = format!("{} / {}", pi + 1, n_pages);
         let fw = text_w(&footer, 8.0, false);
         let fx = (PAGE_W - fw) / 2.0;
-        let mut fbytes = Vec::new();
-        for c in footer.chars() {
-            fbytes.push(winansi(c));
-        }
-        let fesc = pdf_escape(&fbytes);
+        let fesc = pdf_escape(&winansi_bytes(&footer));
         stream.extend_from_slice(
             format!("BT /F1 8 Tf 1 0 0 1 {:.2} {:.2} Tm (", fx, MARGIN_B / 2.0).as_bytes(),
         );
@@ -434,7 +565,7 @@ pub fn render(doc: &Document, values: &BTreeMap<String, String>) -> Vec<u8> {
 
         objs.push(
             format!(
-                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {:.2} {:.2}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents {} 0 R >>",
+                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {:.2} {:.2}] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F4 5 0 R /F5 6 0 R >> >> /Contents {} 0 R >>",
                 PAGE_W, PAGE_H, content_ids[pi]
             )
             .into_bytes(),
@@ -471,3 +602,7 @@ pub fn render(doc: &Document, values: &BTreeMap<String, String>) -> Vec<u8> {
     );
     out
 }
+
+/// Silencia un aviso de API: `Inline` se usa en el llamador a través de
+/// `plain_text_in`; se re-exporta aquí por comodidad de los tests.
+pub fn _unused_inline(_: &Inline) {}

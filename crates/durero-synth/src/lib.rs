@@ -138,7 +138,16 @@ fn collect_inline(inlines: &[Inline], interps: &mut Vec<(String, u32)>) {
             }
             Inline::Bold(v) | Inline::Italic(v) => collect_inline(v, interps),
             Inline::Link { text, .. } => collect_inline(text, interps),
-            Inline::Text(_) | Inline::Code(_) => {}
+            Inline::Math { node, span } => {
+                let mut names: Vec<String> = Vec::new();
+                durero_doc::math::collect_interps(node, &mut names);
+                for name in names {
+                    if !interps.iter().any(|(n, _)| n == &name) {
+                        interps.push((name, span.line));
+                    }
+                }
+            }
+            Inline::Text(_) | Inline::Code(_) | Inline::Ref { .. } => {}
         }
     }
 }
@@ -165,6 +174,15 @@ fn collect_inlines(doc: &Document) -> Vec<(String, u32)> {
             Block::List(l) => {
                 for item in &l.items {
                     collect_inline(item, &mut interps);
+                }
+            }
+            Block::Math(m) => {
+                let mut names: Vec<String> = Vec::new();
+                durero_doc::math::collect_interps(&m.ast, &mut names);
+                for name in names {
+                    if !interps.iter().any(|(n, _)| n == &name) {
+                        interps.push((name, m.span.line));
+                    }
                 }
             }
             Block::Calc(_) | Block::Assert(_) => {}

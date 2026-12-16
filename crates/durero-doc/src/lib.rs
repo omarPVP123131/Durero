@@ -13,16 +13,19 @@
 //! columna 1) · directiva (palabra clave en la columna 1) · prosa.
 //! La especificación es `docs/SPEC.md` y la gramática formal `grammar.ebnf`.
 
+pub mod math;
+
 use std::collections::BTreeMap;
 
 /// Palabras clave de la capa de documento (lista cerrada, SPEC §1).
-pub const KEYWORDS: [&str; 11] = [
+pub const KEYWORDS: [&str; 12] = [
     "title",
     "author",
     "date",
     "section",
     "subsection",
     "subsubsection",
+    "label",
     "calc",
     "assert",
     "math",
@@ -50,6 +53,10 @@ pub enum Inline {
     Link { text: Vec<Inline>, href: String },
     /// `{nombre}` o `{nombre:,}` — se resuelve contra los valores de Ábada.
     Interp { name: String, thousands: bool, span: Span },
+    /// `{ref:etiqueta}` — se resuelve al número de la sección etiquetada.
+    Ref { label: String, span: Span },
+    /// `$…$` — fórmula en línea (subconjunto TeX).
+    Math { node: math::MathNode, span: Span },
 }
 
 /// Información del documento: como mucho una de cada (`title`, `author`, `date`).
@@ -65,6 +72,10 @@ pub struct Heading {
     /// 1 = `section`, 2 = `subsection`, 3 = `subsubsection`.
     pub level: u8,
     pub content: Vec<Inline>,
+    /// `label nombre` justo después: nombre estable para `{ref:nombre}`.
+    pub label: Option<String>,
+    /// número de sección asignado por `number_document` («3.1»…).
+    pub number: Option<String>,
     pub span: Span,
 }
 
@@ -90,6 +101,17 @@ pub struct CalcBlock {
 #[derive(Clone, Debug)]
 pub struct AssertBlock {
     pub expr: String,
+    pub span: Span,
+}
+
+/// `math … end` — una ecuación en bloque. Compone, nunca calcula.
+#[derive(Clone, Debug)]
+pub struct MathBlock {
+    pub ast: math::MathNode,
+    /// `label nombre` justo después: nombre estable para `{ref:nombre}`.
+    pub label: Option<String>,
+    /// número asignado por `number_document` (solo si lleva `label`).
+    pub number: Option<String>,
     pub span: Span,
 }
 
@@ -121,6 +143,7 @@ pub enum Block {
     Paragraph(Paragraph),
     Calc(CalcBlock),
     Assert(AssertBlock),
+    Math(MathBlock),
     Table(TableBlock),
     List(ListBlock),
 }
@@ -183,6 +206,8 @@ pub fn parse(src: &str) -> Result<Document, ParseError> {
                     doc.blocks.push(Block::Heading(Heading {
                         level,
                         content: parse_inline_simple(rest, line_no)?,
+                        label: None,
+                        number: None,
                         span: Span { line: line_no, col: 1 },
                     }));
                     i += 1;
@@ -203,11 +228,51 @@ pub fn parse(src: &str) -> Result<Document, ParseError> {
                     i = next;
                 }
                 "math" => {
-                    return Err(ParseError::new(
-                        "el bloque `math` está en borrador (SPEC §6): aún no se compone",
-                        line_no,
-                        1,
-                    ));
+                    let (block, next) = parse_math(&lines, i)?;
+                    doc.blocks.push(Block::Math(block));
+                    i = next;
+                }
+                "label" => {
+                    if rest.is_empty() {
+                        return Err(ParseError::new("`label` sin nombre", line_no, 1));
+                    }
+                    if !is_label(rest) {
+                        return Err(ParseError::new(
+                            format!("nombre de etiqueta inválido `{rest}`: se esperaba un identificador (letras, dígitos, `_`, `-`, `:`; p. ej. `eq:compuesto`)"),
+                            line_no,
+                            1,
+                        ));
+                    }
+                    match doc.blocks.last_mut() {
+                        Some(Block::Heading(h)) => {
+                            if h.label.is_some() {
+                                return Err(ParseError::new(
+                                    "el encabezado ya tiene etiqueta",
+                                    line_no,
+                                    1,
+                                ));
+                            }
+                            h.label = Some(rest.to_string());
+                        }
+                        Some(Block::Math(m)) => {
+                            if m.label.is_some() {
+                                return Err(ParseError::new(
+                                    "la ecuación ya tiene etiqueta",
+                                    line_no,
+                                    1,
+                                ));
+                            }
+                            m.label = Some(rest.to_string());
+                        }
+                        _ => {
+                            return Err(ParseError::new(
+                                "`label` debe seguir a un encabezado (`section`/`subsection`/`subsubsection`) o a una ecuación (`math`)",
+                                line_no,
+                                1,
+                            ));
+                        }
+                    }
+                    i += 1;
                 }
                 _ => {
                     return Err(ParseError::new(
@@ -300,6 +365,34 @@ fn parse_calc(lines: &[&str], at: usize) -> Result<(CalcBlock, usize), ParseErro
         body.push(CalcLine { dur_line: j as u32 + 1, text: lines[j].to_string() });
         j += 1;
     }
+}
+
+/// `math … end`: cuerpo en notación TeX reducida hasta la línea `end`.
+fn parse_math(lines: &[&str], at: usize) -> Result<(MathBlock, usize), ParseError> {
+    let start_line = at as u32 + 1;
+    let mut body: Vec<&str> = Vec::new();
+    let mut j = at + 1;
+    loop {
+        if j >= lines.len() {
+            return Err(ParseError::new(
+                "bloque `math` sin `end` (falta la línea `end` en la columna 1)",
+                start_line,
+                1,
+            ));
+        }
+        if lines[j] == "end" {
+            break;
+        }
+        body.push(lines[j].trim());
+        j += 1;
+    }
+    let joined = body.join(" ");
+    if joined.trim().is_empty() {
+        return Err(ParseError::new("bloque `math` vacío", start_line, 1));
+    }
+    let ast = math::parse(&joined)
+        .map_err(|m| ParseError::new(format!("fórmula inválida: {m}"), start_line, 1))?;
+    Ok((MathBlock { ast, label: None, number: None, span: Span { line: start_line, col: 1 } }, j + 1))
 }
 
 /// `assert condición` en una línea, o `assert` … `end` en bloque.
@@ -538,10 +631,46 @@ fn parse_inline(chars: &[char], lines: &[u32], default_line: u32) -> Result<Vec<
             }
             let inner: String = chars[i + 1..j].iter().collect();
             flush_text(&mut out, &mut buf);
-            let (name, thousands) = parse_interp(&inner, line)?;
-            out.push(Inline::Interp { name, thousands, span: Span { line, col: 1 } });
+            if let Some(label) = inner.trim().strip_prefix("ref:") {
+                let label = label.trim();
+                if !is_label(label) {
+                    return Err(ParseError::new(
+                        format!("referencia inválida `{{{inner}}}`: se esperaba `{{ref:etiqueta}}`"),
+                        line,
+                        1,
+                    ));
+                }
+                out.push(Inline::Ref { label: label.to_string(), span: Span { line, col: 1 } });
+            } else {
+                let (name, thousands) = parse_interp(&inner, line)?;
+                out.push(Inline::Interp { name, thousands, span: Span { line, col: 1 } });
+            }
             i = j + 1;
             continue;
+        }
+
+        // `$…$` — fórmula en línea
+        if c == '$' {
+            let line = line_at(i);
+            match (i + 1..chars.len()).find(|&k| chars[k] == '$') {
+                Some(close) => {
+                    let raw: String = chars[i + 1..close].iter().collect();
+                    let node = math::parse(&raw).map_err(|m| {
+                        ParseError::new(format!("fórmula en línea inválida: {m}"), line, 1)
+                    })?;
+                    flush_text(&mut out, &mut buf);
+                    out.push(Inline::Math { node, span: Span { line, col: 1 } });
+                    i = close + 1;
+                    continue;
+                }
+                None => {
+                    return Err(ParseError::new(
+                        "fórmula en línea `$` sin cerrar",
+                        line,
+                        1,
+                    ));
+                }
+            }
         }
 
         // `**negrita**`
@@ -700,6 +829,16 @@ fn is_ident(s: &str) -> bool {
     cs.all(|c| c.is_alphanumeric() || c == '_')
 }
 
+/// Una etiqueta: identificador que además admite `:` y `-` (`eq:compuesto`).
+fn is_label(s: &str) -> bool {
+    let mut cs = s.chars();
+    match cs.next() {
+        Some(c) if c.is_alphabetic() || c == '_' => {}
+        _ => return false,
+    }
+    cs.all(|c| c.is_alphanumeric() || c == '_' || c == ':' || c == '-')
+}
+
 // ============================================================================
 // presentación de valores e inline
 // ============================================================================
@@ -734,20 +873,166 @@ pub fn present(raw: &str, thousands: bool) -> String {
 }
 
 /// Texto plano de una secuencia en línea, con las interpolaciones resueltas.
-/// Se usa donde no hay estilos (el PDF).
 pub fn plain_text(inlines: &[Inline], values: &BTreeMap<String, String>) -> String {
+    plain_text_in(inlines, values, &BTreeMap::new())
+}
+
+/// Como `plain_text`, resolviendo también `{ref:…}` contra la numeración.
+pub fn plain_text_in(
+    inlines: &[Inline],
+    values: &BTreeMap<String, String>,
+    labels: &BTreeMap<String, String>,
+) -> String {
     let mut out = String::new();
     for inl in inlines {
         match inl {
             Inline::Text(t) => out.push_str(t),
             Inline::Code(c) => out.push_str(c),
-            Inline::Bold(v) | Inline::Italic(v) => out.push_str(&plain_text(v, values)),
-            Inline::Link { text, .. } => out.push_str(&plain_text(text, values)),
+            Inline::Bold(v) | Inline::Italic(v) => out.push_str(&plain_text_in(v, values, labels)),
+            Inline::Link { text, .. } => out.push_str(&plain_text_in(text, values, labels)),
             Inline::Interp { name, thousands, .. } => {
                 let raw = values.get(name).map(|s| s.as_str()).unwrap_or("?");
                 out.push_str(&present(raw, *thousands));
             }
+            Inline::Ref { label, .. } => match labels.get(label) {
+                Some(n) => out.push_str(n),
+                None => out.push_str(&format!("\u{00ab}{label}\u{00bb}")),
+            },
+            Inline::Math { node, .. } => out.push_str(&math::to_plain(node, values)),
         }
     }
     out
+}
+
+// ============================================================================
+// numeración de secciones, índice y referencias cruzadas
+// ============================================================================
+
+/// Una entrada del índice: nivel, número y texto del encabezado.
+#[derive(Clone, Debug)]
+pub struct TocEntry {
+    pub level: u8,
+    pub number: String,
+    pub title: Vec<Inline>,
+    /// ancla HTML estable: la etiqueta si la hay, si no `sec-<número>`
+    pub anchor: String,
+}
+
+/// El resultado de numerar el documento.
+#[derive(Clone, Debug, Default)]
+pub struct Numbering {
+    /// etiqueta → número («2.1» para secciones, «(3)» para ecuaciones)
+    pub labels: BTreeMap<String, String>,
+    pub toc: Vec<TocEntry>,
+}
+
+/// Ancla HTML estable para un encabezado o ecuación.
+fn anchor_for(label: &Option<String>, prefix: &str, number: &str) -> String {
+    match label {
+        Some(l) => l.clone(),
+        None => format!("{}-{}", prefix, number.replace('.', "-").replace(['(', ')'], "")),
+    }
+}
+
+/// Numera encabezados (`3`, `3.1`, `3.1.2`) y ecuaciones con `label` (`(1)`,
+/// `(2)`…). Escribe `Heading::number` y `MathBlock::number`, deja las
+/// etiquetas resueltas en `Numbering::labels` y devuelve el índice.
+pub fn number_document(doc: &mut Document) -> Numbering {
+    let mut counters = [0u32; 3];
+    let mut eq = 0u32;
+    let mut numbering = Numbering::default();
+
+    for block in &mut doc.blocks {
+        match block {
+            Block::Heading(h) => {
+                let idx = (h.level.max(1) - 1) as usize;
+                let idx = idx.min(2);
+                counters[idx] += 1;
+                for c in counters.iter_mut().skip(idx + 1) {
+                    *c = 0;
+                }
+                let number = counters[..=idx]
+                    .iter()
+                    .map(|c| c.to_string())
+                    .collect::<Vec<_>>()
+                    .join(".");
+                if let Some(l) = &h.label {
+                    numbering.labels.insert(l.clone(), number.clone());
+                }
+                numbering.toc.push(TocEntry {
+                    level: h.level,
+                    number: number.clone(),
+                    title: h.content.clone(),
+                    anchor: anchor_for(&h.label, "sec", &number),
+                });
+                h.number = Some(number);
+            }
+            Block::Math(m) => {
+                if let Some(l) = &m.label {
+                    eq += 1;
+                    let number = format!("({})", eq);
+                    numbering.labels.insert(l.clone(), number.clone());
+                    m.number = Some(number);
+                }
+            }
+            _ => {}
+        }
+    }
+    numbering
+}
+
+/// Recorre todas las interpolaciones/refs en línea de una secuencia.
+fn each_ref_in_inlines(inlines: &[Inline], f: &mut dyn FnMut(&str, Span)) {
+    for inl in inlines {
+        match inl {
+            Inline::Ref { label, span } => f(label, span.clone()),
+            Inline::Bold(v) | Inline::Italic(v) => each_ref_in_inlines(v, f),
+            Inline::Link { text, .. } => each_ref_in_inlines(text, f),
+            _ => {}
+        }
+    }
+}
+
+/// Primera referencia `{ref:etiqueta}` sin etiqueta conocida → error de
+/// sintaxis (`D0900`); `None` si todas resuelven.
+pub fn check_refs(doc: &Document, numbering: &Numbering) -> Option<ParseError> {
+    let mut missing: Option<ParseError> = None;
+    let visit = |inl: &[Inline], missing: &mut Option<ParseError>| {
+        each_ref_in_inlines(inl, &mut |label, span| {
+            if missing.is_none() && !numbering.labels.contains_key(label) {
+                *missing = Some(ParseError {
+                    msg: format!(
+                        "referencia `{{ref:{label}}}` a una etiqueta inexistente (usa `label {label}` tras un encabezado o una ecuación)"
+                    ),
+                    span,
+                });
+            }
+        });
+    };
+    if let Some(t) = &doc.meta.title {
+        visit(t, &mut missing);
+    }
+    for b in &doc.blocks {
+        match b {
+            Block::Heading(h) => visit(&h.content, &mut missing),
+            Block::Paragraph(p) => visit(&p.content, &mut missing),
+            Block::Table(t) => {
+                for c in &t.header {
+                    visit(c, &mut missing);
+                }
+                for r in &t.rows {
+                    for c in r {
+                        visit(c, &mut missing);
+                    }
+                }
+            }
+            Block::List(l) => {
+                for it in &l.items {
+                    visit(it, &mut missing);
+                }
+            }
+            _ => {}
+        }
+    }
+    missing
 }
