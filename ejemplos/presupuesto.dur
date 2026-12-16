@@ -1,11 +1,14 @@
-# Presupuesto del proyecto
+% presupuesto.dur — el ejemplo canónico de Durero (sintaxis v0.3)
+title Presupuesto del proyecto
+author Omar Palomares Velasco
+date 2026-12-15
 
 Un documento que se verifica a sí mismo: los números de esta página no
-están escritos a mano, los calcula y los garantiza el compilador.
+están escritos a mano; los calcula y los garantiza el compilador.
 
-## Cálculo
+section Cálculo
 
-~~~aba
+calc
 unit USD;
 
 type Tasa     = Decimal<3, 2>       where 0.00 .. 1.00;
@@ -15,22 +18,29 @@ type Monto    = Decimal<12, 2>[USD] where 0.00 .. 99999999.99;
 const IVA      : Tasa     = 0.16;
 const subtotal : Subtotal = 1250.00;
 
--- azúcar de Durero: un binding es una función sin parámetros
-total : Monto = (subtotal * (1.00 + IVA))'round(2, half_even);
-~~~
+function total() -> Monto is
+begin
+    return (subtotal * (1.00 + IVA))'round(2, half_even);
+end total;
 
-## Resultado
+function iva() -> Monto is
+begin
+    return (subtotal * IVA)'round(2, half_even);
+end iva;
+end
 
-El total con IVA es {total} sobre un subtotal de {subtotal}. En letra
-grande, el total redondeado a pesos es {total:sep=,}.
+section Resultado
 
-## Contratos editoriales
+El total con IVA es {total}, sobre un subtotal de {subtotal}. En letra
+grande, el total es {total:,}.
 
-El presupuesto declara dos contratos; si alguno dejara de cumplirse,
-este PDF no se habría generado.
+table
+Concepto | Monto
+:------- | ----:
+Subtotal | {subtotal}
+IVA 16 % | {iva}
+Total    | {total}
+end
 
-~~~assert total == 1450.00
-~~~
-
-~~~assert total > subtotal
-~~~
+assert total = 1450.00
+assert total > subtotal

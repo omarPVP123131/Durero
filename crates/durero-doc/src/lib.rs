@@ -1,74 +1,117 @@
-//! `doc` — el modelo del documento `.dur` y su parser.
+//! `durero-doc` — el modelo del documento `.dur` y su parser.
 //!
-//! Un `.dur` es marcado ligero (Markdown-ish) con tres construcciones:
+//! Un `.dur` es un documento orientado a líneas con tres capas:
 //!
-//!   # Título / ## Sección        → encabezados (niveles 1..6)
-//!   párrafos con {expr}          → interpolación de valores verificados
-//!   ~~~aba ... ~~~               → bloque de cálculo (Ábada literal + azúcar)
-//!   ~~~assert expr ~~~           → contrato editorial: si es false, NO hay PDF
+//! ```text
+//!   prosa     encabezados (section / subsection / subsubsection), párrafos,
+//!             listas y tablas; con {valor} y marcas en línea
+//!   cálculo   bloques `calc … end`: Ábada literal, sin azúcar
+//!   contrato  `assert`: si es falso, el documento no se emite
+//! ```
 //!
-//! El parser es deliberadamente simple: líneas, fences de tres tildes y
-//! spans (línea, columna) para que los diagnósticos D0xxx señalen el .dur.
+//! Cada línea es exactamente una de: en blanco · comentario (`%` en la
+//! columna 1) · directiva (palabra clave en la columna 1) · prosa.
+//! La especificación es `docs/SPEC.md` y la gramática formal `grammar.ebnf`.
 
-#[derive(Clone, Debug, PartialEq)]
+use std::collections::BTreeMap;
+
+/// Palabras clave de la capa de documento (lista cerrada, SPEC §1).
+pub const KEYWORDS: [&str; 11] = [
+    "title",
+    "author",
+    "date",
+    "section",
+    "subsection",
+    "subsubsection",
+    "calc",
+    "assert",
+    "math",
+    "table",
+    "end",
+];
+
+#[derive(Clone, Debug, PartialEq, Default)]
 pub struct Span {
     pub line: u32,
     pub col: u32,
 }
 
+/// Un átomo de texto en línea: prosa, marca o interpolación.
+#[derive(Clone, Debug)]
+pub enum Inline {
+    Text(String),
+    /// `` `código` `` — literal, nada se interpreta dentro.
+    Code(String),
+    /// `**negrita**`
+    Bold(Vec<Inline>),
+    /// `*cursiva*`
+    Italic(Vec<Inline>),
+    /// `[texto](url)`
+    Link { text: Vec<Inline>, href: String },
+    /// `{nombre}` o `{nombre:,}` — se resuelve contra los valores de Ábada.
+    Interp { name: String, thousands: bool, span: Span },
+}
+
+/// Información del documento: como mucho una de cada (`title`, `author`, `date`).
+#[derive(Clone, Debug, Default)]
+pub struct Meta {
+    pub title: Option<Vec<Inline>>,
+    pub author: Option<Vec<Inline>>,
+    pub date: Option<Vec<Inline>>,
+}
+
 #[derive(Clone, Debug)]
 pub struct Heading {
+    /// 1 = `section`, 2 = `subsection`, 3 = `subsubsection`.
     pub level: u8,
-    pub text: String,
+    pub content: Vec<Inline>,
     pub span: Span,
 }
 
-/// Un párrafo: segmentos alternando texto fijo e interpolaciones `{expr}`.
 #[derive(Clone, Debug)]
 pub struct Paragraph {
-    pub segments: Vec<Segment>,
+    pub content: Vec<Inline>,
     pub span: Span,
 }
 
-#[derive(Clone, Debug)]
-pub enum Segment {
-    Text(String),
-    /// `{nombre}` — referencia a un binding, a una función de Ábada o a una
-    /// forma de presentación (`{total:sep=,}` ver §formato).
-    Interp { name: String, format: Format, span: Span },
-}
-
-/// Línea del `.dur` de cada línea del bloque `~~~aba~~~`: el sintetizador
-/// la usa para saber qué línea del documento corresponde a cada línea del
-/// módulo Ábada (y remapear los diagnósticos E0xxx al .dur).
+/// Una línea del fuente de un bloque `calc`, con su línea real en el `.dur`.
 #[derive(Clone, Debug)]
 pub struct CalcLine {
     pub dur_line: u32,
     pub text: String,
 }
 
-#[derive(Clone, Debug, Default)]
-pub struct Format {
-    /// Separador de miles: None = sin separador (1450.00); Some(',') = 1,450.00
-    pub thousands: Option<char>,
-}
-
-/// Bloque de cálculo `~~~aba~~~`: declaraciones Ábada literales + azúcar
-/// de binding (`nombre : Tipo = expr;`).
 #[derive(Clone, Debug)]
 pub struct CalcBlock {
-    pub src: String,
-    pub span: Span,
-    /// Una entrada por línea del fuente, con su línea real en el `.dur`.
     pub lines: Vec<CalcLine>,
+    pub span: Span,
 }
 
-/// `~~~assert expr~~~`: contrato editorial. `static_contract` pide además
-/// la forma estática (property de Ábada) cuando el rango lo permita.
 #[derive(Clone, Debug)]
 pub struct AssertBlock {
     pub expr: String,
-    pub static_contract: bool,
+    pub span: Span,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Align {
+    Left,
+    Right,
+    Center,
+}
+
+#[derive(Clone, Debug)]
+pub struct TableBlock {
+    pub header: Vec<Vec<Inline>>,
+    pub align: Vec<Align>,
+    pub rows: Vec<Vec<Vec<Inline>>>,
+    pub span: Span,
+}
+
+#[derive(Clone, Debug)]
+pub struct ListBlock {
+    pub ordered: bool,
+    pub items: Vec<Vec<Inline>>,
     pub span: Span,
 }
 
@@ -78,10 +121,13 @@ pub enum Block {
     Paragraph(Paragraph),
     Calc(CalcBlock),
     Assert(AssertBlock),
+    Table(TableBlock),
+    List(ListBlock),
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 pub struct Document {
+    pub meta: Meta,
     pub blocks: Vec<Block>,
 }
 
@@ -97,109 +143,76 @@ impl ParseError {
     }
 }
 
-/// Parseo del `.dur`. Las líneas que no son fence ni encabezado se agrupan
-/// en párrafos (líneas en blanco separan párrafos).
+// ============================================================================
+// parse — el documento completo
+// ============================================================================
+
+/// Parsea un `.dur`. Un error de sintaxis devuelve `ParseError` con la línea.
 pub fn parse(src: &str) -> Result<Document, ParseError> {
-    let mut blocks: Vec<Block> = Vec::new();
+    let lines: Vec<&str> = src.lines().collect();
+    let mut doc = Document::default();
     let mut para: Vec<(String, u32)> = Vec::new();
     let mut i = 0usize;
-    let lines: Vec<&str> = src.lines().collect();
-
-    let flush = |para: &mut Vec<(String, u32)>, blocks: &mut Vec<Block>| -> Result<(), ParseError> {
-        if para.is_empty() {
-            return Ok(());
-        }
-        let chunks: Vec<(String, u32)> = para.clone();
-        para.clear();
-        blocks.push(Block::Paragraph(parse_paragraph(&chunks)?));
-        Ok(())
-    };
 
     while i < lines.len() {
         let raw = lines[i];
-        let line_no = (i + 1) as u32;
-        let trimmed = raw.trim_start();
+        let line_no = i as u32 + 1;
 
-        // fence de bloque de cálculo o de contrato
-        if trimmed.starts_with("~~~") {
-            flush(&mut para, &mut blocks)?;
-            let info = trimmed[3..].trim().to_string();
-            let start_line = line_no;
-            let mut body: Vec<&str> = Vec::new();
+        if raw.trim().is_empty() || raw.starts_with('%') {
+            flush_paragraph(&mut para, &mut doc.blocks)?;
             i += 1;
-            let mut closed = false;
-            while i < lines.len() {
-                if lines[i].trim() == "~~~" {
-                    closed = true;
-                    break;
+            continue;
+        }
+
+        if let Some((kw, rest)) = split_keyword(raw) {
+            flush_paragraph(&mut para, &mut doc.blocks)?;
+            match kw {
+                "title" | "author" | "date" => {
+                    set_meta(&mut doc, kw, rest, line_no)?;
+                    i += 1;
                 }
-                body.push(lines[i]);
-                i += 1;
-            }
-            if !closed {
-                return Err(ParseError::new(
-                    "bloque `~~~` sin cerrar (falta la línea `~~~` final)",
-                    start_line,
-                    1,
-                ));
-            }
-            i += 1;
-            let body_src = body.join("\n");
-            match info.as_str() {
-                "aba" => {
-                    // línea de cada renglón del cuerpo: el fence está en
-                    // start_line; el cuerpo empieza en start_line+1.
-                    let lines: Vec<CalcLine> = body
-                        .iter()
-                        .enumerate()
-                        .map(|(k, t)| CalcLine {
-                            dur_line: start_line + 1 + k as u32,
-                            text: t.to_string(),
-                        })
-                        .collect();
-                    blocks.push(Block::Calc(CalcBlock {
-                        src: body_src,
-                        span: Span { line: start_line, col: 1 },
-                        lines,
-                    }))
-                }
-                i if i == "assert" || i.starts_with("assert ") => {
-                    let mut static_contract = false;
-                    // la condición puede venir en la línea del fence
-                    // (`~~~assert total == 1450.00`) o en el cuerpo.
-                    let inline = if i.starts_with("assert ") { i[7..].trim() } else { "" };
-                    let mut expr = if body_src.trim().is_empty() {
-                        inline.to_string()
-                    } else if inline.is_empty() {
-                        body_src.trim().to_string()
-                    } else {
-                        format!("{} {}", inline, body_src.trim())
+                "section" | "subsection" | "subsubsection" => {
+                    let level = match kw {
+                        "section" => 1,
+                        "subsection" => 2,
+                        _ => 3,
                     };
-                    // forma estática opcional: `~~~assert estatico ... ~~~`
-                    if let Some(rest) = expr.strip_prefix("estatico ") {
-                        static_contract = true;
-                        expr = rest.trim().to_string();
+                    if rest.is_empty() {
+                        return Err(ParseError::new(format!("`{kw}` sin texto"), line_no, 1));
                     }
-                    if expr.is_empty() {
-                        return Err(ParseError::new(
-                            "bloque `~~~assert` vacío: escribe la condición a exigir",
-                            start_line + 1,
-                            1,
-                        ));
-                    }
-                    blocks.push(Block::Assert(AssertBlock {
-                        expr,
-                        static_contract,
-                        span: Span { line: start_line, col: 1 },
+                    doc.blocks.push(Block::Heading(Heading {
+                        level,
+                        content: parse_inline_simple(rest, line_no)?,
+                        span: Span { line: line_no, col: 1 },
                     }));
+                    i += 1;
                 }
-                other => {
+                "calc" => {
+                    let (block, next) = parse_calc(&lines, i)?;
+                    doc.blocks.push(Block::Calc(block));
+                    i = next;
+                }
+                "assert" => {
+                    let (block, next) = parse_assert(&lines, i, rest)?;
+                    doc.blocks.push(Block::Assert(block));
+                    i = next;
+                }
+                "table" => {
+                    let (block, next) = parse_table(&lines, i)?;
+                    doc.blocks.push(Block::Table(block));
+                    i = next;
+                }
+                "math" => {
                     return Err(ParseError::new(
-                        format!(
-                            "bloque desconocido `~~~{}` (los bloques válidos son `aba` y `assert`)",
-                            other
-                        ),
-                        start_line,
+                        "el bloque `math` está en borrador (SPEC §6): aún no se compone",
+                        line_no,
+                        1,
+                    ));
+                }
+                _ => {
+                    return Err(ParseError::new(
+                        "`end` suelto: no hay bloque abierto que cerrar",
+                        line_no,
                         1,
                     ));
                 }
@@ -207,47 +220,258 @@ pub fn parse(src: &str) -> Result<Document, ParseError> {
             continue;
         }
 
-        // encabezados
-        if trimmed.starts_with('#') {
-            flush(&mut para, &mut blocks)?;
-            let hashes = trimmed.chars().take_while(|c| *c == '#').count();
-            if hashes > 6 {
-                return Err(ParseError::new("encabezado con más de 6 niveles", line_no, 1));
-            }
-            let text = trimmed[hashes..].trim().to_string();
-            if text.is_empty() {
-                return Err(ParseError::new("encabezado sin texto", line_no, 1));
-            }
-            blocks.push(Block::Heading(Heading {
-                level: hashes as u8,
-                text,
+        if strip_bullet(raw).is_some() {
+            let (items, next) = collect_items(&lines, i, strip_bullet)?;
+            doc.blocks.push(Block::List(ListBlock {
+                ordered: false,
+                items,
                 span: Span { line: line_no, col: 1 },
             }));
-            i += 1;
+            i = next;
+            continue;
+        }
+        if strip_number(raw).is_some() {
+            let (items, next) = collect_items(&lines, i, strip_number)?;
+            doc.blocks.push(Block::List(ListBlock {
+                ordered: true,
+                items,
+                span: Span { line: line_no, col: 1 },
+            }));
+            i = next;
             continue;
         }
 
-        // línea en blanco → cierre de párrafo
-        if trimmed.is_empty() {
-            flush(&mut para, &mut blocks)?;
-            i += 1;
-            continue;
-        }
-
-        para.push((trimmed.to_string(), line_no));
+        para.push((raw.trim().to_string(), line_no));
         i += 1;
     }
-    flush(&mut para, &mut blocks)?;
-    Ok(Document { blocks })
+
+    flush_paragraph(&mut para, &mut doc.blocks)?;
+    Ok(doc)
 }
 
-/// Un párrafo: texto con `{expr}`. Se respetan `{{` y `}}` como llaves
-/// literales (escape mínimo). Los espacios internos de `{ total }` se toman.
-/// `chunks` son los renglones del fuente con su línea: cada interpolación
-/// hereda la línea del renglón donde aparece su `{`.
-fn parse_paragraph(chunks: &[(String, u32)]) -> Result<Paragraph, ParseError> {
-    // se recorre renglón a renglón uniendo con un espacio, igual que antes,
-    // pero sabiendo en qué línea está cada carácter.
+/// Una palabra clave de directiva: solo en la columna 1 y seguida de espacio o fin.
+fn split_keyword(line: &str) -> Option<(&str, &str)> {
+    let end = line.find(' ').unwrap_or(line.len());
+    let word = &line[..end];
+    if KEYWORDS.contains(&word) {
+        Some((word, line[end..].trim()))
+    } else {
+        None
+    }
+}
+
+fn set_meta(doc: &mut Document, kw: &str, rest: &str, line_no: u32) -> Result<(), ParseError> {
+    if rest.is_empty() {
+        return Err(ParseError::new(format!("`{kw}` sin texto"), line_no, 1));
+    }
+    let content = parse_inline_simple(rest, line_no)?;
+    let slot = match kw {
+        "title" => &mut doc.meta.title,
+        "author" => &mut doc.meta.author,
+        _ => &mut doc.meta.date,
+    };
+    if slot.is_some() {
+        return Err(ParseError::new(format!("`{kw}` aparece más de una vez"), line_no, 1));
+    }
+    *slot = Some(content);
+    Ok(())
+}
+
+// ============================================================================
+// bloques: calc, assert, table, listas
+// ============================================================================
+
+/// `calc … end`: cuerpo literal hasta la línea `end` de la columna 1.
+fn parse_calc(lines: &[&str], at: usize) -> Result<(CalcBlock, usize), ParseError> {
+    let start_line = at as u32 + 1;
+    let mut body: Vec<CalcLine> = Vec::new();
+    let mut j = at + 1;
+    loop {
+        if j >= lines.len() {
+            return Err(ParseError::new(
+                "bloque `calc` sin `end` (falta la línea `end` en la columna 1)",
+                start_line,
+                1,
+            ));
+        }
+        if lines[j] == "end" {
+            return Ok((CalcBlock { lines: body, span: Span { line: start_line, col: 1 } }, j + 1));
+        }
+        body.push(CalcLine { dur_line: j as u32 + 1, text: lines[j].to_string() });
+        j += 1;
+    }
+}
+
+/// `assert condición` en una línea, o `assert` … `end` en bloque.
+fn parse_assert(lines: &[&str], at: usize, rest: &str) -> Result<(AssertBlock, usize), ParseError> {
+    let start_line = at as u32 + 1;
+    if !rest.is_empty() {
+        return Ok((
+            AssertBlock { expr: rest.to_string(), span: Span { line: start_line, col: 1 } },
+            at + 1,
+        ));
+    }
+    let mut parts: Vec<String> = Vec::new();
+    let mut j = at + 1;
+    loop {
+        if j >= lines.len() {
+            return Err(ParseError::new(
+                "bloque `assert` sin `end` (falta la línea `end` en la columna 1)",
+                start_line,
+                1,
+            ));
+        }
+        if lines[j] == "end" {
+            break;
+        }
+        let t = lines[j].trim();
+        if !t.is_empty() {
+            parts.push(t.to_string());
+        }
+        j += 1;
+    }
+    let expr = parts.join(" ");
+    if expr.is_empty() {
+        return Err(ParseError::new("bloque `assert` vacío: escribe la condición a exigir", start_line, 1));
+    }
+    Ok((AssertBlock { expr, span: Span { line: start_line, col: 1 } }, j + 1))
+}
+
+/// `table … end`: encabezado, fila de alineación (`:---` / `---:` / `:---:`) y filas.
+fn parse_table(lines: &[&str], at: usize) -> Result<(TableBlock, usize), ParseError> {
+    let start_line = at as u32 + 1;
+    let mut raw_rows: Vec<(u32, &str)> = Vec::new();
+    let mut j = at + 1;
+    loop {
+        if j >= lines.len() {
+            return Err(ParseError::new(
+                "bloque `table` sin `end` (falta la línea `end` en la columna 1)",
+                start_line,
+                1,
+            ));
+        }
+        if lines[j] == "end" {
+            break;
+        }
+        if !lines[j].trim().is_empty() {
+            raw_rows.push((j as u32 + 1, lines[j]));
+        }
+        j += 1;
+    }
+    if raw_rows.len() < 2 {
+        return Err(ParseError::new(
+            "la tabla necesita la fila de encabezado y la de alineación (`:---`)",
+            start_line,
+            1,
+        ));
+    }
+
+    let (header_line, header_raw) = raw_rows[0];
+    let (rule_line, rule_raw) = raw_rows[1];
+    let header_cells = split_cells(header_raw);
+    let rule_cells = split_cells(rule_raw);
+    if header_cells.len() != rule_cells.len() {
+        return Err(ParseError::new(
+            "la fila de alineación no tiene tantas columnas como el encabezado",
+            rule_line,
+            1,
+        ));
+    }
+
+    let mut align: Vec<Align> = Vec::new();
+    for cell in &rule_cells {
+        let t = cell.trim();
+        if t.is_empty() || !t.chars().all(|c| c == '-' || c == ':') {
+            return Err(ParseError::new(
+                format!("fila de alineación inválida `{t}` (usa :---, ---: o :---:)"),
+                rule_line,
+                1,
+            ));
+        }
+        align.push(match (t.starts_with(':'), t.ends_with(':')) {
+            (true, true) => Align::Center,
+            (true, false) => Align::Left,
+            (false, true) => Align::Right,
+            (false, false) => Align::Left,
+        });
+    }
+
+    let mut header: Vec<Vec<Inline>> = Vec::new();
+    for cell in &header_cells {
+        header.push(parse_inline_simple(cell.trim(), header_line)?);
+    }
+
+    let mut rows: Vec<Vec<Vec<Inline>>> = Vec::new();
+    for (line_no, raw) in &raw_rows[2..] {
+        let cells = split_cells(raw);
+        if cells.len() != header.len() {
+            return Err(ParseError::new(
+                format!("la fila tiene {} celdas y el encabezado {}", cells.len(), header.len()),
+                *line_no,
+                1,
+            ));
+        }
+        let mut row: Vec<Vec<Inline>> = Vec::new();
+        for cell in &cells {
+            row.push(parse_inline_simple(cell.trim(), *line_no)?);
+        }
+        rows.push(row);
+    }
+
+    Ok((
+        TableBlock { header, align, rows, span: Span { line: start_line, col: 1 } },
+        j + 1,
+    ))
+}
+
+fn split_cells(line: &str) -> Vec<&str> {
+    line.trim().trim_matches('|').split('|').collect()
+}
+
+/// `- item` al inicio de la línea.
+fn strip_bullet(line: &str) -> Option<&str> {
+    line.strip_prefix("- ").map(|s| s.trim())
+}
+
+/// `12. item` al inicio de la línea.
+fn strip_number(line: &str) -> Option<&str> {
+    let digits = line.chars().take_while(|c| c.is_ascii_digit()).count();
+    if digits == 0 {
+        return None;
+    }
+    line[digits..].strip_prefix(". ").map(|s| s.trim())
+}
+
+fn collect_items<'a>(
+    lines: &[&'a str],
+    at: usize,
+    strip: fn(&'a str) -> Option<&'a str>,
+) -> Result<(Vec<Vec<Inline>>, usize), ParseError> {
+    let mut items: Vec<Vec<Inline>> = Vec::new();
+    let mut j = at;
+    while j < lines.len() {
+        match strip(lines[j]) {
+            Some(content) => {
+                items.push(parse_inline_simple(content, j as u32 + 1)?);
+                j += 1;
+            }
+            None => break,
+        }
+    }
+    Ok((items, j))
+}
+
+// ============================================================================
+// párrafos e inline
+// ============================================================================
+
+/// Cierra el párrafo en curso: une sus líneas con un espacio y lo parsea.
+fn flush_paragraph(para: &mut Vec<(String, u32)>, blocks: &mut Vec<Block>) -> Result<(), ParseError> {
+    if para.is_empty() {
+        return Ok(());
+    }
+    let chunks = std::mem::take(para);
+    let line0 = chunks[0].1;
     let mut text = String::new();
     let mut char_line: Vec<u32> = Vec::new();
     for (idx, (chunk, line)) in chunks.iter().enumerate() {
@@ -260,117 +484,229 @@ fn parse_paragraph(chunks: &[(String, u32)]) -> Result<Paragraph, ParseError> {
             char_line.push(*line);
         }
     }
-    let line0 = chunks.first().map(|c| c.1).unwrap_or(1);
-    let mut segments: Vec<Segment> = Vec::new();
-    let mut cur = String::new();
-    let mut col = 1u32;
     let chars: Vec<char> = text.chars().collect();
-    let mut k = 0usize;
-    while k < chars.len() {
-        match chars[k] {
-            '{' if k + 1 < chars.len() && chars[k + 1] == '{' => {
-                cur.push('{');
-                k += 2;
-                col += 2;
-            }
-            '}' if k + 1 < chars.len() && chars[k + 1] == '}' => {
-                cur.push('}');
-                k += 2;
-                col += 2;
-            }
-            '{' => {
-                // cierre
-                let mut j = k + 1;
-                let mut inner = String::new();
-                let mut depth = 1;
-                while j < chars.len() && depth > 0 {
-                    match chars[j] {
-                        '{' => depth += 1,
-                        '}' => depth -= 1,
-                        _ => {}
-                    }
-                    if depth > 0 {
-                        inner.push(chars[j]);
-                    }
-                    j += 1;
-                }
-                let seg_line = char_line.get(k).copied().unwrap_or(line0);
-                if depth != 0 {
-                    return Err(ParseError::new(
-                        "interpolación `{` sin cerrar en el párrafo",
-                        seg_line,
-                        col,
-                    ));
-                }
-                if !cur.is_empty() {
-                    segments.push(Segment::Text(std::mem::take(&mut cur)));
-                }
-                let (name, format) = parse_interp(inner.trim(), seg_line, col)?;
-                segments.push(Segment::Interp { name, format, span: Span { line: seg_line, col } });
-                k = j;
-                col += 1; // aproximación: columna del `{`
-            }
-            c => {
-                cur.push(c);
-                k += 1;
-                col += 1;
-            }
-        }
-    }
-    if !cur.is_empty() {
-        segments.push(Segment::Text(cur));
-    }
-    let span = Span { line: line0, col: 1 };
-    Ok(Paragraph { segments, span })
+    let content = parse_inline(&chars, &char_line, line0)?;
+    blocks.push(Block::Paragraph(Paragraph { content, span: Span { line: line0, col: 1 } }));
+    Ok(())
 }
 
-/// `nombre` o `nombre:sep=,` — el formato de presentación es decisión de
-/// render: el valor ES el calculado; solo cambia cómo se escribe.
-fn parse_interp(inner: &str, line: u32, col: u32) -> Result<(String, Format), ParseError> {
-    if inner.is_empty() {
-        return Err(ParseError::new("interpolación `{}` vacía", line, col));
-    }
-    let mut parts = inner.splitn(2, ':');
-    let name = parts.next().unwrap_or("").trim().to_string();
-    let mut format = Format::default();
-    if let Some(rest) = parts.next() {
-        let rest = rest.trim();
-        // opción única por ahora: `sep=X` donde X es UN carácter cualquiera
-        // (el propio separador puede ser `,`, `.`, ` ` …): se toma el resto
-        // tal cual, sin partir por comas.
-        if let Some(v) = rest.strip_prefix("sep=") {
-            let mut cs = v.chars();
-            match (cs.next(), cs.next()) {
-                (Some(c), None) => format.thousands = Some(c),
-                _ => {
-                    return Err(ParseError::new(
-                        format!("formato `sep=` inválido en `{{{}}}`: usa un solo carácter (p. ej. `sep=,`)", inner),
-                        line,
-                        col,
-                    ))
-                }
-            }
-        } else {
-            return Err(ParseError::new(
-                format!("formato desconocido `{}` en `{{{}}}` (soportado: `sep=,`)", rest, inner),
-                line,
-                col,
-            ));
+/// Inline de una sola línea (encabezados, celdas, metadatos, ítems).
+fn parse_inline_simple(text: &str, line: u32) -> Result<Vec<Inline>, ParseError> {
+    let chars: Vec<char> = text.chars().collect();
+    parse_inline(&chars, &[], line)
+}
+
+/// Recorre un tramo de caracteres y produce átomos: texto, marcas e
+/// interpolaciones. `lines` puede venir vacío: todos los átomos heredan
+/// `default_line`.
+fn parse_inline(chars: &[char], lines: &[u32], default_line: u32) -> Result<Vec<Inline>, ParseError> {
+    fn flush_text(out: &mut Vec<Inline>, buf: &mut String) {
+        if !buf.is_empty() {
+            out.push(Inline::Text(std::mem::take(buf)));
         }
     }
-    if !name.chars().next().map(|c| c.is_alphabetic() || c == '_').unwrap_or(false) {
+
+    let line_at = |i: usize| lines.get(i).copied().unwrap_or(default_line);
+    let mut out: Vec<Inline> = Vec::new();
+    let mut buf = String::new();
+    let mut i = 0usize;
+
+    while i < chars.len() {
+        let c = chars[i];
+
+        // `{{` y `}}` → llaves literales
+        if c == '{' && chars.get(i + 1) == Some(&'{') {
+            buf.push('{');
+            i += 2;
+            continue;
+        }
+        if c == '}' && chars.get(i + 1) == Some(&'}') {
+            buf.push('}');
+            i += 2;
+            continue;
+        }
+
+        // `{nombre}` / `{nombre:,}`
+        if c == '{' {
+            let line = line_at(i);
+            let mut j = i + 1;
+            while j < chars.len() && chars[j] != '}' {
+                j += 1;
+            }
+            if j >= chars.len() {
+                return Err(ParseError::new("interpolación `{` sin cerrar", line, 1));
+            }
+            let inner: String = chars[i + 1..j].iter().collect();
+            flush_text(&mut out, &mut buf);
+            let (name, thousands) = parse_interp(&inner, line)?;
+            out.push(Inline::Interp { name, thousands, span: Span { line, col: 1 } });
+            i = j + 1;
+            continue;
+        }
+
+        // `**negrita**`
+        if c == '*' && chars.get(i + 1) == Some(&'*') {
+            let opens = chars.get(i + 2).map(|n| !n.is_whitespace()).unwrap_or(false);
+            if opens {
+                if let Some(close) = find_closing_double(chars, i + 2) {
+                    flush_text(&mut out, &mut buf);
+                    let inner = parse_inline(
+                        &chars[i + 2..close],
+                        slice_lines(lines, i + 2, close),
+                        line_at(i),
+                    )?;
+                    out.push(Inline::Bold(inner));
+                    i = close + 2;
+                    continue;
+                }
+            }
+        }
+
+        // `*cursiva*`
+        if c == '*' && chars.get(i + 1) != Some(&'*') {
+            let opens = chars.get(i + 1).map(|n| !n.is_whitespace()).unwrap_or(false);
+            if opens {
+                if let Some(close) = find_closing_single(chars, i + 1) {
+                    flush_text(&mut out, &mut buf);
+                    let inner = parse_inline(
+                        &chars[i + 1..close],
+                        slice_lines(lines, i + 1, close),
+                        line_at(i),
+                    )?;
+                    out.push(Inline::Italic(inner));
+                    i = close + 1;
+                    continue;
+                }
+            }
+        }
+
+        // `` `código` ``
+        if c == '`' {
+            if let Some(close) = (i + 1..chars.len()).find(|&k| chars[k] == '`') {
+                flush_text(&mut out, &mut buf);
+                let code: String = chars[i + 1..close].iter().collect();
+                out.push(Inline::Code(code));
+                i = close + 1;
+                continue;
+            }
+        }
+
+        // `[texto](url)`
+        if c == '[' {
+            if let Some(close) = (i + 1..chars.len()).find(|&k| chars[k] == ']') {
+                if chars.get(close + 1) == Some(&'(') {
+                    if let Some(end) = (close + 2..chars.len()).find(|&k| chars[k] == ')') {
+                        flush_text(&mut out, &mut buf);
+                        let text = parse_inline(
+                            &chars[i + 1..close],
+                            slice_lines(lines, i + 1, close),
+                            line_at(i),
+                        )?;
+                        let href: String = chars[close + 2..end].iter().collect();
+                        out.push(Inline::Link { text, href });
+                        i = end + 1;
+                        continue;
+                    }
+                }
+            }
+        }
+
+        buf.push(c);
+        i += 1;
+    }
+
+    flush_text(&mut out, &mut buf);
+    Ok(out)
+}
+
+fn slice_lines(lines: &[u32], from: usize, to: usize) -> &[u32] {
+    if lines.is_empty() {
+        return &[];
+    }
+    let a = from.min(lines.len());
+    let b = to.min(lines.len());
+    if a >= b {
+        &[]
+    } else {
+        &lines[a..b]
+    }
+}
+
+/// Cierre `**` que no está pegado a un espacio por dentro.
+fn find_closing_double(chars: &[char], from: usize) -> Option<usize> {
+    let mut k = from + 1;
+    while k + 1 < chars.len() {
+        if chars[k] == '*' && chars[k + 1] == '*' && !chars[k - 1].is_whitespace() {
+            return Some(k);
+        }
+        k += 1;
+    }
+    None
+}
+
+/// Cierre `*` que no es `**` ni está pegado a un espacio por dentro.
+fn find_closing_single(chars: &[char], from: usize) -> Option<usize> {
+    let mut k = from + 1;
+    while k < chars.len() {
+        if chars[k] == '*'
+            && chars[k - 1] != '*'
+            && !chars[k - 1].is_whitespace()
+            && chars.get(k + 1) != Some(&'*')
+        {
+            return Some(k);
+        }
+        k += 1;
+    }
+    None
+}
+
+/// `nombre` o `nombre:,` — el formato solo cambia la escritura, nunca el valor.
+fn parse_interp(inner: &str, line: u32) -> Result<(String, bool), ParseError> {
+    let t = inner.trim();
+    if t.is_empty() {
+        return Err(ParseError::new("interpolación `{}` vacía", line, 1));
+    }
+    let (name, spec) = match t.split_once(':') {
+        Some((n, f)) => (n.trim(), Some(f.trim())),
+        None => (t, None),
+    };
+    if !is_ident(name) {
         return Err(ParseError::new(
-            format!("interpolación inválida `{{{}}}`: se esperaba un identificador", inner),
+            format!("interpolación inválida `{{{inner}}}`: se esperaba un identificador"),
             line,
-            col,
+            1,
         ));
     }
-    Ok((name, format))
+    let thousands = match spec {
+        None => false,
+        Some(",") => true,
+        Some(other) => {
+            return Err(ParseError::new(
+                format!("formato desconocido `{other}` en `{{{inner}}}` — el único formato es `:,` (separador de miles)"),
+                line,
+                1,
+            ))
+        }
+    };
+    Ok((name.to_string(), thousands))
 }
 
+fn is_ident(s: &str) -> bool {
+    let mut cs = s.chars();
+    match cs.next() {
+        Some(c) if c.is_alphabetic() || c == '_' => {}
+        _ => return false,
+    }
+    cs.all(|c| c.is_alphanumeric() || c == '_')
+}
+
+// ============================================================================
+// presentación de valores e inline
+// ============================================================================
+
 /// Presentación decimal con separador de miles opcional.
-/// Nunca altera el valor: solo inserta separadores en la parte entera.
-pub fn present(raw: &str, format: &Format) -> String {
+/// Nunca altera el valor: solo inserta comas en la parte entera.
+pub fn present(raw: &str, thousands: bool) -> String {
     let neg = raw.starts_with('-');
     let body = raw.trim_start_matches('-');
     let (int_part, rest) = match body.find('.') {
@@ -381,19 +717,37 @@ pub fn present(raw: &str, format: &Format) -> String {
     if !int_part.chars().all(|c| c.is_ascii_digit()) {
         return raw.to_string();
     }
-    let formatted_int = match format.thousands {
-        None => int_part.to_string(),
-        Some(sep) => {
-            let mut out = String::new();
-            let chars: Vec<char> = int_part.chars().collect();
-            for (idx, c) in chars.iter().enumerate() {
-                if idx > 0 && (chars.len() - idx) % 3 == 0 {
-                    out.push(sep);
-                }
-                out.push(*c);
+    let formatted_int = if thousands {
+        let mut out = String::new();
+        let chars: Vec<char> = int_part.chars().collect();
+        for (idx, c) in chars.iter().enumerate() {
+            if idx > 0 && (chars.len() - idx) % 3 == 0 {
+                out.push(',');
             }
-            out
+            out.push(*c);
         }
+        out
+    } else {
+        int_part.to_string()
     };
     format!("{}{}{}", if neg { "-" } else { "" }, formatted_int, rest)
+}
+
+/// Texto plano de una secuencia en línea, con las interpolaciones resueltas.
+/// Se usa donde no hay estilos (el PDF).
+pub fn plain_text(inlines: &[Inline], values: &BTreeMap<String, String>) -> String {
+    let mut out = String::new();
+    for inl in inlines {
+        match inl {
+            Inline::Text(t) => out.push_str(t),
+            Inline::Code(c) => out.push_str(c),
+            Inline::Bold(v) | Inline::Italic(v) => out.push_str(&plain_text(v, values)),
+            Inline::Link { text, .. } => out.push_str(&plain_text(text, values)),
+            Inline::Interp { name, thousands, .. } => {
+                let raw = values.get(name).map(|s| s.as_str()).unwrap_or("?");
+                out.push_str(&present(raw, *thousands));
+            }
+        }
+    }
+    out
 }

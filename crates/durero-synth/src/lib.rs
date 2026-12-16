@@ -1,31 +1,25 @@
 //! `durero-synth` — síntesis del módulo Ábada a partir del documento.
 //!
-//! Dialecto mixto (decisión de la conversación):
-//!   · declaraciones Ábada literales: unit / type / const / function / property
-//!   · azúcar de binding:  `nombre : Tipo = expr;`  →  function nombre() -> Tipo
-//!   · cada `~~~assert~~~` se vuelve `_c_N() -> Boolean`.
+//! Decisión de sintaxis (SPEC v0.3): dentro de `calc … end` hay **Ábada
+//! literal**, sin azúcar ni traducción. Lo único que `durero` añade al
+//! módulo es:
 //!
-//! Además construye el **mapa de spans**: por cada línea del módulo .aba
+//!   · la cabecera `module documento_durero;`
+//!   · cada `assert` → `_c_N() -> Boolean` (el contrato editorial);
+//!   · los nombres sin `()` en los contratos se escriben como llamadas `f()`.
+//!
+//! Además construye el **mapa de spans**: por cada línea del módulo `.aba`
 //! sintetizado, la línea del `.dur` de la que proviene. `durero-verify` lo
 //! usa para re-mapear los diagnósticos E0xxx al documento del autor.
 
-use durero_doc::{AssertBlock, Block, CalcBlock, Document};
+use durero_doc::{Block, Document, Inline};
 use std::collections::BTreeSet;
-
-#[derive(Clone, Debug)]
-pub struct Binding {
-    pub name: String,
-    pub ty: String,
-    pub expr: String,
-    pub dur_line: u32,
-}
 
 #[derive(Clone, Debug)]
 pub struct Contract {
     pub n: usize,
     pub expr: String,
     pub fn_name: String,
-    pub static_contract: bool,
     pub dur_line: u32,
 }
 
@@ -33,8 +27,7 @@ pub struct Contract {
 pub struct Synthesis {
     pub module: String,
     pub source: String,
-    pub bindings: Vec<Binding>,
-    /// nombres interpolados, con su línea en el .dur
+    /// nombres interpolados, con su línea en el .dur (primera aparición)
     pub interps: Vec<(String, u32)>,
     pub contracts: Vec<Contract>,
     /// por cada línea (1-based) del `.aba` sintetizado: línea del `.dur`.
@@ -43,36 +36,6 @@ pub struct Synthesis {
 }
 
 pub const MODULE_NAME: &str = "documento_durero";
-
-fn is_literal_decl(line: &str) -> bool {
-    let t = line.trim_start();
-    for kw in [
-        "unit ", "type ", "const ", "function ", "export function ", "property ", "var ",
-        "let ", "return ", "if ", "for ", "while ", "case ", "begin", "end ", "module ",
-        "import ",
-    ] {
-        if t.starts_with(kw) {
-            return true;
-        }
-    }
-    false
-}
-
-fn try_sugar(line: &str) -> Option<(String, String, String)> {
-    let t = line.trim();
-    if t.is_empty() || t.starts_with("--") || is_literal_decl(t) {
-        return None;
-    }
-    let (lhs, rhs) = t.split_once('=')?;
-    let (name, ty) = lhs.split_once(':')?;
-    let name = name.trim();
-    let ty = ty.trim();
-    let expr = rhs.trim().trim_end_matches(';').trim();
-    if !is_ident(name) || ty.is_empty() || expr.is_empty() {
-        return None;
-    }
-    Some((name.to_string(), ty.to_string(), expr.to_string()))
-}
 
 fn is_ident(s: &str) -> bool {
     let mut cs = s.chars();
@@ -83,25 +46,35 @@ fn is_ident(s: &str) -> bool {
     cs.all(|c| c.is_alphanumeric() || c == '_')
 }
 
-fn collect_zero_arg_fns(calc_sources: &[&str]) -> BTreeSet<String> {
+/// Nombres de funciones sin parámetros declaradas en los bloques calc.
+fn collect_zero_arg_fns(doc: &Document) -> BTreeSet<String> {
     let mut out = BTreeSet::new();
-    for src in calc_sources {
-        let mut rest = *src;
-        while let Some(pos) = rest.find("function ") {
-            let after = &rest[pos + "function ".len()..];
-            let name: String =
-                after.chars().take_while(|c| c.is_alphanumeric() || *c == '_').collect();
-            let after_name = after[name.len()..].trim_start();
-            if !after_name.starts_with('<') && after_name.starts_with("()") && is_ident(&name) {
-                out.insert(name);
+    for block in &doc.blocks {
+        if let Block::Calc(calc) = block {
+            let src: String = calc
+                .lines
+                .iter()
+                .map(|l| l.text.as_str())
+                .collect::<Vec<_>>()
+                .join("\n");
+            let mut rest = src.as_str();
+            while let Some(pos) = rest.find("function ") {
+                let after = &rest[pos + "function ".len()..];
+                let name: String =
+                    after.chars().take_while(|c| c.is_alphanumeric() || *c == '_').collect();
+                let after_name = after[name.len()..].trim_start();
+                if !after_name.starts_with('<') && after_name.starts_with("()") && is_ident(&name) {
+                    out.insert(name);
+                }
+                rest = &rest[pos + 1..];
             }
-            rest = &rest[pos + 1..];
         }
     }
     out
 }
 
 /// Traduce identificadores de funciones sin parámetros a llamadas `f()`.
+/// Respeta cadenas, atributos (`x'attr`) y acceso a miembro (`x.f`).
 fn call_transform(expr: &str, zero_arg: &BTreeSet<String>) -> String {
     let mut out = String::with_capacity(expr.len() + 8);
     let chars: Vec<char> = expr.chars().collect();
@@ -154,14 +127,54 @@ fn call_transform(expr: &str, zero_arg: &BTreeSet<String>) -> String {
     out
 }
 
-pub fn synthesize(doc: &Document) -> Synthesis {
-    let mut calc_srcs: Vec<&str> = Vec::new();
-    for b in &doc.blocks {
-        if let Block::Calc(CalcBlock { src, .. }) = b {
-            calc_srcs.push(src.as_str());
+/// Recoge las interpolaciones de una secuencia en línea (y de sus marcas).
+fn collect_inline(inlines: &[Inline], interps: &mut Vec<(String, u32)>) {
+    for inl in inlines {
+        match inl {
+            Inline::Interp { name, span, .. } => {
+                if !interps.iter().any(|(n, _)| n == name) {
+                    interps.push((name.clone(), span.line));
+                }
+            }
+            Inline::Bold(v) | Inline::Italic(v) => collect_inline(v, interps),
+            Inline::Link { text, .. } => collect_inline(text, interps),
+            Inline::Text(_) | Inline::Code(_) => {}
         }
     }
-    let mut zero_arg = collect_zero_arg_fns(&calc_srcs);
+}
+
+fn collect_inlines(doc: &Document) -> Vec<(String, u32)> {
+    let mut interps: Vec<(String, u32)> = Vec::new();
+    if let Some(t) = &doc.meta.title {
+        collect_inline(t, &mut interps);
+    }
+    for block in &doc.blocks {
+        match block {
+            Block::Heading(h) => collect_inline(&h.content, &mut interps),
+            Block::Paragraph(p) => collect_inline(&p.content, &mut interps),
+            Block::Table(t) => {
+                for cell in &t.header {
+                    collect_inline(cell, &mut interps);
+                }
+                for row in &t.rows {
+                    for cell in row {
+                        collect_inline(cell, &mut interps);
+                    }
+                }
+            }
+            Block::List(l) => {
+                for item in &l.items {
+                    collect_inline(item, &mut interps);
+                }
+            }
+            Block::Calc(_) | Block::Assert(_) => {}
+        }
+    }
+    interps
+}
+
+pub fn synthesize(doc: &Document) -> Synthesis {
+    let zero_arg = collect_zero_arg_fns(doc);
 
     let mut lines: Vec<String> = Vec::new();
     let mut line_map: Vec<u32> = Vec::new();
@@ -170,86 +183,48 @@ pub fn synthesize(doc: &Document) -> Synthesis {
         line_map.push(dur_line);
     };
 
-    let mut bindings: Vec<Binding> = Vec::new();
-    let mut interps: Vec<(String, u32)> = Vec::new();
     let mut contracts: Vec<Contract> = Vec::new();
 
     push_line("-- módulo sintetizado por Durero 0.0.1 (se regenera; no editar)".into(), 0, &mut lines, &mut line_map);
     push_line(format!("module {};", MODULE_NAME), 0, &mut lines, &mut line_map);
     push_line(String::new(), 0, &mut lines, &mut line_map);
 
-    // 1) bloques de cálculo: líneas Ábada literales se copian con su línea;
-    //    el azúcar se expande (4-5 líneas) mapeadas a la línea del binding.
+    // 1) bloques calc: cada línea se copia tal cual, con su línea del .dur.
     for block in &doc.blocks {
-        if let Block::Calc(CalcBlock { lines: calc_lines, .. }) = block {
-            for cl in calc_lines {
-                let line = &cl.text;
-                let t = line.trim();
-                if t.is_empty() {
-                    push_line(String::new(), cl.dur_line, &mut lines, &mut line_map);
-                    continue;
-                }
-                if let Some((name, ty, expr)) = try_sugar(line) {
-                    let expr_aba = call_transform(&expr, &zero_arg);
-                    bindings.push(Binding {
-                        name: name.clone(),
-                        ty: ty.clone(),
-                        expr: expr.clone(),
-                        dur_line: cl.dur_line,
-                    });
-                    zero_arg.insert(name.clone());
-                    push_line(format!("function {}() -> {} is", name, ty), cl.dur_line, &mut lines, &mut line_map);
-                    push_line("begin".into(), cl.dur_line, &mut lines, &mut line_map);
-                    push_line(format!("    return {};", expr_aba), cl.dur_line, &mut lines, &mut line_map);
-                    push_line(format!("end {};", name), cl.dur_line, &mut lines, &mut line_map);
-                    push_line(String::new(), cl.dur_line, &mut lines, &mut line_map);
-                } else {
-                    push_line(line.to_string(), cl.dur_line, &mut lines, &mut line_map);
-                }
+        if let Block::Calc(calc) = block {
+            for cl in &calc.lines {
+                push_line(cl.text.clone(), cl.dur_line, &mut lines, &mut line_map);
             }
             push_line(String::new(), 0, &mut lines, &mut line_map);
         }
     }
 
-    // 2) interpolaciones (nombre, línea del .dur) en orden de aparición
+    // 2) aserciones → funciones Boolean, mapeadas a la línea del assert.
     for block in &doc.blocks {
-        if let Block::Paragraph(p) = block {
-            for seg in &p.segments {
-                if let durero_doc::Segment::Interp { name, span, .. } = seg {
-                    if !interps.iter().any(|(n, _)| n == name) {
-                        interps.push((name.clone(), span.line));
-                    }
-                }
-            }
+        if let Block::Assert(a) = block {
+            let n = contracts.len();
+            let fn_name = format!("_c_{}", n);
+            let aba_expr = call_transform(&a.expr.replace("==", "="), &zero_arg);
+            contracts.push(Contract {
+                n,
+                expr: a.expr.clone(),
+                fn_name: fn_name.clone(),
+                dur_line: a.span.line,
+            });
+            push_line(format!("-- contrato editorial {}: {}", n, a.expr), a.span.line, &mut lines, &mut line_map);
+            push_line(format!("export function {}() -> Boolean is", fn_name), a.span.line, &mut lines, &mut line_map);
+            push_line("begin".into(), a.span.line, &mut lines, &mut line_map);
+            push_line(format!("    return {};", aba_expr), a.span.line, &mut lines, &mut line_map);
+            push_line(format!("end {};", fn_name), a.span.line, &mut lines, &mut line_map);
+            push_line(String::new(), a.span.line, &mut lines, &mut line_map);
         }
     }
 
-    // 3) aserciones → funciones Boolean, mapeadas a la línea del fence
-    for block in &doc.blocks {
-        if let Block::Assert(AssertBlock { expr, static_contract, span }) = block {
-            let n = contracts.len();
-            let fn_name = format!("_c_{}", n);
-            let aba_expr = call_transform(&expr.replace("==", "="), &zero_arg);
-            contracts.push(Contract {
-                n,
-                expr: expr.clone(),
-                fn_name: fn_name.clone(),
-                static_contract: *static_contract,
-                dur_line: span.line,
-            });
-            push_line(format!("-- contrato editorial {}: {}", n, expr), span.line, &mut lines, &mut line_map);
-            push_line(format!("export function {}() -> Boolean is", fn_name), span.line, &mut lines, &mut line_map);
-            push_line("begin".into(), span.line, &mut lines, &mut line_map);
-            push_line(format!("    return {};", aba_expr), span.line, &mut lines, &mut line_map);
-            push_line(format!("end {};", fn_name), span.line, &mut lines, &mut line_map);
-            push_line(String::new(), span.line, &mut lines, &mut line_map);
-        }
-    }
+    let interps = collect_inlines(doc);
 
     Synthesis {
         module: MODULE_NAME.to_string(),
         source: lines.join("\n"),
-        bindings,
         interps,
         contracts,
         line_map,

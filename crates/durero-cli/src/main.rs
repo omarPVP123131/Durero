@@ -172,36 +172,109 @@ fn html_escape(s: &str) -> String {
     s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
 }
 
+/// Render de una secuencia en línea → HTML: texto, marcas e interpolaciones.
+fn inline_html(inlines: &[doc::Inline], values: &BTreeMap<String, String>) -> String {
+    let mut out = String::new();
+    for inl in inlines {
+        match inl {
+            doc::Inline::Text(t) => out.push_str(&html_escape(t)),
+            doc::Inline::Code(c) => out.push_str(&format!("<code>{}</code>", html_escape(c))),
+            doc::Inline::Bold(v) => {
+                out.push_str(&format!("<strong>{}</strong>", inline_html(v, values)))
+            }
+            doc::Inline::Italic(v) => {
+                out.push_str(&format!("<em>{}</em>", inline_html(v, values)))
+            }
+            doc::Inline::Link { text, href } => {
+                out.push_str(&format!(
+                    "<a href=\"{}\">{}</a>",
+                    html_escape(href),
+                    inline_html(text, values)
+                ))
+            }
+            doc::Inline::Interp { name, thousands, .. } => {
+                let raw = values.get(name).cloned().unwrap_or_else(|| "¿?".into());
+                out.push_str(&format!(
+                    "<span class=\"v\">{}</span>",
+                    html_escape(&doc::present(&raw, *thousands))
+                ));
+            }
+        }
+    }
+    out
+}
+
 fn render_html(
     docm: &doc::Document,
     values: &BTreeMap<String, String>,
     syn: &synth::Synthesis,
 ) -> String {
     let mut body = String::new();
+
+    if let Some(t) = &docm.meta.title {
+        body.push_str(&format!("<h1 class=\"doc\">{}</h1>\n", inline_html(t, values)));
+    }
+    let mut by: Vec<String> = Vec::new();
+    if let Some(a) = &docm.meta.author {
+        by.push(inline_html(a, values));
+    }
+    if let Some(d) = &docm.meta.date {
+        by.push(inline_html(d, values));
+    }
+    if !by.is_empty() {
+        body.push_str(&format!("<p class=\"byline\">{}</p>\n", by.join(" · ")));
+    }
+
     for block in &docm.blocks {
         match block {
             doc::Block::Heading(h) => {
-                body.push_str(&format!("<h{}>{}</h{}>\n", h.level, html_escape(&h.text), h.level));
+                let tag = format!("h{}", h.level + 1);
+                body.push_str(&format!(
+                    "<{0}>{1}</{0}>\n",
+                    tag,
+                    inline_html(&h.content, values)
+                ));
             }
             doc::Block::Paragraph(p) => {
-                let mut line = String::new();
-                for seg in &p.segments {
-                    match seg {
-                        doc::Segment::Text(t) => line.push_str(&html_escape(t)),
-                        doc::Segment::Interp { name, format, .. } => {
-                            let raw = values.get(name).cloned().unwrap_or_else(|| "¿?".into());
-                            line.push_str(&format!(
-                                "<span class=\"v\">{}</span>",
-                                html_escape(&doc::present(&raw, format))
-                            ));
-                        }
-                    }
+                body.push_str(&format!("<p>{}</p>\n", inline_html(&p.content, values)));
+            }
+            doc::Block::List(l) => {
+                let tag = if l.ordered { "ol" } else { "ul" };
+                body.push_str(&format!("<{tag}>\n"));
+                for item in &l.items {
+                    body.push_str(&format!("<li>{}</li>\n", inline_html(item, values)));
                 }
-                body.push_str(&format!("<p>{}</p>\n", line));
+                body.push_str(&format!("</{tag}>\n"));
+            }
+            doc::Block::Table(t) => {
+                body.push_str("<table>\n<thead>\n<tr>");
+                for (c, cell) in t.header.iter().enumerate() {
+                    let al = match t.align.get(c).copied().unwrap_or(doc::Align::Left) {
+                        doc::Align::Left => "",
+                        doc::Align::Right => " class=\"r\"",
+                        doc::Align::Center => " class=\"c\"",
+                    };
+                    body.push_str(&format!("<th{al}>{}</th>", inline_html(cell, values)));
+                }
+                body.push_str("</tr>\n</thead>\n<tbody>\n");
+                for row in &t.rows {
+                    body.push_str("<tr>");
+                    for (c, cell) in row.iter().enumerate() {
+                        let al = match t.align.get(c).copied().unwrap_or(doc::Align::Left) {
+                            doc::Align::Left => "",
+                            doc::Align::Right => " class=\"r\"",
+                            doc::Align::Center => " class=\"c\"",
+                        };
+                        body.push_str(&format!("<td{al}>{}</td>", inline_html(cell, values)));
+                    }
+                    body.push_str("</tr>\n");
+                }
+                body.push_str("</tbody>\n</table>\n");
             }
             doc::Block::Calc(_) | doc::Block::Assert(_) => {}
         }
     }
+
     let contracts: Vec<String> = syn
         .contracts
         .iter()
@@ -238,14 +311,21 @@ fn render_html(
 const CSS: &str = r#"
 body { margin: 0; background: #faf9f7; color: #1a1a1a; font-family: Georgia, 'Times New Roman', serif; }
 main { max-width: 700px; margin: 0 auto; padding: 4rem 1.5rem 2rem; font-size: 1.05rem; line-height: 1.65; }
-h1, h2, h3 { font-family: Georgia, serif; line-height: 1.2; margin: 1.6em 0 .5em; }
-h1 { font-size: 1.9rem; letter-spacing: -.01em; }
+h1, h2, h3, h4 { font-family: Georgia, serif; line-height: 1.2; margin: 1.6em 0 .5em; }
+h1.doc { font-size: 2.1rem; letter-spacing: -.01em; margin-top: 0; }
+h2 { font-size: 1.5rem; } h3 { font-size: 1.2rem; } h4 { font-size: 1.02rem; }
 p { text-align: justify; margin: 0 0 1em; }
+.byline { color: #666; font-size: .9rem; margin-bottom: 2.5rem; font-family: ui-sans-serif, system-ui, sans-serif; }
 .v { font-family: ui-monospace, 'SF Mono', Consolas, monospace; font-size: .93em; background: #eef0f3; padding: .05em .3em; border-radius: 3px; }
+ul, ol { margin: 0 0 1em; padding-left: 1.4em; }
+li { margin: .25em 0; }
+table { border-collapse: collapse; margin: .8rem 0 1.2rem; width: 100%; font-size: .95rem; }
+th { text-align: left; border-bottom: 1.5px solid #333; padding: .3rem .6rem; }
+td { border-bottom: 1px solid #ddd; padding: .25rem .6rem; }
+th.r, td.r { text-align: right; } th.c, td.c { text-align: center; }
+code { font-family: ui-monospace, Consolas, monospace; font-size: .9em; background: #f0f0ee; padding: .05em .25em; border-radius: 3px; }
+a { color: #1a4d8f; }
 footer { max-width: 700px; margin: 2rem auto 0; padding: 0 1.5rem 4rem; font-size: .82rem; color: #555; font-family: ui-sans-serif, system-ui, sans-serif; }
 details { border-top: 1px solid #ddd; padding: 1rem 0; }
 summary { cursor: pointer; font-weight: 600; }
-table { border-collapse: collapse; margin: .5rem 0; }
-td, th { border-bottom: 1px solid #ddd; padding: .2rem .7rem; text-align: left; }
-code { font-family: ui-monospace, Consolas, monospace; }
 "#;
