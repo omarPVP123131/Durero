@@ -121,10 +121,10 @@ la 25 dejando la 24 en pie). Rama de trabajo: `main`.
 | 35 | **OUT-06b** | EPUB con imágenes y CSS de la plantilla; `nav.xhtml` con el índice real | el EPUB abre y contiene figuras; `unzip -l` lista `OEBPS/images/…` | integración `epub_incluye_figuras` |
 
 > Nota: el desglose numérico (24…35) fue el orden de los commits; cada fila
-> es **un commit** con su prueba (`dc8b05a` docs, `4fcc7c1` 24, `6a7a899` 25,
-> `0aebf3a` 26, `babf409` docs, `9fdd1e8` 27, `b62476f` 28, `dc071d1` 29,
-> `296728c` 30, `dfcd378` 31, `bf46fc5` 32, `3b2e359` 33, `4cb7f32` 34,
-> `5ca4e6b` 35) y el cierre va en commit aparte.
+> es **un commit** con su prueba (`b666b12` docs, `5fe9d9d` 24, `32a9dda` 25,
+> `4ff1ef2` 26, `8e123b2` docs, `33148a3` 27, `f2c2430` 28, `193f92e` 29,
+> `8e7f91a` 30, `4fb7ff7` 31, `be2aca1` 32, `c1ffa8f` 33, `59a0644` 34,
+> `59db577` 35) y el cierre va en commit aparte.
 
 **Cierre Sprint 3** (v0.0.5): `cargo test --workspace` **66** pruebas en verde
 (unit 29: cli 2, doc 6, pdf 17, synth 2, verify 2; integración 37); arnés
