@@ -9,6 +9,8 @@
 //! → verify (Ábada in-process, oráculo, contratos, re-mapeo E0xxx → .dur)
 //! → pdf/HTML (los números son los demostrados; nunca transcripción a mano).
 
+mod epub;
+
 use durero_doc as doc;
 use durero_synth as synth;
 use durero_verify as verify;
@@ -20,7 +22,7 @@ fn main() {
     if args.is_empty() || args[0] == "--help" || args[0] == "-h" {
         eprintln!(
             concat!("durero ", env!("CARGO_PKG_VERSION"), " — documentos verificados\n\n\
-             uso: durero <archivo.dur> [--html | --no-pdf] [--out <dir>]\n\
+             uso: durero <archivo.dur> [--html | --no-pdf | --epub] [--out <dir>]\n\
              flags: --check · --stats · --timings · --typography-report · --embed · --no-color\n\
              · --ttf <fuente.ttf>   incrusta un subconjunto de la fuente en el PDF\n\
              otros: durero pdfinfo <archivo.pdf> [--tounicode] · durero --version\n\n\
@@ -63,6 +65,8 @@ fn main() {
         .position(|a| a == "--out")
         .and_then(|i| args.get(i + 1))
         .map(PathBuf::from);
+    // OUT-06: --epub emite además (o solo) el libro en EPUB 3
+    let only_epub = args.iter().any(|a| a == "--epub");
     // TIP-34: --ttf <fuente.ttf> incrusta un subconjunto de la fuente en el PDF
     let ttf_path = args
         .iter()
@@ -74,7 +78,7 @@ fn main() {
         std::process::exit(1);
     }
 
-    std::process::exit(run(&path, only_html, no_pdf, check, timings, stats, typor, embed, color, out_dir, ttf_path));
+    std::process::exit(run(&path, only_html, no_pdf, check, timings, stats, typor, embed, color, out_dir, ttf_path, only_epub));
 }
 
 /// HER-23: color en la salida si es terminal, sin `--no-color` ni `NO_COLOR`.
@@ -263,6 +267,7 @@ fn run(
     color: bool,
     out_dir: Option<PathBuf>,
     ttf_path: Option<PathBuf>,
+    only_epub: bool,
 ) -> i32 {
     use std::time::Instant;
     let t_all = Instant::now();
@@ -436,8 +441,22 @@ fn run(
         return 0;
     }
 
-    let t_html = Instant::now();
     let html_base = Path::new(path).parent().map(|p| p.to_path_buf());
+    if only_epub {
+        let t_epub = Instant::now();
+        let (name, bytes) = epub::build(&parsed, &verified.values, &syn, &numbering, html_base.as_deref());
+        let ep = dir.join(&name);
+        if let Err(e) = std::fs::write(&ep, &bytes) {
+            eprintln!("durero: no se pudo escribir {}: {}", ep.display(), e);
+            return 1;
+        }
+        println!("{} EPUB emitido: {} ({} bytes)", ok_tag, ep.display(), bytes.len());
+        if timings {
+            println!("[time] epub {:.2} ms", t_epub.elapsed().as_secs_f64() * 1000.0);
+        }
+        return 0;
+    }
+    let t_html = Instant::now();
     let html = render_html(&parsed, &verified.values, &syn, &numbering, embed, html_base.as_deref());
     let html_path = dir.join(format!("{}.html", stem));
     if let Err(e) = std::fs::write(&html_path, &html) {
@@ -545,13 +564,13 @@ fn b64(data: &[u8]) -> String {
     out
 }
 
-fn html_escape(s: &str) -> String {
+pub(crate) fn html_escape(s: &str) -> String {
     s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
 }
 
 /// Render de una secuencia en línea → HTML: texto, marcas, interpolaciones,
 /// referencias y fórmulas.
-struct Ctx<'a> {
+pub(crate) struct Ctx<'a> {
     values: &'a BTreeMap<String, String>,
     labels: &'a BTreeMap<String, String>,
     /// notas al pie en orden de aparición: (número, contenido)
@@ -562,7 +581,7 @@ struct Ctx<'a> {
     template: doc::Template,
 }
 
-fn inline_html(inlines: &[doc::Inline], cx: &Ctx) -> String {
+pub(crate) fn inline_html(inlines: &[doc::Inline], cx: &Ctx) -> String {
     let mut out = String::new();
     for inl in inlines {
         match inl {
@@ -618,7 +637,7 @@ fn inline_html(inlines: &[doc::Inline], cx: &Ctx) -> String {
 }
 
 /// Fórmula en línea → HTML plano (subconjunto TeX: itálica, ^, _, frac, sqrt).
-fn math_html(node: &doc::math::MathNode, cx: &Ctx) -> String {
+pub(crate) fn math_html(node: &doc::math::MathNode, cx: &Ctx) -> String {
     use doc::math::MathNode as M;
     let rec = |n: &M| math_html(n, cx);
     match node {
@@ -961,7 +980,7 @@ body.template-book .toc { text-align: left; }
     }
 }
 
-const CSS: &str = r#"
+pub(crate) const CSS: &str = r#"
 body { margin: 0; background: #faf9f7; color: #1a1a1a; font-family: Georgia, 'Times New Roman', serif; }
 main { max-width: 700px; margin: 0 auto; padding: 4rem 1.5rem 2rem; font-size: 1.05rem; line-height: 1.65; }
 h1, h2, h3, h4 { font-family: Georgia, serif; line-height: 1.2; margin: 1.6em 0 .5em; }

@@ -888,3 +888,50 @@ fn pdf_base_declara_tounicode_winansi_y_symbol() {
     let info2 = bin().arg("pdfinfo").arg(d.join("doc.pdf")).output().unwrap();
     assert!(!String::from_utf8_lossy(&info2.stdout).contains("tounicode:"));
 }
+
+#[test]
+fn epub_tres_archivos_minimos() {
+    let d = tmpdir("epub");
+    let f = d.join("libro.dur");
+    std::fs::write(
+        &f,
+        "title Libro de prueba\nauthor Ana Prueba\ndate 2026-12-15\ntemplate book\n\nsection Primera\n\nTexto uno.\n\nsection Segunda\n\nTexto dos.\n",
+    )
+    .unwrap();
+    let out = bin().arg(&f).arg("--epub").arg("--out").arg(&d).output().unwrap();
+    assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
+    assert!(String::from_utf8_lossy(&out.stdout).contains("EPUB emitido"), "{:?}", out.stdout);
+    let ep = d.join("libro-de-prueba.epub");
+    assert!(ep.exists(), "el EPUB se llama por el título");
+    let z = std::fs::read(&ep).unwrap();
+    assert_eq!(&z[..4], &[0x50, 0x4b, 0x03, 0x04], "es un ZIP");
+    // mimetype: primera entrada, método 0 (stored), 30 bytes de cabecera
+    assert_eq!(z[8], 0, "método stored en mimetype");
+    assert_eq!(&z[30..38], b"mimetype");
+    assert_eq!(&z[38..58], b"application/epub+zip");
+    // sin compresión: la entrada ocupa exactamente lo que declara
+    // (cabecera local: 18..22 = tamaño comprimido)
+    let n = u32::from_le_bytes([z[18], z[19], z[20], z[21]]) as usize;
+    assert_eq!(n, 20, "mimetype mide 20 bytes");
+    // los tres archivos mínimos están dentro
+    let has = |needle: &[u8]| z.windows(needle.len()).any(|w| w == needle);
+    assert!(has(b"META-INF/container.xml"), "container.xml");
+    assert!(has(b"OEBPS/content.opf"), "content.opf");
+    assert!(has(b"OEBPS/nav.xhtml"), "nav.xhtml");
+    assert!(has(b"<dc:title>Libro de prueba</dc:title>"));
+    assert!(has(b"<dc:creator>Ana Prueba</dc:creator>"));
+    assert!(has(b"application/oebps-package+xml"));
+    assert!(has(b"OEBPS/text/sec1.xhtml") && has(b"OEBPS/text/sec2.xhtml"), "un XHTML por sección");
+    // el ZIP declara sus entradas en el EOCD y cierra bien
+    assert_eq!(&z[z.len() - 22..z.len() - 18], &[0x50, 0x4b, 0x05, 0x06]);
+    let count = u16::from_le_bytes([z[z.len() - 12], z[z.len() - 11]]);
+    assert_eq!(count as usize, 7, "mimetype + container + opf + nav + title + sec1 + sec2");
+    // determinista: dos emisiones dan los mismos bytes
+    let d2 = tmpdir("epub2");
+    let f2 = d2.join("libro.dur");
+    std::fs::copy(&f, &f2).unwrap();
+    let out2 = bin().arg(&f2).arg("--epub").arg("--out").arg(&d2).output().unwrap();
+    assert!(out2.status.success());
+    let z2 = std::fs::read(d2.join("libro-de-prueba.epub")).unwrap();
+    assert_eq!(z, z2, "EPUB determinista byte a byte");
+}
