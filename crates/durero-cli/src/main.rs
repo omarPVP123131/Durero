@@ -23,7 +23,7 @@ fn main() {
              uso: durero <archivo.dur> [--html | --no-pdf] [--out <dir>]\n\
              flags: --check · --stats · --timings · --typography-report · --embed · --no-color\n\
              · --ttf <fuente.ttf>   incrusta un subconjunto de la fuente en el PDF\n\
-             otros: durero pdfinfo <archivo.pdf> · durero --version\n\n\
+             otros: durero pdfinfo <archivo.pdf> [--tounicode] · durero --version\n\n\
              · calc … end   bloque de cálculo: Ábada literal (RFC-0003), sin azúcar\n\
              · assert …     contrato editorial: si es falso NO se emite el documento\n\
              · {{nombre}}     interpolación de un valor verificado\n\
@@ -43,7 +43,11 @@ fn main() {
         std::process::exit(0);
     }
     if args[0] == "pdfinfo" {
-        std::process::exit(cmd_pdfinfo(args.get(1).map(|s| s.as_str())));
+        let tounicode = args.iter().any(|a| a == "--tounicode");
+        std::process::exit(cmd_pdfinfo(
+            args.get(1).map(|s| s.as_str()).filter(|a| !a.starts_with("--")),
+            tounicode,
+        ));
     }
     let color = use_color(&args);
     let path = args[0].clone();
@@ -94,7 +98,7 @@ fn paint(color: bool, code: &str, text: &str) -> String {
 }
 
 /// HER-10: `durero pdfinfo archivo.pdf` — páginas, fuentes, imágenes, tamaño.
-fn cmd_pdfinfo(path: Option<&str>) -> i32 {
+fn cmd_pdfinfo(path: Option<&str>, tounicode: bool) -> i32 {
     let path = match path {
         Some(p) => p,
         None => {
@@ -151,6 +155,42 @@ fn cmd_pdfinfo(path: Option<&str>) -> i32 {
             "contenido: {} stream(s) Flate, {} B → {} B ({:+.1} %)",
             n_flate, plain, packed, pct
         );
+    }
+    // PDF-12: los mapas /ToUnicode del documento, si los lleva
+    if tounicode {
+        let mut maps: Vec<(String, Vec<(u32, u32)>)> = Vec::new();
+        let mut j = 0usize;
+        while let Some(p) = find_bytes(&bytes, b"/Type /CMap /CMapName /", j) {
+            let name: String = String::from_utf8_lossy(&bytes[p + 23..])
+                .chars()
+                .take_while(|c| !c.is_whitespace() && *c != '/')
+                .collect();
+            let st = match find_bytes(&bytes, b"stream\n", p) {
+                Some(x) => x + 7,
+                None => break,
+            };
+            let en = match find_bytes(&bytes, b"\nendstream", st) {
+                Some(x) => x,
+                None => break,
+            };
+            if let Ok(raw) = durero_pdf::zlib::decompress(&bytes[st..en]) {
+                let text = String::from_utf8_lossy(&raw);
+                maps.push((name, durero_pdf::tounicode::parse_bfchar(&text)));
+            }
+            j = en + 1;
+        }
+        if maps.is_empty() {
+            println!("tounicode: (ninguno)");
+        } else {
+            for (name, pairs) in &maps {
+                let sample: Vec<String> = pairs
+                    .iter()
+                    .filter(|(b, _)| [0x97u32, 0x96, 0xAB, 0xBB, 0x80].contains(b))
+                    .map(|(b, cp)| format!("{:02X}→U+{:04X}", b, cp))
+                    .collect();
+                println!("tounicode: {} ({} pares) {}", name, pairs.len(), sample.join(" "));
+            }
+        }
     }
     0
 }

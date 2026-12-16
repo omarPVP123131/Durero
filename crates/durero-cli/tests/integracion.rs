@@ -863,3 +863,28 @@ fn ttf_incrusta_subconjunto_con_tounicode() {
     let pdf2 = std::fs::read(d2.join("doc.pdf")).unwrap();
     assert!(!pdf2.windows(10).any(|w| w == b"/FontFile2"), "sin --ttf no se incrusta");
 }
+
+#[test]
+fn pdf_base_declara_tounicode_winansi_y_symbol() {
+    let d = tmpdir("tounicode");
+    let f = d.join("doc.dur");
+    // texto con los signos que antes se copiaban mal: raya, comillas, euro, griega
+    std::fs::write(&f, "title T\n\nsection Uno\n\nEl rango —de 2026— cuesta 12 € y mide «poco».\n").unwrap();
+    let out = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
+    assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
+    let pdf = std::fs::read(d.join("doc.pdf")).unwrap();
+    // las 9 fuentes base referencian un /ToUnicode
+    let text = String::from_utf8_lossy(&pdf);
+    assert_eq!(text.matches("/ToUnicode ").count(), 9, "cada fuente base con su ToUnicode");
+    assert!(text.contains("/Type /CMap /CMapName /Durero-WinAnsi-UCS"));
+    assert!(text.contains("/Type /CMap /CMapName /Durero-Symbol-UCS"));
+    // pdfinfo --tounicode lista los dos mapas con los pares esperados
+    let info = bin().arg("pdfinfo").arg(d.join("doc.pdf")).arg("--tounicode").output().unwrap();
+    let s = String::from_utf8_lossy(&info.stdout);
+    assert!(s.contains("Durero-WinAnsi-UCS (218 pares)"), "{s}");
+    assert!(s.contains("97→U+2014") && s.contains("80→U+20AC") && s.contains("AB→U+00AB"), "{s}");
+    assert!(s.contains("Durero-Symbol-UCS (46 pares)"), "{s}");
+    // sin --tounicode no se lista
+    let info2 = bin().arg("pdfinfo").arg(d.join("doc.pdf")).output().unwrap();
+    assert!(!String::from_utf8_lossy(&info2.stdout).contains("tounicode:"));
+}

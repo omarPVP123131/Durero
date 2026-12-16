@@ -19,6 +19,7 @@ pub mod mathset;
 pub mod zlib;
 pub mod ttf;
 pub mod subset;
+pub mod tounicode;
 
 use durero_doc::{self as doc, Align, Block, Document, Inline, Numbering, Template};
 use fonts::Font;
@@ -2295,7 +2296,9 @@ fn emit(
     // + ToUnicode (7).
     let sub_opt: Option<subset::Subset> =
         ttf.map(|t| subset::build(t, &used_chars, "LiberationSans"));
-    let n_font_objs = if sub_opt.is_some() { 5 } else { FONT_OBJS.len() };
+    // PDF-12: sin TTF, las 9 fuentes base llevan además 2 CMaps /ToUnicode
+    // (12: WinAnsi→Unicode para F1..F8; 13: Symbol→Unicode para F9).
+    let n_font_objs = if sub_opt.is_some() { 5 } else { FONT_OBJS.len() + 2 };
     let first_img_obj = 3 + n_font_objs;
     let first_page_obj = first_img_obj + images.len();
     let mut next_id = first_page_obj + n_pages * 2;
@@ -2390,14 +2393,36 @@ fn emit(
         tu2.extend_from_slice(b"\nendstream");
         objs.push(tu2);
     } else {
-        for f in FONT_OBJS.iter() {
+        for (i, f) in FONT_OBJS.iter().enumerate() {
+            let tu = if i < 8 { " /ToUnicode 12 0 R" } else { " /ToUnicode 13 0 R" };
             match *f {
-                "/Symbol" => objs.push(b"<</Type /Font /Subtype /Type1 /BaseFont /Symbol>>".to_vec()),
+                "/Symbol" => objs.push(
+                    format!("<</Type /Font /Subtype /Type1 /BaseFont /Symbol{}>>", tu).into_bytes(),
+                ),
                 spec => {
                     let (base, enc) = spec.split_once(' ').unwrap();
-                    objs.push(format!("<</Type /Font /Subtype /Type1 /BaseFont {} /Encoding {}>>", base, enc).into_bytes());
+                    objs.push(
+                        format!("<</Type /Font /Subtype /Type1 /BaseFont {} /Encoding {}{}>>", base, enc, tu)
+                            .into_bytes(),
+                    );
                 }
             }
+        }
+        // 12 y 13: ToUnicode de WinAnsi y de Symbol (Flate, nuestro zlib)
+        for (name, cm) in [("Durero-WinAnsi-UCS", tounicode::winansi_cmap()), ("Durero-Symbol-UCS", tounicode::symbol_cmap())] {
+            let packed = zlib::compress(cm.as_bytes());
+            let mut o = Vec::new();
+            o.extend_from_slice(
+                format!(
+                    "<</Type /CMap /CMapName /{} /Filter /FlateDecode /Length {}>>\nstream\n",
+                    name,
+                    packed.len()
+                )
+                .as_bytes(),
+            );
+            o.extend_from_slice(&packed);
+            o.extend_from_slice(b"\nendstream");
+            objs.push(o);
         }
     }
     // imágenes: JPEG tal cual (/DCTDecode) o PNG tal cual (/FlateDecode + Predictor 15)

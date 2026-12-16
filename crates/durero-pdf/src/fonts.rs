@@ -1632,21 +1632,26 @@ pub fn winansi(c: char) -> u8 {
     }
 }
 
+/// Tabla de la fuente Symbol (Adobe): (carácter, byte). La usan el trazado
+/// (`symbol_byte`) y el `/ToUnicode` de PDF-12, que necesita la inversa.
+pub fn symbol_map() -> &'static [(char, u8)] {
+    &[
+        ('α', 0x61), ('β', 0x62), ('γ', 0x67), ('δ', 0x64), ('ε', 0x65),
+        ('ζ', 0x7A), ('η', 0x68), ('θ', 0x71), ('ι', 0x69), ('κ', 0x6B),
+        ('λ', 0x6C), ('μ', 0x6D), ('ν', 0x6E), ('ξ', 0x78), ('ο', 0x6F),
+        ('π', 0x70), ('ρ', 0x72), ('σ', 0x73), ('ς', 0x56), ('τ', 0x74),
+        ('υ', 0x75), ('φ', 0x66), ('χ', 0x63), ('ψ', 0x79), ('ω', 0x77),
+        ('Γ', 0x47), ('Δ', 0x44), ('Θ', 0x51), ('Λ', 0x4C), ('Ξ', 0x58),
+        ('Π', 0x50), ('Σ', 0x53), ('Υ', 0x55), ('Φ', 0x46), ('Ψ', 0x59),
+        ('Ω', 0x57),
+        ('√', 0xD6), ('≤', 0xA3), ('≥', 0xB3), ('≠', 0xB9), ('→', 0xAE),
+        ('∞', 0xA5), ('∂', 0xB6), ('⋅', 0xD7), ('×', 0xB4), ('±', 0xB1),
+    ]
+}
+
 /// Bytes de la fuente Symbol (Adobe) para caracteres matemáticos.
 pub fn symbol_byte(c: char) -> u8 {
-    match c {
-        'α' => 0x61, 'β' => 0x62, 'γ' => 0x67, 'δ' => 0x64, 'ε' => 0x65,
-        'ζ' => 0x7A, 'η' => 0x68, 'θ' => 0x71, 'ι' => 0x69, 'κ' => 0x6B,
-        'λ' => 0x6C, 'μ' => 0x6D, 'ν' => 0x6E, 'ξ' => 0x78, 'ο' => 0x6F,
-        'π' => 0x70, 'ρ' => 0x72, 'σ' => 0x73, 'ς' => 0x56, 'τ' => 0x74,
-        'υ' => 0x75, 'φ' => 0x66, 'χ' => 0x63, 'ψ' => 0x79, 'ω' => 0x77,
-        'Γ' => 0x47, 'Δ' => 0x44, 'Θ' => 0x51, 'Λ' => 0x4C, 'Ξ' => 0x58,
-        'Π' => 0x50, 'Σ' => 0x53, 'Υ' => 0x55, 'Φ' => 0x46, 'Ψ' => 0x59,
-        'Ω' => 0x57,
-        '√' => 0xD6, '≤' => 0xA3, '≥' => 0xB3, '≠' => 0xB9, '→' => 0xAE,
-        '∞' => 0xA5, '∂' => 0xB6, '⋅' => 0xD7, '×' => 0xB4, '±' => 0xB1,
-        _ => 0x3F,
-    }
+    symbol_map().iter().find(|(ch, _)| *ch == c).map(|(_, b)| *b).unwrap_or(0x3F)
 }
 
 /// Bytes WinAnsi de una cadena, con la sustitución honesta de glifos que
