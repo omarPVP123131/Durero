@@ -634,6 +634,45 @@ fn pdf_etiquetado_parrafos_figuras_y_parent_tree() {
     }
 }
 
+
+#[test]
+fn pdf_a_declara_output_intent_y_id() {
+    // PDF-10: PDF/A-2b básico — /OutputIntents con sRGB, /ID determinista
+    let d = tmpdir("pdfa");
+    let f = d.join("doc.dur");
+    std::fs::write(&f, DOC_OK).unwrap();
+    let out = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
+    assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
+    let pdf = std::fs::read(d.join("doc.pdf")).unwrap();
+    let raw = String::from_utf8_lossy(&pdf);
+    assert!(raw.contains("/OutputIntents ["), "OutputIntents en el catálogo");
+    assert!(raw.contains("/Type /OutputIntent") && raw.contains("/S /GTS_PDFA1"), "intención PDF/A");
+    assert!(raw.contains("sRGB IEC61966-2.1"), "identificador sRGB");
+    assert!(raw.contains("/N 3 /Alternate /DeviceRGB"), "perfil ICC de 3 componentes");
+    // el perfil descomprime y es un ICC de verdad (cabecera acsp)
+    let needle = b"/N 3 /Alternate /DeviceRGB";
+    let p = pdf.windows(needle.len()).position(|w| w == needle).expect("perfil ICC");
+    let st = pdf[p..].windows(7).position(|w| w == b"stream\n").map(|x| p + x + 7).unwrap();
+    let ln: usize = String::from_utf8_lossy(&pdf[p..p + 100])
+        .split("/Length ")
+        .nth(1)
+        .unwrap()
+        .split('>')
+        .next()
+        .unwrap()
+        .trim()
+        .parse()
+        .unwrap();
+    let icc = durero_pdf::zlib::decompress(&pdf[st..st + ln]).expect("ICC descomprime");
+    assert!(icc.len() > 128 && &icc[36..40] == b"acsp", "cabecera ICC: {} bytes", icc.len());
+    // /ID determinista: mismo PDF → mismo ID; y 32 hex por entrada
+    let ids: Vec<&str> = raw.split("/ID [<").nth(1).unwrap().split('>').take(1).collect();
+    assert_eq!(ids[0].len(), 32, "ID de 32 hex: {}", ids[0]);
+    let out = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
+    assert!(out.status.success());
+    assert_eq!(pdf, std::fs::read(d.join("doc.pdf")).unwrap(), "determinista con /ID");
+}
+
 fn crc32(data: &[u8]) -> u32 {
     let mut crc = 0xFFFF_FFFFu32;
     for &b in data {
