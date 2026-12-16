@@ -12,7 +12,7 @@ v1.0.0-rc.1** (por path, in-process).
 ## Mapa del proyecto
 
 - `docs/SPEC.md` — especificación v1.0 del lenguaje `.dur` (congelada)
-- `docs/ROADMAP.md` — **roadmap maestro: 340 fases en 18 áreas**
+- `docs/ROADMAP.md` — **roadmap maestro: 340 fases en 17 áreas**
 - `docs/RFC/` — proceso de cambio y las RFC abiertas/implementadas
 - `arnes/` — arnés de conformidad (26 casos)
 - `ejemplos/` — cuatro documentos que se compilan de verdad

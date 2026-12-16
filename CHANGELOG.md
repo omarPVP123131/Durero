@@ -6,7 +6,7 @@ versionado semántico de la **especificación del lenguaje** (no del binario).
 ## [v0.0.2] — 2026-12-16 · «sin ImageMagick, con oficio»
 
 Ronda de RFCs de `docs/RFC/` (0001, 0002, 0003, 0005) sobre el roadmap
-`docs/ROADMAP.md` (340 fases, 18 áreas).
+`docs/ROADMAP.md` (340 fases, 17 áreas).
 
 ### Añadido
 

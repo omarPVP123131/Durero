@@ -17,23 +17,23 @@
 | Área | Prefijo | Fases | Hechas | RFC |
 |---|---|---:|---:|---|
 | Ingeniería y calidad | ING | 24 | 6 | — |
-| Lenguaje `.dur` | LEN | 30 | 9 | — |
+| Lenguaje `.dur` | LEN | 30 | 10 | — |
 | Verificación y contratos | VER | 24 | 8 | — |
-| Tipografía y composición | TIP | 36 | 10 | 0002, 0003 |
-| Plantillas y sistemas de diseño | PLA | 24 | 6 | 0006 |
-| Matemática | MAT | 20 | 5 | — |
+| Tipografía y composición | TIP | 36 | 11 | 0002, 0003 |
+| Plantillas y sistemas de diseño | PLA | 24 | 6 | — |
+| Matemática | MAT | 20 | 6 | — |
 | Tablas y datos | TAB | 18 | 4 | — |
 | Figuras e imágenes | FIG | 16 | 5 | 0001 |
-| Citas y bibliografía | BIB | 16 | 1 | 0004 |
-| PDF profesional y accesibilidad | PDF | 22 | 3 | 0007 |
+| Citas y bibliografía | BIB | 16 | 1 | — |
+| PDF profesional y accesibilidad | PDF | 22 | 3 | — |
 | Rendimiento | REN | 14 | 3 | 0001 |
 | Otros formatos de salida | OUT | 16 | 4 | 0005 |
 | Herramientas | HER | 24 | 2 | — |
-| Ecosistema y extensiones | ECO | 14 | 1 | — |
+| Ecosistema y extensiones | ECO | 14 | 2 | — |
 | QA (fuzz, benchmarks, cobertura) | QA | 16 | 2 | — |
 | Documentación | DOC | 14 | 5 | — |
 | Gobernanza y versionado | GOB | 12 | 5 | — |
-| **Total** | | **340** | **76** | |
+| **Total** | | **340** | **83** | |
 
 ---
 
@@ -464,15 +464,15 @@
 
 ---
 
-## Orden de ejecución recomendado (v0.0.2 → v0.1.0)
+## Orden de ejecución recomendado (hecho y por venir)
 
-1. **v0.0.2 — «sin ImageMagick»**: FIG-05 / REN-03 (RFC-0001), OUT-04 (RFC-0005),
-   ING-07..09 (CI, fmt, clippy), QA-11 (determinismo en CI).
-2. **v0.0.3 — «oficio tipográfico»**: TIP-08 (kerning, RFC-0003), TIP-09/10
-   (guionado, RFC-0002), TIP-11 (viudas/huérfanas), TIP-16 (métrica).
-3. **v0.0.4 — «de papel a publicación»**: BIB-02..04 (citas, RFC-0004), PDF-05/06/07
-   (enlaces, bookmarks, Info), OUT-05 (HTML autocontenido).
-4. **v0.0.5 — «documento que se lee»**: PDF-09/10 (tagged/PDF-A), TIP-33/34
-   (fuentes incrustadas), OUT-06 (EPUB).
-5. **v0.1.0 — «herramientas»**: HER-03..06 (check/fmt/watch/init), HER-12..18
-   (LSP/extensiones), DOC-06..14.
+- **v0.0.2 — «sin ImageMagick, con oficio»** ✅: RFC-0001 (PNG nativo, FIG-05/REN-03),
+  RFC-0002 (guionado, TIP-09/10), RFC-0003 (kerning y anchos AFM, TIP-08/30),
+  RFC-0005 (notas HTML, OUT-04), proceso RFC (GOB-05).
+- **v0.0.3 — «de papel a publicación»**: RFC-0004 (citas y bibliografía),
+  RFC-0007 (PDF navegable: bookmarks, enlaces, Info/XMP), OUT-05 (HTML autocontenido).
+- **v0.0.4 — «documento que se lee»**: PDF-09/10 (tagged/PDF-A), TIP-33/34 (fuentes
+  incrustadas), RFC-0008 (EPUB).
+- **v0.0.5 — «herramientas»**: HER-03..06 (check/fmt/watch/init), HER-12..18 (LSP),
+  ING-07..09 (CI, fmt, clippy), QA-03 (fuzz).
+- **v0.1.0 — «maduro»**: las 340 fases restantes con CI verde y cobertura ≥ 80 %.
