@@ -10,6 +10,7 @@
 //! → pdf/HTML (los números son los demostrados; nunca transcripción a mano).
 
 mod epub;
+mod fmt;
 
 use durero_doc as doc;
 use durero_synth as synth;
@@ -25,7 +26,7 @@ fn main() {
              uso: durero <archivo.dur> [--html | --no-pdf | --epub] [--out <dir>]\n\
              flags: --check · --stats · --timings · --typography-report · --embed · --no-color\n\
              · --ttf <fuente.ttf>   incrusta un subconjunto de la fuente en el PDF\n\
-             otros: durero check <archivo.dur> · durero pdfinfo <archivo.pdf> [--tounicode] · durero --version\n\n\
+             otros: durero check|fmt <archivo.dur> · durero pdfinfo <archivo.pdf> [--tounicode] · durero --version\n\n\
              · calc … end   bloque de cálculo: Ábada literal (RFC-0003), sin azúcar\n\
              · assert …     contrato editorial: si es falso NO se emite el documento\n\
              · {{nombre}}     interpolación de un valor verificado\n\
@@ -75,6 +76,38 @@ fn main() {
             a.iter().any(|x| x == "--epub"),
         );
         std::process::exit(code);
+    }
+    // HER-04: `durero fmt <doc.dur> [--check] [--out archivo]` — formateador.
+    if args[0] == "fmt" {
+        let path = match args.get(1) {
+            Some(p) if !p.starts_with("--") => p.clone(),
+            _ => {
+                eprintln!("uso: durero fmt <archivo.dur> [--check]");
+                std::process::exit(1);
+            }
+        };
+        let src = match std::fs::read_to_string(&path) {
+            Ok(s) => s,
+            Err(e) => {
+                eprintln!("durero: no se pudo leer {}: {}", path, e);
+                std::process::exit(1);
+            }
+        };
+        let (formatted, n) = fmt::format(&src);
+        if args.iter().any(|a| a == "--check") {
+            if n == 0 {
+                println!("[ok] {}", path);
+                std::process::exit(0);
+            }
+            eprintln!("aviso[W0200]: {} no está formateado ({} línea(s) cambiarían)", path, n);
+            std::process::exit(1);
+        }
+        if let Err(e) = std::fs::write(&path, &formatted) {
+            eprintln!("durero: no se pudo escribir {}: {}", path, e);
+            std::process::exit(1);
+        }
+        println!("{} formateado {} ({} línea(s))", paint(use_color(&args), "32", "[ok]"), path, n);
+        std::process::exit(0);
     }
     let color = use_color(&args);
     let path = args[0].clone();

@@ -995,3 +995,35 @@ fn subcomando_check_verifica_sin_emitir() {
     assert!(!out3.status.success());
     assert!(String::from_utf8_lossy(&out3.stderr).contains("uso: durero check"));
 }
+
+#[test]
+fn fmt_normaliza_y_es_idempotente() {
+    let d = tmpdir("fmt");
+    let f = d.join("doc.dur");
+    let messy = "title   Un título  \n\n\n\nsection   Uno  \n\n\nTexto con   espacios.   \n\n\n";
+    std::fs::write(&f, messy).unwrap();
+    // --check: sale 1 si cambiaría
+    let c1 = bin().arg("fmt").arg(&f).arg("--check").output().unwrap();
+    assert!(!c1.status.success(), "--check debe fallar en un documento sin formatear");
+    assert!(String::from_utf8_lossy(&c1.stderr).contains("no está formateado"));
+    // fmt: normaliza y sale 0
+    let out = bin().arg("fmt").arg(&f).output().unwrap();
+    assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
+    assert!(String::from_utf8_lossy(&out.stdout).contains("formateado"));
+    let a = std::fs::read_to_string(&f).unwrap();
+    assert_eq!(a, "title Un título\n\nsection Uno\n\nTexto con   espacios.\n");
+    // idempotente: segundo fmt no cambia nada y --check sale 0
+    let out2 = bin().arg("fmt").arg(&f).output().unwrap();
+    assert!(out2.status.success());
+    assert!(String::from_utf8_lossy(&out2.stdout).contains("(0 línea(s))"));
+    assert_eq!(std::fs::read_to_string(&f).unwrap(), a);
+    let c2 = bin().arg("fmt").arg(&f).arg("--check").output().unwrap();
+    assert!(c2.status.success());
+    // lo formateado sigue compilando
+    let chk = bin().arg("check").arg(&f).output().unwrap();
+    assert!(chk.status.success(), "stderr: {}", String::from_utf8_lossy(&chk.stderr));
+    // sin archivo: error de uso
+    let noarg = bin().arg("fmt").output().unwrap();
+    assert!(!noarg.status.success());
+    assert!(String::from_utf8_lossy(&noarg.stderr).contains("uso: durero fmt"));
+}
