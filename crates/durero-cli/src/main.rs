@@ -11,6 +11,7 @@
 
 mod epub;
 mod fmt;
+mod lsp;
 mod watch;
 
 use durero_doc as doc;
@@ -27,7 +28,7 @@ fn main() {
              uso: durero <archivo.dur> [--html | --no-pdf | --epub] [--out <dir>]\n\
              flags: --check · --stats · --timings · --typography-report · --embed · --no-color\n\
              · --ttf <fuente.ttf>   incrusta un subconjunto de la fuente en el PDF\n\
-             otros: durero init [dir] · durero check|fmt|watch <archivo.dur> · durero pdfinfo <archivo.pdf> [--tounicode] · durero --version\n\n\
+             otros: durero init [dir] · durero check|fmt|watch <archivo.dur> · durero lsp · durero pdfinfo <archivo.pdf> [--tounicode] · durero --version\n\n\
              · calc … end   bloque de cálculo: Ábada literal (RFC-0003), sin azúcar\n\
              · assert …     contrato editorial: si es falso NO se emite el documento\n\
              · {{nombre}}     interpolación de un valor verificado\n\
@@ -77,6 +78,10 @@ fn main() {
             a.iter().any(|x| x == "--epub"),
         );
         std::process::exit(code);
+    }
+    // HER-12..15: `durero lsp` — servidor LSP sobre stdio (JSON-RPC 2.0).
+    if args[0] == "lsp" {
+        std::process::exit(lsp::serve());
     }
     // HER-06: `durero init [dir]` — proyecto nuevo con un documento de partida.
     if args[0] == "init" {

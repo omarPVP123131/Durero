@@ -1088,3 +1088,35 @@ fn init_crea_un_documento_que_compila() {
     assert!(!again.status.success());
     assert!(String::from_utf8_lossy(&again.stderr).contains("ya existe"));
 }
+
+fn lsp_msg(body: &str) -> String {
+    format!("Content-Length: {}\r\n\r\n{}", body.len(), body)
+}
+
+#[test]
+fn lsp_completion_devuelve_palabras_clave() {
+    use std::io::{Read, Write};
+    let mut child = bin()
+        .arg("lsp")
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .unwrap();
+    {
+        let mut si = child.stdin.take().unwrap();
+        si.write_all(lsp_msg(r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"processId":null,"rootUri":null,"capabilities":{}}}"#).as_bytes()).unwrap();
+        si.write_all(lsp_msg(r#"{"jsonrpc":"2.0","method":"initialized","params":{}}"#).as_bytes()).unwrap();
+        si.write_all(lsp_msg(r#"{"jsonrpc":"2.0","id":2,"method":"textDocument/completion","params":{"textDocument":{"uri":"file:///x.dur"},"position":{"line":0,"character":0}}}"#).as_bytes()).unwrap();
+        si.write_all(lsp_msg(r#"{"jsonrpc":"2.0","id":3,"method":"shutdown","params":null}"#).as_bytes()).unwrap();
+        si.write_all(lsp_msg(r#"{"jsonrpc":"2.0","method":"exit","params":null}"#).as_bytes()).unwrap();
+    }
+    let mut out = String::new();
+    child.stdout.take().unwrap().read_to_string(&mut out).unwrap();
+    let status = child.wait().unwrap();
+    assert!(status.success(), "el servidor sale 0 con exit");
+    assert!(out.contains("Content-Length:"), "responde en formato LSP");
+    assert!(out.contains("\"id\":1") && out.contains("completionProvider"), "{out}");
+    assert!(out.contains("\"id\":2") && out.contains("\"label\":\"section\"") && out.contains("\"label\":\"label\""), "{out}");
+    assert!(out.contains("\"id\":3") && out.contains("\"result\":null"), "shutdown responde null");
+}
