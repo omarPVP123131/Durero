@@ -95,7 +95,6 @@ fn zip_stored(entries: &[Entry]) -> Vec<u8> {
 }
 
 /// Nombre de archivo estable para una imagen (por su ruta, sin directorios).
-#[allow(dead_code)] // lo usará OUT-06b (fase 35)
 fn img_name(src: &str, used: &mut BTreeMap<String, String>) -> Option<String> {
     let p = Path::new(src);
     let base = p.file_name()?.to_str()?.to_string();
@@ -128,7 +127,7 @@ pub fn build(
     values: &BTreeMap<String, String>,
     syn: &synth::Synthesis,
     numbering: &doc::Numbering,
-    _base_dir: Option<&Path>,
+    base_dir: Option<&Path>,
 ) -> (String, Vec<u8>) {
     use doc::Block;
     let cx = Ctx {
@@ -249,6 +248,10 @@ pub fn build(
                         h.number.clone().unwrap_or_default().replace('.', "-")
                     ),
                 };
+                // el ancla vive en el capítulo que se está escribiendo
+                if let Some(c) = &cur {
+                    anchor_targets.insert(anchor.clone(), format!("{}#{}", c.file, anchor));
+                }
                 let num = match &h.number {
                     Some(n) => format!("<span class=\"hn\">{}</span> ", html_escape(n)),
                     None => String::new(),
@@ -316,9 +319,19 @@ pub fn build(
             Block::Figure(f) => {
                 let num = f.number.clone().unwrap_or_default();
                 cur_body.push_str("<figure>\n");
-                // OUT-06b (fase 35) añade la imagen empaquetada; en la base
-                // el flotante deja solo su leyenda.
-                let _ = (&f.source, &mut img_seen, &mut images);
+                if let Some(src) = &f.source {
+                    let name = img_name(src, &mut img_seen);
+                    if let Some(name) = name {
+                        images.push((src.clone(), name.clone()));
+                        let alt = f.alt.clone().unwrap_or_default();
+                        cur_body.push_str(&format!(
+                            "<img src=\"images/{}\" alt=\"{}\" style=\"width:{}%\">\n",
+                            html_escape(&name),
+                            html_escape(&alt),
+                            (f.width * 100.0).round() as i32
+                        ));
+                    }
+                }
                 let cap: Vec<doc::Inline> = match (&f.caption, &f.title) {
                     (Some(c), _) => c.clone(),
                     (None, Some(t)) => t.clone(),
@@ -380,7 +393,7 @@ pub fn build(
     // ---- envuelve cada capítulo en un documento XHTML válido ----------------
     let wrap = |ch: &Chapter, body: &str| -> String {
         format!(
-            "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<!DOCTYPE html>\n<html xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:epub=\"http://www.idpf.org/2007/ops\" lang=\"es\" xml:lang=\"es\">\n<head>\n<meta charset=\"utf-8\"/>\n<title>{}</title>\n</head>\n<body class=\"template-{}\">\n{}\n</body>\n</html>\n",
+            "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<!DOCTYPE html>\n<html xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:epub=\"http://www.idpf.org/2007/ops\" lang=\"es\" xml:lang=\"es\">\n<head>\n<meta charset=\"utf-8\"/>\n<title>{}</title>\n<link rel=\"stylesheet\" type=\"text/css\" href=\"../style.css\"/>\n</head>\n<body class=\"template-{}\">\n{}\n</body>\n</html>\n",
             html_escape(&ch.title),
             docm.template.name(),
             body
@@ -393,17 +406,33 @@ pub fn build(
 
     // ---- nav.xhtml: el índice real (numbering.toc) ---------------------------
     let mut nav = String::from(
-        "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<!DOCTYPE html>\n<html xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:epub=\"http://www.idpf.org/2007/ops\" lang=\"es\" xml:lang=\"es\">\n<head>\n<meta charset=\"utf-8\"/>\n<title>Índice</title>\n</head>\n<body>\n<nav epub:type=\"toc\" id=\"toc\">\n<h1>Índice</h1>\n<ol>\n",
+        "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<!DOCTYPE html>\n<html xmlns=\"http://www.w3.org/1999/xhtml\" xmlns:epub=\"http://www.idpf.org/2007/ops\" lang=\"es\" xml:lang=\"es\">\n<head>\n<meta charset=\"utf-8\"/>\n<title>Índice</title>\n<link rel=\"stylesheet\" type=\"text/css\" href=\"style.css\"/>\n</head>\n<body>\n<nav epub:type=\"toc\" id=\"toc\">\n<h1>Índice</h1>\n<ol>\n",
     );
-    // Fase 34 (OUT-06): el nav lista los capítulos del libro. El índice real
-    // (numbering.toc, con subsecciones y números) llega en OUT-06b.
-    let _ = &anchor_targets;
-    for ch in &chapters {
+    let mut nav_entries: Vec<(String, String)> = Vec::new(); // (href, título)
+    for e in &numbering.toc {
+        let plain = doc::plain_text_in(&e.title, values, &numbering.labels);
+        // ¿a qué capítulo pertenece? por el ancla o por el número de sección
+        let href = match anchor_targets.get(&e.anchor) {
+            Some(h) => h.clone(),
+            None => {
+                // nivel > 1: se ancla en el capítulo cuya sección numérica es prefijo
+                let num = &e.number;
+                let hit = chapters
+                    .iter()
+                    .find(|c| c.title.starts_with(&format!("{}  ", num)) || c.title.starts_with(&format!("{} ", num)));
+                match hit {
+                    Some(c) => format!("{}#{}", c.file, html_escape(&e.anchor)),
+                    None => format!("{}#{}", chapters.last().map(|c| c.file.as_str()).unwrap_or("text/title.xhtml"), html_escape(&e.anchor)),
+                }
+            }
+        };
         nav.push_str(&format!(
-            "<li><a href=\"{}\">{}</a></li>\n",
-            html_escape(&ch.file),
-            html_escape(&ch.title)
+            "<li><a href=\"{}\">{} {}</a></li>\n",
+            html_escape(&href),
+            html_escape(&e.number),
+            html_escape(&plain)
         ));
+        nav_entries.push((href, format!("{} {}", e.number, plain)));
     }
     nav.push_str("</ol>\n</nav>\n</body>\n</html>\n");
 
@@ -417,6 +446,7 @@ pub fn build(
     };
     let mut manifest = String::new();
     manifest.push_str("    <item id=\"nav\" href=\"nav.xhtml\" media-type=\"application/xhtml+xml\" properties=\"nav\"/>\n");
+    manifest.push_str("    <item id=\"css\" href=\"style.css\" media-type=\"text/css\"/>\n");
     for (i, ch) in chapters.iter().enumerate() {
         manifest.push_str(&format!(
             "    <item id=\"ch{}\" href=\"{}\" media-type=\"application/xhtml+xml\"/>\n",
@@ -424,7 +454,22 @@ pub fn build(
             ch.file.trim_start_matches("text/")
         ));
     }
-    // OUT-06b añadirá aquí los items de imagen empaquetada.
+    let mut img_items = String::new();
+    for (i, (_, name)) in images.iter().enumerate() {
+        let mt = match Path::new(name).extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase().as_str() {
+            "svg" => "image/svg+xml",
+            "png" => "image/png",
+            "jpg" | "jpeg" => "image/jpeg",
+            _ => "application/octet-stream",
+        };
+        img_items.push_str(&format!(
+            "    <item id=\"img{}\" href=\"images/{}\" media-type=\"{}\"/>\n",
+            i + 1,
+            html_escape(name),
+            mt
+        ));
+    }
+    manifest.push_str(&img_items);
     let mut spine = String::new();
     for i in 0..chapters.len() {
         spine.push_str(&format!("    <itemref idref=\"ch{}\"/>\n", i + 1));
@@ -452,11 +497,18 @@ pub fn build(
         Entry { name: "META-INF/container.xml".into(), data: container.as_bytes().to_vec() },
         Entry { name: "OEBPS/content.opf".into(), data: opf.as_bytes().to_vec() },
         Entry { name: "OEBPS/nav.xhtml".into(), data: nav.as_bytes().to_vec() },
+        Entry { name: "OEBPS/style.css".into(), data: crate::CSS.as_bytes().to_vec() },
     ];
     for ch in &chapters {
         entries.push(Entry { name: format!("OEBPS/{}", ch.file), data: ch.xhtml.as_bytes().to_vec() });
     }
-    // OUT-06b empaquetará aquí las imágenes.
+    for (src, name) in &images {
+        if let Some(p) = base_dir.map(|b| b.join(src)).or_else(|| Some(Path::new(src).to_path_buf())) {
+            if let Ok(data) = std::fs::read(&p) {
+                entries.push(Entry { name: format!("OEBPS/images/{}", name), data });
+            }
+        }
+    }
     let zip = zip_stored(&entries);
     let _ = syn;
     let file = format!("{}.epub", slugify(&title));

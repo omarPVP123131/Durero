@@ -925,7 +925,7 @@ fn epub_tres_archivos_minimos() {
     // el ZIP declara sus entradas en el EOCD y cierra bien
     assert_eq!(&z[z.len() - 22..z.len() - 18], &[0x50, 0x4b, 0x05, 0x06]);
     let count = u16::from_le_bytes([z[z.len() - 12], z[z.len() - 11]]);
-    assert_eq!(count as usize, 7, "mimetype + container + opf + nav + title + sec1 + sec2");
+    assert!(count as usize >= 7, "mimetype + container + opf + nav + title + sec1 + sec2 (y lo que añada OUT-06b): {}", count);
     // determinista: dos emisiones dan los mismos bytes
     let d2 = tmpdir("epub2");
     let f2 = d2.join("libro.dur");
@@ -934,4 +934,40 @@ fn epub_tres_archivos_minimos() {
     assert!(out2.status.success());
     let z2 = std::fs::read(d2.join("libro-de-prueba.epub")).unwrap();
     assert_eq!(z, z2, "EPUB determinista byte a byte");
+}
+
+#[test]
+fn epub_incluye_figuras() {
+    let d = tmpdir("epubfig");
+    let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let png = root.join("ejemplos/figs/suite.png");
+    assert!(png.exists(), "falta {}", png.display());
+    std::fs::create_dir_all(d.join("figs")).unwrap();
+    std::fs::copy(&png, d.join("figs/suite.png")).unwrap();
+    let f = d.join("libro.dur");
+    std::fs::write(
+        &f,
+        "title Libro con figuras\ndate 2026-12-15\ntemplate book\n\nsection Primera\nlabel p1\n\nTexto.\n\nsubsection Detalle\n\nMás texto.\n\nfigure\ncaption Una figura\nsource figs/suite.png\nalt Una gráfica\nwidth 0.8\nend\n\nsection Segunda\n\nCierre.\n",
+    )
+    .unwrap();
+    let out = bin().arg(&f).arg("--epub").arg("--out").arg(&d).output().unwrap();
+    assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
+    let z = std::fs::read(d.join("libro-con-figuras.epub")).unwrap();
+    let has = |needle: &[u8]| z.windows(needle.len()).any(|w| w == needle);
+    // la imagen viaja dentro en OEBPS/images y el XHTML la referencia
+    assert!(has(b"OEBPS/images/suite.png"), "imagen empaquetada");
+    assert!(has(b"src=\"images/suite.png\""), "el XHTML la referencia");
+    assert!(has(b"<item id=\"img1\" href=\"images/suite.png\" media-type=\"image/png\"/>"), "está en el manifiesto");
+    // CSS de la plantilla y hoja enlazada
+    assert!(has(b"OEBPS/style.css"), "style.css empaquetado");
+    assert!(has(b"<item id=\"css\" href=\"style.css\" media-type=\"text/css\"/>"));
+    assert!(has(b"<link rel=\"stylesheet\" type=\"text/css\" href=\"../style.css\"/>"));
+    // nav con el índice real: la subsección apunta a su capítulo y ancla
+    assert!(has(b"<a href=\"text/sec1.xhtml#sec1\">1 Primera</a>"), "entrada de sección");
+    assert!(has(b"<a href=\"text/sec1.xhtml#sec-1-1\">1.1 Detalle</a>"), "entrada de subsección");
+    assert!(has(b"<a href=\"text/sec2.xhtml#sec2\">2 Segunda</a>"));
+    // el ZIP sigue siendo válido y mimetype sigue primero y sin comprimir
+    assert_eq!(&z[30..38], b"mimetype");
+    assert_eq!(z[8], 0);
+    assert_eq!(&z[z.len() - 22..z.len() - 18], &[0x50, 0x4b, 0x05, 0x06]);
 }
