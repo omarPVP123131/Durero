@@ -11,6 +11,7 @@
 
 mod epub;
 mod fmt;
+mod watch;
 
 use durero_doc as doc;
 use durero_synth as synth;
@@ -26,7 +27,7 @@ fn main() {
              uso: durero <archivo.dur> [--html | --no-pdf | --epub] [--out <dir>]\n\
              flags: --check · --stats · --timings · --typography-report · --embed · --no-color\n\
              · --ttf <fuente.ttf>   incrusta un subconjunto de la fuente en el PDF\n\
-             otros: durero check|fmt <archivo.dur> · durero pdfinfo <archivo.pdf> [--tounicode] · durero --version\n\n\
+             otros: durero check|fmt|watch <archivo.dur> · durero pdfinfo <archivo.pdf> [--tounicode] · durero --version\n\n\
              · calc … end   bloque de cálculo: Ábada literal (RFC-0003), sin azúcar\n\
              · assert …     contrato editorial: si es falso NO se emite el documento\n\
              · {{nombre}}     interpolación de un valor verificado\n\
@@ -76,6 +77,37 @@ fn main() {
             a.iter().any(|x| x == "--epub"),
         );
         std::process::exit(code);
+    }
+    // HER-05: `durero watch <doc.dur> [--out dir] [--interval ms] [--times N]`
+    if args[0] == "watch" {
+        let path = match args.get(1) {
+            Some(p) if !p.starts_with("--") => p.clone(),
+            _ => {
+                eprintln!("uso: durero watch <archivo.dur> [--out <dir>] [--interval <ms>] [--times <n>]");
+                std::process::exit(1);
+            }
+        };
+        let interval = args
+            .iter()
+            .position(|a| a == "--interval")
+            .and_then(|i| args.get(i + 1))
+            .and_then(|v| v.parse::<u64>().ok())
+            .unwrap_or(250);
+        let times = args
+            .iter()
+            .position(|a| a == "--times")
+            .and_then(|i| args.get(i + 1))
+            .and_then(|v| v.parse::<usize>().ok());
+        let out_dir = args
+            .iter()
+            .position(|a| a == "--out")
+            .and_then(|i| args.get(i + 1))
+            .map(PathBuf::from);
+        println!("[watch] vigilando {} (cada {} ms)", path, interval);
+        watch::watch(Path::new(&path), interval, times, || {
+            run(&path, false, false, false, false, false, false, false, false, out_dir.clone(), None, false)
+        });
+        std::process::exit(0);
     }
     // HER-04: `durero fmt <doc.dur> [--check] [--out archivo]` — formateador.
     if args[0] == "fmt" {

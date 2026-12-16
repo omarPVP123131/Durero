@@ -1027,3 +1027,47 @@ fn fmt_normaliza_y_es_idempotente() {
     assert!(!noarg.status.success());
     assert!(String::from_utf8_lossy(&noarg.stderr).contains("uso: durero fmt"));
 }
+
+#[test]
+fn watch_recompila_al_cambiar() {
+    use std::time::{Duration, Instant};
+    let d = tmpdir("watch");
+    let f = d.join("doc.dur");
+    std::fs::write(&f, DOC_OK).unwrap();
+    let mut child = bin()
+        .arg("watch")
+        .arg(&f)
+        .arg("--interval")
+        .arg("60")
+        .arg("--times")
+        .arg("2")
+        .arg("--out")
+        .arg(&d)
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    std::thread::sleep(Duration::from_millis(350));
+    std::fs::write(&f, format!("{}\n", DOC_OK)).unwrap();
+    std::thread::sleep(Duration::from_millis(400));
+    std::fs::write(&f, format!("{}\n\n", DOC_OK)).unwrap();
+    let deadline = Instant::now() + Duration::from_secs(15);
+    let status = loop {
+        if let Some(s) = child.try_wait().unwrap() {
+            break s;
+        }
+        if Instant::now() > deadline {
+            let _ = child.kill();
+            panic!("watch no terminó tras 2 compilaciones");
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    };
+    assert!(status.success(), "watch sale 0 con --times cumplido");
+    let mut out = String::new();
+    use std::io::Read;
+    child.stdout.take().unwrap().read_to_string(&mut out).unwrap();
+    assert!(out.contains("[watch] vigilando"), "{out}");
+    assert_eq!(out.matches("[watch] recompilado").count(), 2, "{out}");
+    assert!(out.contains("PDF emitido"), "cada vuelta compone el PDF: {out}");
+    assert!(d.join("doc.pdf").exists());
+}
