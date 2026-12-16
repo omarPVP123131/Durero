@@ -1071,3 +1071,20 @@ fn watch_recompila_al_cambiar() {
     assert!(out.contains("PDF emitido"), "cada vuelta compone el PDF: {out}");
     assert!(d.join("doc.pdf").exists());
 }
+
+#[test]
+fn init_crea_un_documento_que_compila() {
+    let d = tmpdir("init");
+    let proj = d.join("nuevo");
+    let out = bin().arg("init").arg(&proj).output().unwrap();
+    assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
+    assert!(proj.join("main.dur").exists(), "crea main.dur");
+    assert!(proj.join("README.md").exists(), "crea README.md");
+    // el documento de partida compila
+    let chk = bin().arg("check").arg(proj.join("main.dur")).output().unwrap();
+    assert!(chk.status.success(), "stderr: {}", String::from_utf8_lossy(&chk.stderr));
+    // no sobrescribe si ya existe
+    let again = bin().arg("init").arg(&proj).output().unwrap();
+    assert!(!again.status.success());
+    assert!(String::from_utf8_lossy(&again.stderr).contains("ya existe"));
+}

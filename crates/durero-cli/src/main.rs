@@ -27,7 +27,7 @@ fn main() {
              uso: durero <archivo.dur> [--html | --no-pdf | --epub] [--out <dir>]\n\
              flags: --check · --stats · --timings · --typography-report · --embed · --no-color\n\
              · --ttf <fuente.ttf>   incrusta un subconjunto de la fuente en el PDF\n\
-             otros: durero check|fmt|watch <archivo.dur> · durero pdfinfo <archivo.pdf> [--tounicode] · durero --version\n\n\
+             otros: durero init [dir] · durero check|fmt|watch <archivo.dur> · durero pdfinfo <archivo.pdf> [--tounicode] · durero --version\n\n\
              · calc … end   bloque de cálculo: Ábada literal (RFC-0003), sin azúcar\n\
              · assert …     contrato editorial: si es falso NO se emite el documento\n\
              · {{nombre}}     interpolación de un valor verificado\n\
@@ -77,6 +77,60 @@ fn main() {
             a.iter().any(|x| x == "--epub"),
         );
         std::process::exit(code);
+    }
+    // HER-06: `durero init [dir]` — proyecto nuevo con un documento de partida.
+    if args[0] == "init" {
+        let dir = args
+            .get(1)
+            .filter(|a| !a.starts_with("--"))
+            .map(PathBuf::from)
+            .unwrap_or_else(|| PathBuf::from("."));
+        if let Err(e) = std::fs::create_dir_all(&dir) {
+            eprintln!("durero: no se pudo crear {}: {}", dir.display(), e);
+            std::process::exit(1);
+        }
+        let main = dir.join("main.dur");
+        if main.exists() {
+            eprintln!("durero: {} ya existe (no se sobrescribe)", main.display());
+            std::process::exit(1);
+        }
+        let doc_src = r#"title Documento sin título
+
+section Primera sección
+
+calc
+unit USD;
+
+type Base = Decimal<10, 2>[USD] where 0.00 .. 5000000.00;
+type Tasa = Decimal<3, 2>       where 0.00 .. 1.00;
+type Total = Decimal<12, 2>[USD] where 0.00 .. 99999999.99;
+
+const base : Base = 1250.00;
+const iva  : Tasa = 0.16;
+
+function total() -> Total is
+begin
+    return (base * (1.00 + iva))'round(2, half_even);
+end total;
+end
+
+El total con IVA es {total} sobre una base de {base}.
+
+assert total > 0.00
+"#;
+        if let Err(e) = std::fs::write(&main, doc_src) {
+            eprintln!("durero: no se pudo escribir {}: {}", main.display(), e);
+            std::process::exit(1);
+        }
+        let readme = dir.join("README.md");
+        if !readme.exists() {
+            let _ = std::fs::write(
+                &readme,
+                "# Mi documento\n\nCompila con `durero main.dur --out out` (genera PDF y HTML).\nVerifica sin emitir con `durero check main.dur`.\n",
+            );
+        }
+        println!("[ok] proyecto creado en {}: main.dur (compila con `durero main.dur --out out`)", dir.display());
+        std::process::exit(0);
     }
     // HER-05: `durero watch <doc.dur> [--out dir] [--interval ms] [--times N]`
     if args[0] == "watch" {
