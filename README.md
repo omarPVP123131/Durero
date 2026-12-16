@@ -3,6 +3,8 @@
 > El documento es un programa que se verifica antes de emitirse.
 > Si sus números no cuadran, no hay PDF.
 
+**Convención del proyecto:** documentación en español, código en inglés.
+
 Workspace Rust de 5 crates con dependencias unidireccionales (hoja → raíz),
 cero crates.io: la única dependencia es el facade de **Ábada
 v1.0.0-rc.1** (por path, in-process).

@@ -1,21 +1,22 @@
 (* ============================================================================
-   Durero — grammar of the .dur document language
-   draft v0.3 · 2026-12-15 · companion to docs/SPEC.md
+   Durero — gramática del lenguaje de documentos .dur
+   borrador v0.3 · 2026-12-15 · acompaña a docs/SPEC.md
 
-   Notation: ISO-style EBNF.
-     "x"   terminal          [ x ]   optional
-     { x } repetition        ( x | y ) grouping
-     (* … *) comments        x_rule identifiers of rules
+   Notación: EBNF al estilo ISO.
+     "x"   terminal          [ x ]   opcional
+     { x } repetición        ( x | y ) agrupación
+     (* … *) comentarios     regla: identificador de cada regla
 
-   The language is LINE-ORIENTED. A directive keyword is recognized only at
-   column 1 (no leading space). An indented keyword is plain prose. Keywords
-   are case-sensitive and English. There are no fences, no backticks and no
-   user-defined syntax: every line is blank, comment, directive or prose.
+   El lenguaje es ORIENTADO A LÍNEAS. Una palabra clave de directiva solo se
+   reconoce en la columna 1 (sin sangría). Una palabra clave indentada es
+   prosa. Las palabras clave distinguen mayúsculas y son en inglés. No hay
+   fences, ni backticks, ni sintaxis del usuario: cada línea es línea en
+   blanco, comentario, directiva o prosa.
    ============================================================================ *)
 
 
 (* ============================================================================
-   PART A — the document (normative for Durero)
+   PARTE A — el documento (normativo para Durero)
    ============================================================================ *)
 
 document       = { item } ;
@@ -34,35 +35,35 @@ blank_line     = ws, newline ;                       (* separates paragraphs *)
 comment_line   = "%", { any-char }, newline ;         (* first char is % ; never printed *)
 paragraph      = prose_line, { prose_line } ;
 
-(* ---- document information (at most once each, conventionally at the top) -- *)
+(* ---- información del documento (como mucho una vez cada una, arriba) ------ *)
 
 info_line      = ("title" | "author" | "date"), ws1, inline_text, newline ;
 
-(* ---- headings: the whole heading system is three levels -------------------- *)
+(* ---- encabezados: todo el sistema de encabezados son tres niveles -------- *)
 
 heading_line   = ("section" | "subsection" | "subsubsection"), ws1, inline_text, newline ;
 
-(* ---- calc: the calculation, pure Ábada (see Part B) ------------------------ *)
+(* ---- calc: el cálculo, Ábada puro (ver Parte C) --------------------------- *)
 
 calc_block     = "calc", newline, { calc_line }, "end", newline ;
-calc_line      = any-char, { any-char }, newline ;   (* any line until the closing "end" *)
-                 (* the block ends at the first line whose entire content is
-                    the word "end" starting at column 1. Inside Ábada every
-                    end is named ("end total;", "end if;", …) or indented, so
-                    this line is unambiguous. *)
+calc_line      = any-char, { any-char }, newline ;   (* cualquier línea hasta el "end" de cierre *)
+                 (* el bloque termina en la primera línea cuyo contenido entero
+                    es la palabra "end" en la columna 1. Dentro de Ábada todo
+                    end lleva nombre ("end total;", "end if;", …) o va
+                    indentado, así que esa línea no es ambigua. *)
 
-(* ---- assert: an editorial contract ---------------------------------------- *)
+(* ---- assert: un contrato editorial ---------------------------------------- *)
 
-assert_block   = "assert", ws1, inline_text, newline        (* one line *)
-               | "assert", newline, { assert_line }, "end", newline ;   (* block *)
+assert_block   = "assert", ws1, inline_text, newline        (* una línea *)
+               | "assert", newline, { assert_line }, "end", newline ;   (* bloque *)
 assert_line    = nonblank_line ;
 
-(* ---- math: display equation (draft §6) ------------------------------------- *)
+(* ---- math: ecuación en bloque (borrador §6) ------------------------------- *)
 
 math_block     = "math", newline, { math_line }, "end", newline ;
 math_line      = nonblank_line ;
 
-(* ---- table (draft §7) ------------------------------------------------------- *)
+(* ---- table: tabla (borrador §7) -------------------------------------------- *)
 
 table_block    = "table", newline, table_row, table_rule, { table_row }, "end", newline ;
 table_row      = cell, { "|", cell }, newline ;
@@ -70,64 +71,65 @@ table_rule     = rule_cell, { "|", rule_cell }, newline ;
 cell           = ws, inline_text, ws ;
 rule_cell      = ws, ( ":---" | "---:" | ":---:" | "---" ), ws ;
 
-(* ---- prose ----------------------------------------------------------------- *)
+(* ---- prosa ----------------------------------------------------------------- *)
 
-prose_line     = any-char, { any-char }, newline ;   (* a line that is not blank, %-comment or a directive at column 1 *)
+prose_line     = any-char, { any-char }, newline ;   (* línea que no es en blanco, ni comentario %, ni directiva en col. 1 *)
 inline_text    = { inline } ;
 inline         = text
                | interpolation
                | escape
                | inline_mark ;                        (* draft §3.2 *)
-inline_mark    = "**", text, "**"                   (* bold *)
-               | "*", text, "*"                     (* italic *)
-               | "`", text, "`"                     (* code: no interpretation *)
-               | "[", text, "](", link_target, ")" ;  (* link *)
-escape         = "{{" | "}}" ;                      (* literal braces *)
+inline_mark    = "**", text, "**"                   (* negrita *)
+               | "*", text, "*"                     (* cursiva *)
+               | "`", text, "`"                     (* código: nada se interpreta *)
+               | "[", text, "](", link_target, ")" ;  (* enlace *)
+escape         = "{{" | "}}" ;                      (* llaves literales *)
 
-(* ---- terminals used by Part A ---------------------------------------------- *)
+(* ---- terminales usados por la Parte A -------------------------------------- *)
 any-char       = ? any Unicode scalar value except newline ? ;
 letter         = ? any Unicode letter ? ;
 digit          = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" ;
 tab            = ? U+0009 ? ;
 printable-char = ? any scalar value except control characters and '"' ? ;
 printable-ascii = ? any scalar value in U+0020..U+007E ? ;
-text           = { any-char - "{" - "}" - "*" - "`" - "[" - "]" } ;   (* plain run *)
+text           = { any-char - "{" - "}" - "*" - "`" - "[" - "]" } ;   (* tirada llana *)
 link_target    = { any-char - " " - "(" - ")" } ;
 
 
 (* ============================================================================
-   PART B — interpolation: the only way a number enters the prose (normative)
+   PARTE B — interpolación: la única forma en que un número entra a la prosa
    ============================================================================ *)
 
 interpolation  = "{", ws, name, ws, [ ":", format_spec ], "}" ;
-format_spec    = "," ;                              (* thousands separators: 1450.00 -> 1,450.00 *)
-name           = identifier ;                       (* const or parameterless function of the calc blocks *)
+format_spec    = "," ;                              (* separador de miles: 1450.00 -> 1,450.00 *)
+name           = identifier ;                       (* const o función sin parámetros de los bloques calc *)
 
-(* {total}      -> the value exactly as Ábada rendered it:  1450.00
-   {total:,}    -> the same digits with separators:        1,450.00
-   {{ and }}    -> literal braces, no interpolation
-   Presentation never changes the value: to show fewer digits, round in
-   Ábada (the 'round attribute) and interpolate the result. *)
+(* {total}      -> el valor exactamente como lo rindió Ábada:  1450.00
+   {total:,}    -> los mismos dígitos con separadores:        1,450.00
+   {{ y }}      -> llaves literales, sin interpolación
+   La presentación nunca cambia el valor: para mostrar menos dígitos, se
+   redondea en Ábada (atributo 'round) y se interpola el resultado. *)
 
 
 (* ============================================================================
-   PART C — content of a calc block: Ábada v1.0.0-rc.1
-   A calc block is a FRAGMENT of the frozen Ábada grammar (Abada RFC-0003 §4,
-   the normative source). Copy included here for reference so the whole
-   document language reads from one file. No sugar, no translation: what
-   you write is what Ábada reads. The `module …;` line is supplied by durero.
+   PARTE C — contenido de un bloque calc: Ábada v1.0.0-rc.1
+   Un bloque calc es un FRAGMENTO de la gramática congelada de Ábada
+   (RFC-0003 §4 de Ábada, la fuente normativa). Copia incluida como
+   referencia para leer todo el lenguaje en un solo archivo. Sin azúcar, sin
+   traducción: lo que escribes es lo que Ábada lee. La línea `module …;` la
+   pone durero.
    ============================================================================ *)
 
 calc_fragment  = { aba_top_decl } ;
 aba_top_decl   = unit_decl | type_decl | const_decl | property_decl | function_decl ;
 
-(* ---- units ----------------------------------------------------------------- *)
+(* ---- unidades -------------------------------------------------------------- *)
 unit_decl      = "unit", identifier, ";"
                | "unit", identifier, "=", unit_expr, ";" ;
 unit_expr      = unit_term, { ("*" | "/"), unit_term } ;
 unit_term      = identifier, [ "^", integer ] | "(", unit_expr, ")" ;
 
-(* ---- types ----------------------------------------------------------------- *)
+(* ---- tipos ----------------------------------------------------------------- *)
 type_decl      = "type", identifier, "=", type_expr,
                  [ "where", signed_number, "..", signed_number ], ";" ;
 type_expr      = "Decimal", "<", integer, ",", integer, ">", [ "[", unit_expr, "]" ]
@@ -144,10 +146,10 @@ unit_or_wild   = unit_expr | "*", [ "^", integer ] ;
 
 const_decl     = "const", identifier, ":", identifier, "=", signed_number, ";" ;
 
-(* ---- properties (static, universal — optional layer in Durero) -------------- *)
+(* ---- properties (estáticas, universales — capa opcional en Durero) ---------- *)
 property_decl  = "property", identifier, "(", [ params ], ")", ":", expr, ";" ;
 
-(* ---- functions ------------------------------------------------------------- *)
+(* ---- funciones ------------------------------------------------------------- *)
 function_decl  = [ "export" ], "function", identifier, [ generic_params ],
                  "(", [ params ], ")", "->", type_expr, { ensures_clause },
                  "is", "begin", { statement }, "end", identifier, ";" ;
@@ -157,7 +159,7 @@ gen_param      = identifier, ":", "Dim", [ "in", integer, "..", integer ] ;
 params         = param, { ",", param } ;
 param          = identifier, ":", type_expr ;
 
-(* ---- statements ------------------------------------------------------------ *)
+(* ---- sentencias ------------------------------------------------------------ *)
 statement      = simple_stmt, ";"
                | if_stmt | case_stmt | for_stmt | while_stmt ;
 simple_stmt    = "let", identifier, [ ":", type_expr ], "=", expr
@@ -175,7 +177,7 @@ for_stmt       = "for", identifier, "in", signed_number, "..", (integer | identi
                  "loop", { statement }, "end", "loop", ";" ;
 while_stmt     = "while", expr, "loop", { statement }, "end", "loop", ";" ;
 
-(* ---- expressions ----------------------------------------------------------- *)
+(* ---- expresiones ----------------------------------------------------------- *)
 expr           = bool_expr, [ "?" ] ;
 bool_expr      = comparison, [ ("and" | "or"), bool_expr ] ;
 comparison     = additive, [ comp_op, additive ] ;
@@ -199,21 +201,21 @@ matrix_lit     = "[", row, { ";", row }, "]" ;
 row            = expr, { ",", expr } ;
 str_lit        = '"', { printable-char | escape-seq }, '"' ;   (* CStr boundary type *)
 char_lit       = "#", printable-ascii ;
-escape-seq     = '\\' | '\"' | '\n' | '\t' ;      (* the closed set: \ \" \n \t *)
+escape-seq     = '\\' | '\"' | '\n' | '\t' ;      (* conjunto cerrado: \ \" \n \t *)
 
-(* ---- precedence (Ábada RFC-0003 §5, highest first) --------------------------
-   1  f(x)  f<8>(x)  M[i, j]  x'attr(...)   postfix, left-associative
-   2  ^                                      power, right-associative
-   3  - (unary)  not
-   4  *  /  .*  ./        (* = matrix product; .* ./ element-wise *)
+(* ---- precedencia (Ábada RFC-0003 §5, de mayor a menor) ----------------------
+   1  f(x)  f<8>(x)  M[i, j]  x'attr(...)   postfijo, asociativa a la izquierda
+   2  ^                                      potencia, asociativa a la derecha
+   3  - (unario)  not
+   4  *  /  .*  ./        (* = producto de matrices; .* ./ elemento a elemento *)
    5  +  -
-   6  =  /=  <  <=  >  >=   (non-associative: a < b < c is an error)
+   6  =  /=  <  <=  >  >=   (no asociativos: a < b < c es error)
    7  and
    8  or
-   9  ?                                      Result propagation, suffix
+   9  ?                                      propagación de Result, sufijo
    ----------------------------------------------------------------------------- *)
 
-(* ---- lexical --------------------------------------------------------------- *)
+(* ---- léxico ----------------------------------------------------------------- *)
 number         = digit, { digit | "_" }, [ ".", digit, { digit | "_" } ] ;
 signed_number  = [ "-" ], number ;
 integer        = digit, { digit } ;
@@ -224,25 +226,25 @@ newline        = [ "\r" ], "\n" ;
 blank_line     = ws, newline ;
 nonblank_line  = any-char, { any-char }, newline ;
 
-(* Reserved words of Ábada inside calc blocks (cannot be used as identifiers):
-   module import unit type const function property export ensures var is
-   begin end let for in loop while if then elsif else case when return
-   where and or not true false
-   Type constructors: Decimal Matrix Result Fuente Boolean CStr Char
-   Intervalo builtin: intervalo  Approx: Approx64 Approx32
-   Note: `module` and `import` are reserved but not used inside a calc block:
-   durero supplies the module line; import is not supported yet. *)
+(* Palabras reservadas de Ábada dentro de los bloques calc (no sirven de
+   identificador): module import unit type const function property export
+   ensures var is begin end let for in loop while if then elsif else case
+   when return where and or not true false
+   Constructores de tipo: Decimal Matrix Result Fuente Boolean CStr Char
+   Builtin de intervalo: intervalo  Approx: Approx64 Approx32
+   Nota: `module` e `import` están reservadas pero no se usan dentro de un
+   bloque calc: la línea module la pone durero; import aún no se soporta. *)
 
 
 (* ============================================================================
-   PART D — the keywords of the document layer (closed list)
+   PARTE D — las palabras clave de la capa de documento (lista cerrada)
    ----------------------------------------------------------------------------
    title  author  date
    section  subsection  subsubsection
    calc   end
    assert
-   math   (draft)
-   table  (draft)
+   math   (borrador)
+   table  (borrador)
    ----------------------------------------------------------------------------
-   `end` at column 1 outside a block is a syntax error (D0900).
+   Un `end` en la columna 1 fuera de un bloque es error de sintaxis (D0900).
    ============================================================================ *)

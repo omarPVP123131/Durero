@@ -1,17 +1,20 @@
-# Durero — the `.dur` document language
+# Durero — el lenguaje de documentos `.dur`
 
-**Specification, draft v0.3 · 2026-12-15 · status: in definition**
+**Especificación, borrador v0.3 · 2026-12-15 · estado: en definición**
 
-Normative grammar: [`grammar.ebnf`](../grammar.ebnf)
+Gramática normativa: [`grammar.ebnf`](../grammar.ebnf)
+
+> Convención del proyecto: **documentación en español, código en inglés**. Las palabras clave
+> del lenguaje (`calc`, `assert`, `section`…) son inglés porque son sintaxis, no prosa.
 
 ---
 
-## 0. In one screen
+## 0. En una pantalla
 
-A `.dur` file is a document **and** a program at the same time. It has exactly two kinds of content:
+Un archivo `.dur` es a la vez un documento **y** un programa. Tiene exactamente dos clases de contenido:
 
-- **prose** — what the reader sees;
-- **blocks** — what the machine checks: `calc` (the calculation, in Ábada) and `assert` (a contract).
+- **prosa** — lo que lee el lector;
+- **bloques** — lo que la máquina verifica: `calc` (el cálculo, en Ábada) y `assert` (un contrato).
 
 ```text
 title Presupuesto del proyecto
@@ -34,49 +37,49 @@ end
 assert total = 1450.00
 ```
 
-There is nothing else in the language: no macros, no packages, no theme files, no user-defined syntax.
+No hay nada más en el lenguaje: ni macros, ni paquetes, ni archivos de tema, ni sintaxis definida por el usuario.
 
-**What `durero` does with the file**
+**Qué hace `durero` con el archivo**
 
-1. reads the lines; a syntax error stops here → `D0900`;
-2. joins **every** `calc` block into one Ábada module and hands it to Ábada; if Ábada rejects it, the diagnostic carries Ábada's own code and the `.dur` line (`D0101`, e.g. `E0301`, `E0501`);
-3. fills every `{name}` slot with the value Ábada computed and evaluates every `assert`; **a false contract stops here** → `D0210`: no document is produced;
-4. otherwise writes HTML and PDF with the demonstrated values in the slots.
+1. lee las líneas; un error de sintaxis se detiene aquí → `D0900`;
+2. junta **todos** los bloques `calc` en un solo módulo Ábada y se lo entrega a Ábada; si Ábada lo rechaza, el diagnóstico lleva el código propio de Ábada y la línea del `.dur` (`D0101`, p. ej. `E0301`, `E0501`);
+3. llena cada hueco `{nombre}` con el valor que Ábada calculó y evalúa cada `assert`; **un contrato falso se detiene aquí** → `D0210`: no se produce documento;
+4. si todo pasa, escribe HTML y PDF con los valores demostrados en los huecos.
 
-> **The rule.** Prose never states a number by hand. Prose has slots, and the slots are filled with values Ábada computed and checked.
+> **La regla.** La prosa nunca afirma un número a mano. La prosa tiene huecos, y los huecos se llenan con valores que Ábada calculó y comprobó.
 
 ---
 
-## 1. Lines and keywords
+## 1. Líneas y palabras clave
 
-The unit of the language is **the line**. Every line of a `.dur` file is exactly one of these four things:
+La unidad del lenguaje es **la línea**. Cada línea de un archivo `.dur` es exactamente una de estas cuatro cosas:
 
-| kind | rule | example |
+| clase | regla | ejemplo |
 |---|---|---|
-| **blank** | empty or spaces only; separates paragraphs | |
-| **comment** | first character is `%`; not printed | `% nota para el autor` |
-| **directive** | first word is a **lowercase keyword at column 1** | `section Cálculo` |
-| **prose** | everything else | `El total es {total}.` |
+| **en blanco** | vacía o solo espacios; separa párrafos | |
+| **comentario** | el primer carácter es `%`; no se imprime | `% nota para el autor` |
+| **directiva** | la primera palabra es una **palabra clave en minúsculas en la columna 1** | `section Cálculo` |
+| **prosa** | todo lo demás | `El total es {total}.` |
 
-Keywords are **case-sensitive**: `section Cálculo` is a heading; `Section Cálculo` is prose. An indented keyword is prose too.
+Las palabras clave distinguen **mayúsculas y minúsculas**: `section Cálculo` es un encabezado; `Section Cálculo` es prosa. Una palabra clave indentada también es prosa.
 
-**The complete keyword list (closed):**
+**La lista completa de palabras clave (cerrada):**
 
-| keyword | what it is |
+| palabra clave | qué es |
 |---|---|
-| `title` · `author` · `date` | document information (at most once each) |
-| `section` · `subsection` · `subsubsection` | the three heading levels |
-| `calc` … `end` | calculation block: pure Ábada |
-| `assert` | contract: one line, or a block closed by `end` |
-| `math` … `end` | display equation *(draft, §6)* |
-| `table` … `end` | table *(draft, §7)* |
-| `end` | closes the innermost block |
+| `title` · `author` · `date` | información del documento (como mucho una vez cada una) |
+| `section` · `subsection` · `subsubsection` | los tres niveles de encabezado |
+| `calc` … `end` | bloque de cálculo: Ábada puro |
+| `assert` | contrato: una línea, o un bloque cerrado por `end` |
+| `math` … `end` | ecuación en bloque *(borrador, §6)* |
+| `table` … `end` | tabla *(borrador, §7)* |
+| `end` | cierra el bloque más interno |
 
-`end` at column 1 outside a block is a syntax error.
+Un `end` en la columna 1 fuera de un bloque es un error de sintaxis.
 
 ---
 
-## 2. Document information and headings
+## 2. Información del documento y encabezados
 
 ```text
 title Presupuesto del proyecto
@@ -84,9 +87,9 @@ author Omar Palomares Velasco
 date 2026-12-15
 ```
 
-- At most one of each; conventionally at the top.
-- `title` is the document title; `author` and `date` are printed with it.
-- All three accept `{…}` (§3).
+- Como mucho una línea de cada una; por convención al principio.
+- `title` es el título del documento; `author` y `date` se imprimen con él.
+- Las tres aceptan `{…}` (§3).
 
 ```text
 section Cálculo
@@ -94,41 +97,41 @@ subsection Tasa aplicada
 subsubsection Redondeo bancario
 ```
 
-- Three levels: `section` → `subsection` → `subsubsection`. That is all.
-- Text after the keyword is the heading; it accepts `{…}`.
+- Tres niveles: `section` → `subsection` → `subsubsection`. Nada más.
+- El texto tras la palabra clave es el encabezado; acepta `{…}`.
 
 ---
 
-## 3. Prose and values
+## 3. Prosa y valores
 
-A **paragraph** is one or more consecutive prose lines; they are joined with a single space. A blank line (or a block) closes it.
+Un **párrafo** son una o más líneas de prosa consecutivas; se unen con un espacio. Una línea en blanco (o un bloque) lo cierra.
 
-### 3.1 Interpolation
+### 3.1 Interpolación
 
 ```text
 El total es {total}.   En formato: {total:,}.
 ```
 
-- `{name}` — replaced by the value named `name`: a `const` or a **function with no parameters** of the `calc` blocks. Anything else → `D0111`.
-- `{name:,}` — the same value with commas as thousands separators: `1450.00` → `1,450.00`.
-- **Presentation never changes the value**: the digits are the ones Ábada demonstrated. To show fewer digits, round in Ábada (`'round`) and interpolate the result.
-- `{{` and `}}` write literal braces.
-- May appear in prose, headings, `title`/`author`/`date`, table cells and `math`.
+- `{name}` — se sustituye por el valor llamado `name`: una `const` o una **función sin parámetros** de los bloques `calc`. Cualquier otra cosa → `D0111`.
+- `{name:,}` — el mismo valor con comas como separador de miles: `1450.00` → `1,450.00`.
+- **La presentación nunca cambia el valor**: los dígitos son los que Ábada demostró. Para mostrar menos decimales, se redondea en Ábada (`'round`) y se interpola el resultado.
+- `{{` y `}}` escriben llaves literales.
+- Puede aparecer en prosa, encabezados, `title`/`author`/`date`, celdas de tabla y `math`.
 
-### 3.2 Inline marks *(draft)*
+### 3.2 Marcas en línea *(borrador)*
 
-| mark | result |
+| marca | resultado |
 |---|---|
-| `*cursiva*` | italic |
-| `**negrita**` | bold |
-| `` `literal` `` | monospace, nothing interpreted inside |
-| `[texto](https://…)` | link |
+| `*cursiva*` | cursiva |
+| `**negrita**` | negrita |
+| `` `literal` `` | monoespaciado, nada se interpreta dentro |
+| `[texto](https://…)` | enlace |
 
-`- item` at the start of a prose line starts a bullet list; `1. item` a numbered one.
+`- elemento` al inicio de una línea de prosa abre una lista con viñetas; `1. elemento`, una numerada.
 
 ---
 
-## 4. `calc` — the calculation block
+## 4. `calc` — el bloque de cálculo
 
 ```text
 calc
@@ -148,25 +151,25 @@ end total;
 end
 ```
 
-- Opens with a line `calc`, closes with a line `end`. Both at column 1.
-- Inside: **pure Ábada v1.0.0-rc.1** — the frozen grammar of RFC-0003, exactly as Ábada writes it. **One language, no sugar, no translation**: what you read is what Ábada reads.
-- The block is a *fragment*: no `module` line (`durero` is the module).
-- All `calc` blocks of a document become **one** Ábada module, in document order; names are shared between blocks.
-- `const` and parameterless `function`s are what `{…}` can interpolate.
-- Whatever Ábada rejects is reported with its own code (`E0301`, `E0501`, `E0601`, …) against the line of the `.dur`.
-- `import` inside a block is not supported yet.
+- Abre con una línea `calc` y cierra con una línea `end`. Las dos en la columna 1.
+- Dentro: **Ábada v1.0.0-rc.1 puro** — la gramática congelada de RFC-0003, escrita exactamente como Ábada la escribe. **Un solo lenguaje, sin azúcar, sin traducción**: lo que lees es lo que Ábada lee.
+- El bloque es un *fragmento*: sin línea `module` (`durero` es el módulo).
+- Todos los bloques `calc` de un documento forman **un** módulo Ábada, en orden de documento; los nombres se comparten entre bloques.
+- `const` y `function` sin parámetros son lo que `{…}` puede interpolar.
+- Lo que Ábada rechace se informa con su propio código (`E0301`, `E0501`, `E0601`…) contra la línea del `.dur`.
+- `import` dentro de un bloque aún no está soportado.
 
 ---
 
-## 5. `assert` — the editorial contract
+## 5. `assert` — el contrato editorial
 
-One line:
+Una línea:
 
 ```text
 assert total = 1450.00
 ```
 
-or a block, for long conditions:
+o un bloque, para condiciones largas:
 
 ```text
 assert
@@ -174,14 +177,14 @@ total = 1450.00 and total > subtotal
 end
 ```
 
-- The condition is a **Boolean expression in Ábada** (`=`, `/=`, `<`, `<=`, `>`, `>=`, `and`, `or`, `not`). Equality is `=` — Ábada's own operator, there is no `==`.
-- The names are the `const` and parameterless `function`s of the document, written without `()`.
-- Evaluated at compile time with the values Ábada computed. **If it is false, the document is not produced** (`D0210`) — no HTML, no PDF.
-- A contract is a *check*, not a proof. Static proof (`property` of Ábada) is a later, optional layer.
+- La condición es una **expresión booleana en Ábada** (`=`, `/=`, `<`, `<=`, `>`, `>=`, `and`, `or`, `not`). La igualdad es `=` — el operador propio de Ábada; no existe `==`.
+- Los nombres son las `const` y las `function` sin parámetros del documento, escritas sin `()`.
+- Se evalúa en tiempo de compilación con los valores que Ábada calculó. **Si es falso, el documento no se produce** (`D0210`) — ni HTML ni PDF.
+- Un contrato es una *comprobación*, no una demostración. La prueba estática (`property` de Ábada) es una capa posterior y opcional.
 
 ---
 
-## 6. `math` — display equation *(draft)*
+## 6. `math` — ecuación en bloque *(borrador)*
 
 ```text
 math
@@ -189,13 +192,13 @@ E = m c^2
 end
 ```
 
-- Body: math notation, TeX subset (`^`, `_`, `\frac{}{}`, `\sqrt{}`, `\sum_{}^{}`, Greek letters…). Inline math in prose: `$…$`.
-- **Equations compose; they never compute.** Any number that is a result is a `{…}` slot.
-- Whether math enters v1 is an open question (see §10).
+- Cuerpo: notación matemática, subconjunto de TeX (`^`, `_`, `\frac{}{}`, `\sqrt{}`, `\sum_{}^{}`, letras griegas…). Matemática en línea dentro de la prosa: `$…$`.
+- **Las ecuaciones componen; nunca calculan.** Cualquier número que sea un resultado es un hueco `{…}`.
+- Si `math` entra en la v1 es una pregunta abierta (ver §10).
 
 ---
 
-## 7. `table` — table *(draft)*
+## 7. `table` — tabla *(borrador)*
 
 ```text
 table
@@ -207,13 +210,13 @@ Total    | {total}
 end
 ```
 
-- One row per line, cells separated by `|`, cells accept `{…}`.
-- The `:---:` row sets alignment per column (`:---` left, `---:` right, `:---:` center).
-- Alternative to decide: which band of the table is bold — rule to be fixed in a later draft.
+- Una fila por línea, celdas separadas por `|`, las celdas aceptan `{…}`.
+- La fila `:---:` fija la alineación por columna (`:---` izquierda, `---:` derecha, `:---:` centro).
+- Alternativa por decidir: qué banda de la tabla va en negrita — regla a fijar en un borrador posterior.
 
 ---
 
-## 8. Complete example
+## 8. Ejemplo completo
 
 ```text
 % presupuesto.dur — el ejemplo canónico
@@ -251,38 +254,38 @@ assert total > subtotal
 
 ---
 
-## 9. Diagnostics
+## 9. Diagnósticos
 
-| code | when |
+| código | cuándo |
 |---|---|
-| `D0900` | document syntax: unknown keyword, block without `end`, bad interpolation… |
-| `D0100` | failure preparing the synthesized module (I/O) |
-| `D0101` | Ábada rejected the module: `E0xxx` printed against the `.dur` line |
-| `D0110` | an interpolation could not be evaluated |
-| `D0111` | `{x}` does not exist, or is a function with parameters |
-| `D0120` | a contract does not evaluate to Boolean |
-| `D0210` | **editorial contract violated → no output** |
+| `D0900` | sintaxis del documento: palabra clave desconocida, bloque sin `end`, interpolación mal formada… |
+| `D0100` | fallo al preparar el módulo sintetizado (E/S) |
+| `D0101` | Ábada rechazó el módulo: el `E0xxx` se imprime contra la línea del `.dur` |
+| `D0110` | una interpolación no se pudo evaluar |
+| `D0111` | `{x}` no existe, o es una función con parámetros |
+| `D0120` | un contrato no evalúa a Boolean |
+| `D0210` | **contrato editorial violado → no se emite documento** |
 
 ---
 
-## 10. Decisions recorded (2026-12-15)
+## 10. Decisiones registradas (2026-12-15)
 
-| # | question | decision |
+| # | pregunta | decisión |
 |---|---|---|
-| 1 | overall style | an own LaTeX-like style, simpler; everything auditable, nothing hidden, readable at a glance |
-| 2 | block delimiters | keyword lines: `calc` … `end` (no fences) |
-| 3 | heading syntax | own keyword form: `section` / `subsection` / `subsubsection` |
-| 4 | named values | no sugar — plain Ábada: `function total() -> Monto is begin … end total;` |
-| 5 | interpolation | Python-like: `{total}` and `{total:,}` |
-| 6 | contract | `assert` |
-| 7 | keywords language | English |
-| 8 | markup | minimal; the rest (inline marks, lists, tables, math) is drafted above and awaiting confirmation |
+| 1 | estilo general | estilo propio tipo LaTeX, más sencillo; todo auditable, nada oculto, legible a ojo |
+| 2 | delimitadores de bloque | líneas de palabra clave: `calc` … `end` (sin fences) |
+| 3 | sintaxis de encabezado | forma propia con palabra clave: `section` / `subsection` / `subsubsection` |
+| 4 | valores con nombre | sin azúcar — Ábada plano: `function total() -> Monto is begin … end total;` |
+| 5 | interpolación | tipo Python: `{total}` y `{total:,}` |
+| 6 | contrato | `assert` |
+| 7 | idioma de las palabras clave | inglés |
+| 8 | marcado | mínimo; el resto (marcas en línea, listas, tablas, matemáticas) está en borrador arriba y pendiente de confirmación |
 
-## 11. Open
+## 11. Abierto
 
-- `math`: notation (TeX subset vs own) and whether it is in v1.
-- `table`: whether it is in v1 and its alignment notation.
-- inline `*…*` / `**…**` / `` `…` `` / links: include or postpone.
-- contract names, so a `D0210` can say *which* contract failed (`assert nombre: condición`?).
-- cross-references (`{ref …}`), captions, figures.
-- `import` inside `calc`.
+- `math`: notación (subconjunto de TeX o notación propia) y si entra en la v1.
+- `table`: si entra en la v1 y su notación de alineación.
+- marcas en línea `*…*` / `**…**` / `` `…` `` / enlaces: incluir o posponer.
+- nombres de contrato, para que un `D0210` diga *cuál* contrato falló (`assert nombre: condición`).
+- referencias cruzadas (`{ref …}`), pies, figuras.
+- `import` dentro de `calc`.
