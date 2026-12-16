@@ -131,12 +131,31 @@ la 25 dejando la 24 en pie). Rama de trabajo: `main`.
 **29 conformes / 0 fallos**; `tools/check-determinism.sh` **30 archivos
 idénticos byte a byte**; `cargo check --workspace` 0 avisos; ejemplos 4/4.
 
-## Sprint 4 — «Herramientas» (12 fases)
+## Sprint 4 — «Herramientas» (12 fases) · en curso · 1 commit por fase
 
-`HER-03` `durero check` (alias de `--check`) · `HER-04` `durero fmt` · `HER-05`
-`durero watch` · `HER-06` `durero init` · `HER-12..15` LSP (diagnóstico,
-autocompletado, ir a definición, formato) · `HER-17` highlighting TextMate ·
-`HER-18` tree-sitter · `ING-07..09` CI + fmt + clippy · `ING-19` `tools/check-all.sh`.
+Todas independientes entre sí (la 37 `fmt` la reutilizan la 43 LSP-formato y la
+47 pre-commit, pero cada una es su commit y se revierte sola). Rama: `main`.
+Nota: en este sandbox no hay `rustfmt`/`clippy` instalados (`cargo fmt` no
+existe); por eso ING-08/09 quedan fuera del sprint y su sitio lo ocupan
+herramientas de verdad probables aquí.
+
+| # | Fase | Qué hace | Criterio de aceptación | Prueba |
+|---|---|---|---|---|
+| 36 | **HER-03** | `durero check <doc.dur>`: subcomando, alias de `--check` (verifica y no emite artefactos) | `durero check x.dur` sale 0 con `[ok] comprobado`, sin crear pdf/html; con error sale 1 | integración `subcomando_check_verifica_sin_emitir` |
+| 37 | **HER-04** | `durero fmt <doc.dur>`: formateador propio idempotente (`--check` para solo comprobar) | `fmt(fmt(x)) == fmt(x)`; una línea con espacios sobrantes queda normalizada; `--check` sale 1 si cambiaría | unit `fmt_es_idempotente` + integración `fmt_normaliza_y_es_idempotente` |
+| 38 | **HER-05** | `durero watch <doc.dur> --out dir [--times N]`: recompila al cambiar el archivo (sondeo mtime) | con `--times 2` recompila dos veces y sale; imprime `[watch]` por vuelta | integración `watch_recompila_al_cambiar` |
+| 39 | **HER-06** | `durero init [dir]`: crea proyecto nuevo con `main.dur` de plantilla y `README.md` | en dir vacío crea `main.dur` que compila (`durero main.dur --check` sale 0) | integración `init_crea_un_documento_que_compila` |
+| 40 | **HER-12** | LSP (JSON-RPC stdio): `durero lsp` con `initialize` y `textDocument/completion` (palabras clave) | tras `initialize`, una petición `completion` devuelve las palabras clave | integración `lsp_completion_devuelve_palabras_clave` |
+| 41 | **HER-13** | LSP: `publishDiagnostics` al abrir/cambiar (errores del parser con línea) | `didOpen` de un `.dur` roto → notificación `publishDiagnostics` con `severity 1` y línea | integración `lsp_diagnostico_en_linea` |
+| 42 | **HER-14** | LSP: `textDocument/definition` para `{ref:etiqueta}` → la línea del `label` | `{ref:sec:x}` lleva a la línea del `label sec:x` | integración `lsp_definicion_de_etiqueta` |
+| 43 | **HER-15** | LSP: `textDocument/formatting` → devuelve el documento formateado por `fmt` | el texto devuelto == `durero fmt` | integración `lsp_formato_al_guardar` |
+| 44 | **HER-17** | Syntax highlighting TextMate: `editors/vscode/durero.tmLanguage.json` + `package.json` con `languages`/`grammars` | JSON válido; el grammar declara los 14 keywords del lenguaje | test unit del JSON (parseo propio) en `durero-cli` |
+| 45 | **HER-18** | Gramática Tree-sitter: `editors/tree-sitter-durero/grammar.js` + `queries/highlights.scm` + `corpus` | `node -e "require('./grammar.js')"` no falla y la gramática declara las reglas base | test con `node --check` si hay node; si no, salta |
+| 46 | **ING-07** | CI en GitHub Actions: `.github/workflows/ci.yml` (check + test + arnés + determinismo) | YAML válido con los pasos `check-all`; se valida con un parser mínimo de claves | test unit `ci_yaml_tiene_los_pasos` |
+| 47 | **HER-20** | Hook de pre-commit `tools/hooks/pre-commit`: `fmt --check` + `check` sobre los `.dur` tocados | ejecutado sobre un `.dur` sin formatear sale 1; formateado sale 0 | integración `pre_commit_falla_si_no_formateado` |
+
+> Nota: cada fila es **un commit** con su prueba. El cierre de sprint (tag,
+> CHANGELOG, ROADMAP) va en commit aparte, como en los sprints 2 y 3.
 
 ## Sprint 5 — «Plantillas y matemática» (12 fases)
 
