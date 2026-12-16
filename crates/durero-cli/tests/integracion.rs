@@ -519,6 +519,35 @@ fn flate_comprime_los_contenidos() {
     );
 }
 
+
+#[test]
+fn ren07_pdfinfo_informa_del_ahorro_de_flate() {
+    // REN-07: `pdfinfo` mide contenido en claro vs comprimido (con el zlib propio)
+    let d = tmpdir("ren07");
+    let f = d.join("doc.dur");
+    let mut src = String::from("title Revista de prueba\n\ntemplate ieee\n\nsection Uno\n\n");
+    for _ in 0..12 {
+        src.push_str("La constitucion garantiza la publicidad de las normas y la seguridad juridica de los ciudadanos en todo el territorio nacional. ");
+    }
+    std::fs::write(&f, &src).unwrap();
+    let out = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
+    assert!(out.status.success());
+    let info = bin().arg("pdfinfo").arg(d.join("doc.pdf")).output().unwrap();
+    assert!(info.status.success());
+    let s = String::from_utf8_lossy(&info.stdout);
+    let line = s.lines().find(|l| l.starts_with("contenido:")).unwrap_or_else(|| panic!("sin línea de contenido: {s}"));
+    assert!(line.contains("Flate"), "{line}");
+    assert!(line.contains('%'), "porcentaje de ahorro: {line}");
+    // el ahorro debe ser real (negativo = comprimido pesa menos)
+    let pct: f64 = line
+        .rsplit('(')
+        .next()
+        .and_then(|x| x.split('%').next())
+        .and_then(|x| x.trim().parse().ok())
+        .unwrap_or(0.0);
+    assert!(pct < -30.0, "el texto repetido debe comprimir >30 %: {line}");
+}
+
 fn crc32(data: &[u8]) -> u32 {
     let mut crc = 0xFFFF_FFFFu32;
     for &b in data {

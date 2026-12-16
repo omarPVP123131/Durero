@@ -114,7 +114,41 @@ fn cmd_pdfinfo(path: Option<&str>) -> i32 {
     println!("páginas: {}", pages);
     println!("fuentes: {} ({})", fonts.len(), fonts.join(", "));
     println!("imágenes: {}", images);
+    // REN-07: cuánto pesan los contenidos de página comprimidos (Flate) frente
+    // a lo que pesarían en claro. Se descomprime con el zlib propio.
+    let (mut packed, mut plain, mut n_flate) = (0usize, 0usize, 0usize);
+    let mut i = 0usize;
+    while let Some(p) = find_bytes(&bytes, b"/Filter /FlateDecode /Length ", i) {
+        let st = match find_bytes(&bytes, b"stream\n", p) {
+            Some(x) => x + 7,
+            None => break,
+        };
+        let en = match find_bytes(&bytes, b"\nendstream", st) {
+            Some(x) => x,
+            None => break,
+        };
+        if let Ok(raw) = durero_pdf::zlib::decompress(&bytes[st..en]) {
+            packed += en - st;
+            plain += raw.len();
+            n_flate += 1;
+        }
+        i = en + 1;
+    }
+    if n_flate > 0 && plain > 0 {
+        let pct = (packed as f64 - plain as f64) / plain as f64 * 100.0;
+        println!(
+            "contenido: {} stream(s) Flate, {} B → {} B ({:+.1} %)",
+            n_flate, plain, packed, pct
+        );
+    }
     0
+}
+
+fn find_bytes(hay: &[u8], needle: &[u8], from: usize) -> Option<usize> {
+    if from >= hay.len() || needle.is_empty() {
+        return None;
+    }
+    hay[from..].windows(needle.len()).position(|w| w == needle).map(|p| p + from)
 }
 
 /// HER-08: cuentas de un documento (se llama al final del pipeline con lo ya verificado).
