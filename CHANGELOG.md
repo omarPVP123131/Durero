@@ -3,6 +3,48 @@
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el
 versionado semántico de la **especificación del lenguaje** (no del binario).
 
+## [v0.0.5] — 2026-12-16 · Sprint 3 «Documento que se lee»
+
+Cierre del **Sprint 3** (12 fases independientes, filas 24–35 de `docs/SPRINTS.md`,
+un commit por fase):
+
+### Añadido
+
+- **Flate propio** (PDF-04a/b, REN-07): módulo `zlib.rs` con deflate propio
+  (Huffman fijo y almacenado, Adler-32, determinista) y `/Filter /FlateDecode`
+  en los streams de contenido de página. `durero pdfinfo` informa
+  `contenido: N stream(s) Flate, X B → Y B (−Z %)`; `tools/bench-size.sh`.
+  La revista: 144 121 → 102 291 B (−29 %).
+- **Tagged PDF** (PDF-09a/b): `/MarkInfo <</Marked true>>`, `/StructTreeRoot`,
+  `/StructElem` para documento, encabezados (H1–H3), párrafos y figuras,
+  marcado `/P|/Hn|/Figure <</MCID n>> BDC … EMC` en el contenido y `ParentTree`
+  (`/Nums` por página) con `/StructParents` en cada página.
+- **PDF/A-2b** (PDF-10): `/OutputIntents` con perfil sRGB ICC propio
+  (194 B: cabecera + `wtpt` D65 + `cprt`), `/S /GTS_PDFA1` y `/ID` MD5 en el
+  trailer (MD5 RFC 1321 propio sobre los bytes del archivo).
+- **XMP** (PDF-08): `/Metadata` con `dc:title`, `dc:creator`,
+  `xmp:CreateDate`/`ModifyDate` tomados de `date` del `.dur` (`T00:00:00Z`),
+  `pdf:Producer`; sin fecha en el `.dur` no hay fechas XMP. Nunca el reloj.
+- **Fuentes TrueType** (TIP-33/34): `ttf.rs` (lector `head/hhea/hmtx/maxp/cmap
+  fmt 4 y 12/loca/glyf/name`), `subset.rs` (subconjunto que conserva los glyph
+  ids —compuestos intactos—, recorta `glyf`/`loca`, regenera `cmap` y `post`,
+  con checksums y `checkSumAdjustment`), incrustado como `/Subtype /TrueType`
+  con `/FontDescriptor`, `/FontFile2` (Flate) y `/ToUnicode`; opción
+  `durero --ttf <fuente.ttf>`. Con `--ttf`, F1–F8 apuntan a la fuente subseada.
+- **`ToUnicode` de las 9 fuentes base** (PDF-12): CMaps `Durero-WinAnsi-UCS`
+  (218 pares) y `Durero-Symbol-UCS` (46 pares); `durero pdfinfo <pdf>
+  --tounicode` lista los mapas. Copiar texto recupera `—`, `–`, `«»`, `€`.
+- **EPUB 3** (OUT-06/OUT-06b, RFC-0008): `durero libro.dur --epub` escribe un
+  ZIP propio (stored, CRC-32 propio, fecha fija 1980-01-01, determinista) con
+  `mimetype` primero sin comprimir, `META-INF/container.xml`,
+  `OEBPS/content.opf`, `nav.xhtml` con el índice real (`numbering.toc`), un
+  XHTML por sección, `style.css` y las figuras en `OEBPS/images/`.
+
+### Cambiado
+
+- El paquete de pruebas tiene **66 en total** (29 unitarias + 37 de integración;
+  antes 43); arnés 29 conformes / 0 fallos; determinismo 30 archivos byte a byte.
+
 ## [v0.0.4] — 2026-12-16 · Sprint 2 «PDF navegable y citas»
 
 Cierre del **Sprint 2** (12 fases independientes, filas 12–23 de `docs/SPRINTS.md`):

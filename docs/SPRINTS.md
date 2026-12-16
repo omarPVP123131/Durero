@@ -99,7 +99,7 @@ synth 2, verify 2); arnés **29 conformes / 0 fallos** (25 casos: 11 ok + 14 err
 
 ---
 
-## Sprint 3 — «Documento que se lee» (12 fases) · en curso · 1 commit por fase
+## Sprint 3 — «Documento que se lee» (12 fases) · **CERRADO** · v0.0.5 · 1 commit por fase
 
 Todas independientes entre sí salvo donde se anota la dependencia blanda (la
 fase 25 usa el módulo de la 24, pero cada una es su commit y se puede revertir
@@ -120,9 +120,16 @@ la 25 dejando la 24 en pie). Rama de trabajo: `main`.
 | 34 | **OUT-06** | EPUB 3 desde `book`: `mimetype` (stored) + `META-INF/container.xml` + `OEBPS/content.opf` + `nav.xhtml` + un XHTML por sección; ZIP propio (stored) | `durero libro.dur --epub` produce un zip con `mimetype` primero y sin compresión | integración `epub_tres_archivos_minimos` + `unzip -l` |
 | 35 | **OUT-06b** | EPUB con imágenes y CSS de la plantilla; `nav.xhtml` con el índice real | el EPUB abre y contiene figuras; `unzip -l` lista `OEBPS/images/…` | integración `epub_incluye_figuras` |
 
-> Nota: el desglose numérico (24…35) es el orden en que se harán los commits;
-> cada fila es **un commit** con su prueba. Sumadas al cierre de sprint en
-> `CHANGELOG.md` y `ROADMAP`.
+> Nota: el desglose numérico (24…35) fue el orden de los commits; cada fila
+> es **un commit** con su prueba (`dc8b05a` docs, `4fcc7c1` 24, `6a7a899` 25,
+> `0aebf3a` 26, `babf409` docs, `9fdd1e8` 27, `b62476f` 28, `dc071d1` 29,
+> `296728c` 30, `dfcd378` 31, `bf46fc5` 32, `3b2e359` 33, `4cb7f32` 34,
+> `5ca4e6b` 35) y el cierre va en commit aparte.
+
+**Cierre Sprint 3** (v0.0.5): `cargo test --workspace` **66** pruebas en verde
+(unit 29: cli 2, doc 6, pdf 17, synth 2, verify 2; integración 37); arnés
+**29 conformes / 0 fallos**; `tools/check-determinism.sh` **30 archivos
+idénticos byte a byte**; `cargo check --workspace` 0 avisos; ejemplos 4/4.
 
 ## Sprint 4 — «Herramientas» (12 fases)
 

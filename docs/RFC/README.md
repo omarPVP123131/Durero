@@ -48,4 +48,4 @@ implementada no se edita: si hay que cambiarla, se abre otra que la supera.
 | [0005](0005-notas-html.md) | Retorno de notas al pie en HTML | Implementada | v0.0.2 |
 | [0006](0006-slides.md) | Plantilla `slides` 16:9 | Borrador | — |
 | [0007](0007-pdf-navegable.md) | PDF navegable: bookmarks, enlaces internos, `/Info`, XMP | Implementada (sin XMP) | v0.0.4 |
-| [0008](0008-html-autocontenido.md) | HTML autocontenido y EPUB 3 | En implementación (`--embed` hecho) | v0.0.4 (parcial) |
+| [0008](0008-html-autocontenido.md) | HTML autocontenido y EPUB 3 | Implementada (`--embed` y `--epub`) | v0.0.5 |

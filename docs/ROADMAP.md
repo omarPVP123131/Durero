@@ -1,6 +1,6 @@
 # Durero — roadmap maestro
 
-> **Estado base**: v0.0.4+ (Sprints 1–2 cerrados; Sprint 3 en curso, 3 fases) / lenguaje `.dur` v1.1 (v1.0 congelada + RFC-0004). RFC 0001, 0002, 0003, 0004, 0005 y 0007 implementadas; 0008 parcial.
+> **Estado base**: v0.0.5+ (Sprints 1–3 cerrados; Sprint 4 por empezar) / lenguaje `.dur` v1.1 (v1.0 congelada + RFC-0004). RFC 0001, 0002, 0003, 0004, 0005, 0007 y 0008 implementadas.
 > **Sprints y criterios de aceptación**: `docs/SPRINTS.md`.
 > **Objetivo**: de prototipo sólido a proyecto maduro y funcional — compilador de
 > documentos verificables con calidad de producción, tipografía de oficio y un
@@ -18,23 +18,23 @@
 | Área | Prefijo | Fases | Hechas | RFC |
 |---|---|---:|---:|---|
 | Ingeniería y calidad | ING | 24 | 9 | — |
-| Lenguaje `.dur` | LEN | 30 | 11 | — |
+| Lenguaje `.dur` | LEN | 30 | 12 | — |
 | Verificación y contratos | VER | 24 | 10 | — |
-| Tipografía y composición | TIP | 36 | 13 | 0002, 0003 |
+| Tipografía y composición | TIP | 36 | 15 | 0002, 0003 |
 | Plantillas y sistemas de diseño | PLA | 24 | 6 | — |
 | Matemática | MAT | 20 | 6 | — |
 | Tablas y datos | TAB | 18 | 4 | — |
 | Figuras e imágenes | FIG | 16 | 5 | 0001 |
 | Citas y bibliografía | BIB | 16 | 5 | 0004 |
-| PDF profesional y accesibilidad | PDF | 22 | 8 | 0007 |
+| PDF profesional y accesibilidad | PDF | 22 | 12 | 0007 |
 | Rendimiento | REN | 14 | 4 | 0001 |
-| Otros formatos de salida | OUT | 16 | 6 | 0005, 0008 |
+| Otros formatos de salida | OUT | 16 | 7 | 0005, 0008 |
 | Herramientas | HER | 24 | 6 | — |
 | Ecosistema y extensiones | ECO | 14 | 2 | — |
 | QA (fuzz, benchmarks, cobertura) | QA | 16 | 4 | — |
 | Documentación | DOC | 14 | 5 | — |
 | Gobernanza y versionado | GOB | 12 | 5 | — |
-| **Total** | | **340** | **109** | |
+| **Total** | | **340** | **117** | |
 
 ---
 
@@ -167,8 +167,8 @@
 | TIP-30 | Tabla de anchos AFM exacta para las 8 fuentes de texto | hecho (RFC-0003, v0.0.2) |
 | TIP-31 | Gestión de fuentes: elección por plantilla y por documento | pendiente |
 | TIP-32 | Soporte de fuentes Type1 externas (`.pfb` + `.afm`) | pendiente |
-| TIP-33 | Soporte de fuentes TrueType subseteadas (`.ttf`) | pendiente |
-| TIP-34 | Incrustación de fuentes y mapa ToUnicode | pendiente |
+| TIP-33 | Soporte de fuentes TrueType subseteadas (`.ttf`) | hecho (Sprint 3) |
+| TIP-34 | Incrustación de fuentes y mapa ToUnicode | hecho (Sprint 3, `--ttf`) |
 | TIP-35 | Comprobaciones tipográficas: dobles espacios, `...` → `…` | pendiente |
 | TIP-36 | Informe de «salud tipográfica» por documento | pendiente |
 
@@ -302,11 +302,11 @@
 | PDF-05 | Hipervínculos internos (anclas, `{ref}` clicables) | hecho (v0.0.4) |
 | PDF-06 | Outlines/bookmarks (árbol de secciones) | hecho (v0.0.4) |
 | PDF-07 | `/Info` con Title/Author/Date/Subject/Keywords | hecho (v0.0.4; sin Subject/Keywords) |
-| PDF-08 | XMP metadata | pendiente |
-| PDF-09 | Tagged PDF (estructura lógica para lectura) | pendiente |
-| PDF-10 | PDF/A-2b (sintaxis, fuentes incrustadas, sin transparencias) | pendiente |
+| PDF-08 | XMP metadata | hecho (Sprint 3) |
+| PDF-09 | Tagged PDF (estructura lógica para lectura) | hecho (Sprint 3, PDF-09a/b) |
+| PDF-10 | PDF/A-2b (sintaxis, fuentes incrustadas, sin transparencias) | hecho (Sprint 3, OutputIntent+ID) |
 | PDF-11 | PDF/UA y orden de lectura | pendiente |
-| PDF-12 | `ToUnicode` CMaps para copiar texto `—`/`–` correcto | pendiente |
+| PDF-12 | `ToUnicode` CMaps para copiar texto `—`/`–` correcto | hecho (Sprint 3) |
 | PDF-13 | `CIDFont`/`Type0` para charset ampliado (opcional) | pendiente |
 | PDF-14 | Enlaces externos (`Annots /Link /URI`) | hecho (v0.0.4) |
 | PDF-15 | Fusión de PDFs (portada externa, anexos) | pendiente |
@@ -346,7 +346,7 @@
 | OUT-03 | Índice de figuras/tablas en HTML (`<figure>`, `figcaption`) | hecho |
 | OUT-04 | Retorno de nota `#fn-N` → `#fnref-N` en HTML | hecho (RFC-0005, v0.0.2) |
 | OUT-05 | HTML autocontenido (`--embed` con data URI) | hecho (v0.0.4) |
-| OUT-06 | EPUB 3 desde book/magazine | pendiente |
+| OUT-06 | EPUB 3 desde book/magazine | hecho (Sprint 3, OUT-06a/b) |
 | OUT-07 | Markdown de paso (round-trip) | pendiente |
 | OUT-08 | LaTeX generado (para comparar fidelidad) | pendiente |
 | OUT-09 | Docx (OOXML) básico | pendiente |
@@ -470,10 +470,14 @@
 - **v0.0.2 — «sin ImageMagick, con oficio»** ✅: RFC-0001 (PNG nativo, FIG-05/REN-03),
   RFC-0002 (guionado, TIP-09/10), RFC-0003 (kerning y anchos AFM, TIP-08/30),
   RFC-0005 (notas HTML, OUT-04), proceso RFC (GOB-05).
-- **v0.0.3 — «de papel a publicación»**: RFC-0004 (citas y bibliografía),
-  RFC-0007 (PDF navegable: bookmarks, enlaces, Info/XMP), OUT-05 (HTML autocontenido).
-- **v0.0.4 — «documento que se lee»**: PDF-09/10 (tagged/PDF-A), TIP-33/34 (fuentes
-  incrustadas), RFC-0008 (EPUB).
-- **v0.0.5 — «herramientas»**: HER-03..06 (check/fmt/watch/init), HER-12..18 (LSP),
-  ING-07..09 (CI, fmt, clippy), QA-03 (fuzz).
+- **v0.0.3 — «de papel a publicación»** ✅: RFC-0004 (citas y bibliografía),
+  RFC-0007 (PDF navegable: bookmarks, enlaces, Info), OUT-05 (HTML autocontenido),
+  TIP-11/16, QA-11.
+- **v0.0.4 — «PDF navegable y citas»** ✅ (Sprint 2): BIB-02/03/04/09, PDF-05/06/07/14,
+  TIP-11/16, OUT-05, QA-11.
+- **v0.0.5 — «documento que se lee»** ✅ (Sprint 3): PDF-04a/b (Flate), REN-07,
+  PDF-09a/b (tagged), PDF-10 (PDF/A-2b), PDF-08 (XMP), TIP-33/34 (TrueType
+  incrustada), PDF-12 (ToUnicode), OUT-06/06b (EPUB 3, RFC-0008).
+- **v0.0.6 — «herramientas»** (Sprint 4): HER-03..06 (check/fmt/watch/init),
+  HER-12..18 (LSP), ING-07..09 (CI, fmt, clippy), QA-03 (fuzz).
 - **v0.1.0 — «maduro»**: las 340 fases restantes con CI verde y cobertura ≥ 80 %.
