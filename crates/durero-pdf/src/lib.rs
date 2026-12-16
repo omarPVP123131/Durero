@@ -247,9 +247,12 @@ pub fn render(doc: &Document, values: &BTreeMap<String, String>) -> Vec<u8> {
                 }
             }
             Block::Table(t) => {
-                // cada celda se alinea con espacios; anchos = máximo contenido
+                // reparto de anchos: las columnas estrechas conservan su ancho
+                // natural; el resto se reparte el espacio disponible (water-filling)
+                // y cada celda se envuelve dentro de su columna.
                 let size = 10.0;
                 let ncol = t.header.len();
+                let pad = 4.0; // relleno horizontal por lado
                 let header_txt: Vec<String> =
                     t.header.iter().map(|c| doc::plain_text(c, values)).collect();
                 let rows_txt: Vec<Vec<String>> = t
@@ -257,57 +260,91 @@ pub fn render(doc: &Document, values: &BTreeMap<String, String>) -> Vec<u8> {
                     .iter()
                     .map(|r| r.iter().map(|c| doc::plain_text(c, values)).collect())
                     .collect();
-                let mut w: Vec<f64> = vec![0.0; ncol];
+
+                let mut natural = vec![0.0f64; ncol];
                 for (c, h) in header_txt.iter().enumerate() {
-                    w[c] = text_w(h, size, true);
+                    natural[c] = text_w(h, size, true);
                 }
                 for r in &rows_txt {
                     for (c, cell) in r.iter().enumerate() {
-                        w[c] = w[c].max(text_w(cell, size, false));
+                        natural[c] = natural[c].max(text_w(cell, size, false));
                     }
                 }
-                let total: f64 = w.iter().sum::<f64>() + 3.0 * ncol as f64;
-                let scale = if total > max_w { max_w / total } else { 1.0 };
-                for x in w.iter_mut() {
-                    *x = (*x + 3.0) * scale;
+                // water-filling sobre el ancho útil
+                let mut remaining = max_w - 2.0 * pad * ncol as f64;
+                let mut w = vec![0.0f64; ncol];
+                let mut flexible: Vec<usize> = (0..ncol).collect();
+                loop {
+                    if flexible.is_empty() {
+                        break;
+                    }
+                    let share = remaining / flexible.len() as f64;
+                    let fixed: Vec<usize> =
+                        flexible.iter().copied().filter(|&c| natural[c] <= share).collect();
+                    if fixed.is_empty() {
+                        for &c in &flexible {
+                            w[c] = share + 2.0 * pad;
+                        }
+                        break;
+                    }
+                    for &c in &fixed {
+                        w[c] = natural[c] + 2.0 * pad;
+                        remaining -= natural[c];
+                    }
+                    flexible.retain(|c| !fixed.contains(c));
                 }
 
-                let row_h = size + 6.0;
+                let line_h = size + 2.8;
                 if let Some(last) = items.last_mut() {
                     last.space_after += 4.0;
                 }
+
+                // una fila lógica → varias líneas visuales (altura = la de la celda más alta)
                 let emit_row = |cells: &[String], bold: bool, items: &mut Vec<LineItem>| {
-                    let mut line = String::new();
-                    let n = cells.len();
-                    for (c, cell) in cells.iter().enumerate() {
-                        let pad = (w[c] - text_w(cell, size, bold)).max(0.0);
-                        let (lp, rp) = match t.align.get(c).copied().unwrap_or(Align::Left) {
-                            Align::Left => (0.0, pad),
-                            Align::Right => (pad, 0.0),
-                            Align::Center => (pad / 2.0, pad / 2.0),
-                        };
-                        line.push_str(&" ".repeat(n_spaces(lp, size)));
-                        line.push_str(cell);
-                        if c + 1 == n {
-                            // última columna: sin relleno final
-                        } else {
-                            line.push_str(&" ".repeat(n_spaces(rp, size) + 1));
+                    let wrapped: Vec<Vec<String>> = cells
+                        .iter()
+                        .enumerate()
+                        .map(|(c, cell)| wrap(cell, size, bold, (w[c] - 2.0 * pad).max(8.0)))
+                        .collect();
+                    let nlines = wrapped.iter().map(|v| v.len()).max().unwrap_or(1);
+                    for li in 0..nlines {
+                        let mut line = String::new();
+                        let last_col = cells.len() - 1;
+                        for (c, cell_lines) in wrapped.iter().enumerate() {
+                            let content = cell_lines.get(li).map(|s| s.as_str()).unwrap_or("");
+                            let wc = w[c] - 2.0 * pad;
+                            let gap = text_w(content, size, bold).max(0.0);
+                            let slack = (wc - gap).max(0.0);
+                            let (lp, rp) = match t.align.get(c).copied().unwrap_or(Align::Left) {
+                                Align::Left => (0.0, slack),
+                                Align::Right => (slack, 0.0),
+                                Align::Center => (slack / 2.0, slack / 2.0),
+                            };
+                            if c == 0 {
+                                line.push_str(&" ".repeat(n_spaces(pad + lp, size)));
+                            } else {
+                                line.push_str(&" ".repeat(n_spaces(pad + lp, size)));
+                            }
+                            line.push_str(content);
+                            if c != last_col {
+                                line.push_str(&" ".repeat(n_spaces(rp + pad, size)));
+                            }
                         }
+                        items.push(LineItem {
+                            text: line,
+                            x: MARGIN_L,
+                            size,
+                            bold,
+                            space_after: if li + 1 == nlines { line_h - size + 2.2 } else { line_h - size },
+                        });
                     }
-                    items.push(LineItem {
-                        text: line,
-                        x: MARGIN_L,
-                        size,
-                        bold,
-                        space_after: row_h - size,
-                    });
                 };
                 emit_row(&header_txt, true, &mut items);
                 for r in &rows_txt {
                     emit_row(r, false, &mut items);
                 }
                 if let Some(last) = items.last_mut() {
-                    last.space_after += 6.0;
+                    last.space_after += 4.0;
                 }
             }
             Block::Calc(_) | Block::Assert(_) => {}
