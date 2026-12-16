@@ -305,6 +305,14 @@ impl P {
                 self.i += 1;
                 return Ok(MathNode::Op("}".to_string()));
             }
+            Some('_') => {
+                self.i += 1;
+                return Ok(MathNode::Op("_".to_string()));
+            }
+            Some('%') => {
+                self.i += 1;
+                return Ok(MathNode::Op("%".to_string()));
+            }
             _ => {}
         }
         let start = self.i;
