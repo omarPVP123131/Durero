@@ -495,7 +495,26 @@ pub fn render(doc: &Document, values: &BTreeMap<String, String>, numbering: &Num
     objs.push(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Oblique /Encoding /WinAnsiEncoding >>".to_vec());
     objs.push(b"<< /Type /Font /Subtype /Type1 /BaseFont /Symbol >>".to_vec());
 
-    let winansi_bytes = |s: &str| -> Vec<u8> { s.chars().map(winansi).collect() };
+    // glifos que WinAnsi no cubre → su forma ASCII honesta
+    let winansi_bytes = |s: &str| -> Vec<u8> {
+        let mut out = Vec::with_capacity(s.len());
+        for c in s.chars() {
+            match c {
+                '→' => out.extend_from_slice(b"->"),
+                '←' => out.extend_from_slice(b"<-"),
+                '⇒' => out.extend_from_slice(b"=>"),
+                '≈' => out.extend_from_slice(b"~="),
+                '≤' => out.extend_from_slice(b"<="),
+                '≥' => out.extend_from_slice(b">="),
+                '≠' => out.extend_from_slice(b"!="),
+                '√' => out.push(b'v'),
+                'Σ' => out.push(b'S'),
+                '∞' => out.extend_from_slice(b"inf"),
+                _ => out.push(winansi(c)),
+            }
+        }
+        out
+    };
 
     for (pi, page) in pages.iter().enumerate() {
         let mut stream: Vec<u8> = Vec::new();

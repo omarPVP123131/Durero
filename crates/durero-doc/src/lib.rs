@@ -286,6 +286,7 @@ pub fn parse(src: &str) -> Result<Document, ParseError> {
         }
 
         if strip_bullet(raw).is_some() {
+            flush_paragraph(&mut para, &mut doc.blocks)?;
             let (items, next) = collect_items(&lines, i, strip_bullet)?;
             doc.blocks.push(Block::List(ListBlock {
                 ordered: false,
@@ -296,6 +297,7 @@ pub fn parse(src: &str) -> Result<Document, ParseError> {
             continue;
         }
         if strip_number(raw).is_some() {
+            flush_paragraph(&mut para, &mut doc.blocks)?;
             let (items, next) = collect_items(&lines, i, strip_number)?;
             doc.blocks.push(Block::List(ListBlock {
                 ordered: true,
@@ -540,16 +542,33 @@ fn collect_items<'a>(
     at: usize,
     strip: fn(&'a str) -> Option<&'a str>,
 ) -> Result<(Vec<Vec<Inline>>, usize), ParseError> {
-    let mut items: Vec<Vec<Inline>> = Vec::new();
+    let mut raw_items: Vec<(String, u32)> = Vec::new();
     let mut j = at;
     while j < lines.len() {
-        match strip(lines[j]) {
+        let line = lines[j];
+        match strip(line) {
             Some(content) => {
-                items.push(parse_inline_simple(content, j as u32 + 1)?);
+                raw_items.push((content.to_string(), j as u32 + 1));
+                j += 1;
+            }
+            // una línea indentada (empieza por espacio) continúa el ítem anterior
+            None if line.starts_with(' ')
+                && !line.trim().is_empty()
+                && !raw_items.is_empty()
+                && !split_keyword(line).is_some() =>
+            {
+                if let Some((last, _)) = raw_items.last_mut() {
+                    last.push(' ');
+                    last.push_str(line.trim());
+                }
                 j += 1;
             }
             None => break,
         }
+    }
+    let mut items: Vec<Vec<Inline>> = Vec::new();
+    for (text, line) in &raw_items {
+        items.push(parse_inline_simple(text, *line)?);
     }
     Ok((items, j))
 }

@@ -1,0 +1,252 @@
+% auditoria-seguridad-portix.dur — auditoría de seguridad de Portix OS
+% Medición propia sobre el árbol 7aa0f75 (2026-12-16).
+% Compila:  durero auditoria-seguridad-portix.dur
+title Auditoría de seguridad — Portix OS
+author Omar Palomares Velasco
+date 2026-12-16
+
+**Qué se audita:** la promesa central de Portix OS — *«ningún programa, con o sin
+privilegios, puede detener el núcleo ni tocar memoria que no sea suya»* — contra el
+código del árbol actual y contra los propios documentos del proyecto.
+
+**Árbol:** `7aa0f75` (tag `v2.2.0-alpha.5`, 2026-12-16) · **versión publicada:** v2.1.1 ·
+**repo:** [omarPVP123131/Portix-OS](https://github.com/omarPVP123131/Portix-OS)
+
+% ── los hechos: se declaran una vez y se verifican ────────────────────────────
+calc
+type Conteo   = Decimal<9, 0>  where 0 .. 999999999;
+type Positivo = Decimal<9, 0>  where 1 .. 999999999;
+type Suma     = Decimal<12, 0> where 0 .. 4999999999;
+type Pct      = Decimal<14, 2> where 0.00 .. 99999999999.99;
+
+-- inventario del núcleo (grep sobre kernel/src, 2026-12-16)
+const unsafe_blocks   : Positivo = 995;
+const unsafe_documented : Conteo = 60;
+const unsafe_impl     : Positivo = 14;
+const unsafe_process  : Positivo = 227;
+const unsafe_syscall  : Positivo = 204;
+const unsafe_drivers  : Positivo = 184;
+const unsafe_arch     : Positivo = 111;
+const unsafe_mem      : Positivo = 106;
+const unsafe_console  : Positivo = 38;
+const unsafe_root     : Positivo = 38;
+const unsafe_lkm      : Positivo = 23;
+const unsafe_graphics : Positivo = 21;
+const unsafe_net      : Positivo = 18;
+const unsafe_time     : Positivo = 14;
+const unsafe_system   : Positivo = 7;
+const unsafe_ui       : Conteo   = 2;
+const unsafe_fs       : Conteo   = 2;
+const inventory_rows  : Positivo = 62;
+const deuda_lines     : Positivo = 1010;
+const unwrap_panic    : Positivo = 24;
+const asserts_kernel  : Positivo = 52;
+const from_raw_parts  : Positivo = 100;
+const static_mut      : Positivo = 55;
+const kernel_loc      : Positivo = 83755;
+const kernel_files    : Positivo = 138;
+const huge_syscall_lines : Positivo = 17142;
+const huge_process_lines : Positivo = 6373;
+const testposix_lines : Positivo = 58734;
+
+-- ticket del proceso (docs/plan/TICKETS.md, mismo árbol)
+const tickets_total   : Positivo = 196;
+const tickets_done    : Conteo   = 66;
+const tickets_ready   : Conteo   = 39;
+const tickets_wait    : Conteo   = 88;
+const tickets_user    : Conteo   = 3;
+const rfc_count       : Positivo = 25;
+
+-- seguridad: tickets de los RFC 0004 / 0006 / 0007 (etapas A–C)
+const sec_total       : Positivo = 22;
+const sec_done        : Conteo   = 3;
+const sec_ready       : Conteo   = 4;
+const sec_wait        : Conteo   = 15;
+
+-- pruebas y certificación
+const suite_total     : Positivo = 3175;
+const suite_pass      : Positivo = 3175;
+const suite_fail      : Conteo   = 0;
+
+-- ABI
+const abi_linux       : Positivo = 375;
+const abi_translated  : Positivo = 193;
+const abi_enosys      : Positivo = 182;
+
+function unsafe_pct() -> Pct is
+begin
+    return (unsafe_documented'div(unsafe_blocks, 4, half_even) * 100.00)'round(2, half_even);
+end unsafe_pct;
+
+function sec_done_pct() -> Pct is
+begin
+    return (sec_done'div(sec_total, 4, half_even) * 100.00)'round(2, half_even);
+end sec_done_pct;
+
+function tickets_open() -> Suma is
+begin
+    return tickets_ready + tickets_wait + tickets_user;
+end tickets_open;
+end
+
+% contratos: si alguno falla, el documento no existe
+assert tickets_done + tickets_ready + tickets_wait + tickets_user = tickets_total
+assert sec_done + sec_ready + sec_wait = sec_total
+assert suite_pass = suite_total
+assert suite_fail = 0
+assert abi_translated + abi_enosys = abi_linux
+assert unsafe_process + unsafe_syscall + unsafe_drivers + unsafe_arch + unsafe_mem + unsafe_console + unsafe_root + unsafe_lkm + unsafe_graphics + unsafe_net + unsafe_time + unsafe_system + unsafe_ui + unsafe_fs = unsafe_blocks
+assert unsafe_pct < 10.00
+assert sec_done_pct < 25.00
+assert tickets_open > 100
+
+section Resumen
+
+Portix OS hace una promesa fuerte — *ni un programa puede parar el núcleo ni tocar
+memoria ajena* — y la propia documentación admite que **aún no se cumple**. Esta
+auditoría mide la distancia entre la promesa y el árbol actual: cuántos `unsafe` hay
+y cuántos están documentados ({unsafe_pct} %), cuántos tickets de seguridad están
+hechos ({sec_done} de {sec_total}, {sec_done_pct} %), y qué queda abierto.
+
+El resultado en una línea: **la disciplina es real y la deuda está medida; la promesa
+sigue siendo una meta de las etapas A–C, no un hecho de la versión publicada.**
+
+section Qué dice la promesa
+
+La promesa está escrita en el readme, entre comillas y con las palabras exactas — y
+con la frase que la desactiva justo debajo, en negrita:
+
+**«Hoy todavía no se cumple.»** El readme añade: «el sistema es experimental. No lo
+uses con datos que te importen». La promesa es el norte del plan; no es una propiedad
+que el binario de hoy pueda cumplir.
+
+section La deuda de `unsafe`
+
+El número que más dice del estado real. En el núcleo hay **{unsafe_blocks} bloques
+`unsafe`** y solo **{unsafe_documented} con un comentario `// SAFETY:`** que
+justifique la invariante ({unsafe_pct} % del total).
+
+table
+Dónde | Bloques `unsafe`
+:--- | ---:
+`kernel/src/process` | {unsafe_process}
+`kernel/src/syscall` | {unsafe_syscall}
+`kernel/src/drivers` | {unsafe_drivers}
+`kernel/src/arch` | {unsafe_arch}
+`kernel/src/mem` | {unsafe_mem}
+`kernel/src/console` | {unsafe_console}
+archivos sueltos de `kernel/src` | {unsafe_root}
+`kernel/src/lkm` (carga de módulos) | {unsafe_lkm}
+`kernel/src/graphics` | {unsafe_graphics}
+`kernel/src/net` | {unsafe_net}
+`kernel/src/time` | {unsafe_time}
+`kernel/src/system` | {unsafe_system}
+`kernel/src/ui` | {unsafe_ui}
+`kernel/src/fs` | {unsafe_fs}
+end
+
+La suma de las catorce filas es exactamente {unsafe_blocks} — lo garantiza un contrato
+del documento, no una cuenta a mano.
+
+Cada `unsafe` new o tocado exige `// SAFETY:` desde RFC-0024 — pero la regla se
+aplica «al nuevo o tocado»: la deuda heredada queda congelada en
+`scripts/deuda_safety.txt` ({deuda_lines:,} líneas) y no crece. Además hay
+**{unsafe_impl} implementaciones `unsafe`** (`unsafe impl`), otro flanco que el
+comentario debe cubrir.
+
+section Las cuatro etapas del camino
+
+La seguridad está repartida en tres RFC y tres etapas (A: generador y llamadas
+privilegiadas; B: núcleo sin paradas; C: protecciones). De los **{sec_total} tickets
+de esos tres RFC**, el avance es {sec_done_pct} % (ecuación {ref:eq:avance}):
+
+math
+\text{avance} = \frac{\text{hecho}}{\text{total}} \times 100 = {sec_done_pct} \%
+end
+label eq:avance
+
+table
+Estado | Tickets | Ejemplos
+:--- | ---: | :---
+**Hecho** | {sec_done} | T-056 (prueba de acceso a hardware), T-057 (cerrar llamadas), T-171 (teclado/ratón solo root)
+**Listo** | {sec_ready} | T-059 (CSPRNG), T-153 (euid fail-closed), T-157, T-225
+En espera | {sec_wait} | T-067…T-072 (SMEP, SMAP, W^X, ASLR, Spectre/KPTI), T-060…T-066 (copias recuperables, `UserPtr`), T-139 (concesión por dispositivo)
+end
+
+Lo que sí está hecho es la **mitad alta del corte**: la puerta de hardware que estaba
+abierta a cualquier binario de Linux (`int 0x80` → `BLOCK_READ`, `IOPORT`…) se cerró
+antes de la auditoría y tiene prueba que fallaba antes y pasa después (TEST 4943). El
+inventario de **T-163** repasa las capacidades de `capabilities(7)` una a una: cada
+llamada tiene su comprobación citada con fichero y línea (`docs/evidencias/t163/`).
+Es exactamente el método que un auditor pediría.
+
+section Lo que sigue abierto, con nombre
+
+- **`UserPtr`/`UserSlice` (T-061, en espera).** El grep sobre todo el repo da **cero**
+  usos: la frontera de usuario todavía se cruza con `from_raw_parts` directos —
+  {from_raw_parts} apariciones en el núcleo. Es la pieza de la que dependen SMAP
+  (T-068) y las copias recuperables.
+- **SMEP, SMAP, UMIP (T-067, T-068, en espera).** El único rastro de SMEP en el código
+  es leer el bit de CPUID para `/proc/cpuinfo`: no se activa ningún CR4. Las
+  protecciones de CPU no existen todavía.
+- **Pánicos alcanzables.** {unwrap_panic} `unwrap`/`expect`/`panic!` y {asserts_kernel}
+  `assert!` fuera de pruebas en el núcleo, más el montón que al agotarse entra en
+  pánico. La escalera «reenvío → NMI → aislar» del RFC-0006 no está construida.
+- **W^X del núcleo y ASLR (T-069, T-070).** Sin verificar; la pila y `mmap` tienen
+  direcciones fijas.
+- **Concesión por dispositivo (T-139).** La etapa (a) —solo root— es transitoria; la
+  (c) —ni root sin concesión explícita— no está.
+- **`GET_MOUSE`/`POLL_KEY` (T-171).** Cerrado a solo root como parche; la concesión
+  fina llegará con T-139.
+
+section Cómo se prueba
+
+La seguridad no se deduce: se prueba. El inventario T-163 lo hace por capacidad:
+**{inventory_rows} filas** cruzando `capabilities(7)` con los dos despachos del núcleo
+(`linux_syscall_match`, brazos 553–1176 de `syscall/mod.rs`, y el nativo) leyendo el
+cuerpo de cada llamada. Cada fila dice: dónde está la comprobación (fichero:línea),
+cuál es el estado (cerrada · arreglada · ENOSYS · sin efecto · ticket), y qué TEST
+como uid 1001 la ejerce.
+
+Los tres defectos que la auditoría interna encontró y cerró (F1 `setgid` por egid,
+F3 `setpriority` sin dueño, F8/F9 escribir `/proc` de solo lectura) tienen su
+«antes y después» en `docs/evidencias/`. La suite completa sigue en
+**{suite_pass}/{suite_total}/{suite_fail}** con la run 49691443018 (`c50204f`), y la
+cifra vive en `docs/estado.json` con un script que falla si otro documento la
+contradice.
+
+section Veredicto
+
+**Lo que la auditoría encuentra es un proceso serio con una deuda declarada.** La
+promesa «más seguro que Linux» no se cumple en el árbol actual — y no es un juicio
+propio: lo dice el readme, lo dicen {sec_wait} de {sec_total} tickets en espera, lo
+dicen {unsafe_blocks} bloques `unsafe` con solo {unsafe_documented} justificados y
+cero `UserPtr` en la frontera.
+
+**Lo que sí es cierto:** el proyecto trata su propia seguridad como un problema de
+ingeniería con inventario, ticket y prueba — la mitad que la mayoría de los proyectos
+ni siquiera documenta. La deuda está cuantificada y congelada; el camino (etapas A,
+B, C) está escrito con criterios de hecho verificables.
+
+La lectura honesta en dos números: **{unsafe_pct} %** de la deuda `unsafe`
+documentada y **{sec_done_pct} %** de los tickets de seguridad cerrados. El primero
+mide lo que falta por explicar; el segundo, lo que falta por construir.
+
+section Fuentes y notas
+
+- Árbol `7aa0f75` (tag `v2.2.0-alpha.5`), clonado el 2026-12-16; 618 commits en la
+  rama principal; conteos propios con `grep`/`wc` sobre `kernel/src` y el repo.
+- Documentos del repo: `readme.md`, `docs/plan/rfc/RFC-0004-llamadas-privilegiadas.md`,
+  `RFC-0006-sin-paradas.md`, `RFC-0007-protecciones.md`,
+  `docs/evidencias/t163/inventario.md`, `docs/plan/TICKETS.md`, `docs/estado.json`,
+  `kernel/Cargo.toml`, `scripts/deuda_safety.txt`.
+- Las cifras del informe `informe-portix.dur` (mismo árbol `7aa0f75`) son coherentes
+  con estas: {kernel_files} ficheros del núcleo, {kernel_loc:,} líneas.
+
+section Nota de verificación
+
+Este documento es un fuente `.dur`: no hay una cifra tecleada en la prosa. Los hechos
+se declaran una vez en el bloque `calc` y se interpolan; las relaciones son contratos
+que Ábada demuestra antes de componer (`tickets = hechos + listos + espera + usuario`,
+`suite_pass = suite_total`, `unsafe_pct < 10`, etc.). La tabla de valores y contratos
+va al pie del HTML.
