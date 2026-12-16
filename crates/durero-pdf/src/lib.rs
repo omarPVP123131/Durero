@@ -2288,6 +2288,7 @@ fn emit(
     // PDF-10 (PDF/A-2b): perfil ICC de sRGB y OutputIntent (después de Info)
     let icc_id = info_id + 1;
     let output_intent_id = info_id + 2;
+    let xmp_id = info_id + 3;
     let _ = info_id;
 
     let page_ids: Vec<usize> = (0..n_pages).map(|i| first_page_obj + i * 2).collect();
@@ -2304,7 +2305,9 @@ fn emit(
         struct_root_id
     ));
     // PDF-10: intención de salida sRGB (PDF/A-2b exige OutputIntent)
-    catalog.push_str(&format!(" /OutputIntents [{} 0 R]>>", output_intent_id));
+    catalog.push_str(&format!(" /OutputIntents [{} 0 R]", output_intent_id));
+    // PDF-08: paquete XMP determinista (sin reloj: la fecha sale del .dur)
+    catalog.push_str(&format!(" /Metadata {} 0 R>>", xmp_id));
     objs.push(catalog.into_bytes());
     let kids: Vec<String> = page_ids.iter().map(|id| format!("{} 0 R", id)).collect();
     objs.push(format!("<</Type /Pages /Kids [{}] /Count {}>>", kids.join(" "), n_pages).into_bytes());
@@ -2538,6 +2541,69 @@ fn emit(
             )
             .into_bytes(),
         );
+    }
+
+    // PDF-08: /Metadata XMP (dc:title, dc:creator, xmp:CreateDate del .dur)
+    {
+        let esc = |t: &str| -> String {
+            t.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
+        };
+        let title = doc
+            .meta
+            .title
+            .as_ref()
+            .map(|t| doc::plain_text_in(t, ctx.values, ctx.labels))
+            .unwrap_or_default();
+        let author = doc
+            .meta
+            .author
+            .as_ref()
+            .map(|t| doc::plain_text_in(t, ctx.values, ctx.labels))
+            .unwrap_or_default();
+        let date = doc
+            .meta
+            .date
+            .as_ref()
+            .map(|t| doc::plain_text_in(t, ctx.values, ctx.labels))
+            .unwrap_or_default();
+        let mut xmp = String::from(
+            "<?xpacket begin=\"\u{FEFF}\" id=\"W5M0MpCehiHzreSzNTczkc9d\"?>\n<x:xmpmeta xmlns:x=\"adobe:ns:meta/\">\n <rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">\n  <rdf:Description rdf:about=\"\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:xmp=\"http://ns.adobe.com/xap/1.0/\" xmlns:pdf=\"http://ns.adobe.com/pdf/1.3/\">\n",
+        );
+        if !title.is_empty() {
+            xmp.push_str(&format!("   <dc:title><rdf:Alt><rdf:li xml:lang=\"x-default\">{}</rdf:li></rdf:Alt></dc:title>\n", esc(&title)));
+        }
+        if !author.is_empty() {
+            xmp.push_str(&format!("   <dc:creator><rdf:Seq><rdf:li>{}</rdf:li></rdf:Seq></dc:creator>\n", esc(&author)));
+        }
+        // fecha del documento (AAAA-MM-DD → AAAA-MM-DDT00:00:00Z), nunca del reloj
+        let parts: Vec<&str> = date.split('-').collect();
+        if parts.len() == 3 && parts[0].len() == 4 && parts[1].len() == 2 && parts[2].len() == 2 {
+            xmp.push_str(&format!(
+                "   <xmp:CreateDate>{}-{}-{}T00:00:00Z</xmp:CreateDate>\n",
+                parts[0], parts[1], parts[2]
+            ));
+            xmp.push_str(&format!(
+                "   <xmp:ModifyDate>{}-{}-{}T00:00:00Z</xmp:ModifyDate>\n",
+                parts[0], parts[1], parts[2]
+            ));
+        }
+        xmp.push_str(&format!(
+            "   <pdf:Producer>Durero {} (Ábada rc.1)</pdf:Producer>\n",
+            env!("CARGO_PKG_VERSION")
+        ));
+        xmp.push_str("  </rdf:Description>\n </rdf:RDF>\n</x:xmpmeta>\n<?xpacket end=\"w\"?>\n");
+        let bytes = xmp.into_bytes();
+        let mut obj = Vec::new();
+        obj.extend_from_slice(
+            format!(
+                "<</Type /Metadata /Subtype /XML /Filter /FlateDecode /Length {}>>\nstream\n",
+                zlib::compress(&bytes).len()
+            )
+            .as_bytes(),
+        );
+        obj.extend_from_slice(&zlib::compress(&bytes));
+        obj.extend_from_slice(b"\nendstream");
+        objs.push(obj);
     }
 
     // ---- serialización --------------------------------------------------------

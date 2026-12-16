@@ -673,6 +673,53 @@ fn pdf_a_declara_output_intent_y_id() {
     assert_eq!(pdf, std::fs::read(d.join("doc.pdf")).unwrap(), "determinista con /ID");
 }
 
+
+#[test]
+fn pdf_xmp_determinista_desde_el_dur() {
+    // PDF-08: /Metadata XMP con título, autor y fecha del documento (no del reloj)
+    let d = tmpdir("xmp");
+    let f = d.join("doc.dur");
+    std::fs::write(&f, "title Revista XMP\nauthor Ana Prueba\ndate 2026-12-16\n\nsection S\n\nHola mundo.\n").unwrap();
+    let out = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
+    assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
+    let pdf = std::fs::read(d.join("doc.pdf")).unwrap();
+    let raw = String::from_utf8_lossy(&pdf);
+    assert!(raw.contains("/Metadata "), "referencia al XMP en el catálogo");
+    assert!(raw.contains("/Type /Metadata /Subtype /XML"), "objeto de metadatos XML");
+    // el paquete XMP descomprime y lleva los campos
+    let needle = b"/Type /Metadata /Subtype /XML";
+    let p = pdf.windows(needle.len()).position(|w| w == needle).expect("objeto XMP");
+    let st = pdf[p..].windows(7).position(|w| w == b"stream\n").map(|x| p + x + 7).unwrap();
+    let ln: usize = String::from_utf8_lossy(&pdf[p..p + 140])
+        .split("/Length ")
+        .nth(1)
+        .unwrap()
+        .split('>')
+        .next()
+        .unwrap()
+        .trim()
+        .parse()
+        .unwrap();
+    let xmp = String::from_utf8(durero_pdf::zlib::decompress(&pdf[st..st + ln]).expect("XMP descomprime")).unwrap();
+    assert!(xmp.contains("<x:xmpmeta") && xmp.contains("rdf:RDF"), "paquete XMP bien formado");
+    assert!(xmp.contains("<dc:title>") && xmp.contains("Revista XMP"), "título en XMP");
+    assert!(xmp.contains("<dc:creator>") && xmp.contains("Ana Prueba"), "autor en XMP");
+    assert!(xmp.contains("<xmp:CreateDate>2026-12-16T00:00:00Z</xmp:CreateDate>"), "fecha del .dur");
+    assert!(xmp.contains("Durero "), "productor");
+    // determinista (mismo PDF → mismo XMP)
+    let out = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
+    assert!(out.status.success());
+    assert_eq!(pdf, std::fs::read(d.join("doc.pdf")).unwrap());
+    // sin `date` no se inventa fecha de reloj
+    let f2 = d.join("sin.dur");
+    std::fs::write(&f2, "title Sin fecha\n\nsection S\n\nHola.\n").unwrap();
+    let out = bin().arg(&f2).arg("--out").arg(&d).output().unwrap();
+    assert!(out.status.success());
+    let pdf2 = std::fs::read(d.join("sin.pdf")).unwrap();
+    let x2_raw = String::from_utf8_lossy(&pdf2);
+    assert!(!x2_raw.contains("CreateDate"), "no inventa fecha sin `date` en el .dur");
+}
+
 fn crc32(data: &[u8]) -> u32 {
     let mut crc = 0xFFFF_FFFFu32;
     for &b in data {
