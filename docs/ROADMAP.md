@@ -1,6 +1,6 @@
 # Durero — roadmap maestro
 
-> **Estado base**: v0.0.4 (Sprints 1–2 hechos) / lenguaje `.dur` v1.1 (v1.0 congelada + RFC-0004). RFC 0001, 0002, 0003, 0004, 0005 y 0007 implementadas; 0008 parcial.
+> **Estado base**: v0.0.4+ (Sprints 1–2 cerrados; Sprint 3 en curso, 3 fases) / lenguaje `.dur` v1.1 (v1.0 congelada + RFC-0004). RFC 0001, 0002, 0003, 0004, 0005 y 0007 implementadas; 0008 parcial.
 > **Sprints y criterios de aceptación**: `docs/SPRINTS.md`.
 > **Objetivo**: de prototipo sólido a proyecto maduro y funcional — compilador de
 > documentos verificables con calidad de producción, tipografía de oficio y un
@@ -26,15 +26,15 @@
 | Tablas y datos | TAB | 18 | 4 | — |
 | Figuras e imágenes | FIG | 16 | 5 | 0001 |
 | Citas y bibliografía | BIB | 16 | 5 | 0004 |
-| PDF profesional y accesibilidad | PDF | 22 | 7 | 0007 |
-| Rendimiento | REN | 14 | 3 | 0001 |
+| PDF profesional y accesibilidad | PDF | 22 | 8 | 0007 |
+| Rendimiento | REN | 14 | 4 | 0001 |
 | Otros formatos de salida | OUT | 16 | 6 | 0005, 0008 |
 | Herramientas | HER | 24 | 6 | — |
 | Ecosistema y extensiones | ECO | 14 | 2 | — |
 | QA (fuzz, benchmarks, cobertura) | QA | 16 | 4 | — |
 | Documentación | DOC | 14 | 5 | — |
 | Gobernanza y versionado | GOB | 12 | 5 | — |
-| **Total** | | **340** | **107** | |
+| **Total** | | **340** | **109** | |
 
 ---
 
@@ -298,7 +298,7 @@
 | PDF-01 | Emisor PDF propio sin dependencias | hecho |
 | PDF-02 | Determinismo y compatibilidad con visores | hecho |
 | PDF-03 | 9 fuentes base con WinAnsi | hecho |
-| PDF-04 | Compresión Flate de streams de contenido (zlib propio) | pendiente |
+| PDF-04 | Compresión Flate de streams de contenido (zlib propio) | hecho (Sprint 3, PDF-04a/b) |
 | PDF-05 | Hipervínculos internos (anclas, `{ref}` clicables) | hecho (v0.0.4) |
 | PDF-06 | Outlines/bookmarks (árbol de secciones) | hecho (v0.0.4) |
 | PDF-07 | `/Info` con Title/Author/Date/Subject/Keywords | hecho (v0.0.4; sin Subject/Keywords) |
@@ -328,7 +328,7 @@
 | REN-04 | Banco de benchmarks (`cargo bench` o arnés cronometrado) | pendiente |
 | REN-05 | Medición en `--release` con LTO | pendiente |
 | REN-06 | Perfilado: presupuesto por fase y cotas máximas | pendiente |
-| REN-07 | Compresión Flate de streams reduce tamaño PDF | pendiente |
+| REN-07 | Compresión Flate de streams reduce tamaño PDF | hecho (Sprint 3; revista 144121→102291 B, −29 %) |
 | REN-08 | Caché de imagen → reutilizar XObject entre figuras iguales | pendiente |
 | REN-09 | Memoria pico < 64 MB en documentos de 100 páginas | pendiente |
 | REN-10 | Tiempo < 100 ms por página en documentos de 100 páginas | pendiente |
