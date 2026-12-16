@@ -2289,9 +2289,17 @@ fn emit(
             )
             .into_bytes(),
         );
+        // PDF-04: los contenidos van comprimidos con nuestro zlib (deflate).
+        let packed = zlib::compress(&contents[pi]);
         let mut obj = Vec::new();
-        obj.extend_from_slice(format!("<</Length {}>>\nstream\n", contents[pi].len()).as_bytes());
-        obj.extend_from_slice(&contents[pi]);
+        obj.extend_from_slice(
+            format!(
+                "<</Filter /FlateDecode /Length {}>>\nstream\n",
+                packed.len()
+            )
+            .as_bytes(),
+        );
+        obj.extend_from_slice(&packed);
         obj.extend_from_slice(b"\nendstream");
         objs.push(obj);
     }

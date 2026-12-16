@@ -301,8 +301,38 @@ fn guionado_y_kerning_en_columnas() {
     let out = bin().arg(d.join("doc.dur")).arg("--out").arg(&d).output().unwrap();
     assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
     let pdf = std::fs::read(d.join("doc.pdf")).unwrap();
-    let s = String::from_utf8_lossy(&pdf);
+    // PDF-04: los contenidos van en Flate; se descomprimen con el zlib propio
+    let s = contenido(&pdf);
     assert!(s.contains(" TJ"), "kerning en TJ");
+}
+
+/// Descomprime todos los streams `/Filter /FlateDecode` de un PDF (los
+/// contenidos de página) con el `zlib` propio, y los devuelve como texto.
+fn contenido(pdf: &[u8]) -> String {
+    let mut out = Vec::new();
+    let mut i = 0usize;
+    while let Some(p) = find_from(pdf, b"/Filter /FlateDecode", i) {
+        let st = match find_from(pdf, b"stream\n", p) {
+            Some(x) => x + 7,
+            None => break,
+        };
+        let en = match find_from(pdf, b"\nendstream", st) {
+            Some(x) => x,
+            None => break,
+        };
+        if let Ok(raw) = durero_pdf::zlib::decompress(&pdf[st..en]) {
+            out.extend_from_slice(&raw);
+        }
+        i = en + 1;
+    }
+    String::from_utf8_lossy(&out).to_string()
+}
+
+fn find_from(hay: &[u8], needle: &[u8], from: usize) -> Option<usize> {
+    if from >= hay.len() || needle.is_empty() {
+        return None;
+    }
+    hay[from..].windows(needle.len()).position(|w| w == needle).map(|p| p + from)
 }
 
 
@@ -455,6 +485,38 @@ fn revista_portix_con_tres_citas_compila_en_apa_e_ieee() {
             assert!(html.contains("[1]"), "{}: cita numérica", tpl);
         }
     }
+}
+
+
+#[test]
+fn flate_comprime_los_contenidos() {
+    // PDF-04: el contenido de página va en /Filter /FlateDecode y pesa menos
+    let d = tmpdir("flate");
+    let f = d.join("doc.dur");
+    let mut src = String::from("title Revista de prueba\n\ntemplate ieee\n\n");
+    for i in 1..=6 {
+        src.push_str(&format!("section Seccion {}\n\n", i));
+        src.push_str("La constitucion garantiza la publicidad de las normas y la seguridad juridica de los ciudadanos en todo el territorio nacional. La administracion sirve con objetividad los intereses generales y actua conforme a los principios de eficacia. ");
+        src.push_str("El informe anual de la revista vuelve sobre la seguridad del transporte publico municipal y sus efectos en la vida cotidiana de las personas.\n\n");
+    }
+    std::fs::write(&f, &src).unwrap();
+    let out = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
+    assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
+    let pdf = std::fs::read(d.join("doc.pdf")).unwrap();
+    let raw = String::from_utf8_lossy(&pdf);
+    let n_content = raw.matches("/Filter /FlateDecode /Length").count();
+    assert!(n_content >= 1, "cada página comprime su contenido: {}", n_content);
+    let text = contenido(&pdf);
+    assert!(text.contains("BT "), "el contenido descomprimido es un stream de página: {} bytes", text.len());
+    assert!(text.contains("TJ"), "con kerning: hay TJ");
+    assert!(!text.contains("endstream"), "sin basura del contenedor");
+    // el PDF comprimido pesa bastante menos que sus contenidos en claro
+    assert!(
+        pdf.len() < text.len(),
+        "PDF {} B debe pesar menos que su contenido en claro {} B",
+        pdf.len(),
+        text.len()
+    );
 }
 
 fn crc32(data: &[u8]) -> u32 {
