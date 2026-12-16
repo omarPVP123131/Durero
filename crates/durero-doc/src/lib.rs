@@ -230,12 +230,107 @@ pub struct Document {
 pub struct ParseError {
     pub msg: String,
     pub span: Span,
+    /// sugerencia «¿quisiste decir `section`?» (LEN-15), si la hay
+    pub hint: Option<String>,
 }
 
 impl ParseError {
     fn new(msg: impl Into<String>, line: u32, col: u32) -> Self {
-        ParseError { msg: msg.into(), span: Span { line, col } }
+        ParseError { msg: msg.into(), span: Span { line, col }, hint: None }
     }
+    fn with_hint(mut self, hint: impl Into<String>) -> Self {
+        self.hint = Some(hint.into());
+        self
+    }
+}
+
+/// Distancia de edición (Levenshtein) entre dos cadenas cortas.
+fn edit_dist(a: &str, b: &str) -> usize {
+    let a: Vec<char> = a.chars().collect();
+    let b: Vec<char> = b.chars().collect();
+    let mut prev: Vec<usize> = (0..=b.len()).collect();
+    for (i, ca) in a.iter().enumerate() {
+        let mut cur = vec![i + 1; b.len() + 1];
+        for (j, cb) in b.iter().enumerate() {
+            let cost = if ca == cb { 0 } else { 1 };
+            cur[j + 1] = (prev[j] + cost).min(prev[j + 1] + 1).min(cur[j] + 1);
+        }
+        prev = cur;
+    }
+    prev[b.len()]
+}
+
+/// Sugerencia para una palabra que parece palabra clave pero no lo es
+/// (LEN-15): devuelve la clave más cercana a distancia ≤ 2 cambios.
+pub fn suggest_keyword(word: &str) -> Option<String> {
+    let low = word.to_ascii_lowercase();
+    if low.is_empty() || low.len() > 16 {
+        return None;
+    }
+    let mut best: Option<(usize, &str)> = None;
+    for k in KEYWORDS {
+        let d = edit_dist(&low, k);
+        // d ≤ 1 siempre; d = 2 solo en palabras largas (evita «Cada» → `calc`)
+        let threshold = if low.len() >= 6 { 2 } else if low.len() >= 3 { 1 } else { 0 };
+        if d <= threshold && best.map(|(bd, _)| d < bd).unwrap_or(true) {
+            best = Some((d, k));
+        }
+    }
+    best.map(|(_, k)| k.to_string())
+}
+
+
+/// Avisos de probable errata en palabras clave (LEN-15): una línea que empieza
+/// por un token a ≤ 2 ediciones de una palabra clave y no es prosa evidente
+/// (p. ej. `seccion Cálculo`, `templelate article`). No cambia el parseo:
+/// solo avisa. Devuelve `(línea, palabra, sugerencia)`.
+pub fn keyword_warnings(src: &str) -> Vec<(u32, String, String)> {
+    let mut out: Vec<(u32, String, String)> = Vec::new();
+    let mut in_block = false;
+    for (idx, raw) in src.lines().enumerate() {
+        let line_no = idx as u32 + 1;
+        let t = raw.trim_end();
+        if t.is_empty() || t.starts_with('%') {
+            continue;
+        }
+        if in_block {
+            if t == "end" {
+                in_block = false;
+            }
+            continue;
+        }
+        let first = t.split_whitespace().next().unwrap_or("");
+        if KEYWORDS.contains(&first) {
+            if matches!(first, "calc" | "math" | "table" | "figure") && !t.contains(' ') {
+                in_block = true;
+            } else if matches!(first, "calc" | "math" | "table" | "figure") {
+                in_block = true;
+            }
+            continue;
+        }
+        // no es palabra clave: ¿se parece a una? Solo si el primer token es
+        // puramente alfabético y la línea tiene algo más (o la palabra es muy
+        // parecida y la línea NO termina en puntuación de prosa)
+        let only_alpha = !first.is_empty() && first.chars().all(|c| c.is_alphabetic());
+        if !only_alpha {
+            continue;
+        }
+        // si la palabra está exactamente en KEYWORDS en MAYÚSCULAS/mezcla,
+        // es prosa por SPEC §1: pero casi siempre es una errata
+        let lower = first.to_ascii_lowercase();
+        if KEYWORDS.contains(&lower.as_str()) && first != lower {
+            out.push((line_no, first.to_string(), lower));
+            continue;
+        }
+        if let Some(sug) = suggest_keyword(first) {
+            // no avisar si parece prosa: línea de 1 palabra sola o acabada en . , ; :)
+            let ends_sentence = t.ends_with('.') || t.ends_with(',') || t.ends_with(';') || t.ends_with(':');
+            if !ends_sentence {
+                out.push((line_no, first.to_string(), sug));
+            }
+        }
+    }
+    out
 }
 
 // ============================================================================
@@ -288,13 +383,17 @@ pub fn parse(src: &str) -> Result<Document, ParseError> {
                     match Template::from_name(rest) {
                         Some(t) => doc.template = t,
                         None => {
-                            return Err(ParseError::new(
+                            let mut e = ParseError::new(
                                 format!(
                                     "plantilla desconocida `{rest}` — las plantillas son: article, magazine, apa, ieee, book"
                                 ),
                                 line_no,
                                 1,
-                            ))
+                            );
+                            if let Some(sug) = suggest_keyword(rest) {
+                                e = e.with_hint(format!("¿quisiste decir `{sug}`?"));
+                            }
+                            return Err(e);
                         }
                     }
                     i += 1;
@@ -1231,6 +1330,41 @@ fn each_ref_in_inlines(inlines: &[Inline], f: &mut dyn FnMut(&str, Span)) {
     }
 }
 
+
+/// VER-20: etiquetas duplicadas. Devuelve la primera etiqueta repetida como
+/// error de sintaxis (`D0900`) con la línea de la segunda aparición.
+pub fn duplicate_labels(doc: &Document) -> Option<ParseError> {
+    let mut seen: std::collections::BTreeMap<String, u32> = std::collections::BTreeMap::new();
+    let mut first: Option<ParseError> = None;
+    let mut visit = |label: &Option<String>, line: u32, first: &mut Option<ParseError>| {
+        if first.is_some() {
+            return;
+        }
+        if let Some(l) = label {
+            if let Some(prev) = seen.get(l) {
+                *first = Some(ParseError {
+                    msg: format!(
+                        "etiqueta duplicada `{l}`: ya se definió en la línea {prev} (cada `label` debe ser única)"
+                    ),
+                    span: Span { line, col: 1 },
+                    hint: None,
+                });
+            } else {
+                seen.insert(l.clone(), line);
+            }
+        }
+    };
+    for b in &doc.blocks {
+        match b {
+            Block::Heading(h) => visit(&h.label, h.span.line, &mut first),
+            Block::Math(m) => visit(&m.label, m.span.line, &mut first),
+            Block::Figure(f) => visit(&f.label, f.span.line, &mut first),
+            _ => {}
+        }
+    }
+    first
+}
+
 /// Primera referencia `{ref:etiqueta}` sin etiqueta conocida → error de
 /// sintaxis (`D0900`); `None` si todas resuelven.
 pub fn check_refs(doc: &Document, numbering: &Numbering) -> Option<ParseError> {
@@ -1243,6 +1377,7 @@ pub fn check_refs(doc: &Document, numbering: &Numbering) -> Option<ParseError> {
                         "referencia `{{ref:{label}}}` a una etiqueta inexistente (usa `label {label}` tras un encabezado o una ecuación)"
                     ),
                     span,
+                    hint: None,
                 });
             }
         });
@@ -1273,4 +1408,74 @@ pub fn check_refs(doc: &Document, numbering: &Numbering) -> Option<ParseError> {
         }
     }
     missing
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sugerencias_de_palabras_clave() {
+        assert_eq!(suggest_keyword("seccion").as_deref(), Some("section"));
+        assert_eq!(suggest_keyword("templat").as_deref(), Some("template"));
+        assert_eq!(suggest_keyword("figura").as_deref(), Some("figure"));
+        assert!(suggest_keyword("caption").is_none());
+        assert!(suggest_keyword("Cada").is_none(), "no debe sugerir calc para Cada");
+        assert!(suggest_keyword("hola").is_none());
+        assert_eq!(suggest_keyword("tabel").as_deref(), Some("label"), "la más cercana gana");
+        assert_eq!(suggest_keyword("sections").as_deref(), Some("section"));
+        assert!(suggest_keyword("ornitorrinco").is_none());
+        // avisos: `seccion X` avisa; `Section X` (mayúscula) también sugiere minúscula
+        let w = keyword_warnings("title T\n\nseccion Uno\n\nSection Dos\n");
+        assert!(w.iter().any(|(l, w, s)| *l == 3 && w == "seccion" && s == "section"), "{w:?}");
+        assert!(w.iter().any(|(l, w, s)| *l == 5 && w == "Section" && s == "section"), "{w:?}");
+        // prosa normal: sin avisos
+        let ok = keyword_warnings("title T\n\nEl total es 5.\n\nInforme anual del proyecto.\n");
+        assert!(ok.is_empty(), "{ok:?}");
+        // dentro de un bloque no se avisa de nada
+        let inside = keyword_warnings("calc\nseccion dentro\nend\n");
+        assert!(inside.is_empty(), "{inside:?}");
+    }
+
+    #[test]
+    fn etiquetas_duplicadas_se_detectan() {
+        let src = "title T\n\nsection A\nlabel x\n\nsection B\nlabel x\n";
+        let d = parse(src).unwrap();
+        let e = duplicate_labels(&d).expect("debe haber duplicado");
+        assert!(e.msg.contains("duplicada"), "{}", e.msg);
+        // el span es la línea del bloque (el `label` no guarda su propia línea)
+        assert_eq!(e.span.line, 6);
+        let ok = parse("title T\n\nsection A\nlabel x\n\nsection B\nlabel y\n").unwrap();
+        assert!(duplicate_labels(&ok).is_none());
+    }
+
+    /// QA-03: fuzz determinista. Genera documentos basura a partir de un LCG
+    /// y exige que `parse` devuelva Ok o Err — nunca pánico.
+    #[test]
+    fn fuzz_el_parser_nunca_entra_en_panico() {
+        let toks = ["title", "section", "calc", "assert", "math", "table", "figure", "end", "label",
+            "template", "{x}", "{ref:y}", "$a^2$", "**b**", "*i*", "[^n]", "- item", "1. item",
+            "| a | b |", ":---", "texto", "ñ", "𝔘", "\\", "(", ")", "[", "]", "{", "}", "$", "*",
+            "`code`", "[t](u)", "figure", "caption", "%", "% c", "", "  ", "\t"];
+        let mut state: u64 = 0x2545F4914F6CDD1D;
+        let mut next = || {
+            state = state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            (state >> 33) as usize
+        };
+        for _ in 0..400 {
+            let n = next() % 24;
+            let mut src = String::new();
+            for _ in 0..n {
+                let t = toks[next() % toks.len()];
+                src.push_str(t);
+                src.push(' ');
+                if next() % 3 == 0 {
+                    src.push('\n');
+                }
+            }
+            let _ = parse(&src);
+            let _ = keyword_warnings(&src);
+        }
+    }
 }

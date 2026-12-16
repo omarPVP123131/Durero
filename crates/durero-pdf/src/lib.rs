@@ -1175,9 +1175,9 @@ fn cover_els(doc: &Document, ctx: &Ctx, numbering: &Numbering) -> Vec<El> {
     out.rule(0.0, cw, 0.3, p.pal.rule);
     out.vspace(6.0);
     {
-        let note = "Verificado por Durero 0.0.2 sobre Ábada rc.1 · cada cifra es un valor demostrado, no una transcripción";
+        let note = format!("Verificado por Durero {} sobre Ábada rc.1 · cada cifra es un valor demostrado, no una transcripción", env!("CARGO_PKG_VERSION"));
         let mut s = WordSink::new();
-        s.add(Seg::Txt { text: note.to_string(), font: Font::HelvItalic, size: 7.4 }, fonts::text_w(note, 7.4, Font::HelvItalic));
+        s.add(Seg::Txt { text: note.clone(), font: Font::HelvItalic, size: 7.4 }, fonts::text_w(&note, 7.4, Font::HelvItalic));
         s.close();
         let lines = break_lines(ctx, &s.words, cw, 10.5, false, fonts::text_w(" ", 7.4, Font::Helv));
         push_lines(&mut out, lines, 7.4, 0.0, 0.0, Some(p.pal.soft), None, 0.0);
@@ -1762,7 +1762,7 @@ fn body_els(
     }
     // nota de verificación al final del documento
     out.vspace(10.0);
-    let note = "Documento verificado por Durero 0.0.2 sobre Ábada rc.1: los valores se calcularon y verificaron antes de componerse; ninguno se transcribió a mano.";
+    let note = format!("Documento verificado por Durero {} sobre Ábada rc.1: los valores se calcularon y verificaron antes de componerse; ninguno se transcribió a mano.", env!("CARGO_PKG_VERSION"));
     let font = ctx.p.body_font.family_italic();
     let words = words_of(ctx, &[Inline::Text(note.to_string())], font, 8.2, notes);
     let lines = break_lines(ctx, &words, ctx.p.geo.col_w(), 11.0, false, fonts::text_w(" ", 8.2, font));

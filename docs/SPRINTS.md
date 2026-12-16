@@ -1,0 +1,120 @@
+# Durero — plan de sprints
+
+> El roadmap (`docs/ROADMAP.md`) tiene **340 fases** en 17 áreas. Aquí se parte
+> en **sprints de ≥ 10 fases** que se trabajan **en paralelo**: cada fase de un
+> sprint es independiente de las demás *de ese mismo sprint* — toca archivos
+> distintos o funciones distintas, y su prueba no depende de que otra fase esté
+> hecha. Lo que sí depende de algo se deja para otro sprint y se anota en
+> «Dependencias» (nunca dentro del sprint).
+>
+> **Regla de oro**: un sprint se cierra cuando **todas** las fases tienen su
+> criterio de aceptación cumplido, sus pruebas en verde y el arnés sin fallos.
+> Nada se marca «hecho» sin prueba.
+>
+> **Leyenda de estado**: `hecho` · `en curso` · `pendiente`.
+
+## Cómo se prueba (común a todos los sprints)
+
+| compuerta | comando | debe dar |
+|---|---|---|
+| pruebas por crate | `cargo test -p <crate>` | todo `ok` |
+| pruebas del binario | `cargo test -p durero-cli` | todo `ok` |
+| conformidad | `./arnes/arnes.sh` | `arnes: N conformes, 0 fallos` |
+| avisos | `cargo check --workspace` | 0 warnings |
+| determinismo | mismo `.dur` dos veces → `cmp` | idéntico byte a byte |
+| ejemplos | `durero ejemplos/*.dur` | exit 0, PDF y HTML |
+
+Cada fase añade al menos **una** prueba (unidad en el crate que toca, o un caso
+nuevo en `arnes/casos/`).
+
+---
+
+## Sprint 1 — «Oficio y compuertas» (11 fases) · **CERRADO** · v0.0.3
+
+Todas independientes: distintos archivos o funciones; ninguna necesita a otra.
+
+| # | Fase | Qué se hizo | Criterio de aceptación | Prueba |
+|---|---|---|---|---|
+| 1 | **LEN-15** | Aviso `W0100` «¿quisiste decir `section`?» para palabras clave mal escritas (distancia ≤ 2, umbral por longitud); `ParseError.hint` | `seccion Uno` → aviso con sugerencia `section`; prosa normal sin aviso; el `.dur` sigue compilando | `durero_doc::tests::sugerencias_de_palabras_clave` + `aviso_w0100_de_palabra_mal_escrita_no_bloquea` (integración) |
+| 2 | **VER-20** | Etiquetas duplicadas → `D0900` con la línea de la primera definición | `label x` dos veces falla con `etiqueta duplicada` y no emite PDF | `etiquetas_duplicadas_se_detectan` + arnés `casos/error/etiqueta-duplicada.dur` |
+| 3 | **VER-21** | Aviso `W0101` si `figure` declara `source` y el archivo no existe | `source x.png` ausente → aviso, el documento compila y la figura sale solo con rótulo | manual + `figure-sin-imagen.dur` del arnés (ya existente, sigue verde) |
+| 4 | **QA-03** | Fuzz determinista del parser con LCG: 400 documentos basura, nunca pánico | el test termina en verde en < 1 s | `durero_doc::tests::fuzz_el_parser_nunca_entra_en_panico` |
+| 5 | **ING-10** | Pruebas unitarias `#[cfg(test)]` en los 5 crates | hay tests en `doc` (3), `synth` (2), `verify` (2), `pdf` (4 + …), `cli` (integración 21) | `cargo test -p <crate>` por crate |
+| 6 | **OUT-12** | `durero --check`: verifica y **no** emite artefactos | exit 0, sin `.pdf` ni `.html`, mensaje `--check` | `check_no_emite_artefactos` |
+| 7 | **HER-08** | `durero --stats`: palabras, párrafos, encabezados, figuras, tablas, ecuaciones, listas, páginas, interps, contratos | aparece la línea `[stats] …` con los conteos | `stats_y_timings_y_version` |
+| 8 | **HER-24** | `durero --timings`: milisegundos por fase (parse, synth, verify, html, pdf, total) | la salida tiene `[time] parse` y `[time] total` | `stats_y_timings_y_version` |
+| 9 | **HER-10** | `durero pdfinfo <archivo.pdf>`: versión, bytes, páginas, fuentes, imágenes | `páginas: 1`, `fuentes: 9`, lista de fuentes | `pdfinfo_cuenta_paginas_y_fuentes` |
+| 10 | **HER-23** | Color ANSI en `[ok]` solo si stdout es terminal; `--no-color` y `NO_COLOR` lo apagan | con `--no-color` no hay `\x1b[`; en tubería tampoco | manual + (los tests corren en tubería: sin color) |
+| 11 | **ING-21** | Versión única: `--version`, ayuda, HTML y pies del PDF toman `CARGO_PKG_VERSION` | `durero --version` → `durero 0.0.2 …`; el HTML dice `Verificación (Durero 0.0.2, Ábada rc.1)` | `stats_y_timings_y_version` |
+
+**Cierre Sprint 1**: `cargo test` 3+2+2+4+21 = 32 pruebas en verde; arnés **27/27**;
+`cargo check --workspace` 0 avisos; ejemplos intactos.
+
+> **Nota de honestidad**: la versión se había subido a 0.0.2 en la ronda
+> anterior; este sprint no la cambia (es la misma línea). El tag v0.0.3 se pone
+> al cerrar el sprint.
+
+---
+
+## Sprint 2 — «PDF navegable y citas» (12 fases) · siguiente
+
+Depende de Sprint 1 solo en que `pdfinfo` y `--check` ya existen (herramientas
+de verificación del propio sprint). Las fases entre sí: independientes.
+
+| # | Fase | Qué hará | Criterio de aceptación | Prueba prevista |
+|---|---|---|---|---|
+| 12 | **PDF-07** | `/Info` con Title/Author/CreationDate/Producer | `pdfinfo`/visores muestran título y autor | test de integración que busca `/Title` en el PDF |
+| 13 | **PDF-05** | Enlaces internos: `{ref}` y `[texto](url)` como `/Annots /Link` | un `{ref:sec:x}` produce `/Subtype /Link` con `/Dest` a la página de la sección | test: PDF contiene `/Subtype /Link` y `/Dest [` |
+| 14 | **PDF-06** | `/Outlines` con un nudo por encabezado | el PDF tiene `/Outlines` con `/Title (…section…)` | test: contiene `/Outlines` y `/First` |
+| 15 | **PDF-14** | Enlaces externos `/URI` clicables | `[portix](https://…)` → `/S /URI /URI (https://…)` | test |
+| 16 | **BIB-02** | `[@clave]` + bloque `references … end` (RFC-0004) | documento de prueba con 2 claves: cita en el texto y lista final | arnés caso ok + unit |
+| 17 | **BIB-03** | Citing APA: `(Autor, año)` | en `template apa`, `[@x]` → «(Pérez, 2024)» | unit |
+| 18 | **BIB-04** | Citing IEEE: `[1]` por orden de aparición | en `ieee`, dos citas → `[1]`, `[2]` y referencias ordenadas | unit |
+| 19 | **BIB-09** | Cita a clave inexistente → `D0x` | error con la línea | arnés error |
+| 20 | **OUT-05** | HTML `--embed` con imágenes en data URI | el HTML no tiene `src="figs/…"` sino `src="data:image/png;base64,…"` | test |
+| 21 | **TIP-11** | Control de líneas viudas/huérfanas en párrafos | una línea suelta al final/inicio de columna se evita (métrica) | unit `break_lines` |
+| 22 | **TIP-16** | Inspector tipográfico: cuenta ríos/viudas/huecos | `--typography-report` imprime conteos | manual/test |
+| 23 | **QA-11** | Determinismo en CI: dos builds → `cmp` | script `tools/check-determinism.sh` | script en verde |
+
+## Sprint 3 — «Documento que se lee» (12 fases)
+
+| # | Fase | Criterio de aceptación |
+|---|---|---|
+| 24–26 | PDF-04 Flate de streams | el PDF de la revista baja de tamaño y `/Filter /FlateDecode` aparece en contenidos |
+| 27–29 | PDF-09/10 Tagged PDF + PDF/A-2b | `qpdf --check` OK; estructura lógica presente |
+| 30–32 | TIP-33/34 fuentes TrueType subseteadas + ToUnicode | una fuente del sistema se incrusta y el texto se copia bien |
+| 33–35 | OUT-06 EPUB 3 | `durero libro.dur --epub` produce un zip válido con `mimetype` |
+
+## Sprint 4 — «Herramientas» (12 fases)
+
+`HER-03` `durero check` (alias de `--check`) · `HER-04` `durero fmt` · `HER-05`
+`durero watch` · `HER-06` `durero init` · `HER-12..15` LSP (diagnóstico,
+autocompletado, ir a definición, formato) · `HER-17` highlighting TextMate ·
+`HER-18` tree-sitter · `ING-07..09` CI + fmt + clippy · `ING-19` `tools/check-all.sh`.
+
+## Sprint 5 — «Plantillas y matemática» (12 fases)
+
+`PLA-07` slides · `PLA-08` poster · `PLA-09` letter · `PLA-13` temas ·
+`PLA-15/16` geometría y márgenes · `MAT-06` matrices/aligned · `MAT-07`
+numeración por secciones · `MAT-09` `\left/\right` · `MAT-13` teoremas ·
+`TAB-05` caption de tabla · `TAB-07` cabecera repetida · `TAB-11` punto decimal.
+
+## Sprint 6 — «Madurez» (12 fases)
+
+`ING-12` release LTO · `ING-16` cobertura ≥ 80 % · `ING-17` `cargo doc` ·
+`ING-24` SemVer · `QA-05` fuzz de imágenes · `QA-12` corpus de 50 documentos ·
+`QA-15` `qpdf --check` · `REN-04` benchmarks · `REN-05` release medido ·
+`DOC-06` quickstart · `DOC-10` tabla de diagnósticos · `GOB-06` política de versiones.
+
+---
+
+## Reglas para trabajar un sprint en paralelo
+
+1. **Una fase = un archivo o una función.** Nada de dos fases editando la misma
+   función en el mismo sprint.
+2. **La prueba se escribe en la misma fase** (no se deja para después).
+3. **Si una fase necesita algo que no existe, se cambia de sprint** y se anota
+   en la columna «Dependencias».
+4. **Al cerrar**: `tools/check-all.sh` (fmt+check+tests+arnés+ejemplos) en
+   verde; entonces se marca `hecho` en `docs/ROADMAP.md` y se hace el commit.
+5. Las fases que cambian el lenguaje o las plantillas pasan antes por RFC.

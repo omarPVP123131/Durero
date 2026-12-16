@@ -1,0 +1,12 @@
+% espera: D0900 duplicada
+title Etiqueta duplicada
+author Ana Prueba
+date 2026-12-16
+
+section A
+label eq:x
+
+section B
+label eq:x
+
+Ver {ref:eq:x}.

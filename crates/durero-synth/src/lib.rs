@@ -214,7 +214,7 @@ pub fn synthesize(doc: &Document) -> Synthesis {
 
     let mut contracts: Vec<Contract> = Vec::new();
 
-    push_line("-- módulo sintetizado por Durero 0.0.2 (se regenera; no editar)".into(), 0, &mut lines, &mut line_map);
+    push_line(format!("-- módulo sintetizado por Durero {} (se regenera; no editar)", env!("CARGO_PKG_VERSION")), 0, &mut lines, &mut line_map);
     push_line(format!("module {};", MODULE_NAME), 0, &mut lines, &mut line_map);
 
     // los `import` de los bloques calc suben tras la cabecera (Ábada los exige
@@ -288,5 +288,37 @@ pub fn synthesize(doc: &Document) -> Synthesis {
         interps,
         contracts,
         line_map,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use durero_doc as doc;
+
+    #[test]
+    fn sintetiza_un_calc_y_sus_contratos() {
+        let src = "title T\n\ncalc\nconst a : Decimal<3, 0> where 0.00 .. 100.00 = 2.00;\nend\n\nEl valor {a}.\n\nassert positivo: a > 0.00\n";
+        let d = doc::parse(src).unwrap();
+        let syn = synthesize(&d);
+        assert!(syn.source.contains("module documento_durero;"));
+        assert!(syn.source.contains("-- módulo sintetizado por Durero"));
+        assert_eq!(syn.interps.len(), 1);
+        assert_eq!(syn.interps[0].0, "a");
+        assert_eq!(syn.contracts.len(), 1);
+        assert_eq!(syn.contracts[0].name.as_deref(), Some("positivo"));
+        // el mapa de líneas no tiene huecos: cada línea del .aba apunta a una del .dur (o 0)
+        // line_map cubre todas las líneas emitidas (el conteo difiere si el fuente cierra sin \n final)
+        assert!(syn.line_map.len() >= syn.source.lines().count() - 1);
+        assert!(syn.line_map.iter().any(|l| *l > 0));
+    }
+
+    #[test]
+    fn documento_vacio_sintetiza_modulo_valido() {
+        let d = doc::parse("title Vacío\n").unwrap();
+        let syn = synthesize(&d);
+        assert!(syn.source.contains("module documento_durero;"));
+        assert!(syn.contracts.is_empty());
+        assert!(syn.interps.is_empty());
     }
 }

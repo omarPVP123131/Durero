@@ -1,6 +1,7 @@
 # Durero — roadmap maestro
 
-> **Estado base**: v0.0.2 (tag `v0.0.2`) / lenguaje `.dur` v1.0 congelado. RFC 0001, 0002, 0003 y 0005 implementadas.
+> **Estado base**: v0.0.3 (Sprint 1 hecho) / lenguaje `.dur` v1.0 congelado. RFC 0001, 0002, 0003 y 0005 implementadas.
+> **Sprints y criterios de aceptación**: `docs/SPRINTS.md`.
 > **Objetivo**: de prototipo sólido a proyecto maduro y funcional — compilador de
 > documentos verificables con calidad de producción, tipografía de oficio y un
 > ecosistema alrededor.
@@ -16,9 +17,9 @@
 
 | Área | Prefijo | Fases | Hechas | RFC |
 |---|---|---:|---:|---|
-| Ingeniería y calidad | ING | 24 | 6 | — |
-| Lenguaje `.dur` | LEN | 30 | 10 | — |
-| Verificación y contratos | VER | 24 | 8 | — |
+| Ingeniería y calidad | ING | 24 | 8 | — |
+| Lenguaje `.dur` | LEN | 30 | 11 | — |
+| Verificación y contratos | VER | 24 | 10 | — |
 | Tipografía y composición | TIP | 36 | 11 | 0002, 0003 |
 | Plantillas y sistemas de diseño | PLA | 24 | 6 | — |
 | Matemática | MAT | 20 | 6 | — |
@@ -27,13 +28,13 @@
 | Citas y bibliografía | BIB | 16 | 1 | — |
 | PDF profesional y accesibilidad | PDF | 22 | 3 | — |
 | Rendimiento | REN | 14 | 3 | 0001 |
-| Otros formatos de salida | OUT | 16 | 4 | 0005 |
-| Herramientas | HER | 24 | 2 | — |
+| Otros formatos de salida | OUT | 16 | 5 | 0005 |
+| Herramientas | HER | 24 | 6 | — |
 | Ecosistema y extensiones | ECO | 14 | 2 | — |
-| QA (fuzz, benchmarks, cobertura) | QA | 16 | 2 | — |
+| QA (fuzz, benchmarks, cobertura) | QA | 16 | 3 | — |
 | Documentación | DOC | 14 | 5 | — |
 | Gobernanza y versionado | GOB | 12 | 5 | — |
-| **Total** | | **340** | **83** | |
+| **Total** | | **340** | **94** | |
 
 ---
 
@@ -50,7 +51,7 @@
 | ING-07 | CI en GitHub Actions: fmt + clippy + check + test + arnés | pendiente |
 | ING-08 | `cargo fmt --check` en verde y formateo del árbol | pendiente |
 | ING-09 | `cargo clippy -- -D warnings` en verde | pendiente |
-| ING-10 | Pruebas unitarias dentro de cada crate (`#[cfg(test)]`) | en curso (durero-pdf: 4) |
+| ING-10 | Pruebas unitarias dentro de cada crate (`#[cfg(test)]`) | hecho (Sprint 1, v0.0.3) |
 | ING-11 | `cargo deny` / auditoría de licencias y avisos de seguridad | pendiente |
 | ING-12 | Perfil de release con LTO y `strip`; binario < 5 MB | pendiente |
 | ING-13 | Publicación de releases: script que etiqueta, archiva y sube | pendiente |
@@ -59,9 +60,9 @@
 | ING-16 | Cobertura de líneas con `llvm-cov` ≥ 80 % | pendiente |
 | ING-17 | `cargo doc` limpio y publicado (docs.rs o similar) | pendiente |
 | ING-18 | Tiempo de compilación en frío < 2 min (medir y trocear) | pendiente |
-| ING-19 | Script `tools/check-all.sh` = fmt+clippy+test+arnés+ejemplos | pendiente |
+| ING-19 | Script `tools/check-all.sh` = check+test+arnés+ejemplos | hecho (Sprint 1, v0.0.3) |
 | ING-20 | Pre-commit hook local (o `tools/hooks/`) | pendiente |
-| ING-21 | Versión única leída de `Cargo.toml` y expuesta en `--version` | pendiente |
+| ING-21 | Versión única leída de `Cargo.toml` y expuesta en `--version` | hecho (Sprint 1, v0.0.3) |
 | ING-22 | Eliminar `target/` del flujo de trabajo; builds en `CARGO_TARGET_DIR` | pendiente |
 | ING-23 | Registro de decisiones de arquitectura (`docs/adr/`) | pendiente |
 | ING-24 | Política de compatibilidad semántica (SemVer documentado) | pendiente |
@@ -84,7 +85,7 @@
 | LEN-12 | Numerales `1.`/`*`/`-` de lista con sangría | pendiente |
 | LEN-13 | Escapes uniformes en todo el texto (`\*`, `\{`, `\\`) | pendiente |
 | LEN-14 | Columna real en `Span` (hoy siempre 1) | pendiente |
-| LEN-15 | Errores de sintaxis con subrayado y sugerencias («¿quisiste decir `section`?») | pendiente |
+| LEN-15 | Errores de sintaxis con subrayado y sugerencias («¿quisiste decir `section`?») | hecho (Sprint 1, v0.0.3) |
 | LEN-16 | Bloque `quote`/cita en bloque | pendiente |
 | LEN-17 | Bloque `note`/aviso (callout) con estilos por plantilla | pendiente |
 | LEN-18 | Bloque `code` con resaltado básico y lenguaje | pendiente |
@@ -124,8 +125,8 @@
 | VER-17 | Diagnóstico con código estable exportable (tabla de códigos) | pendiente |
 | VER-18 | Modo `--trace-valores` que vuelca el oráculo | pendiente |
 | VER-19 | Verificación de `{ref}`: referencias rotas → error | pendiente |
-| VER-20 | Verificación de etiquetas duplicadas | pendiente |
-| VER-21 | Comprobación de figuras: aviso si falta el archivo | pendiente |
+| VER-20 | Verificación de etiquetas duplicadas | hecho (Sprint 1, v0.0.3) |
+| VER-21 | Comprobación de figuras: aviso si falta el archivo | hecho (Sprint 1, v0.0.3) |
 | VER-22 | `assert` sobre cadenas (texto) con predicados `len()`, `contiene()` | pendiente |
 | VER-23 | Verificación de totales en tablas (`row_sum`/`col_sum`) | pendiente |
 | VER-24 | Informe de verificación embebido en el PDF (apéndice opcional) | pendiente |
@@ -351,7 +352,7 @@
 | OUT-09 | Docx (OOXML) básico | pendiente |
 | OUT-10 | Man page o documentación CLI exportable | pendiente |
 | OUT-11 | JSON AST (`--ast`) para herramientas | pendiente |
-| OUT-12 | Salida `--check` sin emitir artefactos | pendiente |
+| OUT-12 | Salida `--check` sin emitir artefactos | hecho (Sprint 1, v0.0.3) |
 | OUT-13 | Impresión directa (PS) | pendiente |
 | OUT-14 | Sitemap/índice para sitio estático (`--site`) | pendiente |
 | OUT-15 | RSS/Atom para changelog | pendiente |
@@ -368,9 +369,9 @@
 | HER-05 | `durero watch` (recompilación al guardar) | pendiente |
 | HER-06 | `durero init` (proyecto nuevo con plantilla) | pendiente |
 | HER-07 | `durero new figure` (generar gráfica de ejemplo) | pendiente |
-| HER-08 | `durero stats` (palabras, páginas, figuras, contratos) | pendiente |
+| HER-08 | `durero stats` (palabras, páginas, figuras, contratos) | hecho (Sprint 1, v0.0.3) |
 | HER-09 | `durero diff` (comparativa entre dos PDFs por texto extraído) | pendiente |
-| HER-10 | `durero pdfinfo` (páginas, fuentes, imágenes, tamaño) | pendiente |
+| HER-10 | `durero pdfinfo` (páginas, fuentes, imágenes, tamaño) | hecho (Sprint 1, v0.0.3) |
 | HER-11 | `durero serve` (servidor local con recarga) | pendiente |
 | HER-12 | LSP: autocompletado de palabras clave | pendiente |
 | HER-13 | LSP: diagnóstico en línea | pendiente |
@@ -383,8 +384,8 @@
 | HER-20 | Filtro de formato en `pre-commit` | pendiente |
 | HER-21 | `durero run` sobre múltiples `.dur` y manifiesto (`book.toml`-like) | pendiente |
 | HER-22 | `--jobs N` para compilación en paralelo | pendiente |
-| HER-23 | Mensajes con colores y `--no-color` | pendiente |
-| HER-24 | Historial de compilaciones (`--timings`) | pendiente |
+| HER-23 | Mensajes con colores y `--no-color` | hecho (Sprint 1, v0.0.3) |
+| HER-24 | Historial de compilaciones (`--timings`) | hecho (Sprint 1, v0.0.3) |
 
 ## M13 · Ecosistema y extensiones (ECO) — 14 fases
 
@@ -411,7 +412,7 @@
 |---|---|---|
 | QA-01 | Arnés de conformidad 26 casos | hecho |
 | QA-02 | Tests de integración 14 | hecho |
-| QA-03 | Fuzz del parser con LCG propio (determinista) | pendiente |
+| QA-03 | Fuzz del parser con LCG propio (determinista) | hecho (Sprint 1, v0.0.3) |
 | QA-04 | Corpus de `.dur` malformados | pendiente |
 | QA-05 | Fuzz de `img` (PNG/JPEG truncados) | pendiente |
 | QA-06 | Comprobación en cada commit: arnés + tests | pendiente |

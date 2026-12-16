@@ -243,3 +243,46 @@ fn synthetic_diag(msg: String) -> Diagnostic {
     use abada_checker::domain::diag::{DiagCode, Diagnostic as D};
     D::new(DiagCode::E0100, msg).with_context("durero")
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use durero_doc as doc;
+    use durero_synth as synth;
+
+    fn run(tag: &str, src: &str) -> VerifyOutcome {
+        let d = doc::parse(src).unwrap();
+        let syn = synth::synthesize(&d);
+        // directorio propio por prueba: los tests corren en paralelo en el mismo proceso
+        let wd = std::env::temp_dir().join(format!("durero-verify-test-{}-{}", std::process::id(), tag));
+        verify(&d, &syn, "t.dur", &wd)
+    }
+
+    #[test]
+    fn valores_y_contratos_verified() {
+        let src = "title T\n\ncalc\ntype A = Decimal<3, 2> where 0.00 .. 100.00;\nconst a : A = 2.00;\nend\n\nEl valor {a}.\n\nassert positivo: a > 0.00\n";
+        match run("ok", src) {
+            VerifyOutcome::Ok(v) => {
+                assert_eq!(v.values.get("a").map(|s| s.as_str()), Some("2.00"));
+                assert_eq!(v.contract_results.len(), 1);
+                assert!(v.contract_results[0].ok);
+            }
+            VerifyOutcome::EvalError { code, msg, .. } => panic!("EvalError {code}: {msg}"),
+            VerifyOutcome::Rejected { raw, .. } => panic!("rejected: {raw}"),
+            _ => panic!("debió verificar"),
+        }
+    }
+
+    #[test]
+    fn contrato_falso_es_d0210() {
+        let src = "title T\n\ncalc\ntype A = Decimal<3, 2> where 0.00 .. 100.00;\nconst a : A = 2.00;\nend\n\nassert falso: a > 5.00\n";
+        match run("viol", src) {
+            VerifyOutcome::ContractViolated { results } => {
+                assert_eq!(results.len(), 1);
+                assert_eq!(results[0].name.as_deref(), Some("falso"));
+                assert!(!results[0].ok);
+            }
+            _ => panic!("debió violar el contrato"),
+        }
+    }
+}

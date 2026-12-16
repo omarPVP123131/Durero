@@ -3,6 +3,41 @@
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el
 versionado semántico de la **especificación del lenguaje** (no del binario).
 
+## [v0.0.3] — 2026-12-16 · Sprint 1 «Oficio y compuertas»
+
+Plan de sprints en `docs/SPRINTS.md` (340 fases repartidas en sprints de ≥ 10
+fases que se trabajan en paralelo; cada fase con criterio de aceptación y prueba).
+Cierre del **Sprint 1** (11 fases, todas independientes entre sí):
+
+### Añadido
+
+- **`durero --check`** (OUT-12): verifica sin emitir HTML ni PDF; exit 0 si el
+  documento conforma.
+- **`durero --stats`** (HER-08): palabras, párrafos, encabezados, figuras,
+  tablas, ecuaciones, listas, páginas, interpolaciones y contratos.
+- **`durero --timings`** (HER-24): ms por fase — `parse`, `synth`, `verify`,
+  `html`, `pdf`, `total` (el `verify` de Ábada domina: ~5,5 ms de 5,7 ms).
+- **`durero pdfinfo <pdf>`** (HER-10): versión, bytes, páginas, fuentes e imágenes.
+- **`durero --version`** (ING-21) y versión desde `CARGO_PKG_VERSION` en la
+  ayuda, el HTML y los pies del PDF (fuera los «0.0.2» a mano).
+- **Avisos `W0100`/`W0101`** (LEN-15, VER-21): «¿quisiste decir `section`?» para
+  palabras clave a ≤ 2 ediciones (umbral por longitud: `Cada` ya no sugiere
+  `calc`), y aviso si una figura apunta a un archivo que no existe. Los avisos
+  no bloquean.
+- **Etiquetas duplicadas** (VER-20): `D0900` con la línea de la primera
+  definición; caso de arnés `etiqueta-duplicada.dur` (arnés: 27 casos).
+- **Fuzz determinista del parser** (QA-03): 400 documentos basura con un LCG,
+  sin pánicos, como prueba unitaria.
+- **Pruebas unitarias en los cinco crates** (ING-10): doc 3, synth 2, verify 2,
+  pdf 4, cli 21 (integración) → **32 pruebas** en verde.
+- **`tools/check-all.sh`** (ING-19): la compuerta única — check, tests, arnés,
+  ejemplos.
+
+### Corregido
+
+- El test de `durero-verify` compartía directorio temporal entre pruebas
+  paralelas (flaky); ahora cada prueba tiene su directorio.
+
 ## [v0.0.2] — 2026-12-16 · «sin ImageMagick, con oficio»
 
 Ronda de RFCs de `docs/RFC/` (0001, 0002, 0003, 0005) sobre el roadmap

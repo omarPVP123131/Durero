@@ -1,4 +1,4 @@
-//! `durero` 0.0.2 — el binario del documento verificado.
+//! `durero` — el binario del documento verificado (versión: `Cargo.toml`).
 //!
 //!   durero informe.dur            → verifica, evalúa contratos → HTML + PDF
 //!   durero informe.dur --html     → solo HTML
@@ -19,8 +19,10 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.is_empty() || args[0] == "--help" || args[0] == "-h" {
         eprintln!(
-            "durero 0.0.2 — documentos verificados\n\n\
-             uso: durero <archivo.dur> [--html | --no-pdf] [--out <dir>]\n\n\
+            concat!("durero ", env!("CARGO_PKG_VERSION"), " — documentos verificados\n\n\
+             uso: durero <archivo.dur> [--html | --no-pdf] [--out <dir>]\n\
+             flags: --check (verifica sin emitir) · --stats · --timings · --no-color\n\
+             otros: durero pdfinfo <archivo.pdf> · durero --version\n\n\
              · calc … end   bloque de cálculo: Ábada literal (RFC-0003), sin azúcar\n\
              · assert …     contrato editorial: si es falso NO se emite el documento\n\
              · {{nombre}}     interpolación de un valor verificado\n\
@@ -31,23 +33,149 @@ fn main() {
              · figure … end   flotante con caption/source/alt/width y rótulo «Figura N.»\n\
              · [^texto]   nota al pie (se numera y cae en su página)\n\
              · template article|magazine|apa|ieee|book   plantilla editorial\n\
-             La especificación: docs/SPEC.md · la gramática: grammar.ebnf"
+             La especificación: docs/SPEC.md · la gramática: grammar.ebnf")
         );
         std::process::exit(if args.is_empty() { 1 } else { 0 });
     }
+    if args[0] == "--version" || args[0] == "-V" {
+        println!("durero {} — documentos verificados", env!("CARGO_PKG_VERSION"));
+        std::process::exit(0);
+    }
+    if args[0] == "pdfinfo" {
+        std::process::exit(cmd_pdfinfo(args.get(1).map(|s| s.as_str())));
+    }
+    let color = use_color(&args);
     let path = args[0].clone();
     let only_html = args.iter().any(|a| a == "--html");
     let no_pdf = args.iter().any(|a| a == "--no-pdf");
+    let check = args.iter().any(|a| a == "--check");
+    let timings = args.iter().any(|a| a == "--timings");
+    let stats = args.iter().any(|a| a == "--stats");
     let out_dir = args
         .iter()
         .position(|a| a == "--out")
         .and_then(|i| args.get(i + 1))
         .map(PathBuf::from);
 
-    std::process::exit(run(&path, only_html, no_pdf, out_dir));
+    std::process::exit(run(&path, only_html, no_pdf, check, timings, stats, color, out_dir));
 }
 
-fn run(path: &str, only_html: bool, no_pdf: bool, out_dir: Option<PathBuf>) -> i32 {
+/// HER-23: color en la salida si es terminal, sin `--no-color` ni `NO_COLOR`.
+fn use_color(args: &[String]) -> bool {
+    use std::io::IsTerminal;
+    if args.iter().any(|a| a == "--no-color") {
+        return false;
+    }
+    if std::env::var_os("NO_COLOR").is_some() {
+        return false;
+    }
+    std::io::stdout().is_terminal()
+}
+
+fn paint(color: bool, code: &str, text: &str) -> String {
+    if color {
+        format!("\x1b[{}m{}\x1b[0m", code, text)
+    } else {
+        text.to_string()
+    }
+}
+
+/// HER-10: `durero pdfinfo archivo.pdf` — páginas, fuentes, imágenes, tamaño.
+fn cmd_pdfinfo(path: Option<&str>) -> i32 {
+    let path = match path {
+        Some(p) => p,
+        None => {
+            eprintln!("uso: durero pdfinfo <archivo.pdf>");
+            return 1;
+        }
+    };
+    let bytes = match std::fs::read(path) {
+        Ok(b) => b,
+        Err(e) => {
+            eprintln!("durero: no se pudo leer {}: {}", path, e);
+            return 1;
+        }
+    };
+    let text = String::from_utf8_lossy(&bytes);
+    let pages = text.matches("/Type /Page ").count();
+    let mut fonts: Vec<String> = Vec::new();
+    for seg in text.split("/BaseFont /").skip(1) {
+        let name: String = seg.chars().take_while(|c| !c.is_whitespace() && *c != '/').collect();
+        if !name.is_empty() && !fonts.contains(&name) {
+            fonts.push(name);
+        }
+    }
+    let images = text.matches("/Subtype /Image").count();
+    let header: String = bytes.iter().take_while(|b| **b != b'\n').map(|b| *b as char).collect();
+    println!("archivo: {}", path);
+    println!("versión: {} ({} bytes)", header.trim(), bytes.len());
+    println!("páginas: {}", pages);
+    println!("fuentes: {} ({})", fonts.len(), fonts.join(", "));
+    println!("imágenes: {}", images);
+    0
+}
+
+/// HER-08: cuentas de un documento (se llama al final del pipeline con lo ya verificado).
+fn print_stats(path: &str, parsed: &doc::Document, syn: &synth::Synthesis, pdf_bytes: Option<&[u8]>) {
+    let mut words = 0usize;
+    let mut paras = 0usize;
+    let mut headings = 0usize;
+    let mut figures = 0usize;
+    let mut tables = 0usize;
+    let mut mathb = 0usize;
+    let mut lists = 0usize;
+    for b in &parsed.blocks {
+        match b {
+            doc::Block::Paragraph(p) => {
+                paras += 1;
+                words += doc::plain_text_in(&p.content, &BTreeMap::new(), &BTreeMap::new())
+                    .split_whitespace()
+                    .count();
+            }
+            doc::Block::Heading(h) => {
+                headings += 1;
+                words += doc::plain_text_in(&h.content, &BTreeMap::new(), &BTreeMap::new())
+                    .split_whitespace()
+                    .count();
+            }
+            doc::Block::Figure(_) => figures += 1,
+            doc::Block::Table(_) => tables += 1,
+            doc::Block::Math(_) => mathb += 1,
+            doc::Block::List(l) => {
+                lists += 1;
+                for it in &l.items {
+                    words += doc::plain_text_in(it, &BTreeMap::new(), &BTreeMap::new())
+                        .split_whitespace()
+                        .count();
+                }
+            }
+            _ => {}
+        }
+    }
+    let pages = pdf_bytes
+        .map(|b| String::from_utf8_lossy(b).matches("/Type /Page ").count())
+        .unwrap_or(0);
+    println!(
+        "[stats] {}: {} palabras, {} párrafos, {} encabezados, {} figuras, {} tablas, {} ecuaciones, {} listas, {} páginas, {} interpolación(es), {} contrato(s)",
+        path, words, paras, headings, figures, tables, mathb, lists, pages,
+        syn.interps.len(),
+        syn.contracts.len()
+    );
+}
+
+#[allow(clippy::too_many_arguments)]
+fn run(
+    path: &str,
+    only_html: bool,
+    no_pdf: bool,
+    check: bool,
+    timings: bool,
+    stats: bool,
+    color: bool,
+    out_dir: Option<PathBuf>,
+) -> i32 {
+    use std::time::Instant;
+    let t_all = Instant::now();
     let src = match std::fs::read_to_string(path) {
         Ok(s) => s,
         Err(e) => {
@@ -55,6 +183,7 @@ fn run(path: &str, only_html: bool, no_pdf: bool, out_dir: Option<PathBuf>) -> i
             return 1;
         }
     };
+    let t_parse = Instant::now();
     let parsed = match doc::parse(&src) {
         Ok(d) => d,
         Err(e) => {
@@ -67,6 +196,18 @@ fn run(path: &str, only_html: bool, no_pdf: bool, out_dir: Option<PathBuf>) -> i
     };
 
     let mut parsed = parsed;
+    // VER-20: etiquetas duplicadas
+    if let Some(e) = doc::duplicate_labels(&parsed) {
+        eprintln!(
+            "error[D0900]: error de sintaxis del documento\n  --> {}:{}:{}\n   |\n   | {}\n",
+            path, e.span.line, e.span.col, e.msg
+        );
+        return 1;
+    }
+    // LEN-15: avisos de probable errata en palabras clave (no bloquean)
+    for (line, word, sug) in doc::keyword_warnings(&src) {
+        eprintln!("aviso[W0100]: {}:{}: «{}» parece un error de palabra clave — ¿quisiste decir `{}`?", path, line, word, sug);
+    }
     let numbering = doc::number_document(&mut parsed);
     if let Some(e) = doc::check_refs(&parsed, &numbering) {
         eprintln!(
@@ -76,11 +217,38 @@ fn run(path: &str, only_html: bool, no_pdf: bool, out_dir: Option<PathBuf>) -> i
         return 1;
     }
 
+    if timings {
+        println!("[time] parse {:.2} ms", t_parse.elapsed().as_secs_f64() * 1000.0);
+    }
+    // VER-21: aviso si una figura declara `source` y el archivo no está
+    let base_dir = Path::new(path).parent().map(|p| p.to_path_buf());
+    for b in &parsed.blocks {
+        if let doc::Block::Figure(f) = b {
+            if let Some(src_fig) = &f.source {
+                let p2 = match &base_dir {
+                    Some(d) if !d.as_os_str().is_empty() => d.join(src_fig),
+                    _ => PathBuf::from(src_fig),
+                };
+                if !p2.exists() {
+                    eprintln!(
+                        "aviso[W0101]: {}:{}: la figura apunta a `{}` y el archivo no existe — se compondrá solo el rótulo",
+                        path, f.span.line, src_fig
+                    );
+                }
+            }
+        }
+    }
+
+    let t_synth = Instant::now();
     let syn = synth::synthesize(&parsed);
     // directorio de trabajo por proceso: dos `durero` en paralelo (p. ej. los
     // tests) no deben pisarse el módulo sintetizado.
     let work_dir = std::env::temp_dir().join(format!("durero-work-{}", std::process::id()));
 
+    if timings {
+        println!("[time] synth {:.2} ms", t_synth.elapsed().as_secs_f64() * 1000.0);
+    }
+    let t_verify = Instant::now();
     let verified = match verify::verify(&parsed, &syn, path, &work_dir) {
         verify::VerifyOutcome::Ok(v) => v,
         verify::VerifyOutcome::Rejected { diags, dur_lines, raw: _ } => {
@@ -123,13 +291,17 @@ fn run(path: &str, only_html: bool, no_pdf: bool, out_dir: Option<PathBuf>) -> i
         }
     };
 
-    println!("[ok] verificado por Ábada ({} funciones en el módulo sintetizado)", syn.source.matches("function ").count());
+    if timings {
+        println!("[time] verify {:.2} ms", t_verify.elapsed().as_secs_f64() * 1000.0);
+    }
+    let ok_tag = paint(color, "32", "[ok]");
+    println!("{} verificado por Ábada ({} funciones en el módulo sintetizado)", ok_tag, syn.source.matches("function ").count());
     for r in &verified.contract_results {
         let label = match &r.name {
             Some(n) => format!("«{n}»"),
             None => format!("{}", r.n),
         };
-        println!("[ok] contrato {} cumple ({}:{}): {}", label, path, r.dur_line, r.expr);
+        println!("{} contrato {} cumple ({}:{}): {}", ok_tag, label, path, r.dur_line, r.expr);
     }
 
     // render
@@ -142,15 +314,36 @@ fn run(path: &str, only_html: bool, no_pdf: bool, out_dir: Option<PathBuf>) -> i
     }
     let stem = Path::new(path).file_stem().and_then(|s| s.to_str()).unwrap_or("documento");
 
+    if check {
+        // OUT-12: `--check` — verifica y no emite artefactos
+        if stats {
+            print_stats(path, &parsed, &syn, None);
+        }
+        println!(
+            "[ok] comprobado: {} — sin emitir artefactos (--check)",
+            path
+        );
+        if timings {
+            println!("[time] total {:.2} ms", t_all.elapsed().as_secs_f64() * 1000.0);
+        }
+        return 0;
+    }
+
+    let t_html = Instant::now();
     let html = render_html(&parsed, &verified.values, &syn, &numbering);
     let html_path = dir.join(format!("{}.html", stem));
     if let Err(e) = std::fs::write(&html_path, &html) {
         eprintln!("durero: no se pudo escribir {}: {}", html_path.display(), e);
         return 1;
     }
-    println!("[ok] HTML emitido: {}", html_path.display());
+    println!("{} HTML emitido: {}", ok_tag, html_path.display());
+    if timings {
+        println!("[time] html {:.2} ms", t_html.elapsed().as_secs_f64() * 1000.0);
+    }
 
+    let mut pdf_for_stats: Option<Vec<u8>> = None;
     if !only_html && !no_pdf {
+        let t_pdf = Instant::now();
         let base_dir = Path::new(path).parent().map(|p| p.to_path_buf());
         let pdf_bytes = durero_pdf::render_with_dir(&parsed, &verified.values, &numbering, base_dir.as_deref());
         let pdf_path = dir.join(format!("{}.pdf", stem));
@@ -158,14 +351,25 @@ fn run(path: &str, only_html: bool, no_pdf: bool, out_dir: Option<PathBuf>) -> i
             eprintln!("durero: no se pudo escribir {}: {}", pdf_path.display(), e);
             return 1;
         }
-        println!("[ok] PDF emitido: {}", pdf_path.display());
+        println!("{} PDF emitido: {}", ok_tag, pdf_path.display());
+        if timings {
+            println!("[time] pdf {:.2} ms", t_pdf.elapsed().as_secs_f64() * 1000.0);
+        }
+        pdf_for_stats = Some(pdf_bytes);
     }
 
     println!(
-        "[ok] documento verificado: {} interpolación(es), {} contrato(s), 0 transcripciones a mano",
+        "{} documento verificado: {} interpolación(es), {} contrato(s), 0 transcripciones a mano",
+        ok_tag,
         syn.interps.len(),
         syn.contracts.len()
     );
+    if stats {
+        print_stats(path, &parsed, &syn, pdf_for_stats.as_deref());
+    }
+    if timings {
+        println!("[time] total {:.2} ms", t_all.elapsed().as_secs_f64() * 1000.0);
+    }
     0
 }
 
@@ -496,7 +700,7 @@ fn render_html(
         "<!doctype html>\n<html lang=\"es\">\n<head>\n<meta charset=\"utf-8\">\n\
 <title>Documento verificable</title>\n<style>{}{}</style>\n</head>\n<body class=\"template-{}\">\n\
 <main>\n{}</main>\n\
-<footer>\n<details><summary>Verificación (Durero 0.0.2 · Ábada rc.1)</summary>\n\
+<footer>\n<details><summary>Verificación (Durero {}, Ábada rc.1)</summary>\n\
 <p>Los valores de este documento no se transcribieron: fueron calculados y verificados por Ábada antes de componerse.</p>\n\
 <table><thead><tr><th>valor</th><th>rénder exacto</th></tr></thead><tbody>{}</tbody></table>\n\
 <p>Contratos editoriales (si alguno hubiera fallado, este documento no existiría):</p><ul>{}</ul>\n\
@@ -505,6 +709,7 @@ fn render_html(
         template_css(docm.template),
         docm.template.name(),
         body,
+        env!("CARGO_PKG_VERSION"),
         vars.join("\n"),
         contracts.join("\n"),
     )

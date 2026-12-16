@@ -337,3 +337,69 @@ fn zlib_stored(raw: &[u8]) -> Vec<u8> {
     out.extend_from_slice(&((b << 16) | a).to_be_bytes());
     out
 }
+
+#[test]
+fn check_no_emite_artefactos() {
+    // OUT-12: --check verifica y sale 0 sin escribir HTML ni PDF
+    let d = tmpdir("check");
+    let f = d.join("doc.dur");
+    std::fs::write(&f, DOC_OK).unwrap();
+    let out = bin().arg(&f).arg("--check").arg("--out").arg(&d).output().unwrap();
+    assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
+    assert!(!d.join("doc.pdf").exists(), "--check no debe emitir PDF");
+    assert!(!d.join("doc.html").exists(), "--check no debe emitir HTML");
+    let s = String::from_utf8_lossy(&out.stdout);
+    assert!(s.contains("--check"), "{s}");
+}
+
+#[test]
+fn stats_y_timings_y_version() {
+    let d = tmpdir("stats");
+    let f = d.join("doc.dur");
+    std::fs::write(&f, DOC_OK).unwrap();
+    let out = bin().arg(&f).arg("--stats").arg("--timings").arg("--out").arg(&d).output().unwrap();
+    assert!(out.status.success());
+    let s = String::from_utf8_lossy(&out.stdout);
+    assert!(s.contains("[stats]") && s.contains("palabras"), "{s}");
+    assert!(s.contains("[time] parse") && s.contains("[time] total"), "{s}");
+    let v = bin().arg("--version").output().unwrap();
+    assert!(String::from_utf8_lossy(&v.stdout).contains("durero 0.0.2"));
+}
+
+#[test]
+fn aviso_w0100_de_palabra_mal_escrita_no_bloquea() {
+    let d = tmpdir("warn");
+    let f = d.join("doc.dur");
+    std::fs::write(&f, "title T\n\nseccion Uno\n\nEl total es 5.\n").unwrap();
+    let out = bin().arg(&f).arg("--check").arg("--out").arg(&d).output().unwrap();
+    assert!(out.status.success(), "un aviso no debe bloquear");
+    let e = String::from_utf8_lossy(&out.stderr);
+    assert!(e.contains("W0100") && e.contains("section"), "{e}");
+}
+
+#[test]
+fn etiqueta_duplicada_es_d0900() {
+    let d = tmpdir("dup");
+    let f = d.join("doc.dur");
+    std::fs::write(&f, "title T\n\nsection A\nlabel x\n\nsection B\nlabel x\n").unwrap();
+    let out = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
+    assert!(!out.status.success());
+    let e = String::from_utf8_lossy(&out.stderr);
+    assert!(e.contains("D0900") && e.contains("duplicada"), "{e}");
+    assert!(!d.join("doc.pdf").exists());
+}
+
+#[test]
+fn pdfinfo_cuenta_paginas_y_fuentes() {
+    let d = tmpdir("pdfinfo");
+    let f = d.join("doc.dur");
+    std::fs::write(&f, DOC_OK).unwrap();
+    let out = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
+    assert!(out.status.success());
+    let info = bin().arg("pdfinfo").arg(d.join("doc.pdf")).output().unwrap();
+    assert!(info.status.success());
+    let s = String::from_utf8_lossy(&info.stdout);
+    assert!(s.contains("páginas: 1"), "{s}");
+    assert!(s.contains("Helvetica"), "{s}");
+    assert!(s.contains("fuentes: 9"), "{s}");
+}
