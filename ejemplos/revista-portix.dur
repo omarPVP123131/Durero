@@ -1,0 +1,204 @@
+% revista-portix.dur — Portix OS en cifras, edición revista
+% Los datos son la medición propia del árbol 7aa0f75 (2026-12-16).
+% Compila:  durero revista-portix.dur
+title Portix OS en cifras
+author Omar Palomares Velasco
+date 2026-12-16
+template magazine
+
+**Qué es esta revista:** un retrato medido de Portix OS — el sistema operativo
+x86_64 escrito desde cero en Rust `no_std` — con sus números calculados y
+demostrados por el compilador, no copiados a mano.
+
+% ── los hechos: se declaran una vez y se verifican ────────────────────────────
+calc
+import std.stat.*;
+
+type Conteo   = Decimal<9, 0>  where 0 .. 999999999;
+type Positivo = Decimal<9, 0>  where 1 .. 999999999;
+type Suma     = Decimal<12, 0> where 0 .. 4999999999;
+type Pct      = Decimal<14, 2> where 0.00 .. 99999999999.99;
+
+-- inventario del núcleo (grep sobre kernel/src, 2026-12-16)
+const unsafe_blocks     : Positivo = 995;
+const unsafe_documented : Conteo   = 60;
+const unsafe_impl       : Positivo = 14;
+const unsafe_process    : Positivo = 227;
+const unsafe_syscall    : Positivo = 204;
+const unsafe_drivers    : Positivo = 184;
+const unsafe_arch       : Positivo = 111;
+const unsafe_mem        : Positivo = 106;
+const unsafe_console    : Positivo = 38;
+const unsafe_root       : Positivo = 38;
+const unsafe_lkm        : Positivo = 23;
+const unsafe_graphics   : Positivo = 21;
+const unsafe_net        : Positivo = 18;
+const unsafe_time       : Positivo = 14;
+const unsafe_system     : Positivo = 7;
+const unsafe_ui         : Conteo   = 2;
+const unsafe_fs         : Conteo   = 2;
+const kernel_loc        : Positivo = 83755;
+const kernel_files      : Positivo = 138;
+const deuda_lines       : Positivo = 1010;
+
+-- tickets y pruebas (docs/plan/TICKETS.md, mismo árbol)
+const tickets_total     : Positivo = 196;
+const tickets_done      : Conteo   = 66;
+const tickets_ready     : Conteo   = 39;
+const tickets_wait      : Conteo   = 88;
+const tickets_user      : Conteo   = 3;
+const sec_total         : Positivo = 22;
+const sec_done          : Conteo   = 3;
+const sec_ready         : Conteo   = 4;
+const sec_wait          : Conteo   = 15;
+const suite_total       : Positivo = 3175;
+const suite_pass        : Positivo = 3175;
+const suite_fail        : Conteo   = 0;
+const abi_linux         : Positivo = 375;
+const abi_translated    : Positivo = 193;
+const abi_enosys        : Positivo = 182;
+
+function unsafe_pct() -> Pct is
+begin
+    return (unsafe_documented'div(unsafe_blocks, 4, half_even) * 100.00)'round(2, half_even);
+end unsafe_pct;
+
+function sec_done_pct() -> Pct is
+begin
+    return (sec_done'div(sec_total, 4, half_even) * 100.00)'round(2, half_even);
+end sec_done_pct;
+
+function tickets_open() -> Suma is
+begin
+    return tickets_ready + tickets_wait + tickets_user;
+end tickets_open;
+
+-- la mediana de bloques unsafe por módulo, con std.stat (M11/M22 de Ábada)
+function mediana_modulos() -> Decimal<12, 0> is
+begin
+    var v : Matrix<14, 1, Decimal<12, 6>> = [227.000000; 204.000000; 184.000000; 111.000000; 106.000000; 38.000000; 38.000000; 23.000000; 21.000000; 18.000000; 14.000000; 7.000000; 2.000000; 2.000000];
+    return percentil(v, 50)'round(0, half_even);
+end mediana_modulos;
+
+-- bloques de unsafe por mil líneas de núcleo (densidad)
+type Densidad = Decimal<15, 2> where 0.00 .. 999999999999.99;
+function unsafe_por_klinea() -> Densidad is
+begin
+    return (unsafe_blocks'div(kernel_loc, 4, half_even) * 1000.00)'round(2, half_even);
+end unsafe_por_klinea;
+end
+
+% contratos: si alguno falla, la revista no existe
+assert inventario_cuadra: unsafe_process + unsafe_syscall + unsafe_drivers + unsafe_arch + unsafe_mem + unsafe_console + unsafe_root + unsafe_lkm + unsafe_graphics + unsafe_net + unsafe_time + unsafe_system + unsafe_ui + unsafe_fs = unsafe_blocks
+assert tickets_cuadra: tickets_done + tickets_ready + tickets_wait + tickets_user = tickets_total
+assert seguridad_cuadra: sec_done + sec_ready + sec_wait = sec_total
+assert suite_verde: suite_pass = suite_total
+assert sin_fallos: suite_fail = 0
+assert abi_cuadra: abi_translated + abi_enosys = abi_linux
+assert deuda_menor_que_uno_por_mil: unsafe_pct < 10.00
+assert avance_seguridad_bajo_cuarto: sec_done_pct < 25.00
+assert mediana_bajo_cien: mediana_modulos < 100
+
+section La promesa
+label sec:promesa
+
+Portix OS promete lo que casi ningún sistema de aficionado se atreve a prometer:
+*que ningún programa, con o sin privilegios, pueda detener el núcleo ni tocar
+memoria que no sea suya*. El propio readme añade, en negrita, que hoy todavía
+no se cumple[^La promesa es el norte del plan (etapas A–C); no es una propiedad que el binario de la versión publicada pueda exhibir todavía.].
+
+**Lo que este número mide:** cuánto `unsafe` hay en el núcleo y cuánto está
+documentado; cuánto del plan de seguridad está hecho; y qué dice la suite de
+pruebas. Todo con cifras que salen de un bloque `calc` y pasan por contratos:
+si una suma no cuadra, la revista **no se imprime**.
+
+section La deuda de unsafe
+label sec:deuda
+
+El número que más dice del estado real: el núcleo contiene **{unsafe_blocks}
+bloques `unsafe`** y solo **{unsafe_documented} llevan un comentario `// SAFETY:`
+que justifique la invariante** — el **{unsafe_pct} %**. Dicho de otro modo: por
+cada bloque `unsafe` documentado hay algo más de quince sin documentar[^`// SAFETY:`
+es obligatorio desde RFC-0024 para el `unsafe` nuevo o tocado; la deuda heredada
+quedó congelada en `scripts/deuda_safety.txt` ({deuda_lines:,} líneas).].
+
+table
+Módulo del núcleo | Bloques `unsafe`
+:--- | ---:
+`kernel/src/process` | {unsafe_process}
+`kernel/src/syscall` | {unsafe_syscall}
+`kernel/src/drivers` | {unsafe_drivers}
+`kernel/src/arch` | {unsafe_arch}
+`kernel/src/mem` | {unsafe_mem}
+`kernel/src/console` | {unsafe_console}
+archivos sueltos | {unsafe_root}
+`kernel/src/lkm` | {unsafe_lkm}
+`kernel/src/graphics` | {unsafe_graphics}
+`kernel/src/net` | {unsafe_net}
+`kernel/src/time` | {unsafe_time}
+`kernel/src/system` | {unsafe_system}
+`kernel/src/ui` | {unsafe_ui}
+`kernel/src/fs` | {unsafe_fs}
+end
+
+Las catorce filas suman exactamente {unsafe_blocks}: lo garantiza el contrato
+`inventario_cuadra`, no una cuenta a ojo. La mediana por módulo es
+**{mediana_modulos}** —media docena de módulos concentran la mayor parte— y la
+densidad es de **{unsafe_por_klinea}** bloques por cada mil líneas de núcleo
+({kernel_loc:,} líneas en {kernel_files} archivos).
+
+figure
+caption Bloques `unsafe` por módulo del núcleo (14 filas, {unsafe_blocks} en total)
+source figs/unsafe-por-modulo.png
+alt Barras horizontales: process 227, syscall 204, drivers 184, arch 111, mem 106
+width 1.0
+end
+label fig:unsafe
+
+section El avance de seguridad
+label sec:avance
+
+La seguridad se juega en tres etapas (A, B, C) repartidas entre tres RFC. De los
+**{sec_total} tickets** que las componen, {sec_done} están hechos, {sec_ready}
+listos y {sec_wait} en espera: el **{sec_done_pct} %** del camino.
+
+math
+\frac{\text{hecho}}{\text{total}} \times 100 = {sec_done_pct}
+end
+label eq:avance
+
+La ecuación {ref:eq:avance} es el avance exacto. Y en el proceso entero —los
+**{tickets_total} tickets** del plan— hay {tickets_done} hechos y {tickets_open}
+abiertos: el trabajo no falta, lo que falta es el que toca hardware[^Etapa A:
+generador y llamadas privilegiadas. Etapa B: núcleo sin paradas. Etapa C:
+protecciones (NX, SMEP/SMAP).].
+
+section La suite, en verde
+label sec:suite
+
+La red de seguridad del proyecto es su suite: **{suite_pass} de {suite_total}
+comprobaciones**, {suite_fail} fallos. Y el ABI de Linux va por
+**{abi_translated} de {abi_linux}** llamadas traducidas ({abi_enosys} devuelven
+`ENOSYS` de forma honesta).
+
+figure
+caption La suite de comprobaciones, en verde: {suite_pass} / {suite_total} / {suite_fail}
+source figs/suite.png
+alt Curva creciente de comprobaciones hasta 3175
+width 0.92
+end
+label fig:suite
+
+section Veredicto
+label sec:veredicto
+
+El retrato que sale de las cifras es coherente: un proyecto que trata su propia
+seguridad como problema de ingeniería —con inventario, ticket y prueba— y que
+mide la deuda en vez de esconderla. Lo que aún no hay es el cumplimiento de la
+promesa: {unsafe_pct} % de `unsafe` documentado y {sec_done_pct} % del plan de
+seguridad hecho.
+
+Como resume la sección {ref:sec:promesa}, la disciplina es real; **la promesa
+sigue siendo una meta**. Y en este documento, al menos, las cifras que lo dicen
+se han demostrado solas: {unsafe_blocks} bloques, {unsafe_documented}
+documentados, {tickets_open} tickets abiertos.

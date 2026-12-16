@@ -19,7 +19,7 @@ use abada_checker::ir::IrModule;
 use durero_doc::Document;
 use durero_synth::Synthesis;
 use std::collections::BTreeMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 pub struct Verified {
     pub values: BTreeMap<String, String>,
@@ -28,6 +28,7 @@ pub struct Verified {
 
 pub struct ContractResult {
     pub n: usize,
+    pub name: Option<String>,
     pub expr: String,
     pub dur_line: u32,
     pub ok: bool,
@@ -83,6 +84,25 @@ pub fn verify(
             msg: format!("no se pudo escribir el módulo sintetizado: {}", e),
             dur_line: None,
         };
+    }
+
+    // 1b) `import` de módulos de usuario: Ábada los busca como hermanos del
+    // módulo principal (`<root>.aba` en el mismo directorio). El .dur vive en
+    // otro sitio: se copian junto al módulo sintetizado los que existan
+    // (si falta alguno, Ábada emite su E0100 con el nombre que falta).
+    let dur_dir = Path::new(dur_path)
+        .parent()
+        .map(|p| p.to_path_buf())
+        .unwrap_or_else(|| PathBuf::from("."));
+    for seg in imports_of(&syn.source) {
+        let root = seg.split('.').next().unwrap_or(&seg);
+        if root == "std" || root == syn.module {
+            continue;
+        }
+        let src_path = dur_dir.join(format!("{}.aba", root));
+        if let Ok(text) = std::fs::read_to_string(&src_path) {
+            let _ = std::fs::write(work_dir.join(format!("{}.aba", root)), text);
+        }
     }
 
     // 1) Ábada: check + lower + link
@@ -157,6 +177,7 @@ pub fn verify(
         match interp::Interp::run_entry(&ir, &c.fn_name, &[]) {
             Ok(Val::Bool(ok)) => results.push(ContractResult {
                 n: c.n,
+                name: c.name.clone(),
                 expr: c.expr.clone(),
                 dur_line: c.dur_line,
                 ok,
@@ -184,6 +205,20 @@ pub fn verify(
     let _ = doc;
     let _ = dur_path;
     VerifyOutcome::Ok(Verified { values, contract_results: results })
+}
+
+/// `import a.b.*;` → ["a.b.*"] del módulo sintetizado.
+fn imports_of(source: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    for line in source.lines() {
+        let t = line.trim();
+        if let Some(rest) = t.strip_prefix("import ") {
+            if let Some(seg) = rest.strip_suffix(';') {
+                out.push(seg.trim().to_string());
+            }
+        }
+    }
+    out
 }
 
 fn load_ir(path: &Path) -> Result<IrModule, Vec<Diagnostic>> {

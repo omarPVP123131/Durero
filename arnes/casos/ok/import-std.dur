@@ -1,0 +1,25 @@
+% conformidad: import de la stdlib embebida dentro de calc
+title Import de la stdlib
+author Ana Prueba
+date 2026-12-16
+
+section Percentiles
+
+calc
+import std.stat.*;
+
+export function p50() -> Decimal<12, 6> is
+begin
+    var v : Matrix<5, 1, Decimal<12, 6>> = [3.000000; 1.000000; 2.000000; 4.000000; 2.000000];
+    return percentil(v, 50);
+end p50;
+
+export function la_moda() -> Decimal<12, 6> is
+begin
+    var v : Matrix<5, 1, Decimal<12, 6>> = [3.000000; 1.000000; 2.000000; 4.000000; 2.000000];
+    return moda(v);
+end la_moda;
+end
+assert moda_es_dos: la_moda = 2.000000
+
+La mediana es {p50} y la moda es {la_moda}.

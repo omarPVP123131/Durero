@@ -1,0 +1,9 @@
+% espera: D0900
+title Error de ancho en figure
+author Ana Prueba
+date 2026-12-16
+
+figure
+caption Algo
+width 3.5
+end

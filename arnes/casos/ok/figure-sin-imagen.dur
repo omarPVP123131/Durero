@@ -1,0 +1,18 @@
+% conformidad: figure sin source (solo rótulo) y label referenciable
+title Figura sin imagen
+author Ana Prueba
+date 2026-12-16
+
+section Uno
+
+figure
+caption Un flotante sin archivo de imagen
+width 0.6
+end
+label fig:uno
+
+En {ref:fig:uno} está la figura.
+
+section Dos
+
+texto final.

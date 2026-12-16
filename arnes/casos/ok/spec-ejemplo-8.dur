@@ -1,0 +1,49 @@
+% presupuesto.dur — el ejemplo canónico
+title Presupuesto del proyecto
+author Omar Palomares Velasco
+date 2026-12-16
+template article
+
+Un documento que se verifica a sí mismo: los números de esta página no
+están escritos a mano, los calcula y los garantiza el compilador.
+
+section Cálculo
+
+calc
+unit USD;
+
+type Tasa     = Decimal<3, 2>       where 0.00 .. 1.00;
+type Subtotal = Decimal<10, 2>[USD] where 0.00 .. 5000000.00;
+type Monto    = Decimal<13, 2>[USD] where 0.00 .. 999999999.99;
+
+const IVA      : Tasa     = 0.16;
+const subtotal : Subtotal = 1250.00;
+
+function total() -> Monto is
+begin
+    return (subtotal * (1.00 + IVA))'round(2, half_even);
+end total;
+end
+
+section Resultado
+
+El total con IVA es {total}, sobre un subtotal de {subtotal}[^Redondeo bancario
+(`'round(2, half_even)`), el de la escuela: centavos al par más cercano.]. En letra
+grande, el total es {total:,}.
+
+section Flecha del gasto
+label sec:flecha
+subsection Pendiente
+
+figure
+caption Presupuesto acumulado por partida
+source figs/partidas.png
+alt Barras del presupuesto por partida
+width 0.8
+end
+label fig:partidas
+
+La figura {ref:fig:partidas} resume la partida de la sección {ref:sec:flecha}.
+
+assert presupuesto_cuadra: total = 1450.00
+assert total > subtotal

@@ -1,7 +1,8 @@
-% presupuesto.dur — el ejemplo canónico de Durero (sintaxis v0.3)
+% presupuesto.dur — el ejemplo canónico de Durero (sintaxis v1.0)
 title Presupuesto del proyecto
 author Omar Palomares Velasco
 date 2026-12-15
+template article
 
 Un documento que se verifica a sí mismo: los números de esta página no
 están escritos a mano; los calcula y los garantiza el compilador.
@@ -32,7 +33,7 @@ end
 section Resultado
 
 El total con IVA es {total}, sobre un subtotal de {subtotal}. En letra
-grande, el total es {total:,}.
+grande, el total es {total:,}[^Redondeo bancario (`'round(2, half_even)`): centavos al par más cercano.].
 
 table
 Concepto | Monto
@@ -42,5 +43,5 @@ IVA 16 % | {iva}
 Total    | {total}
 end
 
-assert total = 1450.00
+assert presupuesto_cuadra: total = 1450.00
 assert total > subtotal

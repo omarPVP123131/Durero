@@ -1,0 +1,10 @@
+% espera: E0100
+title Import de la stdlib que no existe
+author Ana Prueba
+date 2026-12-16
+
+calc
+import std.nope.*;
+end
+
+Texto.

@@ -1,0 +1,19 @@
+title Presupuesto del proyecto
+
+El total con IVA es {total}, sobre un subtotal de {subtotal}.
+
+calc
+unit USD;
+type Tasa     = Decimal<3, 2>       where 0.00 .. 1.00;
+type Subtotal = Decimal<10, 2>[USD] where 0.00 .. 5000000.00;
+type Monto    = Decimal<13, 2>[USD] where 0.00 .. 999999999.99;
+const IVA      : Tasa     = 0.16;
+const subtotal : Subtotal = 1250.00;
+
+function total() -> Monto is
+begin
+    return (subtotal * (1.00 + IVA))'round(2, half_even);
+end total;
+end
+
+assert total = 1450.00

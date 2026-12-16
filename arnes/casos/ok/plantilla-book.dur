@@ -1,0 +1,21 @@
+% conformidad: plantilla book (portadilla + índice en página propia)
+title El documento que se demuestra
+author Omar Palomares Velasco
+date 2026-12-16
+template book
+
+section Apertura
+
+La prosa de un libro abre con capitular[^Como en LaTeX, pero sin paquetes.].
+
+subsection Detalle
+
+Un segundo nivel cualquiera.
+
+calc
+type Conteo = Decimal<9, 0> where 1 .. 999999999;
+const paginas : Conteo = 84;
+end
+assert paginas_razonables: paginas > 50
+
+El libro tiene {paginas} páginas.

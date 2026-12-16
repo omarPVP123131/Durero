@@ -1,0 +1,16 @@
+% conformidad: plantilla APA + nota al pie + contrato con nombre
+title La reproducibilidad verificada: números que se demuestran
+author Ana Prueba · Universidad de Prueba
+date 2026-12-16
+template apa
+
+section Introducción
+
+calc
+type Conteo = Decimal<9, 0> where 1 .. 999999999;
+const muestras : Conteo = 120;
+const exitos : Conteo = 96;
+end
+assert muestras_positivas: muestras < 1000
+
+La verificación de cifras en documentos académicos suele quedar al margen[^Hipótesis central del trabajo.]. Se tomaron {muestras} muestras y {exitos} resultaron exitosas.

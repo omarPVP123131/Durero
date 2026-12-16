@@ -1,0 +1,10 @@
+% espera: E0100
+title Import de un módulo de usuario que no existe
+author Ana Prueba
+date 2026-12-16
+
+calc
+import no_existe.*;
+end
+
+Texto.

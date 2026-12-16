@@ -1,0 +1,8 @@
+% espera: D0900
+title Comando desconocido en math
+author Ana Prueba
+date 2026-12-16
+
+math
+x = \foo{y}
+end

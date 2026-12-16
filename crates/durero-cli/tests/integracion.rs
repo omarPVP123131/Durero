@@ -146,8 +146,8 @@ fn math_numeracion_y_referencias_funcionan() {
     let pdf = std::fs::read(d.join("doc.pdf")).unwrap();
     assert!(pdf.starts_with(b"%PDF-1.4"));
     assert!(
-        pdf.windows(9).any(|w| w == b"/F5 6 0 R"),
-        "fuente Symbol declarada en los recursos"
+        pdf.windows(10).any(|w| w == b"/F9 11 0 R"),
+        "fuente Symbol declarada en los recursos (/F9 → objeto 11)"
     );
 }
 
@@ -172,4 +172,85 @@ fn comando_matematico_desconocido_es_d0900() {
     assert!(!out.status.success());
     let err = String::from_utf8_lossy(&out.stderr);
     assert!(err.contains("D0900"), "se esperaba D0900: {}", err);
+}
+
+// ============================================================================
+// v1.0 — contratos con nombre, plantillas, figuras, notas al pie, import
+// ============================================================================
+
+#[test]
+fn contrato_con_nombre_aparece_en_d0210() {
+    let d = tmpdir("named");
+    let f = d.join("doc.dur");
+    let src = "title T\n\ncalc\ntype C = Decimal<9, 0> where 1 .. 999999999;\nconst a : C = 10;\nend\nassert suma_diez: a = 11\n\nNo sale.\n";
+    std::fs::write(&f, src).unwrap();
+    let out = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
+    assert!(!out.status.success());
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(err.contains("D0210"), "{}", err);
+    assert!(err.contains("«suma_diez»"), "el contrato debe citarse por nombre: {}", err);
+    assert!(!d.join("doc.pdf").exists());
+}
+
+#[test]
+fn plantilla_magazine_pone_clase_y_portada() {
+    let d = tmpdir("mag");
+    let f = d.join("doc.dur");
+    let src = "title Revista\n\ncalc\ntype C = Decimal<9, 0> where 1 .. 999999999;\nconst a : C = 1;\nend\nassert a_ok: a = 1\n\ntemplate magazine\n\nsection Uno\n\nEl valor es {a}.\n";
+    std::fs::write(&f, src).unwrap();
+    let out = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
+    assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
+    let html = std::fs::read_to_string(d.join("doc.html")).unwrap();
+    assert!(html.contains("body class=\"template-magazine\""), "clase de plantilla en el HTML");
+    let pdf = std::fs::read(d.join("doc.pdf")).unwrap();
+    assert!(pdf.windows(9).any(|w| w == b"/Times-Ro"), "la portada usa Times");
+}
+
+#[test]
+fn plantilla_desconocida_es_d0900() {
+    let d = tmpdir("badtpl");
+    let f = d.join("doc.dur");
+    std::fs::write(&f, "title T\ntemplate latex\n\nHola.\n").unwrap();
+    let out = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
+    assert!(!out.status.success());
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(err.contains("D0900") && err.contains("latex"), "{}", err);
+}
+
+#[test]
+fn nota_al_pie_se_numera_y_sale_en_html() {
+    let d = tmpdir("fn");
+    let f = d.join("doc.dur");
+    std::fs::write(&f, "title T\n\nUna frase[^Primera nota.] y otra[^Segunda nota.].\n").unwrap();
+    let out = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
+    assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
+    let html = std::fs::read_to_string(d.join("doc.html")).unwrap();
+    assert!(html.contains("id=\"fn-1\"") && html.contains("id=\"fn-2\""), "dos notas numeradas");
+    assert!(html.contains("Primera nota.") && html.contains("Segunda nota."));
+}
+
+#[test]
+fn figure_se_numera_y_sale_en_html() {
+    let d = tmpdir("fig");
+    let f = d.join("doc.dur");
+    let src = "title T\n\nsection S\n\nfigure\ncaption Cifra de prueba\nwidth 0.5\nend\nlabel fig:uno\n\nEn {ref:fig:uno}.\n";
+    std::fs::write(&f, src).unwrap();
+    let out = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
+    assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
+    let html = std::fs::read_to_string(d.join("doc.html")).unwrap();
+    assert!(html.contains("<figure>"), "bloque figure");
+    assert!(html.contains("Figura 1"), "rótulo numerado");
+    assert!(html.contains("href=\"#fig:uno\">1</a>"), "referencia a la figura resuelta a 1: {}", html);
+}
+
+#[test]
+fn import_de_stdlib_dentro_de_calc_verifica() {
+    let d = tmpdir("imp");
+    let f = d.join("doc.dur");
+    let src = "title T\n\ncalc\nimport std.stat.*;\nexport function p50() -> Decimal<12, 6> is\nbegin\n    var v : Matrix<3, 1, Decimal<12, 6>> = [1.000000; 2.000000; 9.000000];\n    return percentil(v, 50);\nend p50;\nend\nassert mediana_es_dos: p50 = 2.000000\n\nLa mediana es {p50}.\n";
+    std::fs::write(&f, src).unwrap();
+    let out = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
+    assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
+    let html = std::fs::read_to_string(d.join("doc.html")).unwrap();
+    assert!(html.contains("2.000000"), "el percentil viene de std.stat");
 }

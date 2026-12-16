@@ -18,10 +18,11 @@ pub mod math;
 use std::collections::BTreeMap;
 
 /// Palabras clave de la capa de documento (lista cerrada, SPEC §1).
-pub const KEYWORDS: [&str; 12] = [
+pub const KEYWORDS: [&str; 15] = [
     "title",
     "author",
     "date",
+    "template",
     "section",
     "subsection",
     "subsubsection",
@@ -30,8 +31,49 @@ pub const KEYWORDS: [&str; 12] = [
     "assert",
     "math",
     "table",
+    "figure",
+    "footnote",
     "end",
 ];
+
+/// Plantillas editoriales (SPEC §12): estilo visual, tipografía y reglas de
+/// composición. `article` es la de siempre (una columna); las demás son
+/// estilos con nombre propio.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum Template {
+    #[default]
+    Article,
+    /// revista: portada, dos columnas, capitulares, cajas de flotantes
+    Magazine,
+    /// APA 7ª: Times, doble espacio, sangría francesa en referencias
+    Apa,
+    /// IEEE: Times 10 pt, dos columnas justificadas, etiquetas «Fig. N.»
+    Ieee,
+    /// libro: serif, una columna, margen generoso, capitulares
+    Book,
+}
+
+impl Template {
+    pub fn from_name(s: &str) -> Option<Template> {
+        Some(match s {
+            "article" => Template::Article,
+            "magazine" | "revista" => Template::Magazine,
+            "apa" => Template::Apa,
+            "ieee" => Template::Ieee,
+            "book" | "libro" => Template::Book,
+            _ => return None,
+        })
+    }
+    pub fn name(&self) -> &'static str {
+        match self {
+            Template::Article => "article",
+            Template::Magazine => "magazine",
+            Template::Apa => "apa",
+            Template::Ieee => "ieee",
+            Template::Book => "book",
+        }
+    }
+}
 
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct Span {
@@ -57,6 +99,8 @@ pub enum Inline {
     Ref { label: String, span: Span },
     /// `$…$` — fórmula en línea (subconjunto TeX).
     Math { node: math::MathNode, span: Span },
+    /// `[^texto]` — nota al pie; se numera sola y se compone al pie de la página.
+    Footnote { content: Vec<Inline>, span: Span },
 }
 
 /// Información del documento: como mucho una de cada (`title`, `author`, `date`).
@@ -100,7 +144,34 @@ pub struct CalcBlock {
 
 #[derive(Clone, Debug)]
 pub struct AssertBlock {
+    /// `assert nombre: condición` — el nombre aparece en el diagnóstico.
+    pub name: Option<String>,
     pub expr: String,
+    pub span: Span,
+}
+
+/// `figure … end` — un flotante con su rótulo y su imagen (SVG).
+///
+/// ```text
+/// figure
+/// caption La evolución de la suite
+/// source suite.png
+/// alt Cifra de comprobaciones por versión
+/// width 0.7
+/// end
+/// ```
+#[derive(Clone, Debug)]
+pub struct FigureBlock {
+    /// primera línea `figure Título del flotante` (opcional)
+    pub title: Option<Vec<Inline>>,
+    pub caption: Option<Vec<Inline>>,
+    /// ruta de la imagen, relativa al `.dur` (SVG, o PNG/JPG tal cual)
+    pub source: Option<String>,
+    pub alt: Option<String>,
+    /// factor de ancho (0.25..1.0); 1.0 = ancho de columna
+    pub width: f64,
+    pub label: Option<String>,
+    pub number: Option<String>,
     pub span: Span,
 }
 
@@ -145,12 +216,14 @@ pub enum Block {
     Assert(AssertBlock),
     Math(MathBlock),
     Table(TableBlock),
+    Figure(FigureBlock),
     List(ListBlock),
 }
 
 #[derive(Clone, Debug, Default)]
 pub struct Document {
     pub meta: Meta,
+    pub template: Template,
     pub blocks: Vec<Block>,
 }
 
@@ -212,9 +285,29 @@ pub fn parse(src: &str) -> Result<Document, ParseError> {
                     }));
                     i += 1;
                 }
+                "template" => {
+                    match Template::from_name(rest) {
+                        Some(t) => doc.template = t,
+                        None => {
+                            return Err(ParseError::new(
+                                format!(
+                                    "plantilla desconocida `{rest}` — las plantillas son: article, magazine, apa, ieee, book"
+                                ),
+                                line_no,
+                                1,
+                            ))
+                        }
+                    }
+                    i += 1;
+                }
                 "calc" => {
                     let (block, next) = parse_calc(&lines, i)?;
                     doc.blocks.push(Block::Calc(block));
+                    i = next;
+                }
+                "figure" => {
+                    let (block, next) = parse_figure(&lines, i, rest)?;
+                    doc.blocks.push(Block::Figure(block));
                     i = next;
                 }
                 "assert" => {
@@ -263,6 +356,16 @@ pub fn parse(src: &str) -> Result<Document, ParseError> {
                                 ));
                             }
                             m.label = Some(rest.to_string());
+                        }
+                        Some(Block::Figure(f)) => {
+                            if f.label.is_some() {
+                                return Err(ParseError::new(
+                                    "la figura ya tiene etiqueta",
+                                    line_no,
+                                    1,
+                                ));
+                            }
+                            f.label = Some(rest.to_string());
                         }
                         _ => {
                             return Err(ParseError::new(
@@ -397,12 +500,96 @@ fn parse_math(lines: &[&str], at: usize) -> Result<(MathBlock, usize), ParseErro
     Ok((MathBlock { ast, label: None, number: None, span: Span { line: start_line, col: 1 } }, j + 1))
 }
 
-/// `assert condición` en una línea, o `assert` … `end` en bloque.
+/// `figure … end`: un flotante (título opcional en la misma línea y luego un
+/// cuerpo de `clave valor` hasta `end`).
+fn parse_figure(lines: &[&str], at: usize, rest: &str) -> Result<(FigureBlock, usize), ParseError> {
+    let start_line = at as u32 + 1;
+    let mut fig = FigureBlock {
+        title: None,
+        caption: None,
+        source: None,
+        alt: None,
+        width: 1.0,
+        label: None,
+        number: None,
+        span: Span { line: start_line, col: 1 },
+    };
+    if !rest.is_empty() {
+        fig.title = Some(parse_inline_simple(rest, start_line)?);
+    }
+    let mut j = at + 1;
+    loop {
+        if j >= lines.len() {
+            return Err(ParseError::new(
+                "bloque `figure` sin `end` (falta la línea `end` en la columna 1)",
+                start_line,
+                1,
+            ));
+        }
+        let raw = lines[j];
+        if raw == "end" {
+            break;
+        }
+        let line_no = j as u32 + 1;
+        let t = raw.trim();
+        if !t.is_empty() {
+            let (key, value) = match t.find(' ') {
+                Some(p) => (&t[..p], t[p..].trim()),
+                None => (t, ""),
+            };
+            match key {
+                "caption" => fig.caption = Some(parse_inline_simple(value, line_no)?),
+                "source" => fig.source = Some(value.to_string()),
+                "alt" => fig.alt = Some(value.to_string()),
+                "width" => {
+                    fig.width = value.parse::<f64>().map_err(|_| {
+                        ParseError::new(
+                            format!("ancho inválido `{value}` en `figure` (usa 0.1 .. 1.0)"),
+                            line_no,
+                            1,
+                        )
+                    })?;
+                    if !(0.1..=1.0).contains(&fig.width) {
+                        return Err(ParseError::new(
+                            format!("ancho fuera de rango `{value}` en `figure` (0.1 .. 1.0)"),
+                            line_no,
+                            1,
+                        ));
+                    }
+                }
+                other => {
+                    return Err(ParseError::new(
+                        format!(
+                            "clave desconocida `{other}` en `figure` — las claves son: caption, source, alt, width"
+                        ),
+                        line_no,
+                        1,
+                    ))
+                }
+            }
+        }
+        j += 1;
+    }
+    Ok((fig, j + 1))
+}
+
+/// `assert [nombre:] condición` — un contrato editorial, con nombre opcional.
 fn parse_assert(lines: &[&str], at: usize, rest: &str) -> Result<(AssertBlock, usize), ParseError> {
+    let split = |expr: &str| -> (Option<String>, String) {
+        // `nombre: condición` — solo si el prefijo es un identificador simple
+        if let Some(pos) = expr.find(':') {
+            let head = expr[..pos].trim();
+            if is_ident(head) {
+                return (Some(head.to_string()), expr[pos + 1..].trim().to_string());
+            }
+        }
+        (None, expr.trim().to_string())
+    };
     let start_line = at as u32 + 1;
     if !rest.is_empty() {
+        let (name, expr) = split(rest);
         return Ok((
-            AssertBlock { expr: rest.to_string(), span: Span { line: start_line, col: 1 } },
+            AssertBlock { name, expr, span: Span { line: start_line, col: 1 } },
             at + 1,
         ));
     }
@@ -425,12 +612,14 @@ fn parse_assert(lines: &[&str], at: usize, rest: &str) -> Result<(AssertBlock, u
         }
         j += 1;
     }
-    let expr = parts.join(" ");
-    if expr.is_empty() {
+    let joined = parts.join(" ");
+    if joined.is_empty() {
         return Err(ParseError::new("bloque `assert` vacío: escribe la condición a exigir", start_line, 1));
     }
-    Ok((AssertBlock { expr, span: Span { line: start_line, col: 1 } }, j + 1))
+    let (name, expr) = split(&joined);
+    Ok((AssertBlock { name, expr, span: Span { line: start_line, col: 1 } }, j + 1))
 }
+
 
 /// `table … end`: encabezado, fila de alineación (`:---` / `---:` / `:---:`) y filas.
 fn parse_table(lines: &[&str], at: usize) -> Result<(TableBlock, usize), ParseError> {
@@ -739,6 +928,22 @@ fn parse_inline(chars: &[char], lines: &[u32], default_line: u32) -> Result<Vec<
             }
         }
 
+        // `[^nota al pie]`
+        if c == '[' && chars.get(i + 1) == Some(&'^') {
+            if let Some(close) = (i + 2..chars.len()).find(|&k| chars[k] == ']') {
+                let line = line_at(i);
+                flush_text(&mut out, &mut buf);
+                let content = parse_inline(
+                    &chars[i + 2..close],
+                    slice_lines(lines, i + 2, close),
+                    line,
+                )?;
+                out.push(Inline::Footnote { content, span: Span { line, col: 1 } });
+                i = close + 1;
+                continue;
+            }
+        }
+
         // `[texto](url)`
         if c == '[' {
             if let Some(close) = (i + 1..chars.len()).find(|&k| chars[k] == ']') {
@@ -917,6 +1122,11 @@ pub fn plain_text_in(
                 Some(n) => out.push_str(n),
                 None => out.push_str(&format!("\u{00ab}{label}\u{00bb}")),
             },
+            Inline::Footnote { content, .. } => {
+                out.push_str("\u{2060}[nota: ");
+                out.push_str(&plain_text_in(content, values, labels));
+                out.push(']');
+            }
             Inline::Math { node, .. } => out.push_str(&math::to_plain(node, values)),
         }
     }
@@ -959,6 +1169,7 @@ fn anchor_for(label: &Option<String>, prefix: &str, number: &str) -> String {
 pub fn number_document(doc: &mut Document) -> Numbering {
     let mut counters = [0u32; 3];
     let mut eq = 0u32;
+    let mut fig = 0u32;
     let mut numbering = Numbering::default();
 
     for block in &mut doc.blocks {
@@ -994,6 +1205,14 @@ pub fn number_document(doc: &mut Document) -> Numbering {
                     m.number = Some(number);
                 }
             }
+            Block::Figure(f) => {
+                fig += 1;
+                let number = fig.to_string();
+                if let Some(l) = &f.label {
+                    numbering.labels.insert(l.clone(), number.clone());
+                }
+                f.number = Some(number);
+            }
             _ => {}
         }
     }
@@ -1007,6 +1226,7 @@ fn each_ref_in_inlines(inlines: &[Inline], f: &mut dyn FnMut(&str, Span)) {
             Inline::Ref { label, span } => f(label, span.clone()),
             Inline::Bold(v) | Inline::Italic(v) => each_ref_in_inlines(v, f),
             Inline::Link { text, .. } => each_ref_in_inlines(text, f),
+            Inline::Footnote { content, .. } => each_ref_in_inlines(content, f),
             _ => {}
         }
     }

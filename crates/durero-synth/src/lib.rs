@@ -18,6 +18,8 @@ use std::collections::BTreeSet;
 #[derive(Clone, Debug)]
 pub struct Contract {
     pub n: usize,
+    /// `assert nombre: condición` — el nombre del contrato, si lo tiene
+    pub name: Option<String>,
     pub expr: String,
     pub fn_name: String,
     pub dur_line: u32,
@@ -147,6 +149,7 @@ fn collect_inline(inlines: &[Inline], interps: &mut Vec<(String, u32)>) {
                     }
                 }
             }
+            Inline::Footnote { content, .. } => collect_inline(content, interps),
             Inline::Text(_) | Inline::Code(_) | Inline::Ref { .. } => {}
         }
     }
@@ -185,6 +188,14 @@ fn collect_inlines(doc: &Document) -> Vec<(String, u32)> {
                     }
                 }
             }
+            Block::Figure(f) => {
+                if let Some(t) = &f.title {
+                    collect_inline(t, &mut interps);
+                }
+                if let Some(c) = &f.caption {
+                    collect_inline(c, &mut interps);
+                }
+            }
             Block::Calc(_) | Block::Assert(_) => {}
         }
     }
@@ -205,12 +216,33 @@ pub fn synthesize(doc: &Document) -> Synthesis {
 
     push_line("-- módulo sintetizado por Durero 0.0.1 (se regenera; no editar)".into(), 0, &mut lines, &mut line_map);
     push_line(format!("module {};", MODULE_NAME), 0, &mut lines, &mut line_map);
+
+    // los `import` de los bloques calc suben tras la cabecera (Ábada los exige
+    // antes de cualquier declaración); el resto del bloque copia su orden.
+    let mut imports: Vec<(String, u32)> = Vec::new();
+    for block in &doc.blocks {
+        if let Block::Calc(calc) = block {
+            for cl in &calc.lines {
+                let t = cl.text.trim();
+                if t.starts_with("import ") && t.ends_with(';') && !imports.iter().any(|(s, _)| s == t) {
+                    imports.push((t.to_string(), cl.dur_line));
+                }
+            }
+        }
+    }
+    for (imp, line) in &imports {
+        push_line(imp.clone(), *line, &mut lines, &mut line_map);
+    }
     push_line(String::new(), 0, &mut lines, &mut line_map);
 
     // 1) bloques calc: cada línea se copia tal cual, con su línea del .dur.
     for block in &doc.blocks {
         if let Block::Calc(calc) = block {
             for cl in &calc.lines {
+                let t = cl.text.trim();
+                if t.starts_with("import ") && t.ends_with(';') {
+                    continue; // ya subido
+                }
                 push_line(cl.text.clone(), cl.dur_line, &mut lines, &mut line_map);
             }
             push_line(String::new(), 0, &mut lines, &mut line_map);
@@ -225,11 +257,21 @@ pub fn synthesize(doc: &Document) -> Synthesis {
             let aba_expr = call_transform(&a.expr.replace("==", "="), &zero_arg);
             contracts.push(Contract {
                 n,
+                name: a.name.clone(),
                 expr: a.expr.clone(),
                 fn_name: fn_name.clone(),
                 dur_line: a.span.line,
             });
-            push_line(format!("-- contrato editorial {}: {}", n, a.expr), a.span.line, &mut lines, &mut line_map);
+            push_line(
+                format!(
+                    "-- contrato editorial {}: {}",
+                    a.name.as_deref().unwrap_or(&n.to_string()),
+                    a.expr
+                ),
+                a.span.line,
+                &mut lines,
+                &mut line_map,
+            );
             push_line(format!("export function {}() -> Boolean is", fn_name), a.span.line, &mut lines, &mut line_map);
             push_line("begin".into(), a.span.line, &mut lines, &mut line_map);
             push_line(format!("    return {};", aba_expr), a.span.line, &mut lines, &mut line_map);

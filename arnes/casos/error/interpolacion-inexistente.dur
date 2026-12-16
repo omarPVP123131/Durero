@@ -1,0 +1,6 @@
+% espera: D0111
+title Interpolación inexistente
+author Ana Prueba
+date 2026-12-16
+
+Hola {no_existe}.

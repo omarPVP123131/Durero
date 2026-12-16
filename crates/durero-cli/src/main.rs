@@ -28,6 +28,9 @@ fn main() {
              · section / subsection / subsubsection   encabezados\n\
              · title / author / date   información del documento\n\
              · - item  ·  1. item  ·  table … end   listas y tablas\n\
+             · figure … end   flotante con caption/source/alt/width y rótulo «Figura N.»\n\
+             · [^texto]   nota al pie (se numera y cae en su página)\n\
+             · template article|magazine|apa|ieee|book   plantilla editorial\n\
              La especificación: docs/SPEC.md · la gramática: grammar.ebnf"
         );
         std::process::exit(if args.is_empty() { 1 } else { 0 });
@@ -102,7 +105,11 @@ fn run(path: &str, only_html: bool, no_pdf: bool, out_dir: Option<PathBuf>) -> i
         verify::VerifyOutcome::ContractViolated { results } => {
             eprintln!("error[D0210]: contrato editorial violado — el documento NO se emite\n");
             for r in results.iter().filter(|r| !r.ok) {
-                eprintln!("  · contrato {} ({}:{}): {}  →  FALSA", r.n, path, r.dur_line, r.expr);
+                let label = match &r.name {
+                    Some(n) => format!("«{n}»"),
+                    None => format!("{}", r.n),
+                };
+                eprintln!("  · contrato {} ({}:{}): {}  →  FALSA", label, path, r.dur_line, r.expr);
             }
             eprintln!("\nCorrige el valor, el cálculo o la aserción. El PDF no se genera.");
             return 1;
@@ -118,7 +125,11 @@ fn run(path: &str, only_html: bool, no_pdf: bool, out_dir: Option<PathBuf>) -> i
 
     println!("[ok] verificado por Ábada ({} funciones en el módulo sintetizado)", syn.source.matches("function ").count());
     for r in &verified.contract_results {
-        println!("[ok] contrato {} cumple ({}:{}): {}", r.n, path, r.dur_line, r.expr);
+        let label = match &r.name {
+            Some(n) => format!("«{n}»"),
+            None => format!("{}", r.n),
+        };
+        println!("[ok] contrato {} cumple ({}:{}): {}", label, path, r.dur_line, r.expr);
     }
 
     // render
@@ -140,7 +151,8 @@ fn run(path: &str, only_html: bool, no_pdf: bool, out_dir: Option<PathBuf>) -> i
     println!("[ok] HTML emitido: {}", html_path.display());
 
     if !only_html && !no_pdf {
-        let pdf_bytes = durero_pdf::render(&parsed, &verified.values, &numbering);
+        let base_dir = Path::new(path).parent().map(|p| p.to_path_buf());
+        let pdf_bytes = durero_pdf::render_with_dir(&parsed, &verified.values, &numbering, base_dir.as_deref());
         let pdf_path = dir.join(format!("{}.pdf", stem));
         if let Err(e) = std::fs::write(&pdf_path, &pdf_bytes) {
             eprintln!("durero: no se pudo escribir {}: {}", pdf_path.display(), e);
@@ -191,6 +203,8 @@ fn html_escape(s: &str) -> String {
 struct Ctx<'a> {
     values: &'a BTreeMap<String, String>,
     labels: &'a BTreeMap<String, String>,
+    /// notas al pie en orden de aparición: (número, contenido)
+    notes: std::cell::RefCell<Vec<(usize, Vec<doc::Inline>)>>,
 }
 
 fn inline_html(inlines: &[doc::Inline], cx: &Ctx) -> String {
@@ -226,6 +240,14 @@ fn inline_html(inlines: &[doc::Inline], cx: &Ctx) -> String {
             }
             doc::Inline::Math { node, .. } => {
                 out.push_str(&format!("<span class=\"m\">{}</span>", math_html(node, cx)));
+            }
+            doc::Inline::Footnote { content, .. } => {
+                let mut notes = cx.notes.borrow_mut();
+                let n = notes.len() + 1;
+                notes.push((n, content.clone()));
+                out.push_str(&format!(
+                    "<sup class=\"fnref\"><a href=\"#fn-{n}\" id=\"fnref-{n}\">[{n}]</a></sup>"
+                ));
             }
         }
     }
@@ -288,7 +310,7 @@ fn render_html(
     syn: &synth::Synthesis,
     numbering: &doc::Numbering,
 ) -> String {
-    let cx = Ctx { values, labels: &numbering.labels };
+    let cx = Ctx { values, labels: &numbering.labels, notes: std::cell::RefCell::new(Vec::new()) };
     let mut body = String::new();
 
     if let Some(t) = &docm.meta.title {
@@ -394,14 +416,68 @@ fn render_html(
                 }
                 body.push_str("</tbody>\n</table>\n");
             }
+            doc::Block::Figure(f) => {
+                let num = f.number.clone().unwrap_or_default();
+                body.push_str("<figure>\n");
+                if let Some(src) = &f.source {
+                    let alt = f.alt.clone().unwrap_or_default();
+                    body.push_str(&format!(
+                        "<img src=\"{}\" alt=\"{}\" style=\"width:{}%\">\n",
+                        html_escape(src),
+                        html_escape(&alt),
+                        (f.width * 100.0).round() as i32
+                    ));
+                }
+                let cap: Vec<doc::Inline> = match (&f.caption, &f.title) {
+                    (Some(c), _) => c.clone(),
+                    (None, Some(t)) => t.clone(),
+                    _ => Vec::new(),
+                };
+                if !cap.is_empty() {
+                    let anchor = match &f.label {
+                        Some(l) => format!(" id=\"{}\"" , html_escape(l)),
+                        None => String::new(),
+                    };
+                    body.push_str(&format!(
+                        "<figcaption{}><span class=\"figlabel\">Figura {}</span> {}</figcaption>\n",
+                        anchor,
+                        html_escape(&num),
+                        inline_html(&cap, &cx)
+                    ));
+                }
+                body.push_str("</figure>\n");
+            }
             doc::Block::Calc(_) | doc::Block::Assert(_) => {}
+        }
+    }
+
+    // notas al pie, en orden de cita
+    {
+        let notes = cx.notes.borrow();
+        if !notes.is_empty() {
+            body.push_str("<section class=\"footnotes\">\n<hr>\n<ol>\n");
+            for (n, content) in notes.iter() {
+                body.push_str(&format!(
+                    "<li id=\"fn-{}\">{}</li>\n",
+                    n,
+                    inline_html(content, &cx)
+                ));
+            }
+            body.push_str("</ol>\n</section>\n");
         }
     }
 
     let contracts: Vec<String> = syn
         .contracts
         .iter()
-        .map(|c| format!("<li><code>{}</code></li>", html_escape(&c.expr)))
+        .map(|c| match &c.name {
+            Some(n) => format!(
+                "<li><code>{}</code> <span class=\"cname\">{}</span></li>",
+                html_escape(&c.expr),
+                html_escape(n)
+            ),
+            None => format!("<li><code>{}</code></li>", html_escape(&c.expr)),
+        })
         .collect();
     let vars: Vec<String> = syn
         .interps
@@ -417,7 +493,7 @@ fn render_html(
 
     format!(
         "<!doctype html>\n<html lang=\"es\">\n<head>\n<meta charset=\"utf-8\">\n\
-<title>Documento verificable</title>\n<style>{}</style>\n</head>\n<body>\n\
+<title>Documento verificable</title>\n<style>{}{}</style>\n</head>\n<body class=\"template-{}\">\n\
 <main>\n{}</main>\n\
 <footer>\n<details><summary>Verificación (Durero 0.0.1 · Ábada rc.1)</summary>\n\
 <p>Los valores de este documento no se transcribieron: fueron calculados y verificados por Ábada antes de componerse.</p>\n\
@@ -425,10 +501,69 @@ fn render_html(
 <p>Contratos editoriales (si alguno hubiera fallado, este documento no existiría):</p><ul>{}</ul>\n\
 </details>\n</footer>\n</body>\n</html>\n",
         CSS,
+        template_css(docm.template),
+        docm.template.name(),
         body,
         vars.join("\n"),
         contracts.join("\n"),
     )
+}
+
+/// CSS extra por plantilla (SPEC §12).
+fn template_css(t: doc::Template) -> &'static str {
+    match t {
+        doc::Template::Article => "",
+        doc::Template::Magazine => r#"
+body.template-magazine { background: #f3efe6; }
+body.template-magazine main { max-width: 980px; columns: 2; column-gap: 2.6rem; font-family: 'Times New Roman', Times, Georgia, serif; }
+body.template-magazine h1.doc { column-span: all; font-size: 3.6rem; line-height: 1.02; text-transform: uppercase; letter-spacing: -.01em; border-top: 10px solid #16130f; padding-top: .35em; color: #16130f; }
+body.template-magazine .byline { column-span: all; text-transform: uppercase; letter-spacing: .12em; font-size: .72rem; font-weight: 700; border-top: 2px solid #b02323; width: 6rem; padding-top: .5rem; margin: 0 0 2.2rem; color: #16130f; }
+body.template-magazine .toc { column-span: all; border-top: 3px solid #16130f; border-bottom: 1px solid #16130f; margin-top: 0; }
+body.template-magazine h2 { color: #b02323; font-size: 1.55rem; text-transform: uppercase; letter-spacing: .02em; border-bottom: 2px solid #b02323; padding-bottom: .15em; margin-top: 1.2em; column-span: none; }
+body.template-magazine h2 + p::first-letter { float: left; font-size: 3.9em; line-height: .82; padding: .05em .08em 0 0; color: #b02323; font-weight: 700; }
+body.template-magazine p { text-align: justify; hyphens: auto; }
+body.template-magazine figure { margin: 1.2rem 0; }
+body.template-magazine figcaption { border-top: 1px solid #16130f; padding-top: .3rem; font-size: .82rem; }
+body.template-magazine .figlabel { color: #b02323; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; margin-right: .3em; }
+"#,
+        doc::Template::Apa => r#"
+body.template-apa { background: #fff; }
+body.template-apa main { max-width: 720px; font-family: 'Times New Roman', Times, serif; font-size: 12pt; line-height: 2; }
+body.template-apa h1.doc { text-align: center; font-size: 12pt; font-weight: 700; margin: 0 0 .5em; }
+body.template-apa .byline { text-align: center; font-size: 12pt; margin-bottom: 2em; font-family: 'Times New Roman', Times, serif; }
+body.template-apa h2, body.template-apa h3, body.template-apa h4 { font-size: 12pt; margin: 0; }
+body.template-apa h2 { text-align: center; font-weight: 700; }
+body.template-apa h3 { font-weight: 700; text-align: left; }
+body.template-apa h4 { font-weight: 400; font-style: italic; }
+body.template-apa p { text-align: left; text-indent: .5in; margin: 0; }
+body.template-apa .toc, body.template-apa nav.toc { display: none; }
+body.template-apa figcaption { font-size: 12pt; }
+body.template-apa .figlabel { font-weight: 700; font-style: italic; }
+"#,
+        doc::Template::Ieee => r#"
+body.template-ieee { background: #fff; }
+body.template-ieee main { max-width: 900px; columns: 2; column-gap: 1.6rem; font-family: 'Times New Roman', Times, serif; font-size: 10pt; }
+body.template-ieee h1.doc { column-span: all; text-align: center; font-size: 24pt; font-family: 'Times New Roman', Times, serif; margin: .4em 0 .2em; }
+body.template-ieee .byline { column-span: all; text-align: center; font-style: italic; font-size: 11pt; margin-bottom: 1.4em; font-family: 'Times New Roman', Times, serif; }
+body.template-ieee h2 { text-align: center; font-size: 10pt; font-variant: small-caps; font-weight: 400; margin: .9em 0 .3em; }
+body.template-ieee h3 { font-style: italic; font-weight: 400; font-size: 10pt; }
+body.template-ieee h4 { font-style: italic; font-size: 10pt; }
+body.template-ieee p { text-align: justify; text-indent: 1.2em; margin: 0 0 .35em; hyphens: auto; }
+body.template-ieee .toc { display: none; }
+body.template-ieee figure { margin: .8rem 0; }
+body.template-ieee figcaption { font-size: 8pt; }
+"#,
+        doc::Template::Book => r#"
+body.template-book { background: #fbf9f4; }
+body.template-book main { max-width: 660px; font-family: Georgia, 'Times New Roman', serif; font-size: 1.08rem; line-height: 1.72; }
+body.template-book h1.doc { text-align: center; font-size: 2.5rem; font-weight: 700; margin-top: 1.2em; }
+body.template-book .byline { text-align: center; font-style: italic; margin-bottom: 3em; font-family: Georgia, serif; }
+body.template-book h2 { font-size: 1.7rem; border-bottom: 1px solid #999; padding-bottom: .15em; }
+body.template-book h2 + p::first-letter { float: left; font-size: 3.6em; line-height: .84; padding: .04em .07em 0 0; font-weight: 700; }
+body.template-book p { text-align: justify; text-indent: 1.4em; hyphens: auto; }
+body.template-book .toc { text-align: left; }
+"#,
+    }
 }
 
 const CSS: &str = r#"
@@ -467,6 +602,16 @@ a.ref { text-decoration: none; border-bottom: 1px dotted #1a4d8f; }
 .frac > span:first-child { border-bottom: .07em solid currentColor; padding: 0 .25em; }
 .frac > span:last-child { padding: 0 .25em; }
 .sqrt { white-space: nowrap; }
+figure { margin: 1.6rem 0; text-align: center; }
+figure img { max-width: 100%; height: auto; }
+figcaption { font-size: .88rem; color: #444; text-align: left; margin-top: .5rem; }
+.figlabel { font-weight: 700; margin-right: .25em; }
+sup.fnref { font-size: .7em; line-height: 0; }
+sup.fnref a { text-decoration: none; }
+.footnotes { margin-top: 3rem; font-size: .86rem; color: #333; }
+.footnotes hr { border: 0; border-top: 1px solid #999; width: 30%; margin-left: 0; }
+.footnotes ol { padding-left: 1.4em; }
+.cname { font-family: ui-sans-serif, system-ui, sans-serif; font-size: .78rem; color: #666; }
 footer { max-width: 700px; margin: 2rem auto 0; padding: 0 1.5rem 4rem; font-size: .82rem; color: #555; font-family: ui-sans-serif, system-ui, sans-serif; }
 details { border-top: 1px solid #ddd; padding: 1rem 0; }
 summary { cursor: pointer; font-weight: 600; }

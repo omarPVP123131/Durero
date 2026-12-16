@@ -1,0 +1,26 @@
+% conformidad: plantilla IEEE (dos columnas, «Fig. N.»)
+title Verified Numbers for Self-Checking Documents
+author A. Prueba and B. Prueba, Member, IEEE
+date 2026
+template ieee
+
+section Introduction
+
+calc
+type Conteo = Decimal<9, 0> where 1 .. 999999999;
+const muestras : Conteo = 120;
+const exitos : Conteo = 96;
+end
+assert muestras_ok: muestras < 1000
+
+Documents that verify their own numbers are rare in engineering practice[^IEEE style footnote.]. This paper reports {muestras} samples, of which {exitos} passed.
+
+section Method
+
+We measured the pipeline end to end.
+
+figure
+caption Pipeline end to end
+source suite.png
+width 0.9
+end

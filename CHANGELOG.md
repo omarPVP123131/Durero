@@ -1,0 +1,99 @@
+# CHANGELOG — Durero
+
+El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el
+versionado semántico de la **especificación del lenguaje** (no del binario).
+
+## [v1.0] — 2026-12-16 · congelación del lenguaje
+
+**La especificación v1.0 congela el lenguaje `.dur`**: la lista de palabras clave de
+línea (16), las marcas en línea (8), la gramática de la Parte A de `grammar.ebnf` y las
+cinco plantillas. A partir de aquí, añadir cualquier cosa es romper la versión mayor.
+
+### Añadido
+
+- **Arnés de conformidad** (`arnes/`): `arnes/arnes.sh` + `casos/ok/*.dur` +
+  `casos/error/*.dur`. Cada ejemplo del SPEC compila; cada caso de error declara en su
+  primera línea `% espera: DXXXX` y el arnés exige que el binario lo dé **y que no
+  emita PDF**. Los casos de error se declaran a sí mismos: no hay lista aparte.
+- **Contratos con nombre** — `assert nombre: condición`. El nombre (identificador
+  Ábada) viaja al diagnóstico `D0210` y a la salida normal:
+  `· contrato «suma_diez» (doc.dur:9): a = 11 → FALSA`. Sin nombre se cita por número.
+  También en bloque (`assert` / `nombre:` / condición / `end`).
+- **`import` dentro de `calc`** — al principio del primer bloque, como exige Ábada:
+  `import std.stat.*;` tira de la stdlib embebida (std.money · std.si · std.stat ·
+  std.linalg · std.random · std.physics · std.errprop · std.fit · std.ode) y
+  `import utilx.*;` de un módulo de usuario `<root>.aba` **hermano del `.dur`** (se copia
+  al directorio de trabajo junto al módulo sintetizado). El `import` se sube a la
+  cabecera del módulo sintetizado; el span re-mapea igual.
+- **`figure … end`** — flotante con `caption`, `source` (JPG/PNG/SVG), `alt` y `width`
+  (0,1–1,0). Numeración automática «Figura N.» / «Fig. N.» (IEEE); `label` + `{ref}`
+  la referencian. JPEG incrustado con `/DCTDecode`; PNG/SVG con ImageMagick si está;
+  si no, la figura sale **solo con su rótulo** (nunca un dibujo inventado).
+- **Notas al pie `[^texto]`** — numeración automática en orden de cita; en PDF caen al
+  pie de **la página de la llamada**, bajo filete corto, con la altura de la página
+  reservada por punto fijo (hasta 4 pasadas de paginación); en HTML van a
+  `<section class="footnotes">` con enlaces ida y vuelta.
+- **Plantillas editoriales** (`template`, §12 del SPEC): `article` (la de siempre),
+  `magazine` (portada a página completa con cejilla, título a 44 pt, índice a dos
+  columnas; cuerpo a dos columnas justificadas en Times 10,5; capitulares rojas;
+  cornisas con título y folio; filetes de sección), `apa` (Times 12, doble espacio,
+  secciones sin numerar, sangría 0,5″, referencias con sangría francesa, sin índice),
+  `ieee` (Times 10, dos columnas, título 21 pt, secciones en versalitas azules, «Fig. N.»),
+  `book` (Times 11,2, una columna, márgenes 92 pt, portadilla, índice en página propia,
+  capitulares, filete de cabeza).
+- **Fuentes del PDF**: Helvetica ×4, Times ×4 y Symbol (F1–F9); tablas AFM de anchos de
+  Times regular, negrita y cursiva; rayas (`—`, `–`) con su ancho real.
+- **HTML por plantilla**: `<body class="template-…">` + hoja de estilos propia de cada
+  una (columnas, capitulares `::first-letter`, sangrías, referencias).
+
+### Cambiado
+
+- `durero-pdf` reescrito por dentro (mismo emisor propio, cero dependencias):
+  flujo de palabras → líneas → elementos → paginación con reserva de notas.
+- `mathset` elige voces sans (Helvetica) o serif (Times) según la plantilla; Symbol no
+  cambia.
+- `durero-synth` reescribe `assert nombre: expr` → `_c_N` igual que antes; los nombres
+  viven en `Contract::name`.
+- Pruebas de integración: 8 → **14** (contrato nombrado en D0210, clase de plantilla,
+  plantilla desconocida, nota al pie, figura, import de stdlib). `arnes.sh`: **24 casos**.
+
+### Corregido
+
+- Un título de sección largo ya no se sale de la columna en `magazine` (se partía como
+  una sola «palabra»).
+- El folio no sale duplicado en `magazine` (vive en la cornisa).
+- La raya `—` se medía como guion corto y dejaba huecos falsos en las líneas.
+
+## [v0.4] — 2026-12-15
+
+- Numeración automática de encabezados, índice, `label` + `{ref:etiqueta}` (etiqueta
+  inexistente → `D0900`), bloque `math … end` (subconjunto de TeX) con número de
+  ecuación y referencia `{ref:eq:…}`, matemática en línea `$…$`, fuente Symbol en PDF.
+- `winansi_bytes`: glifos fuera de WinAnsi (`→ ← ⇒ ≈ ≤ ≥ ≠ √ Σ ∞`) con su forma ASCII
+  honesta.
+- Arreglo del parser: párrafo pendiente cerrado antes de listas; líneas de continuación
+  indentadas se unen al ítem anterior.
+
+## [v0.3] — 2026-12-15
+
+- `table … end` con fila de alineación `:---` / `---:` / `:---:`, columnas con reparto
+  water-fill en PDF; listas `- ` y `1. `; `{valor:,}` con separador de miles.
+- `title` / `author` / `date`; `calc` y `assert` en la forma de una línea.
+
+## [v0.2] — 2026-12-15
+
+- Primer pipeline completo: `.dur` → módulo Ábada sintetizado → Ábada in-process →
+  valores → HTML + PDF. Diagnósticos `D0xxx` con re-mapeo de `E0xxx` a la línea del `.dur`.
+- `{nombre}` como única forma de meter un número en la prosa; `assert` como contrato
+  editorial (`D0210` bloquea la salida).
+
+## [v0.1] — 2026-12-15
+
+- El experimento del puente Typst queda en la historia (`docs/HALLAZGOS-v0.md` §6) y se
+  descarta: el emisor PDF es propio, sin dependencias.
+
+[v1.0]: https://example.invalid/durero/v1.0
+[v0.4]: https://example.invalid/durero/v0.4
+[v0.3]: https://example.invalid/durero/v0.3
+[v0.2]: https://example.invalid/durero/v0.2
+[v0.1]: https://example.invalid/durero/v0.1

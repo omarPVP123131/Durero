@@ -1,6 +1,6 @@
 # Durero — el lenguaje de documentos `.dur`
 
-**Especificación, borrador v0.4 · 2026-12-15 · estado: en definición**
+**Especificación v1.0 · 2026-12-16 · congelada (ver §13)**
 
 Gramática normativa: [`grammar.ebnf`](../grammar.ebnf)
 
@@ -23,10 +23,11 @@ El total con IVA es {total}, sobre un subtotal de {subtotal}.
 
 calc
 unit USD;
-type Tasa  = Decimal<3, 2>       where 0.00 .. 1.00;
-type Monto = Decimal<12, 2>[USD] where 0.00 .. 99999999.99;
-const IVA      : Tasa  = 0.16;
-const subtotal : Monto = 1250.00;
+type Tasa     = Decimal<3, 2>       where 0.00 .. 1.00;
+type Subtotal = Decimal<10, 2>[USD] where 0.00 .. 5000000.00;
+type Monto    = Decimal<13, 2>[USD] where 0.00 .. 999999999.99;
+const IVA      : Tasa     = 0.16;
+const subtotal : Subtotal = 1250.00;
 
 function total() -> Monto is
 begin
@@ -38,6 +39,8 @@ assert total = 1450.00
 ```
 
 No hay nada más en el lenguaje: ni macros, ni paquetes, ni archivos de tema, ni sintaxis definida por el usuario.
+El documento puede además llevar **plantillas** (`template magazine`), **figuras** (`figure … end`),
+**notas al pie** (`[^texto]`) e `import` de la stdlib dentro de `calc` (§4, §6.2, §6.3, §12).
 
 **Qué hace `durero` con el archivo**
 
@@ -68,13 +71,18 @@ Las palabras clave distinguen **mayúsculas y minúsculas**: `section Cálculo` 
 | palabra clave | qué es |
 |---|---|
 | `title` · `author` · `date` | información del documento (como mucho una vez cada una) |
+| `template` | plantilla editorial: `article` (defecto) · `magazine` · `apa` · `ieee` · `book` (§12) |
 | `section` · `subsection` · `subsubsection` | los tres niveles de encabezado — se **numeran solos** (§2.1) |
 | `label nombre` | nombre estable para `{ref:nombre}`; va tras un encabezado o una ecuación (§2.2) |
 | `calc` … `end` | bloque de cálculo: Ábada puro |
 | `assert` | contrato: una línea, o un bloque cerrado por `end` |
 | `math` … `end` | ecuación en bloque (subconjunto TeX, §6) |
 | `table` … `end` | tabla (§7) |
+| `figure` … `end` | flotante con rótulo e imagen (§6.2) |
 | `end` | cierra el bloque más interno |
+
+Más las **marcas en línea**, que no son palabras clave de línea: `**negrita**`, `*cursiva*`,
+`` `código` ``, `[texto](url)`, `{nombre}`, `{ref:x}`, `$…$` y `[^nota al pie]` (§3.2, §6.3).
 
 
 
@@ -154,6 +162,8 @@ El total es {total}.   En formato: {total:,}.
 
 `- elemento` al inicio de una línea de prosa abre una lista con viñetas; `1. elemento`, una numerada.
 
+| `[^texto]` | nota al pie (§6.3) |
+
 ---
 
 ## 4. `calc` — el bloque de cálculo
@@ -164,7 +174,7 @@ unit USD;
 
 type Tasa     = Decimal<3, 2>       where 0.00 .. 1.00;
 type Subtotal = Decimal<10, 2>[USD] where 0.00 .. 5000000.00;
-type Monto    = Decimal<12, 2>[USD] where 0.00 .. 99999999.99;
+type Monto    = Decimal<13, 2>[USD] where 0.00 .. 999999999.99;
 
 const IVA      : Tasa     = 0.16;
 const subtotal : Subtotal = 1250.00;
@@ -182,7 +192,13 @@ end
 - Todos los bloques `calc` de un documento forman **un** módulo Ábada, en orden de documento; los nombres se comparten entre bloques.
 - `const` y `function` sin parámetros son lo que `{…}` puede interpolar.
 - Lo que Ábada rechace se informa con su propio código (`E0301`, `E0501`, `E0601`…) contra la línea del `.dur`.
-- `import` dentro de un bloque aún no está soportado.
+- `import` va **al principio del primer bloque `calc`** (Ábada lo exige antes de cualquier
+  declaración). `durero` lo sube a la cabecera del módulo sintetizado; el resto del bloque
+  conserva su orden.
+  - `import std.stat.*;` — la stdlib embebida de Ábada (`std.money`, `std.si`, `std.stat`,
+    `std.linalg`, `std.random`, `std.physics`, `std.errprop`, `std.fit`, `std.ode`).
+  - `import mis_datos.*;` — un módulo de usuario: `durero` busca `mis_datos.aba` **hermano
+    del `.dur`** y lo copia al directorio de trabajo junto al módulo sintetizado.
 
 ---
 
@@ -192,12 +208,25 @@ Una línea:
 
 ```text
 assert total = 1450.00
+assert presupuesto_cuadra: total = 1450.00
 ```
+
+La forma `assert nombre: condición` da **nombre al contrato**; el nombre es un identificador
+Ábada (`[A-Za-z_][A-Za-z0-9_]*`) y aparece en el diagnóstico y en la salida:
+
+```text
+error[D0210]: contrato editorial violado — el documento NO se emite
+
+  · contrato «presupuesto_cuadra» (informe.dur:31): total = 1450.00  →  FALSA
+```
+
+Un contrato sin nombre se cita por su número (`contrato 3`).
 
 o un bloque, para condiciones largas:
 
 ```text
 assert
+cuadra:
 total = 1450.00 and total > subtotal
 end
 ```
@@ -249,11 +278,53 @@ end
 
 ---
 
+### 6.2 `figure` — flotante con rótulo e imagen
+
+```text
+figure
+caption La deuda de `unsafe` bajó un 40 %
+source figs/unsafe.png
+alt Bloques unsafe por módulo
+width 0.8
+end
+label fig:unsafe
+```
+
+- `figure` abre el bloque; el texto en su misma línea es un título opcional (se usa como
+  rótulo si no hay `caption`). Cierra con `end` en la columna 1.
+- Claves (una por línea, `clave valor`): `caption` (el rótulo, acepta `{…}` y `$…$`),
+  `source` (ruta relativa al `.dur` de un `.jpg`/`.png`/`.svg`), `alt` (texto alternativo),
+  `width` (`0.1`–`1.0`, factor del ancho de columna; por defecto `1.0`). Una clave
+  desconocida es `D0900`.
+- Las figuras se **numeran solas** en orden de aparición (`Figura 1.`, `Figura 2.`…; en la
+  plantilla `ieee`, `Fig. 1.`). `label nombre` tras `end` hace la figura referenciable con
+  `{ref:nombre}`.
+- **JPEG** se incrusta tal cual (`/DCTDecode`). **PNG y SVG** se convierten con
+  ImageMagick (`magick`) si está instalado; si no lo está (o falta el archivo), la figura
+  se compone **solo con su rótulo** y sin imagen — nunca se inventa un dibujo.
+
+### 6.3 `[^texto]` — nota al pie
+
+```text
+La cifra de la suite es {suite_pass}[^Última ejecución: run 49691443018; ver §{\{ref:sec:medicion\}}.]
+```
+
+- `[^texto]` en la prosa es una **nota al pie**: se numera sola por orden de aparición
+  (`^[1]`, `^[2]`…) y su texto se compone al pie de **la página donde cae la llamada**,
+  bajo un filete corto.
+- Acepta las marcas en línea habituales; en la nota se admiten `{…}`, `$…$`, `*cursiva*`.
+- En HTML la nota va en `<section class="footnotes">` al final del documento, con enlaces
+  de ida y vuelta (`#fn-N` / `#fnref-N`).
+- Una nota al pie **no** puede contener otra nota al pie (el texto interno se toma plano).
+
 ## 8. Ejemplo completo
 
 ```text
 % presupuesto.dur — el ejemplo canónico
 title Presupuesto del proyecto
+author Omar Palomares Velasco
+date 2026-12-16
+template article
 
 Un documento que se verifica a sí mismo: los números de esta página no
 están escritos a mano, los calcula y los garantiza el compilador.
@@ -265,7 +336,7 @@ unit USD;
 
 type Tasa     = Decimal<3, 2>       where 0.00 .. 1.00;
 type Subtotal = Decimal<10, 2>[USD] where 0.00 .. 5000000.00;
-type Monto    = Decimal<12, 2>[USD] where 0.00 .. 99999999.99;
+type Monto    = Decimal<13, 2>[USD] where 0.00 .. 999999999.99;
 
 const IVA      : Tasa     = 0.16;
 const subtotal : Subtotal = 1250.00;
@@ -278,10 +349,25 @@ end
 
 section Resultado
 
-El total con IVA es {total}, sobre un subtotal de {subtotal}. En letra
+El total con IVA es {total}, sobre un subtotal de {subtotal}[^Redondeo bancario
+(`'round(2, half_even)`), el de la escuela: centavos al par más cercano.]. En letra
 grande, el total es {total:,}.
 
-assert total = 1450.00
+section Flecha del gasto
+label sec:flecha
+subsection Pendiente
+
+figure
+caption Presupuesto acumulado por partida
+source figs/partidas.png
+alt Barras del presupuesto por partida
+width 0.8
+end
+label fig:partidas
+
+La figura {ref:fig:partidas} resume la partida de la sección {ref:sec:flecha}.
+
+assert presupuesto_cuadra: total = 1450.00
 assert total > subtotal
 ```
 
@@ -297,11 +383,11 @@ assert total > subtotal
 | `D0110` | una interpolación no se pudo evaluar |
 | `D0111` | `{x}` no existe, o es una función con parámetros |
 | `D0120` | un contrato no evalúa a Boolean |
-| `D0210` | **contrato editorial violado → no se emite documento** |
+| `D0210` | **contrato editorial violado → no se emite documento**; cita el contrato por su nombre si lo tiene (`assert nombre: condición`) |
 
 ---
 
-## 10. Decisiones registradas (2026-12-15)
+## 10. Decisiones registradas (2026-12-15 · ampliadas 2026-12-16)
 
 | # | pregunta | decisión |
 |---|---|---|
@@ -316,9 +402,61 @@ assert total > subtotal
 | 9 | numeración | automática (`1`, `1.1`, `1.1.1`); ecuación con `label` → `(1)` |
 | 10 | referencias cruzadas | `{ref:nombre}` con `label nombre` tras encabezado o ecuación; etiqueta inexistente → `D0900` |
 | 11 | matemáticas | subconjunto de TeX: `^`, `_`, `\frac`, `\sqrt`, `\sum`/`\prod`/`\int`, griegas por nombre; `$…$` en línea |
+| 12 | contratos con nombre | `assert nombre: condición` — el nombre va al diagnóstico `D0210` |
+| 13 | figuras | bloque `figure` con `caption`/`source`/`alt`/`width`; numeración automática «Figura N.»; `label` + `{ref}` |
+| 14 | notas al pie | `[^texto]` en línea; numeración automática; al pie de la página de la llamada (PDF) y en `<section class="footnotes">` (HTML) |
+| 15 | `import` en `calc` | permitido al principio del primer bloque; `std.*` de la stdlib embebida; módulo de usuario = `<root>.aba` hermano del `.dur` |
+| 16 | plantillas | palabra clave `template` (una sola, cerrada): `article`, `magazine`, `apa`, `ieee`, `book` — estética y reglas de composición, no un lenguaje de estilos |
+| 17 | congelación | v1.0: la lista de palabras clave y la gramática de la Parte A quedan congeladas (ver §13) |
 
-## 11. Abierto
+## 11. Fuera de la v1.0 (abierto, sin fecha)
 
-- nombres de contrato, para que un `D0210` diga *cuál* contrato falló (`assert nombre: condición`).
-- pies, figuras.
-- `import` dentro de `calc`.
+Lo que la especificación **no** tiene y no pretende tener en esta versión:
+
+- un lenguaje de estilos (CSS, temas, opciones por documento): el estilo es la plantilla (§12);
+- `figure` con dos imágenes o rejillas; tablas de figuras;
+- notas al pie dentro de notas al pie;
+- bibliografía/citas con estilo (APA/IEEE cubren la *composición*; las citas se escriben a mano);
+- `import` fuera del primer bloque `calc`.
+
+---
+
+## 12. Plantillas (`template`)
+
+`template` elige la **estética y las reglas de composición** de todo el documento. Es una
+sola palabra clave, con cinco valores cerrados; no hay más opciones:
+
+| plantilla | qué hace |
+|---|---|
+| `article` | **la de siempre** (defecto): una columna, Helvetica 11 pt, sans; índice; laterales 72 pt |
+| `magazine` | **revista**: portada a página completa (título a 44 pt en Times, cejilla, índice a dos columnas, pie anclado), cuerpo a **dos columnas** justificadas, Times 10,5 pt, **capitulares** en rojo `#b02323` al abrir cada sección, cornisas con el título y el folio, filete bajo los títulos (versalitas) |
+| `apa` | **APA 7ª**: Times 12 pt, **doble espacio** (27,6 pt de interlínea), sin numerar secciones; H1 centrado en negrita, H2 al margen, H3 en cursiva; párrafos con sangría de 0,5″; **referencias con sangría francesa** (18 pt a partir de la 2.ª línea) en párrafos que empiezan por «Referencias»/«References»; sin índice |
+| `ieee` | **IEEE**: Times 10 pt, **dos columnas** justificadas, título a 21 pt centrado con autores en cursiva; secciones **sin numerar**: H1 centrado en versalitas de color azul `#0d2e6b`, H2 y H3 en cursiva; sangría de 1,2 em; figuras rotuladas «Fig. N.»; pie de página como notas de conferencia |
+| `book` | **libro**: Times 11,2 pt justificado, **una columna** con márgenes generosos (92 pt), portadilla con filete centrado, **índice en página propia**, capitulares, filete de cabeza en cada página |
+
+- `template magazine` es una línea en la columna 1, como mucho una vez, antes o después de
+  `title`/`author`/`date`; cualquier otro valor es `D0900`.
+- Las plantillas cambian **cómo** se compone el documento, no **qué** dice: el mismo `.dur`
+  con otro `template` produce el mismo texto y los mismos números verificados, con otra
+  forma.
+- En HTML cada plantilla añade su hoja de estilos (`<body class="template-…">`); en PDF, la
+  composición descrita (Times/Helvetica/Symbol, columnas, reglas y paleta).
+- Las fuentes son las 14 base del PDF (no se incrustan): Times regular/negrita/cursiva/
+  negrita-cursiva, Helvetica ídem y Symbol para la matemática.
+
+---
+
+## 13. Congelación v1.0
+
+La especificación **v1.0** congela:
+
+1. la lista de palabras clave de línea (§1) — 16 palabras, ninguna más;
+2. las marcas en línea (§3.2, §6.3): `**`, `*`, `` ` ``, `[...](url)`, `{…}`, `{ref:…}`, `$…$`, `[^…]`;
+3. la gramática de la Parte A de `grammar.ebnf` (imports y `figure` incluidos);
+4. las cinco plantillas (§12) y sus nombres;
+5. los códigos de diagnóstico (§9).
+
+A partir de aquí, **añadir** una palabra clave, una marca o una plantilla es romper la
+compatibilidad mayor. El `CHANGELOG.md` registra cada cambio sobre esta línea base.
+La conformidad se comprueba con el arnés [`arnes/`](../arnes/): cada ejemplo del SPEC compila
+y cada caso de error da exactamente su diagnóstico.

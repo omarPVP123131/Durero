@@ -1,6 +1,6 @@
 (* ============================================================================
    Durero — gramática del lenguaje de documentos .dur
-   borrador v0.4 · 2026-12-15 · acompaña a docs/SPEC.md
+   v1.0 · 2026-12-16 · congelada · acompaña a docs/SPEC.md
 
    Notación: EBNF al estilo ISO.
      "x"   terminal          [ x ]   opcional
@@ -24,12 +24,14 @@ document       = { item } ;
 item           = blank_line
                | comment_line
                | info_line
+               | template_line
                | heading_line
                | label_line
                | calc_block
                | assert_block
                | math_block
                | table_block
+               | figure_block
                | list_block
                | paragraph ;
 
@@ -40,6 +42,14 @@ paragraph      = prose_line, { prose_line } ;
 (* ---- información del documento (como mucho una vez cada una, arriba) ------ *)
 
 info_line      = ("title" | "author" | "date"), ws1, inline_text, newline ;
+
+(* ---- plantilla editorial (SPEC §12): estética tipográfica del documento --- *)
+
+template_line  = "template", ws1, template_name, newline ;
+template_name  = "article" | "magazine" | "apa" | "ieee" | "book" ;
+                 (* como mucho una vez; si falta, article. Cualquier otro valor
+                    es D0900. Es la única palabra clave de estilo: no hay CSS,
+                    ni temas, ni opciones por documento. *)
 
 (* ---- encabezados: todo el sistema de encabezados son tres niveles -------- *)
 
@@ -70,8 +80,10 @@ calc_line      = any-char, { any-char }, newline ;   (* cualquier línea hasta e
 
 (* ---- assert: un contrato editorial ---------------------------------------- *)
 
-assert_block   = "assert", ws1, inline_text, newline        (* una línea *)
-               | "assert", newline, { assert_line }, "end", newline ;   (* bloque *)
+assert_block   = "assert", ws1, [ contract_name, ":", ws1 ], inline_text, newline   (* una línea *)
+               | "assert", newline, { assert_line }, "end", newline ;                (* bloque *)
+contract_name  = identifier ;   (* `assert presupuesto_cuadra: total = 1450.00`
+                                   el nombre (opcional) aparece en el D0210 *)
 assert_line    = nonblank_line ;
 
 (* ---- math: ecuación en bloque (SPEC §6) ----------------------------------- *)
@@ -89,6 +101,19 @@ table_rule     = rule_cell, { "|", rule_cell }, newline ;
 cell           = ws, inline_text, ws ;
 rule_cell      = ws, ( ":---" | "---:" | ":---:" | "---" ), ws ;
 
+(* ---- figure: flotante con rótulo e imagen (SPEC §6.2) ---------------------- *)
+
+figure_block   = "figure", [ ws1, inline_text ], newline,
+                 { figure_line }, "end", [ newline, label_line ] ;
+figure_line    = "caption", ws1, inline_text, newline
+               | "source", ws1, path_text, newline
+               | "alt", ws1, inline_text, newline
+               | "width", ws1, decimal, newline ;
+                 (* caption: el rótulo («Figura N. …» lo antepone durero);
+                    source: ruta relativa al .dur de un .jpg/.png/.svg;
+                    alt: texto alternativo (HTML);
+                    width: 0.1..1.0 factor del ancho de columna (por defecto 1.0) *)
+
 (* ---- prosa ----------------------------------------------------------------- *)
 
 prose_line     = any-char, { any-char }, newline ;   (* línea que no es en blanco, ni comentario %, ni directiva en col. 1 *)
@@ -96,6 +121,7 @@ inline_text    = { inline } ;
 inline         = text
                | interpolation
                | reference
+               | footnote
                | inline_math
                | escape
                | inline_mark ;
@@ -105,6 +131,8 @@ inline_mark    = "**", text, "**"                   (* negrita *)
                | "[", text, "](", link_target, ")" ;  (* enlace *)
 reference      = "{", ws, "ref:", ws, label_name, ws, "}" ;   (* -> número resuelto *)
 inline_math    = "$", math_text, "$" ;               (* fórmula en línea *)
+footnote       = "[^", { any-char - "]" }, "]" ;     (* nota al pie: se numera sola y
+                                                        se compone al pie de la página *)
 escape         = "{{" | "}}" ;                      (* llaves literales *)
 
 (* ---- terminales usados por la Parte A -------------------------------------- *)
@@ -127,7 +155,8 @@ format_spec    = "," ;                              (* separador de miles: 1450.
 name           = identifier ;                       (* const o función sin parámetros de los bloques calc *)
 label_name     = ( letter | "_" ), { letter | digit | "_" | "-" | ":" } ;
 
-(* {total}      -> el valor exactamente como lo rindió Ábada:  1450.00
+(* {ref:etiqueta} -> número de la sección/ecuación/figura etiquetada
+   {total}      -> el valor exactamente como lo rindió Ábada:  1450.00
    {total:,}    -> los mismos dígitos con separadores:        1,450.00
    {{ y }}      -> llaves literales, sin interpolación
    La presentación nunca cambia el valor: para mostrar menos dígitos, se
@@ -143,7 +172,14 @@ label_name     = ( letter | "_" ), { letter | digit | "_" | "-" | ":" } ;
    pone durero.
    ============================================================================ *)
 
-calc_fragment  = { aba_top_decl } ;
+calc_fragment  = { import_decl }, { aba_top_decl } ;
+                 (* los import van AL PRINCIPIO del primer bloque calc (Ábada
+                    los exige antes de cualquier declaración). durero los sube
+                    a la cabecera del módulo sintetizado y copia al directorio
+                    de trabajo los módulos de usuario (`<root>.aba` hermanos
+                    del .dur). std.* sale de la stdlib embebida de Ábada. *)
+import_decl    = "import", ws1, import_path, ";", newline ;
+import_path    = identifier, { ".", identifier }, [ ".*" ] ;
 aba_top_decl   = unit_decl | type_decl | const_decl | property_decl | function_decl ;
 
 (* ---- unidades -------------------------------------------------------------- *)
@@ -255,20 +291,26 @@ nonblank_line  = any-char, { any-char }, newline ;
    when return where and or not true false
    Constructores de tipo: Decimal Matrix Result Fuente Boolean CStr Char
    Builtin de intervalo: intervalo  Approx: Approx64 Approx32
-   Nota: `module` e `import` están reservadas pero no se usan dentro de un
-   bloque calc: la línea module la pone durero; import aún no se soporta. *)
+   Nota: `module` está reservada pero no se usa dentro de un bloque calc: la
+   línea module la pone durero. `import` sí se usa (solo al principio), p. ej.
+   `import std.stat.*;` o `import mis_datos.*;`. *)
 
 
 (* ============================================================================
-   PARTE D — las palabras clave de la capa de documento (lista cerrada)
+   PARTE D — las palabras clave de la capa de documento (lista cerrada, v1.0)
    ----------------------------------------------------------------------------
-   title  author  date
+   title  author  date  template
    section  subsection  subsubsection
    label
    calc   end
    assert
    math
    table
+   figure
    ----------------------------------------------------------------------------
+   Más las marcas en línea (no son palabras clave de línea):
+   **negrita**  *cursiva*  `código`  [texto](url)  {nombre}  {ref:x}  $…$
+   [^nota al pie]
    Un `end` en la columna 1 fuera de un bloque es error de sintaxis (D0900).
+   La lista es CERRADA: añadir una palabra clave es romper la versión mayor.
    ============================================================================ *)

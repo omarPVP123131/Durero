@@ -1,0 +1,20 @@
+% conformidad: import de un módulo de usuario (utilx.aba hermano del .dur)
+title Import de un módulo de usuario
+author Ana Prueba
+date 2026-12-16
+
+section Cuádruple
+
+calc
+import utilx.*;
+type Conteo = Decimal<9, 0> where 1 .. 999999999;
+type Ancho  = Decimal<10, 0> where -1999999999 .. 1999999999;
+const doble : Conteo = 21;
+function cuadruple() -> Ancho is
+begin
+    return duplicar(doble) + duplicar(doble);
+end cuadruple;
+end
+assert cuadruple_ok: cuadruple = 84
+
+El cuádruple de {doble} es {cuadruple}.

@@ -1,0 +1,12 @@
+% espera: D0210 «suma_diez»
+title Contrato con nombre que falla
+author Ana Prueba
+date 2026-12-16
+
+calc
+type Conteo = Decimal<9, 0> where 1 .. 999999999;
+const a : Conteo = 10;
+end
+assert suma_diez: a = 11
+
+Esto no debe emitirse.

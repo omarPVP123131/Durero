@@ -1,0 +1,27 @@
+% conformidad: plantilla magazine (portada + dos columnas + figura + notas)
+title Revista de prueba
+author Ana Prueba
+date 2026-12-16
+template magazine
+
+section Portada
+
+calc
+type Conteo = Decimal<9, 0> where 1 .. 999999999;
+const total : Conteo = 40;
+const hechos : Conteo = 17;
+end
+assert avance_parcial: hechos < total
+
+Revista de prueba con nota al pie[^Primera nota.] y cifras: {hechos} de {total}.
+
+subsection Figura
+
+figure
+caption La suite en cifras
+source suite.png
+width 0.85
+end
+label fig:suite
+
+La figura {ref:fig:suite} cierra la sección {ref:fig:suite}.

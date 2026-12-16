@@ -13,12 +13,29 @@
 use durero_doc::math::MathNode;
 use std::collections::BTreeMap;
 
-use crate::text_w;
+use crate::fonts::{self, Font};
 
-pub const F_REG: &str = "/F1";
-pub const F_ITAL: &str = "/F4";
-/// Fuente Symbol (Adobe) para griegas, Σ Π ∫ √ ≤ ≥ ≠ → ∞ ∂ ⋅.
-pub const F_SYM: &str = "/F5";
+/// Las tres voces de una fórmula: recta (números y operadores), itálica
+/// (letras) y Symbol (griegas, Σ Π ∫ √ ≤ ≥ ≠ → ∞ ∂ ⋅). Las plantillas
+/// serif cambian la voz recta e itálica a Times; Symbol es siempre la misma.
+#[derive(Clone, Copy)]
+pub struct MathFonts {
+    pub reg: Font,
+    pub ital: Font,
+    pub sym: Font,
+}
+
+impl MathFonts {
+    pub fn sans() -> MathFonts {
+        MathFonts { reg: Font::Helv, ital: Font::HelvItalic, sym: Font::Symbol }
+    }
+    pub fn serif() -> MathFonts {
+        MathFonts { reg: Font::Times, ital: Font::TimesItalic, sym: Font::Symbol }
+    }
+    pub fn from_regular(reg: Font) -> MathFonts {
+        MathFonts { reg, ital: reg.family_italic(), sym: Font::Symbol }
+    }
+}
 
 /// Un glifo colocado (x desde el inicio de la fórmula, y desde la línea base).
 #[derive(Clone)]
@@ -27,7 +44,7 @@ pub struct Glyph {
     pub y: f64,
     pub text: String,
     pub size: f64,
-    pub font: &'static str,
+    pub font: Font,
 }
 
 /// Una raya fina horizontal (las fracciones).
@@ -68,7 +85,13 @@ fn greek_glyph(c: char) -> Option<(&'static str, bool)> {
 const BASE: f64 = 11.0;
 
 /// Compone un nodo en una caja con la línea base en y = 0.
-pub fn layout(node: &MathNode, values: &BTreeMap<String, String>, size: f64) -> MathBox {
+pub fn layout(
+    node: &MathNode,
+    values: &BTreeMap<String, String>,
+    size: f64,
+    mf: &MathFonts,
+) -> MathBox {
+    let lay = |n: &MathNode, s: f64| layout(n, values, s, mf);
     match node {
         MathNode::Row(items) => {
             let mut glyphs = Vec::new();
@@ -77,7 +100,7 @@ pub fn layout(node: &MathNode, values: &BTreeMap<String, String>, size: f64) -> 
             let mut height = size * 0.70;
             let mut depth = size * 0.22;
             for n in items {
-                let b = layout(n, values, size);
+                let b = lay(n, size);
                 glyphs.extend(b.glyphs.into_iter().map(|g| Glyph { x: g.x + x, ..g }));
                 bars.extend(b.bars.into_iter().map(|r| Bar { x: r.x + x, ..r }));
                 x += b.width;
@@ -91,11 +114,11 @@ pub fn layout(node: &MathNode, values: &BTreeMap<String, String>, size: f64) -> 
             let mut x = 0.0f64;
             for c in s.chars() {
                 let (g, font, w) = if greek_glyph(c).is_some() {
-                    (c.to_string(), F_SYM, text_w("x", size, false) * 1.08)
+                    (c.to_string(), mf.sym, fonts::text_w("x", size, mf.reg) * 1.08)
                 } else if c.is_uppercase() {
-                    (c.to_string(), F_REG, text_w(&c.to_string(), size, false) * 1.04)
+                    (c.to_string(), mf.reg, fonts::text_w(&c.to_string(), size, mf.reg) * 1.04)
                 } else {
-                    (c.to_string(), F_ITAL, text_w(&c.to_string(), size, false) * 1.04)
+                    (c.to_string(), mf.ital, fonts::text_w(&c.to_string(), size, mf.reg) * 1.04)
                 };
                 glyphs.push(Glyph { x, y: 0.0, text: g, size, font });
                 x += w;
@@ -104,42 +127,42 @@ pub fn layout(node: &MathNode, values: &BTreeMap<String, String>, size: f64) -> 
         }
         MathNode::Number(s) | MathNode::Op(s) => {
             let pad = if s == "+" || s == "=" || s.len() == 2 { 1.5 } else { 0.0 };
-            let glyphs = vec![Glyph { x: 0.0, y: 0.0, text: s.clone(), size, font: F_REG }];
+            let glyphs = vec![Glyph { x: 0.0, y: 0.0, text: s.clone(), size, font: mf.reg }];
             MathBox {
                 glyphs,
                 bars: Vec::new(),
-                width: text_w(s, size, false) + pad,
+                width: fonts::text_w(s, size, mf.reg) + pad,
                 height: size * 0.70,
                 depth: size * 0.20,
             }
         }
         MathNode::Text(s) => MathBox {
-            glyphs: vec![Glyph { x: 0.0, y: 0.0, text: s.clone(), size, font: F_REG }],
+            glyphs: vec![Glyph { x: 0.0, y: 0.0, text: s.clone(), size, font: mf.reg }],
             bars: Vec::new(),
-            width: text_w(s, size, false),
+            width: fonts::text_w(s, size, mf.reg),
             height: size * 0.72,
             depth: size * 0.20,
         },
         MathNode::Greek(s) => {
             let ch = s.chars().next().unwrap_or('α');
-            let glyphs = vec![Glyph { x: 0.0, y: 0.0, text: ch.to_string(), size, font: F_SYM }];
+            let glyphs = vec![Glyph { x: 0.0, y: 0.0, text: ch.to_string(), size, font: mf.sym }];
             MathBox {
                 glyphs,
                 bars: Vec::new(),
-                width: text_w("x", size, false) * 1.08,
+                width: fonts::text_w("x", size, mf.reg) * 1.08,
                 height: size * 0.72,
                 depth: size * 0.20,
             }
         }
         MathNode::Symbol(s) => {
             let ch = s.chars().next().unwrap_or('·');
-            let (g, font): (String, &'static str) = match ch {
-                '×' => ("×".to_string(), F_REG),
-                '±' => ("±".to_string(), F_REG),
+            let (g, font): (String, Font) = match ch {
+                '×' => ("×".to_string(), mf.reg),
+                '±' => ("±".to_string(), mf.reg),
                 // ⋅ ≤ ≥ ≠ → ∞ ∂ van en Symbol
-                _ => (s.clone(), F_SYM),
+                _ => (s.clone(), mf.sym),
             };
-            let w = if font == F_SYM { text_w("x", size, false) * 1.10 } else { text_w(&g, size, false) };
+            let w = if font == mf.sym { fonts::text_w("x", size, mf.reg) * 1.10 } else { fonts::text_w(&g, size, mf.reg) };
             let glyphs = vec![Glyph { x: 1.5, y: 0.0, text: g, size, font }];
             MathBox {
                 glyphs,
@@ -158,19 +181,19 @@ pub fn layout(node: &MathNode, values: &BTreeMap<String, String>, size: f64) -> 
         },
         MathNode::Interp { name } => {
             let raw = values.get(name).cloned().unwrap_or_else(|| "?".to_string());
-            let glyphs = vec![Glyph { x: 0.0, y: 0.0, text: raw.clone(), size, font: F_REG }];
+            let glyphs = vec![Glyph { x: 0.0, y: 0.0, text: raw.clone(), size, font: mf.reg }];
             MathBox {
                 glyphs,
                 bars: Vec::new(),
-                width: text_w(&raw, size, false),
+                width: fonts::text_w(&raw, size, mf.reg),
                 height: size * 0.70,
                 depth: size * 0.20,
             }
         }
         MathNode::Frac(a, b) => {
             let fs = size * 0.85;
-            let na = layout(a, values, fs);
-            let nb = layout(b, values, fs);
+            let na = lay(a, fs);
+            let nb = lay(b, fs);
             let axis = size * 0.27;
             let gap = size * 0.18;
             let w = na.width.max(nb.width).max(size * 0.7) + 2.0;
@@ -192,9 +215,9 @@ pub fn layout(node: &MathNode, values: &BTreeMap<String, String>, size: f64) -> 
             MathBox { glyphs, bars, width: w, height, depth }
         }
         MathNode::Sqrt(x) => {
-            let inner = layout(x, values, size);
+            let inner = lay(x, size);
             let pad = size * 0.85;
-            let mut glyphs = vec![Glyph { x: 0.0, y: 0.0, text: "√".to_string(), size: size * 1.02, font: F_SYM }];
+            let mut glyphs = vec![Glyph { x: 0.0, y: 0.0, text: "√".to_string(), size: size * 1.02, font: mf.sym }];
             glyphs.extend(inner.glyphs.iter().map(|g| Glyph { x: g.x + pad, ..g.clone() }));
             let bars = inner.bars.iter().map(|r| Bar { x: r.x + pad, ..r.clone() }).collect();
             MathBox {
@@ -206,7 +229,7 @@ pub fn layout(node: &MathNode, values: &BTreeMap<String, String>, size: f64) -> 
             }
         }
         MathNode::Script { base, sup, sub } => {
-            let b = layout(base, values, size);
+            let b = lay(base, size);
             let ssize = size * 0.66;
             let mut glyphs = b.glyphs;
             let mut bars = b.bars;
@@ -214,7 +237,7 @@ pub fn layout(node: &MathNode, values: &BTreeMap<String, String>, size: f64) -> 
             let mut height = b.height;
             let mut depth = b.depth;
             if let Some(s) = sup {
-                let sb = layout(s, values, ssize);
+                let sb = lay(s, ssize);
                 let dy = size * 0.42;
                 glyphs.extend(sb.glyphs.into_iter().map(|g| Glyph { x: g.x + w - 0.5, y: g.y + dy, ..g }));
                 bars.extend(sb.bars.into_iter().map(|r| Bar { x: r.x + w - 0.5, y: r.y + dy, ..r }));
@@ -222,7 +245,7 @@ pub fn layout(node: &MathNode, values: &BTreeMap<String, String>, size: f64) -> 
                 height = height.max(dy + sb.height);
             }
             if let Some(s) = sub {
-                let sb = layout(s, values, ssize);
+                let sb = lay(s, ssize);
                 let dy = -(size * 0.20 + sb.height);
                 glyphs.extend(sb.glyphs.into_iter().map(|g| Glyph { x: g.x + w - 0.5, y: g.y + dy, ..g }));
                 bars.extend(sb.bars.into_iter().map(|r| Bar { x: r.x + w - 0.5, y: r.y + dy, ..r }));
@@ -238,13 +261,13 @@ pub fn layout(node: &MathNode, values: &BTreeMap<String, String>, size: f64) -> 
                 _ => "∫",
             };
             let op_size = size * 1.45;
-            let w_op = text_w("S", op_size, false) * 1.1;
+            let w_op = fonts::text_w("S", op_size, mf.reg) * 1.1;
             let mut glyphs = vec![Glyph {
                 x: 0.0,
                 y: 0.0,
                 text: g.to_string(),
                 size: op_size,
-                font: F_SYM,
+                font: mf.sym,
             }];
             let mut bars = Vec::new();
             let mut w = w_op;
@@ -252,7 +275,7 @@ pub fn layout(node: &MathNode, values: &BTreeMap<String, String>, size: f64) -> 
             let mut depth = op_size * 0.26;
             let ssize = size * 0.62;
             if let Some(s) = sup {
-                let sb = layout(s, values, ssize);
+                let sb = lay(s, ssize);
                 let dy = op_size * 0.56;
                 glyphs.extend(sb.glyphs.into_iter().map(|gl| Glyph { x: gl.x + w, y: gl.y + dy, ..gl }));
                 bars.extend(sb.bars.into_iter().map(|r| Bar { x: r.x + w, y: r.y + dy, ..r }));
@@ -260,7 +283,7 @@ pub fn layout(node: &MathNode, values: &BTreeMap<String, String>, size: f64) -> 
                 height = height.max(dy + sb.height);
             }
             if let Some(s) = sub {
-                let sb = layout(s, values, ssize);
+                let sb = lay(s, ssize);
                 let dy = -(op_size * 0.22 + sb.height);
                 glyphs.extend(sb.glyphs.into_iter().map(|gl| Glyph { x: gl.x, y: gl.y + dy, ..gl }));
                 bars.extend(sb.bars.into_iter().map(|r| Bar { x: r.x, y: r.y + dy, ..r }));
@@ -272,8 +295,13 @@ pub fn layout(node: &MathNode, values: &BTreeMap<String, String>, size: f64) -> 
 }
 
 /// Ancho de un nodo (para componer `$…$` dentro de un párrafo).
-pub fn inline_width(node: &MathNode, values: &BTreeMap<String, String>, size: f64) -> f64 {
-    layout(node, values, size).width
+pub fn inline_width(
+    node: &MathNode,
+    values: &BTreeMap<String, String>,
+    size: f64,
+    mf: &MathFonts,
+) -> f64 {
+    layout(node, values, size, mf).width
 }
 
 /// Linearización para texto alternativo y depuración.

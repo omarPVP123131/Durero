@@ -14,7 +14,7 @@ v1.0.0-rc.1** (por path, in-process).
 ```bash
 cargo build --release
 ./target/release/durero ejemplos/presupuesto.dur
-./target/release/durero ejemplos/informe-portix.dur
+./target/release/durero ejemplos/revista-portix.dur
 ```
 
 ```bash
@@ -24,42 +24,52 @@ durero informe.dur --no-pdf   # sin PDF
 durero informe.dur --out dir  # directorio de salida
 ```
 
-## El marcado `.dur` (sintaxis v0.3)
+## El marcado `.dur` (sintaxis v1.0, congelada)
 
-**La sintaxis está en definición** — ver [`docs/SPEC.md`](docs/SPEC.md) y [`grammar.ebnf`](grammar.ebnf)
-(propuesta abierta, aún no congelada). Keywords en inglés (son sintaxis); prosa en español.
+Ver [`docs/SPEC.md`](docs/SPEC.md) (v1.0) y [`grammar.ebnf`](grammar.ebnf).
+Keywords en inglés (son sintaxis); prosa en español.
 
 ```
 title Presupuesto
+template magazine
 
 calc
-unit USD;
-type Monto = Decimal<12, 2>[USD] where 0.00 .. 99999999.99;
-const subtotal : Monto = 1250.00;
-
-function total() -> Monto is
-begin
-    return (subtotal * 1.16)'round(2, half_even);
-end total;
+import std.stat.*;
+type Conteo = Decimal<9, 0> where 1 .. 999999999;
+const a : Conteo = 10;
 end
+assert suma_diez: a = 10
 
 section Resultado
 
-El total con IVA es {total}; en letra grande, {total:,}.
+El total es {a}[^Contrato verificado por Ábada.].
 
-table
-Concepto | Monto
-:------- | ----:
-Total    | {total}
+figure
+caption La cifra, en barras
+source figs/grafica.png
+width 0.8
 end
-
-assert total = 1450.00
+label fig:grafica
 ```
 
-Capas: prosa (`section`/`subsection`/`subsubsection`, párrafos, `- ` y `1. ` listas,
-`table … end`), cálculo (`calc … end` = **Ábada literal**, sin azúcar) y contrato
-(`assert …`; si es falso, el documento no se emite). Prosa admite `{valor}`,
-`{valor:,}` (miles), `**negrita**`, `*cursiva*`, `` `código` `` y `[texto](url)`.
+Dos capas de contenido y una de forma:
+
+- **prosa** — `section` / `subsection` / `subsubsection`, párrafos, listas `- ` y `1. `,
+  `table … end`, `figure … end`, marcas `**negrita**` `*cursiva*` `` `código` ``
+  `[texto](url)`, `{valor}`, `{valor:,}`, `{ref:etiqueta}`, `$…$` y notas al pie `[^texto]`;
+- **bloques** — `calc … end` (**Ábada literal**, con `import` de la stdlib o de módulos
+  hermanos) y `assert [nombre:] condición` (contrato: si es falso, no hay documento);
+- **forma** — `template article | magazine | apa | ieee | book` (§12 del SPEC).
+
+## Plantillas editoriales
+
+| plantilla | qué hace |
+|---|---|
+| `article` | una columna, Helvetica 11, índice (defecto) |
+| `magazine` | **portada**, dos columnas justificadas, Times 10,5, capitulares rojas, cornisas, filete en secciones |
+| `apa` | Times 12, doble espacio, sin numerar secciones, sangría 0,5″, referencias con sangría francesa |
+| `ieee` | Times 10, dos columnas, secciones en versalitas azules, figuras «Fig. N.» |
+| `book` | Times 11,2, una columna, márgenes 92 pt, portadilla e índice en página propia, capitulares |
 
 ## Arquitectura
 
@@ -70,8 +80,9 @@ durero-synth           síntesis del módulo Ábada + mapa de spans (.aba → .d
    ↑
 durero-verify          Ábada in-process (check→lower→link), oráculo de valores
    ↑                   exactos, contratos editoriales, re-mapeo de E0xxx al .dur
-durero-pdf             emisor PDF propio: A4, Helvetica, WinAnsi, multipágina,
-   ↑                   determinista byte a byte (sin fechas ni metadatos)
+durero-pdf             emisor PDF propio: A4, A4+plantillas, Helvetica/Times/Symbol,
+   ↑                   WinAnsi, multipágina, columnas, notas al pie, figuras JPEG,
+                       determinista byte a byte (sin fechas ni metadatos)
 durero-cli             el binario `durero` + HTML + diagnósticos D0xxx
 ```
 
@@ -82,27 +93,34 @@ depende solo de `durero-doc`; `durero-verify` es el único que conoce Ábada.
 
 | Código | Significado |
 |---|---|
-| `D0900` | error de sintaxis del `.dur` |
+| `D0900` | error de sintaxis del `.dur` (plantilla, clave de `figure`, `end` suelto…) |
 | `D0100` | fallo de preparación del módulo sintetizado |
 | `D0101` | Ábada rechazó los números — el `E0xxx` se re-mapea a la línea del `.dur` |
 | `D0110` | una interpolación no se pudo evaluar en el oráculo |
 | `D0111` | `{x}` no existe (o es función con parámetros) |
 | `D0120` | un contrato no evalúa a Boolean |
-| `D0210` | **contrato editorial violado → bloqueo de salida** |
+| `D0210` | **contrato editorial violado → bloqueo de salida** (cita el nombre del contrato si lo tiene) |
 
 ## Pruebas
 
 ```bash
-cargo test -p durero-cli     # 5 de integración: determinismo, D0210, D0101+span, D0111, D0900
+cargo test -p durero-cli     # 14 de integración
+./arnes/arnes.sh             # arnés de conformidad: 24 casos (ok + error)
 ```
+
+El arnés [`arnes/`](arnes/) comprueba que **cada ejemplo del SPEC compila** y que cada
+caso de error da exactamente su diagnóstico (`% espera: D0900` en la primera línea).
 
 ## Estructura
 
 ```
 crates/      los 5 crates
-docs/        SPEC.md (sintaxis, en definición) · IDEA.md · HALLAZGOS-v0.md
-grammar.ebnf gramática formal del .dur
-ejemplos/    presupuesto.dur (el ejemplo canónico) · informe-portix.dur (reporte real)
+docs/        SPEC.md (v1.0, congelada) · IDEA.md · HALLAZGOS-v0.md
+grammar.ebnf gramática formal del .dur (v1.0)
+ejemplos/    presupuesto.dur · informe-portix.dur · auditoria-seguridad-portix.dur
+             revista-portix.dur (revista) · figs/ (imágenes)
+arnes/       casos/ok/*.dur · casos/error/*.dur · arnes.sh
+CHANGELOG.md historia de versiones
 ```
 
 ## Historia

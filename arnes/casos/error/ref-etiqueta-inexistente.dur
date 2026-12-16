@@ -1,0 +1,6 @@
+% espera: D0900
+title Referencia rota
+author Ana Prueba
+date 2026-12-16
+
+Ver {ref:no_existe}.
