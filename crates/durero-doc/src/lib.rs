@@ -18,7 +18,7 @@ pub mod math;
 use std::collections::BTreeMap;
 
 /// Palabras clave de la capa de documento (lista cerrada, SPEC §1).
-pub const KEYWORDS: [&str; 14] = [
+pub const KEYWORDS: [&str; 15] = [
     "title",
     "author",
     "date",
@@ -32,6 +32,7 @@ pub const KEYWORDS: [&str; 14] = [
     "math",
     "table",
     "figure",
+    "references",
     "end",
 ];
 
@@ -100,6 +101,8 @@ pub enum Inline {
     Math { node: math::MathNode, span: Span },
     /// `[^texto]` — nota al pie; se numera sola y se compone al pie de la página.
     Footnote { content: Vec<Inline>, span: Span },
+    /// `[@clave]` o `[@clave, p. 3]` — cita bibliográfica (RFC-0004, SPEC v1.1).
+    Cite { key: String, locator: Option<String>, span: Span },
 }
 
 /// Información del documento: como mucho una de cada (`title`, `author`, `date`).
@@ -217,6 +220,21 @@ pub enum Block {
     Table(TableBlock),
     Figure(FigureBlock),
     List(ListBlock),
+    References(ReferencesBlock),
+}
+
+/// `references … end` — una referencia por línea: `clave: Autor. Título. Año.`
+#[derive(Clone, Debug)]
+pub struct ReferencesBlock {
+    pub entries: Vec<ReferenceEntry>,
+    pub span: Span,
+}
+
+#[derive(Clone, Debug)]
+pub struct ReferenceEntry {
+    pub key: String,
+    pub text: String,
+    pub span: Span,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -475,6 +493,11 @@ pub fn parse(src: &str) -> Result<Document, ParseError> {
                     }
                     i += 1;
                 }
+                "references" => {
+                    let (block, next) = parse_references(&lines, i)?;
+                    doc.blocks.push(Block::References(block));
+                    i = next;
+                }
                 _ => {
                     return Err(ParseError::new(
                         "`end` suelto: no hay bloque abierto que cerrar",
@@ -671,6 +694,74 @@ fn parse_figure(lines: &[&str], at: usize, rest: &str) -> Result<(FigureBlock, u
     Ok((fig, j + 1))
 }
 
+/// `references … end` — bibliografía: una entrada por línea `clave: texto`.
+fn parse_references(lines: &[&str], at: usize) -> Result<(ReferencesBlock, usize), ParseError> {
+    let start_line = at as u32 + 1;
+    let mut entries: Vec<ReferenceEntry> = Vec::new();
+    let mut j = at + 1;
+    loop {
+        if j >= lines.len() {
+            return Err(ParseError::new(
+                "bloque `references` sin `end` (falta la línea `end` en la columna 1)",
+                start_line,
+                1,
+            ));
+        }
+        if lines[j] == "end" {
+            break;
+        }
+        let t = lines[j].trim();
+        if t.is_empty() || t.starts_with('%') {
+            j += 1;
+            continue;
+        }
+        match t.split_once(':') {
+            Some((key, text)) => {
+                let key = key.trim();
+                let text = text.trim();
+                if !is_cite_key(key) {
+                    return Err(ParseError::new(
+                        format!("referencia con clave inválida `{key}`: usa un identificador"),
+                        j as u32 + 1,
+                        1,
+                    ));
+                }
+                if text.is_empty() {
+                    return Err(ParseError::new(
+                        format!("referencia `{key}` sin texto (escribe `{key}: Autor. Título. Año.`)"),
+                        j as u32 + 1,
+                        1,
+                    ));
+                }
+                if entries.iter().any(|e| e.key == key) {
+                    return Err(ParseError::new(
+                        format!("clave de referencia duplicada `{key}`"),
+                        j as u32 + 1,
+                        1,
+                    ));
+                }
+                entries.push(ReferenceEntry {
+                    key: key.to_string(),
+                    text: text.to_string(),
+                    span: Span { line: j as u32 + 1, col: 1 },
+                });
+            }
+            None => {
+                return Err(ParseError::new(
+                    format!("línea de `references` sin `clave:` — escribe `clave: Autor. Título. Año.` (leído: `{t}`)"),
+                    j as u32 + 1,
+                    1,
+                ));
+            }
+        }
+        j += 1;
+    }
+    if entries.is_empty() {
+        return Err(ParseError::new("bloque `references` vacío: escribe al menos una referencia `clave: …`", start_line, 1));
+    }
+    Ok((ReferencesBlock { entries, span: Span { line: start_line, col: 1 } }, j + 1))
+}
+
 /// `assert [nombre:] condición` — un contrato editorial, con nombre opcional.
 fn parse_assert(lines: &[&str], at: usize, rest: &str) -> Result<(AssertBlock, usize), ParseError> {
     let split = |expr: &str| -> (Option<String>, String) {
@@ -860,6 +951,111 @@ fn collect_items<'a>(
     Ok((items, j))
 }
 
+
+// ============================================================================
+// citas y bibliografía (RFC-0004, SPEC v1.1)
+// ============================================================================
+
+/// Todas las referencias del documento: clave → texto.
+pub fn reference_map(doc: &Document) -> BTreeMap<String, String> {
+    let mut out = BTreeMap::new();
+    for b in &doc.blocks {
+        if let Block::References(r) = b {
+            for e in &r.entries {
+                out.insert(e.key.clone(), e.text.clone());
+            }
+        }
+    }
+    out
+}
+
+/// Saca «(autor, año)» de un texto de referencia: el primer apellido (lo que
+/// hay antes de la primera coma o punto) y el último grupo de 4 dígitos.
+pub fn author_year(text: &str) -> (String, String) {
+    let author = text
+        .split([',', '.'])
+        .next()
+        .unwrap_or("")
+        .trim()
+        .to_string();
+    let mut year = String::new();
+    let bytes: Vec<char> = text.chars().collect();
+    let mut i = 0;
+    while i + 4 <= bytes.len() {
+        if bytes[i..i + 4].iter().all(|c| c.is_ascii_digit()) {
+            let before_ok = i == 0 || !bytes[i - 1].is_ascii_digit();
+            let after_ok = i + 4 == bytes.len() || !bytes[i + 4].is_ascii_digit();
+            if before_ok && after_ok {
+                year = bytes[i..i + 4].iter().collect();
+            }
+            i += 4;
+        } else {
+            i += 1;
+        }
+    }
+    (author, year)
+}
+
+/// Cómo se muestra una cita `[@clave]` según la plantilla:
+/// · APA → `(Pérez, 2024)` · IEEE y article → `[n]` (orden de aparición).
+pub fn cite_display(
+    key: &str,
+    locator: &Option<String>,
+    template: Template,
+    numbering: &Numbering,
+    refs: &BTreeMap<String, String>,
+) -> String {
+    match template {
+        Template::Apa => {
+            let text = refs.get(key).map(|s| s.as_str()).unwrap_or("");
+            let (author, year) = author_year(text);
+            let mut inner = format!("{}, {}", author, year);
+            if let Some(l) = locator {
+                inner.push_str(&format!(", {}", l));
+            }
+            format!("({})", inner.trim_matches(|c| c == ',' || c == ' '))
+        }
+        _ => {
+            let n = numbering.cite_num.get(key).copied().unwrap_or(0);
+            match locator {
+                Some(l) => format!("[{}, {}]", n, l),
+                None => format!("[{}]", n),
+            }
+        }
+    }
+}
+
+/// Texto de la lista de referencias en el orden de la plantilla:
+/// · APA → orden alfabético por clave · IEEE/article → orden de cita.
+pub fn references_ordered(doc: &Document, template: Template, numbering: &Numbering) -> Vec<(String, String, u32)> {
+    // (clave, texto, número de cita)
+    let refs = reference_map(doc);
+    let mut out: Vec<(String, String, u32)> = Vec::new();
+    match template {
+        Template::Apa => {
+            let mut keys: Vec<&String> = refs.keys().collect();
+            keys.sort();
+            for k in keys {
+                out.push((k.clone(), refs[k].clone(), *numbering.cite_num.get(k).unwrap_or(&0)));
+            }
+        }
+        _ => {
+            for k in &numbering.cite_order {
+                if let Some(t) = refs.get(k) {
+                    out.push((k.clone(), t.clone(), *numbering.cite_num.get(k).unwrap_or(&0)));
+                }
+            }
+            // referencias nunca citadas (al final, en orden de definición)
+            for (k, t) in &refs {
+                if !numbering.cite_num.contains_key(k) {
+                    out.push((k.clone(), t.clone(), 0));
+                }
+            }
+        }
+    }
+    out
+}
+
 // ============================================================================
 // párrafos e inline
 // ============================================================================
@@ -1026,9 +1222,25 @@ fn parse_inline(chars: &[char], lines: &[u32], default_line: u32) -> Result<Vec<
             }
         }
 
-        // `[^nota al pie]`
+        // `[^nota al pie]` — el cierre es el `]` que equilibra los `[` internos,
+        // así `[^… cita[@clave] …]` no se corta en el corchete de la cita.
         if c == '[' && chars.get(i + 1) == Some(&'^') {
-            if let Some(close) = (i + 2..chars.len()).find(|&k| chars[k] == ']') {
+            let mut depth = 0usize;
+            let mut close_at: Option<usize> = None;
+            for k in i + 2..chars.len() {
+                match chars[k] {
+                    '[' => depth += 1,
+                    ']' => {
+                        if depth == 0 {
+                            close_at = Some(k);
+                            break;
+                        }
+                        depth -= 1;
+                    }
+                    _ => {}
+                }
+            }
+            if let Some(close) = close_at {
                 let line = line_at(i);
                 flush_text(&mut out, &mut buf);
                 let content = parse_inline(
@@ -1037,6 +1249,29 @@ fn parse_inline(chars: &[char], lines: &[u32], default_line: u32) -> Result<Vec<
                     line,
                 )?;
                 out.push(Inline::Footnote { content, span: Span { line, col: 1 } });
+                i = close + 1;
+                continue;
+            }
+        }
+
+        // `[@clave]` / `[@clave, p. 3]` — cita (RFC-0004)
+        if c == '[' && chars.get(i + 1) == Some(&'@') {
+            if let Some(close) = (i + 2..chars.len()).find(|&k| chars[k] == ']') {
+                let line = line_at(i);
+                let inner: String = chars[i + 2..close].iter().collect();
+                let (key, locator) = match inner.split_once(',') {
+                    Some((k, l)) => (k.trim().to_string(), Some(l.trim().to_string())),
+                    None => (inner.trim().to_string(), None),
+                };
+                if !is_cite_key(&key) {
+                    return Err(ParseError::new(
+                        format!("cita inválida `[@{}]`: se esperaba `[@clave]` o `[@clave, p. 3]`", inner.trim()),
+                        line,
+                        1,
+                    ));
+                }
+                flush_text(&mut out, &mut buf);
+                out.push(Inline::Cite { key, locator, span: Span { line, col: 1 } });
                 i = close + 1;
                 continue;
             }
@@ -1151,6 +1386,17 @@ fn is_ident(s: &str) -> bool {
     cs.all(|c| c.is_alphanumeric() || c == '_')
 }
 
+/// Clave de cita bibliográfica: como un identificador pero admite `-`, `:` y
+/// `.` (estilo BibTeX: `portix-readme`, `rfc:0024`, `perez.2024`).
+fn is_cite_key(s: &str) -> bool {
+    let mut cs = s.chars();
+    match cs.next() {
+        Some(c) if c.is_alphanumeric() || c == '_' => {}
+        _ => return false,
+    }
+    cs.all(|c| c.is_alphanumeric() || c == '_' || c == '-' || c == ':' || c == '.')
+}
+
 /// Una etiqueta: identificador que además admite `:` y `-` (`eq:compuesto`).
 fn is_label(s: &str) -> bool {
     let mut cs = s.chars();
@@ -1226,6 +1472,7 @@ pub fn plain_text_in(
                 out.push(']');
             }
             Inline::Math { node, .. } => out.push_str(&math::to_plain(node, values)),
+            Inline::Cite { key, .. } => out.push_str(&format!("[@{key}]")),
         }
     }
     out
@@ -1251,10 +1498,14 @@ pub struct Numbering {
     /// etiqueta → número («2.1» para secciones, «(3)» para ecuaciones)
     pub labels: BTreeMap<String, String>,
     pub toc: Vec<TocEntry>,
+    /// claves citadas en orden de primera aparición (para IEEE `[n]`)
+    pub cite_order: Vec<String>,
+    /// clave → número de cita (1-based), en orden de aparición
+    pub cite_num: BTreeMap<String, u32>,
 }
 
 /// Ancla HTML estable para un encabezado o ecuación.
-fn anchor_for(label: &Option<String>, prefix: &str, number: &str) -> String {
+pub fn anchor_for(label: &Option<String>, prefix: &str, number: &str) -> String {
     match label {
         Some(l) => l.clone(),
         None => format!("{}-{}", prefix, number.replace('.', "-").replace(['(', ')'], "")),
@@ -1314,7 +1565,118 @@ pub fn number_document(doc: &mut Document) -> Numbering {
             _ => {}
         }
     }
+    // citas: orden de primera aparición en todo el documento
+    fn walk_cites(inls: &[Inline], order: &mut Vec<String>, num: &mut BTreeMap<String, u32>) {
+        for inl in inls {
+            match inl {
+                Inline::Cite { key, .. } => {
+                    if !num.contains_key(key) {
+                        order.push(key.clone());
+                        num.insert(key.clone(), order.len() as u32);
+                    }
+                }
+                Inline::Bold(v) | Inline::Italic(v) => walk_cites(v, order, num),
+                Inline::Link { text, .. } => walk_cites(text, order, num),
+                Inline::Footnote { content, .. } => walk_cites(content, order, num),
+                _ => {}
+            }
+        }
+    }
+    for b in &doc.blocks {
+        match b {
+            Block::Heading(h) => walk_cites(&h.content, &mut numbering.cite_order, &mut numbering.cite_num),
+            Block::Paragraph(p) => walk_cites(&p.content, &mut numbering.cite_order, &mut numbering.cite_num),
+            Block::List(l) => {
+                for it in &l.items {
+                    walk_cites(it, &mut numbering.cite_order, &mut numbering.cite_num);
+                }
+            }
+            Block::Table(t) => {
+                for c in &t.header {
+                    walk_cites(c, &mut numbering.cite_order, &mut numbering.cite_num);
+                }
+                for r in &t.rows {
+                    for c in r {
+                        walk_cites(c, &mut numbering.cite_order, &mut numbering.cite_num);
+                    }
+                }
+            }
+            Block::Figure(f) => {
+                if let Some(c) = &f.caption {
+                    walk_cites(c, &mut numbering.cite_order, &mut numbering.cite_num);
+                }
+            }
+            _ => {}
+        }
+    }
     numbering
+}
+
+/// Comprobación de citas (RFC-0004): toda `[@clave]` debe existir en un bloque
+/// `references`. Devuelve el primer error con su línea.
+pub fn check_citations(doc: &Document) -> Option<ParseError> {
+    let mut defined: BTreeMap<&str, ()> = BTreeMap::new();
+    for b in &doc.blocks {
+        if let Block::References(r) = b {
+            for e in &r.entries {
+                defined.insert(e.key.as_str(), ());
+            }
+        }
+    }
+    let mut missing: Option<ParseError> = None;
+    let visit = |inls: &[Inline], missing: &mut Option<ParseError>| {
+        fn rec(inls: &[Inline], defined: &BTreeMap<&str, ()>, missing: &mut Option<ParseError>) {
+            for inl in inls {
+                match inl {
+                    Inline::Cite { key, span, .. } => {
+                        if missing.is_none() && !defined.contains_key(key.as_str()) {
+                            *missing = Some(ParseError {
+                                msg: format!(
+                                    "cita `[@{}]` a una clave sin referencia — añade `{}: Autor. Título. Año.` en un bloque `references … end`",
+                                    key, key
+                                ),
+                                span: span.clone(),
+                                hint: None,
+                            });
+                        }
+                    }
+                    Inline::Bold(v) | Inline::Italic(v) => rec(v, defined, missing),
+                    Inline::Link { text, .. } => rec(text, defined, missing),
+                    Inline::Footnote { content, .. } => rec(content, defined, missing),
+                    _ => {}
+                }
+            }
+        }
+        rec(inls, &defined, missing);
+    };
+    for b in &doc.blocks {
+        match b {
+            Block::Heading(h) => visit(&h.content, &mut missing),
+            Block::Paragraph(p) => visit(&p.content, &mut missing),
+            Block::List(l) => {
+                for it in &l.items {
+                    visit(it, &mut missing);
+                }
+            }
+            Block::Table(t) => {
+                for c in &t.header {
+                    visit(c, &mut missing);
+                }
+                for r in &t.rows {
+                    for c in r {
+                        visit(c, &mut missing);
+                    }
+                }
+            }
+            Block::Figure(f) => {
+                if let Some(c) = &f.caption {
+                    visit(c, &mut missing);
+                }
+            }
+            _ => {}
+        }
+    }
+    missing
 }
 
 /// Recorre todas las interpolaciones/refs en línea de una secuencia.
@@ -1477,5 +1839,62 @@ mod tests {
             let _ = parse(&src);
             let _ = keyword_warnings(&src);
         }
+    }
+
+    // ---- Sprint 2: citas y bibliografía (RFC-0004) ----
+
+    const CITA_DOC: &str = "title T\n\ncalc\nconst x : Decimal<3, 0> = 1;\nend\n\nsection Intro\nlabel sec:intro\n\nDice[@b] y[@a, p. 4] y otra vez[@b]. Ver {ref:sec:intro} y {x}.\n\nreferences\nb: Zeta, Z. Último. 2020.\na: Alfa, A. Primero. 2021.\nend\n";
+
+    #[test]
+    fn citas_se_numeran_por_aparicion_y_orden_apa_alfabetico() {
+        let mut d = parse(CITA_DOC).expect("parse");
+        assert!(check_citations(&d).is_none());
+        let n = number_document(&mut d);
+        // IEEE: numeración por primera aparición
+        assert_eq!(n.cite_order, vec!["b".to_string(), "a".to_string()]);
+        assert_eq!(n.cite_num.get("b"), Some(&1));
+        assert_eq!(n.cite_num.get("a"), Some(&2));
+        let refs = reference_map(&d);
+        // IEEE: [1] texto
+        assert_eq!(cite_display("b", &None, Template::Ieee, &n, &refs), "[1]");
+        assert_eq!(cite_display("a", &Some("p. 4".into()), Template::Ieee, &n, &refs), "[2, p. 4]");
+        // APA: (Autor, año), orden alfabético en la lista
+        assert_eq!(cite_display("b", &None, Template::Apa, &n, &refs), "(Zeta, 2020)");
+        assert_eq!(cite_display("a", &Some("p. 4".into()), Template::Apa, &n, &refs), "(Alfa, 2021, p. 4)");
+        let apa = references_ordered(&d, Template::Apa, &n);
+        assert_eq!(apa[0].0, "a", "APA alfabético: Alfa primero");
+        assert_eq!(apa[1].0, "b");
+        let ieee = references_ordered(&d, Template::Ieee, &n);
+        assert_eq!(ieee[0].0, "b", "IEEE: orden de aparición");
+        assert_eq!(ieee[0].2, 1, "IEEE numera 1..");
+        // author_year separa autor y año del texto libre
+        assert_eq!(author_year("Pérez, J. Seguridad verificable. Editorial Norte, 2024."), ("Pérez".to_string(), "2024".to_string()));
+    }
+
+    #[test]
+    fn cita_a_clave_inexistente_da_error_con_linea() {
+        let src = "title T\n\nsection S\n\nHola[@fantasma] mundo.\n";
+        let d = parse(src).expect("parse");
+        let e = check_citations(&d).expect("debe fallar");
+        assert!(e.msg.contains("fantasma"), "{}", e.msg);
+        assert!(e.msg.contains("references"), "sugiere el bloque: {}", e.msg);
+        assert_eq!(e.span.line, 5);
+        // con la clave definida ya no falla
+        let ok = parse("title T\n\nsection S\n\nHola[@k].\n\nreferences\nk: Autor. T. 2020.\nend\n").unwrap();
+        assert!(check_citations(&ok).is_none());
+    }
+
+    #[test]
+    fn nota_al_pie_con_cita_no_se_corta() {
+        // regresión: el cierre de `[^…]` equilibra los `[` internos de `[@clave]`
+        let src = "title T\n\nsection S\n\nTexto[^nota con cita[@b] dentro].\n\nreferences\nb: B. Libro. 2020.\nend\n";
+        let mut d = parse(src).expect("parse");
+        assert!(check_citations(&d).is_none(), "la cita dentro de la nota debe verse");
+        let n = number_document(&mut d);
+        assert_eq!(n.cite_num.get("b"), Some(&1), "la cita de la nota se numera");
+        assert_eq!(n.cite_order, vec!["b".to_string()]);
+        // claves con guion (estilo BibTeX) son válidas
+        let d2 = parse("title T\n\nsection S\n\nVer[@portix-readme].\n\nreferences\nportix-readme: Portix OS. README. 2026.\nend\n").expect("clave con guion");
+        assert!(check_citations(&d2).is_none());
     }
 }

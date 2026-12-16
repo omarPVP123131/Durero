@@ -14,7 +14,7 @@ v1.0.0-rc.1** (por path, in-process).
 - `docs/SPEC.md` — especificación v1.0 del lenguaje `.dur` (congelada)
 - `docs/ROADMAP.md` — **roadmap maestro: 340 fases en 17 áreas**
 - `docs/RFC/` — proceso de cambio y las RFC abiertas/implementadas
-- `arnes/` — arnés de conformidad (26 casos)
+- `arnes/` — arnés de conformidad (25 casos: 11 conformes + 14 de error; + 4 ejemplos = 29)
 - `ejemplos/` — cuatro documentos que se compilan de verdad
 - `CHANGELOG.md` — historia de versiones
 
@@ -114,7 +114,7 @@ depende solo de `durero-doc`; `durero-verify` es el único que conoce Ábada.
 
 ```bash
 cargo test -p durero-cli     # 14 de integración
-./arnes/arnes.sh             # arnés de conformidad: 24 casos (ok + error)
+./arnes/arnes.sh             # arnés de conformidad: 25 casos + 4 ejemplos = 29 conformes
 ```
 
 El arnés [`arnes/`](arnes/) comprueba que **cada ejemplo del SPEC compila** y que cada

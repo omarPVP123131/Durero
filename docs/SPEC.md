@@ -1,6 +1,6 @@
 # Durero — el lenguaje de documentos `.dur`
 
-**Especificación v1.0 · 2026-12-16 · congelada (ver §13)**
+**Especificación v1.1 · 2026-12-16 · v1.0 congelada + RFC-0004 (citas y bibliografía)**
 
 Gramática normativa: [`grammar.ebnf`](../grammar.ebnf)
 
@@ -79,10 +79,11 @@ Las palabras clave distinguen **mayúsculas y minúsculas**: `section Cálculo` 
 | `math` … `end` | ecuación en bloque (subconjunto TeX, §6) |
 | `table` … `end` | tabla (§7) |
 | `figure` … `end` | flotante con rótulo e imagen (§6.2) |
+| `references` … `end` | bibliografía: una entrada por línea `clave: Autor. Título. Año.` (RFC-0004, §3.3) |
 | `end` | cierra el bloque más interno |
 
 Más las **marcas en línea**, que no son palabras clave de línea: `**negrita**`, `*cursiva*`,
-`` `código` ``, `[texto](url)`, `{nombre}`, `{ref:x}`, `$…$` y `[^nota al pie]` (§3.2, §6.3).
+`` `código` ``, `[texto](url)`, `{nombre}`, `{ref:x}`, `[@clave]`, `$…$` y `[^nota al pie]` (§3.2, §3.3, §6.3).
 
 
 
@@ -158,11 +159,36 @@ El total es {total}.   En formato: {total:,}.
 | `*cursiva*` | cursiva |
 | `**negrita**` | negrita |
 | `` `literal` `` | monoespaciado, nada se interpreta dentro |
-| `[texto](https://…)` | enlace |
+| `[texto](https://…)` | enlace (PDF: anotación `/Link /URI`; HTML: `<a href>`) |
+| `{ref:etiqueta}` | el número de la sección/ecuación/figura etiquetada, clicable en PDF (`/Dest`) y HTML (`#ancla`) |
+| `[@clave]` · `[@clave, p. 12]` | cita bibliográfica (§3.3, RFC-0004) |
 
 `- elemento` al inicio de una línea de prosa abre una lista con viñetas; `1. elemento`, una numerada.
 
 | `[^texto]` | nota al pie (§6.3) |
+
+### 3.3 Citas y bibliografía (RFC-0004)
+
+```text
+Como dice el informe[@perez2024], la seguridad importa[@garcia2023, p. 12].
+
+references
+perez2024: Pérez, J. Seguridad verificable. Editorial Norte, 2024.
+garcia2023: García, M. Documentos que se comprueban. Ediciones Sur, 2023.
+end
+```
+
+- `[@clave]` cita la entrada `clave:` del bloque `references … end`; `[@clave, p. 12]` añade el
+  localizador tal cual.
+- **El estilo lo pone la plantilla**: en `apa` la cita es `(Autor, año)` — `(García, 2023)`,
+  `(García, 2023, p. 12)` — y la lista se ordena **alfabéticamente** por autor, sin numerar; en
+  `ieee` y `article` la cita es `[n]` numerada **por orden de primera aparición** (`[1]`,
+  `[2, p. 12]`; citar dos veces la misma clave repite su número) y la lista va en ese orden.
+- La sección «Referencias» (o «References» en `ieee`) se compone al final en el lugar del bloque
+  `references`, con el formato de la plantilla (sangría francesa de 16 pt; filete en IEEE).
+  En HTML: `<section class="references"><ol class="reflist"><li id="ref-clave">`.
+- Una clave que no existe en ningún bloque `references` es **`D0901`**, con la línea exacta.
+- La bibliografía **no se interpola**: es texto del autor, no se verifica con Ábada.
 
 ---
 
@@ -386,6 +412,7 @@ assert total > subtotal
 | `D0111` | `{x}` no existe, o es una función con parámetros |
 | `D0120` | un contrato no evalúa a Boolean |
 | `D0210` | **contrato editorial violado → no se emite documento**; cita el contrato por su nombre si lo tiene (`assert nombre: condición`) |
+| `D0901` | **cita sin referencia** (RFC-0004): una `[@clave]` sin entrada `clave: …` en ningún bloque `references … end`; el diagnóstico da la línea exacta y recuerda la forma de la entrada |
 
 ---
 
@@ -410,6 +437,9 @@ assert total > subtotal
 | 15 | `import` en `calc` | permitido al principio del primer bloque; `std.*` de la stdlib embebida; módulo de usuario = `<root>.aba` hermano del `.dur` |
 | 16 | plantillas | palabra clave `template` (una sola, cerrada): `article`, `magazine`, `apa`, `ieee`, `book` — estética y reglas de composición, no un lenguaje de estilos |
 | 17 | congelación | v1.0: la lista de palabras clave y la gramática de la Parte A quedan congeladas (ver §13) |
+| 18 | citas | RFC-0004 (v1.1): `[@clave]` + bloque `references … end`; el estilo lo decide la plantilla (APA autor-año alfabético, IEEE `[n]` por aparición); clave inexistente → `D0901` |
+| 19 | PDF navegable | `/Info` (Title/Author/CreationDate/Producer), `/Outlines` por encabezado, `{ref}` y enlaces como anotaciones `/Link` (`/Dest` interno, `/URI` externo); `--embed` (data URI) y `--typography-report` son opciones del binario, no del lenguaje |
+| 20 | tipografía | TIP-11: control de la línea final huérfana (runt) en párrafos justificados; `--typography-report` informa sin alterar la salida |
 
 ## 11. Fuera de la v1.0 (abierto, sin fecha)
 
@@ -418,7 +448,7 @@ Lo que la especificación **no** tiene y no pretende tener en esta versión:
 - un lenguaje de estilos (CSS, temas, opciones por documento): el estilo es la plantilla (§12);
 - `figure` con dos imágenes o rejillas; tablas de figuras;
 - notas al pie dentro de notas al pie;
-- bibliografía/citas con estilo (APA/IEEE cubren la *composición*; las citas se escriben a mano);
+- bibliografía con formatos BibTeX/CSL completos (las citas APA/IEEE y el bloque `references` ya están en v1.1, §3.3);
 - `import` fuera del primer bloque `calc`.
 
 ---
@@ -457,6 +487,9 @@ La especificación **v1.0** congela:
 3. la gramática de la Parte A de `grammar.ebnf` (imports y `figure` incluidos);
 4. las cinco plantillas (§12) y sus nombres;
 5. los códigos de diagnóstico (§9).
+
+**v1.1 (RFC-0004)** añade la palabra clave `references` (bloque) y la marca `[@clave]`: es
+compatible hacia atrás (ningún `.dur` v1.0 usaba `[@`), y queda incluida en la congelación.
 
 A partir de aquí, **añadir** una palabra clave, una marca o una plantilla es romper la
 compatibilidad mayor. El `CHANGELOG.md` registra cada cambio sobre esta línea base.

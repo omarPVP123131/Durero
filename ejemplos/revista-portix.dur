@@ -105,7 +105,7 @@ label sec:promesa
 Portix OS promete lo que casi ningún sistema de aficionado se atreve a prometer:
 *que ningún programa, con o sin privilegios, pueda detener el núcleo ni tocar
 memoria que no sea suya*. El propio readme añade, en negrita, que hoy todavía
-no se cumple[^La promesa es el norte del plan (etapas A–C); no es una propiedad que el binario de la versión publicada pueda exhibir todavía.].
+no se cumple[^La promesa es el norte del plan (etapas A–C); no es una propiedad que el binario de la versión publicada pueda exhibir todavía.] [@portix-readme]
 
 **Lo que este número mide:** cuánto `unsafe` hay en el núcleo y cuánto está
 documentado; cuánto del plan de seguridad está hecho; y qué dice la suite de
@@ -119,7 +119,7 @@ El número que más dice del estado real: el núcleo contiene **{unsafe_blocks}
 bloques `unsafe`** y solo **{unsafe_documented} llevan un comentario `// SAFETY:`
 que justifique la invariante** — el **{unsafe_pct} %**. Dicho de otro modo: por
 cada bloque `unsafe` documentado hay algo más de quince sin documentar[^`// SAFETY:`
-es obligatorio desde RFC-0024 para el `unsafe` nuevo o tocado; la deuda heredada
+es obligatorio desde RFC-0024[@rfc-0024] para el `unsafe` nuevo o tocado; la deuda heredada
 quedó congelada en `scripts/deuda_safety.txt` ({deuda_lines:,} líneas).].
 
 table
@@ -158,7 +158,7 @@ label fig:unsafe
 section El avance de seguridad
 label sec:avance
 
-La seguridad se juega en tres etapas (A, B, C) repartidas entre tres RFC. De los
+La seguridad se juega en tres etapas (A, B, C) repartidas entre tres RFC[@plan-seguridad]. De los
 **{sec_total} tickets** que las componen, {sec_done} están hechos, {sec_ready}
 listos y {sec_wait} en espera: el **{sec_done_pct} %** del camino.
 
@@ -202,3 +202,9 @@ Como resume la sección {ref:sec:promesa}, la disciplina es real; **la promesa
 sigue siendo una meta**. Y en este documento, al menos, las cifras que lo dicen
 se han demostrado solas: {unsafe_blocks} bloques, {unsafe_documented}
 documentados, {tickets_open} tickets abiertos.
+
+references
+portix-readme: Portix OS. README del proyecto: «ningún programa, con o sin privilegios, puede detener el núcleo». 2026.
+rfc-0024: Portix OS. RFC-0024: política de unsafe y comentarios SAFETY. 2026.
+plan-seguridad: Portix OS. Plan de seguridad por etapas A–C: tickets, RFC y suite. 2026.
+end

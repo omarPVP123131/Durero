@@ -1,0 +1,18 @@
+% conformidad: citas [@clave] + bloque references (RFC-0004, SPEC v1.1)
+title Citas y bibliografía
+author Ana Prueba
+date 2026-12-16
+
+section Introducción
+label sec:intro
+
+Como dice el informe[@perez2024], la seguridad importa[@garcia2023, p. 12]. Y otra vez[@perez2024].
+
+section Método
+
+Ver {ref:sec:intro} y el [sitio de Portix](https://portix.example/docs).
+
+references
+perez2024: Pérez, J. Seguridad verificable. Editorial Norte, 2024.
+garcia2023: García, M. Documentos que se comprueban. Ediciones Sur, 2023.
+end

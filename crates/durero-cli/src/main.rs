@@ -21,7 +21,7 @@ fn main() {
         eprintln!(
             concat!("durero ", env!("CARGO_PKG_VERSION"), " — documentos verificados\n\n\
              uso: durero <archivo.dur> [--html | --no-pdf] [--out <dir>]\n\
-             flags: --check (verifica sin emitir) · --stats · --timings · --no-color\n\
+             flags: --check · --stats · --timings · --typography-report · --embed · --no-color\n\
              otros: durero pdfinfo <archivo.pdf> · durero --version\n\n\
              · calc … end   bloque de cálculo: Ábada literal (RFC-0003), sin azúcar\n\
              · assert …     contrato editorial: si es falso NO se emite el documento\n\
@@ -51,13 +51,15 @@ fn main() {
     let check = args.iter().any(|a| a == "--check");
     let timings = args.iter().any(|a| a == "--timings");
     let stats = args.iter().any(|a| a == "--stats");
+    let typor = args.iter().any(|a| a == "--typography-report");
+    let embed = args.iter().any(|a| a == "--embed");
     let out_dir = args
         .iter()
         .position(|a| a == "--out")
         .and_then(|i| args.get(i + 1))
         .map(PathBuf::from);
 
-    std::process::exit(run(&path, only_html, no_pdf, check, timings, stats, color, out_dir));
+    std::process::exit(run(&path, only_html, no_pdf, check, timings, stats, typor, embed, color, out_dir));
 }
 
 /// HER-23: color en la salida si es terminal, sin `--no-color` ni `NO_COLOR`.
@@ -171,6 +173,8 @@ fn run(
     check: bool,
     timings: bool,
     stats: bool,
+    typor: bool,
+    embed: bool,
     color: bool,
     out_dir: Option<PathBuf>,
 ) -> i32 {
@@ -207,6 +211,14 @@ fn run(
     // LEN-15: avisos de probable errata en palabras clave (no bloquean)
     for (line, word, sug) in doc::keyword_warnings(&src) {
         eprintln!("aviso[W0100]: {}:{}: «{}» parece un error de palabra clave — ¿quisiste decir `{}`?", path, line, word, sug);
+    }
+    if let Some(e) = doc::check_citations(&parsed) {
+        // BIB-09: cita sin referencia — código propio D0901 (SPEC §9)
+        eprintln!(
+            "error[D0901]: cita sin referencia bibliográfica\n  --> {}:{}:{}\n   |\n   | {}\n",
+            path, e.span.line, e.span.col, e.msg
+        );
+        return 1;
     }
     let numbering = doc::number_document(&mut parsed);
     if let Some(e) = doc::check_refs(&parsed, &numbering) {
@@ -314,6 +326,15 @@ fn run(
     }
     let stem = Path::new(path).file_stem().and_then(|s| s.to_str()).unwrap_or("documento");
 
+    if typor {
+        // TIP-16: inspector tipográfico — no toca el PDF, solo informa
+        let rep = durero_pdf::typography_report(&parsed, &verified.values, &numbering);
+        println!(
+            "[typography] {}: {} páginas, {} líneas de cuerpo, {} guionadas, {} viudas, {} justificadas tensas",
+            path, rep.pages, rep.lines, rep.hyphenated, rep.runts, rep.tight_justified
+        );
+    }
+
     if check {
         // OUT-12: `--check` — verifica y no emite artefactos
         if stats {
@@ -330,7 +351,8 @@ fn run(
     }
 
     let t_html = Instant::now();
-    let html = render_html(&parsed, &verified.values, &syn, &numbering);
+    let html_base = Path::new(path).parent().map(|p| p.to_path_buf());
+    let html = render_html(&parsed, &verified.values, &syn, &numbering, embed, html_base.as_deref());
     let html_path = dir.join(format!("{}.html", stem));
     if let Err(e) = std::fs::write(&html_path, &html) {
         eprintln!("durero: no se pudo escribir {}: {}", html_path.display(), e);
@@ -398,6 +420,39 @@ fn relabel_span_line(rendered: &str, dur_line: u32) -> String {
     out
 }
 
+/// OUT-05: `--embed` — la figura como `data:` URI base64 (un solo archivo).
+fn data_uri(src: &str, base_dir: Option<&Path>) -> Option<String> {
+    let p = match base_dir {
+        Some(d) if !d.as_os_str().is_empty() => d.join(src),
+        _ => PathBuf::from(src),
+    };
+    let bytes = std::fs::read(&p).ok()?;
+    let ext = p.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+    let mime = match ext.as_str() {
+        "png" => "image/png",
+        "jpg" | "jpeg" => "image/jpeg",
+        "svg" => "image/svg+xml",
+        "gif" => "image/gif",
+        "webp" => "image/webp",
+        _ => "application/octet-stream",
+    };
+    Some(format!("data:{};base64,{}", mime, b64(&bytes)))
+}
+
+/// Base64 propio (RFC 4648), sin dependencias.
+fn b64(data: &[u8]) -> String {
+    const T: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity((data.len() + 2) / 3 * 4);
+    for chunk in data.chunks(3) {
+        let b = [chunk[0], *chunk.get(1).unwrap_or(&0), *chunk.get(2).unwrap_or(&0)];
+        out.push(T[(b[0] >> 2) as usize] as char);
+        out.push(T[(((b[0] & 0x03) << 4) | (b[1] >> 4)) as usize] as char);
+        out.push(if chunk.len() > 1 { T[(((b[1] & 0x0f) << 2) | (b[2] >> 6)) as usize] as char } else { '=' });
+        out.push(if chunk.len() > 2 { T[(b[2] & 0x3f) as usize] as char } else { '=' });
+    }
+    out
+}
+
 fn html_escape(s: &str) -> String {
     s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
 }
@@ -409,6 +464,10 @@ struct Ctx<'a> {
     labels: &'a BTreeMap<String, String>,
     /// notas al pie en orden de aparición: (número, contenido)
     notes: std::cell::RefCell<Vec<(usize, Vec<doc::Inline>)>>,
+    /// RFC-0004: referencias y numeración de citas
+    refs: BTreeMap<String, String>,
+    numbering: &'a doc::Numbering,
+    template: doc::Template,
 }
 
 fn inline_html(inlines: &[doc::Inline], cx: &Ctx) -> String {
@@ -451,6 +510,14 @@ fn inline_html(inlines: &[doc::Inline], cx: &Ctx) -> String {
                 notes.push((n, content.clone()));
                 out.push_str(&format!(
                     "<sup class=\"fnref\"><a href=\"#fn-{n}\" id=\"fnref-{n}\">[{n}]</a></sup>"
+                ));
+            }
+            doc::Inline::Cite { key, locator, .. } => {
+                let shown = doc::cite_display(key, locator, cx.template, cx.numbering, &cx.refs);
+                out.push_str(&format!(
+                    "<span class=\"cite\"><a href=\"#ref-{}\">{}</a></span>",
+                    html_escape(key),
+                    html_escape(&shown)
                 ));
             }
         }
@@ -513,8 +580,10 @@ fn render_html(
     values: &BTreeMap<String, String>,
     syn: &synth::Synthesis,
     numbering: &doc::Numbering,
+    embed: bool,
+    base_dir: Option<&Path>,
 ) -> String {
-    let cx = Ctx { values, labels: &numbering.labels, notes: std::cell::RefCell::new(Vec::new()) };
+    let cx = Ctx { values, labels: &numbering.labels, notes: std::cell::RefCell::new(Vec::new()), refs: doc::reference_map(docm), numbering, template: docm.template };
     let mut body = String::new();
 
     if let Some(t) = &docm.meta.title {
@@ -625,9 +694,14 @@ fn render_html(
                 body.push_str("<figure>\n");
                 if let Some(src) = &f.source {
                     let alt = f.alt.clone().unwrap_or_default();
+                    let uri = if embed {
+                        data_uri(src, base_dir).unwrap_or_else(|| src.clone())
+                    } else {
+                        src.clone()
+                    };
                     body.push_str(&format!(
                         "<img src=\"{}\" alt=\"{}\" style=\"width:{}%\">\n",
-                        html_escape(src),
+                        html_escape(&uri),
                         html_escape(&alt),
                         (f.width * 100.0).round() as i32
                     ));
@@ -650,6 +724,29 @@ fn render_html(
                     ));
                 }
                 body.push_str("</figure>\n");
+            }
+            doc::Block::References(_) => {
+                // RFC-0004: la lista de referencias compuesta al estilo de la plantilla
+                let entries = doc::references_ordered(docm, docm.template, numbering);
+                body.push_str("<section class=\"references\">\n<h2 class=\"refhead\">");
+                body.push_str(match docm.template {
+                    doc::Template::Ieee => "References",
+                    _ => "Referencias",
+                });
+                body.push_str("</h2>\n<ol class=\"reflist\">\n");
+                for (key, text, num) in entries {
+                    let (shown, prefix) = match docm.template {
+                        doc::Template::Apa => (text.clone(), String::new()),
+                        _ => (text.clone(), format!("[{}] ", num)),
+                    };
+                    body.push_str(&format!(
+                        "<li id=\"ref-{}\">{}{}</li>\n",
+                        html_escape(&key),
+                        html_escape(&prefix),
+                        html_escape(&shown)
+                    ));
+                }
+                body.push_str("</ol>\n</section>\n");
             }
             doc::Block::Calc(_) | doc::Block::Assert(_) => {}
         }

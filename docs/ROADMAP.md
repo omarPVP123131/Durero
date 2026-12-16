@@ -1,6 +1,6 @@
 # Durero — roadmap maestro
 
-> **Estado base**: v0.0.3 (Sprint 1 hecho) / lenguaje `.dur` v1.0 congelado. RFC 0001, 0002, 0003 y 0005 implementadas.
+> **Estado base**: v0.0.4 (Sprints 1–2 hechos) / lenguaje `.dur` v1.1 (v1.0 congelada + RFC-0004). RFC 0001, 0002, 0003, 0004, 0005 y 0007 implementadas; 0008 parcial.
 > **Sprints y criterios de aceptación**: `docs/SPRINTS.md`.
 > **Objetivo**: de prototipo sólido a proyecto maduro y funcional — compilador de
 > documentos verificables con calidad de producción, tipografía de oficio y un
@@ -20,21 +20,21 @@
 | Ingeniería y calidad | ING | 24 | 9 | — |
 | Lenguaje `.dur` | LEN | 30 | 11 | — |
 | Verificación y contratos | VER | 24 | 10 | — |
-| Tipografía y composición | TIP | 36 | 11 | 0002, 0003 |
+| Tipografía y composición | TIP | 36 | 13 | 0002, 0003 |
 | Plantillas y sistemas de diseño | PLA | 24 | 6 | — |
 | Matemática | MAT | 20 | 6 | — |
 | Tablas y datos | TAB | 18 | 4 | — |
 | Figuras e imágenes | FIG | 16 | 5 | 0001 |
-| Citas y bibliografía | BIB | 16 | 1 | — |
-| PDF profesional y accesibilidad | PDF | 22 | 3 | — |
+| Citas y bibliografía | BIB | 16 | 5 | 0004 |
+| PDF profesional y accesibilidad | PDF | 22 | 7 | 0007 |
 | Rendimiento | REN | 14 | 3 | 0001 |
-| Otros formatos de salida | OUT | 16 | 5 | 0005 |
+| Otros formatos de salida | OUT | 16 | 6 | 0005, 0008 |
 | Herramientas | HER | 24 | 6 | — |
 | Ecosistema y extensiones | ECO | 14 | 2 | — |
-| QA (fuzz, benchmarks, cobertura) | QA | 16 | 3 | — |
+| QA (fuzz, benchmarks, cobertura) | QA | 16 | 4 | — |
 | Documentación | DOC | 14 | 5 | — |
 | Gobernanza y versionado | GOB | 12 | 5 | — |
-| **Total** | | **340** | **95** | |
+| **Total** | | **340** | **107** | |
 
 ---
 
@@ -44,8 +44,8 @@
 |---|---|---|
 | ING-01 | Workspace Cargo de 5 crates sin dependencias externas | hecho |
 | ING-02 | `cargo check --workspace` sin avisos | hecho |
-| ING-03 | `cargo test -p durero-cli` (14 tests de integración) | hecho |
-| ING-04 | Arnés de conformidad `arnes/arnes.sh` (26 casos) | hecho |
+| ING-03 | `cargo test -p durero-cli` (27 tests de integración) | hecho |
+| ING-04 | Arnés de conformidad `arnes/arnes.sh` (25 casos + 4 ejemplos) | hecho |
 | ING-05 | CHANGELOG desde v0.1 | hecho |
 | ING-06 | Tarball de release reproducible (`git archive`) | hecho |
 | ING-07 | CI en GitHub Actions: fmt + clippy + check + test + arnés | pendiente |
@@ -145,12 +145,12 @@
 | TIP-08 | Kerning de pares AFM en `seg_w` y en `break_lines` | hecho (RFC-0003, v0.0.2) |
 | TIP-09 | Guionado español por reglas (silabeador; sin diccionario) | hecho (RFC-0002, v0.0.2) |
 | TIP-10 | Guionado solo en columnas estrechas (< 330 pt) y con justificación | hecho (RFC-0002, v0.0.2) |
-| TIP-11 | Control de líneas viudas/huérfanas | pendiente |
+| TIP-11 | Control de líneas viudas/huérfanas | hecho (v0.0.4; línea final huérfana) |
 | TIP-12 | Versalitas reales por escalado 0,78 em | pendiente |
 | TIP-13 | Ligaduras `fi`/`fl` en fuentes Times/Helvetica | pendiente |
 | TIP-14 | Microtipografía: protrusión de puntuación al margen | pendiente |
 | TIP-15 | Tracking/`letter-spacing` opcional por estilo | pendiente |
-| TIP-16 | Radiografía de línea: contar huérfanos, ríos y huecos (métrica) | pendiente |
+| TIP-16 | Radiografía de línea: contar huérfanos, ríos y huecos (métrica) | hecho (v0.0.4; `--typography-report`) |
 | TIP-17 | Escalado óptico de titulares (óptica de display) | pendiente |
 | TIP-18 | Alineación óptica de comillas y guiones | pendiente |
 | TIP-19 | `break_lines` con penalización dinámica (Knuth–Plass simplificado) | pendiente |
@@ -275,14 +275,14 @@
 | ID | Fase | Estado / cierre |
 |---|---|---|
 | BIB-01 | Citas escritas a mano en el párrafo | hecho |
-| BIB-02 | `[@clave]` con bloque `references … end` | en curso (RFC-0004) |
-| BIB-03 | Estilo APA author-year en el texto | pendiente (RFC-0004) |
-| BIB-04 | Estilo IEEE numérico `[3]` | pendiente (RFC-0004) |
+| BIB-02 | `[@clave]` con bloque `references … end` | hecho (v0.0.4) |
+| BIB-03 | Estilo APA author-year en el texto | hecho (v0.0.4) |
+| BIB-04 | Estilo IEEE numérico `[3]` | hecho (v0.0.4) |
 | BIB-05 | Formato BibTeX como entrada (`refs.bib`) | pendiente |
 | BIB-06 | Orden alfabético o de aparición | pendiente |
 | BIB-07 | Referencia a secciones, figuras, tablas y ecuaciones unificada | pendiente |
 | BIB-08 | `{ref:sec:x}` en prosa devuelve número o nombre | pendiente |
-| BIB-09 | Etiquetas duplicadas y citas huérfanas → error | pendiente |
+| BIB-09 | Etiquetas duplicadas y citas huérfanas → error | hecho (v0.0.4; `D0901`) |
 | BIB-10 | Bibliografía en HTML `<section class="references">` | pendiente |
 | BIB-11 | Notas al pie con cita completa (estilo Chicago simplificado) | pendiente |
 | BIB-12 | Cita de páginas `[@clave, p. 3]` | pendiente |
@@ -299,16 +299,16 @@
 | PDF-02 | Determinismo y compatibilidad con visores | hecho |
 | PDF-03 | 9 fuentes base con WinAnsi | hecho |
 | PDF-04 | Compresión Flate de streams de contenido (zlib propio) | pendiente |
-| PDF-05 | Hipervínculos internos (anclas, `{ref}` clicables) | pendiente |
-| PDF-06 | Outlines/bookmarks (árbol de secciones) | pendiente |
-| PDF-07 | `/Info` con Title/Author/Date/Subject/Keywords | pendiente |
+| PDF-05 | Hipervínculos internos (anclas, `{ref}` clicables) | hecho (v0.0.4) |
+| PDF-06 | Outlines/bookmarks (árbol de secciones) | hecho (v0.0.4) |
+| PDF-07 | `/Info` con Title/Author/Date/Subject/Keywords | hecho (v0.0.4; sin Subject/Keywords) |
 | PDF-08 | XMP metadata | pendiente |
 | PDF-09 | Tagged PDF (estructura lógica para lectura) | pendiente |
 | PDF-10 | PDF/A-2b (sintaxis, fuentes incrustadas, sin transparencias) | pendiente |
 | PDF-11 | PDF/UA y orden de lectura | pendiente |
 | PDF-12 | `ToUnicode` CMaps para copiar texto `—`/`–` correcto | pendiente |
 | PDF-13 | `CIDFont`/`Type0` para charset ampliado (opcional) | pendiente |
-| PDF-14 | Enlaces externos (`Annots /Link /URI`) | pendiente |
+| PDF-14 | Enlaces externos (`Annots /Link /URI`) | hecho (v0.0.4) |
 | PDF-15 | Fusión de PDFs (portada externa, anexos) | pendiente |
 | PDF-16 | Comprobación del PDF contra `qpdf --check`/`pdfinfo` | pendiente |
 | PDF-17 | Firma digital (dominio: firmas documentales) | pendiente |
@@ -345,7 +345,7 @@
 | OUT-02 | Notas al pie en `<section class="footnotes">` | hecho |
 | OUT-03 | Índice de figuras/tablas en HTML (`<figure>`, `figcaption`) | hecho |
 | OUT-04 | Retorno de nota `#fn-N` → `#fnref-N` en HTML | hecho (RFC-0005, v0.0.2) |
-| OUT-05 | HTML autocontenido (`--embed` con data URI) | pendiente |
+| OUT-05 | HTML autocontenido (`--embed` con data URI) | hecho (v0.0.4) |
 | OUT-06 | EPUB 3 desde book/magazine | pendiente |
 | OUT-07 | Markdown de paso (round-trip) | pendiente |
 | OUT-08 | LaTeX generado (para comparar fidelidad) | pendiente |
@@ -410,7 +410,7 @@
 
 | ID | Fase | Estado / cierre |
 |---|---|---|
-| QA-01 | Arnés de conformidad 26 casos | hecho |
+| QA-01 | Arnés de conformidad 25 casos + 4 ejemplos (29 conformes) | hecho |
 | QA-02 | Tests de integración 14 | hecho |
 | QA-03 | Fuzz del parser con LCG propio (determinista) | hecho (Sprint 1, v0.0.3) |
 | QA-04 | Corpus de `.dur` malformados | pendiente |
@@ -420,7 +420,7 @@
 | QA-08 | Benchmarks de `break_lines` y `table_els` | pendiente |
 | QA-09 | Pruebas diferenciales PDF (bytes) contra expectativas | pendiente |
 | QA-10 | Golden files de HTML por plantilla | pendiente |
-| QA-11 | Prueba de determinismo en CI (dos builds → `cmp`) | pendiente |
+| QA-11 | Prueba de determinismo en CI (dos builds → `cmp`) | hecho (v0.0.4; `tools/check-determinism.sh`) |
 | QA-12 | Corpus de 50 documentos variados para regresión | pendiente |
 | QA-13 | Pruebas de rendimiento con 1000 párrafos | pendiente |
 | QA-14 | Medir cobertura de ramas en `break_lines`/`paginate` | pendiente |

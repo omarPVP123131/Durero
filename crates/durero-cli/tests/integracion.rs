@@ -305,6 +305,158 @@ fn guionado_y_kerning_en_columnas() {
     assert!(s.contains(" TJ"), "kerning en TJ");
 }
 
+
+// ---- Sprint 2: citas, PDF navegable, informe tipográfico, --embed ----
+
+const DOC_CITAS: &str = r#"title Citas y bibliografia
+author Ana Prueba
+date 2026-12-16
+
+section Introduccion
+label sec:intro
+
+Como dice el informe[@perez2024], la seguridad importa[@garcia2023, p. 12]. Y otra vez[@perez2024].
+
+section Metodo
+
+Ver {ref:sec:intro} y el [sitio de Portix](https://portix.example/docs).
+
+references
+perez2024: Pérez, J. Seguridad verificable. Editorial Norte, 2024.
+garcia2023: García, M. Documentos que se comprueban. Ediciones Sur, 2023.
+end
+"#;
+
+#[test]
+fn pdf_navegable_enlaces_marcadores_e_info() {
+    let d = tmpdir("nav");
+    let f = d.join("doc.dur");
+    std::fs::write(&f, DOC_CITAS).unwrap();
+    let out = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
+    assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
+    let pdf = std::fs::read(d.join("doc.pdf")).unwrap();
+    let s = String::from_utf8_lossy(&pdf);
+    // PDF-14: enlace externo como anotación /URI
+    assert!(s.contains("/Subtype /Link"), "anotación de enlace");
+    assert!(s.contains("/S /URI /URI (https://portix.example/docs)"), "URI externa");
+    // PDF-05: referencia cruzada interna como /Dest
+    assert!(s.contains("/Dest ["), "destino interno");
+    // PDF-06: marcadores
+    assert!(s.contains("/Outlines") && s.contains("/PageMode /UseOutlines"), "outlines");
+    assert!(s.contains("/First ") && s.contains("/Title (1  Introduccion)"), "marcador del capítulo: {}", s.len());
+    // PDF-07: /Info con metadatos y fecha del documento
+    assert!(s.contains("/Producer (Durero "), "productor");
+    assert!(s.contains("/Title (Citas y bibliografia)"), "título");
+    assert!(s.contains("/Author (Ana Prueba)"), "autor");
+    assert!(s.contains("/CreationDate (D:20261216000000Z)"), "fecha");
+    assert!(s.contains("/Info ") && s.contains("/Root "), "trailer con Info y Root");
+    // citas en texto: [1], [2, p. 12] y sección Referencias
+    let html = std::fs::read_to_string(d.join("doc.html")).unwrap();
+    assert!(html.contains("class=\"cite\""), "cita en HTML");
+    assert!(html.contains("id=\"ref-perez2024\""), "entrada de referencias con ancla");
+    assert!(html.contains("<section class=\"references\">"), "sección de referencias");
+    // determinismo byte a byte
+    let out = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
+    assert!(out.status.success());
+    assert_eq!(pdf, std::fs::read(d.join("doc.pdf")).unwrap(), "PDF determinista");
+}
+
+#[test]
+fn cita_sin_referencia_es_d0901() {
+    let d = tmpdir("bib09");
+    let f = d.join("doc.dur");
+    std::fs::write(&f, "title T\n\nsection S\n\nEsto cita[@noexiste] sin bibliografía.\n").unwrap();
+    let out = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
+    assert!(!out.status.success(), "debe fallar");
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(err.contains("D0901"), "código propio de cita sin referencia: {}", err);
+    assert!(err.contains("noexiste"), "{}", err);
+    assert!(err.contains(":5:"), "línea exacta: {}", err);
+    assert!(!d.join("doc.pdf").exists() && !d.join("doc.html").exists(), "no emite nada");
+}
+
+#[test]
+fn plantilla_apa_e_ieee_cambian_la_cita() {
+    for (tpl, esperado) in [("apa", "(Pérez, 2024)"), ("ieee", "[1]")] {
+        let d = tmpdir(&format!("cite-{}", tpl));
+        let f = d.join("doc.dur");
+        let src = format!("title T\ndate 2026-12-16\ntemplate {}\n\nsection S\n\nSegún[@perez2024] importa.\n\nreferences\nperez2024: Pérez, J. Seguridad verificable. Editorial Norte, 2024.\nend\n", tpl);
+        std::fs::write(&f, &src).unwrap();
+        let out = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
+        assert!(out.status.success(), "{} stderr: {}", tpl, String::from_utf8_lossy(&out.stderr));
+        let html = std::fs::read_to_string(d.join("doc.html")).unwrap();
+        assert!(html.contains(esperado), "{} debe mostrar {} — hay: {}", tpl, esperado, &html[..html.len().min(600)]);
+    }
+}
+
+#[test]
+fn informe_tipografico_no_cambia_el_pdf() {
+    let d = tmpdir("typor");
+    let f = d.join("doc.dur");
+    std::fs::write(&f, DOC_CITAS).unwrap();
+    let out = bin().arg(&f).arg("--out").arg(&d).arg("--typography-report").output().unwrap();
+    assert!(out.status.success());
+    let so = String::from_utf8_lossy(&out.stdout);
+    assert!(so.contains("[typography]"), "sale el informe: {}", so);
+    assert!(so.contains("páginas") && so.contains("líneas de cuerpo"), "{}", so);
+    let pdf1 = std::fs::read(d.join("doc.pdf")).unwrap();
+    let out = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
+    assert!(out.status.success());
+    assert_eq!(pdf1, std::fs::read(d.join("doc.pdf")).unwrap(), "--typography-report no altera el PDF");
+}
+
+#[test]
+fn embed_convierte_figuras_en_data_uri() {
+    let d = tmpdir("embed");
+    // PNG 1x1 válido (sin ImageMagick: bytes a mano)
+    let png: Vec<u8> = vec![
+        0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, b'I', b'H', b'D', b'R', 0, 0, 0, 1, 0, 0, 0, 1,
+        8, 6, 0, 0, 0, 0x1f, 0x15, 0xc4, 0x89, 0, 0, 0, 13, b'I', b'D', b'A', b'T', 0x78, 0x9c, 0x63, 0xf8, 0xcf,
+        0xc0, 0xf0, 0x1f, 0x00, 0x05, 0x00, 0x01, 0xff, 0x89, 0x99, 0x3d, 0x1d, 0, 0, 0, 0, 73, b'E', b'N', b'D',
+        0xae, 0x42, 0x60, 0x82,
+    ];
+    std::fs::create_dir_all(d.join("figs")).unwrap();
+    std::fs::write(d.join("figs/p.png"), &png).unwrap();
+    let src = "title T\n\ndate 2026-12-16\n\nsection S\n\nfigure\nsource figs/p.png\nwidth 0.5\nend\n";
+    let f = d.join("doc.dur");
+    std::fs::write(&f, src).unwrap();
+    let out = bin().arg(&f).arg("--out").arg(&d).arg("--embed").output().unwrap();
+    assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
+    let html = std::fs::read_to_string(d.join("doc.html")).unwrap();
+    assert!(html.contains("src=\"data:image/png;base64,"), "figura incrustada como data URI");
+    assert!(!html.contains("figs/p.png"), "sin ruta externa cuando se incrusta");
+    // sin --embed vuelve la ruta
+    let out = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
+    assert!(out.status.success());
+    let html2 = std::fs::read_to_string(d.join("doc.html")).unwrap();
+    assert!(html2.contains("figs/p.png"), "sin --embed se referencia la ruta");
+}
+
+
+#[test]
+fn revista_portix_con_tres_citas_compila_en_apa_e_ieee() {
+    // criterio de aceptación de RFC-0004
+    let base = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ejemplos/revista-portix.dur");
+    let src = std::fs::read_to_string(&base).expect("leer revista-portix.dur");
+    assert!(src.contains("[@portix-readme]") && src.contains("[@rfc-0024]") && src.contains("[@plan-seguridad]"));
+    for tpl in ["apa", "ieee", "magazine"] {
+        let d = tmpdir(&format!("revista-{}", tpl));
+        let f = d.join("revista-portix.dur");
+        let adapted = src.replace("template magazine", &format!("template {}", tpl));
+        std::fs::write(&f, &adapted).unwrap();
+        let out = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
+        assert!(out.status.success(), "{} stderr: {}", tpl, String::from_utf8_lossy(&out.stderr));
+        let html = std::fs::read_to_string(d.join("revista-portix.html")).unwrap();
+        assert!(html.contains("class=\"references\""), "{}: sección de referencias", tpl);
+        assert!(html.contains("ref-portix-readme"), "{}: ancla de la referencia", tpl);
+        if tpl == "apa" {
+            assert!(html.contains("(Portix OS, 2026)"), "APA autor-año");
+        } else {
+            assert!(html.contains("[1]"), "{}: cita numérica", tpl);
+        }
+    }
+}
+
 fn crc32(data: &[u8]) -> u32 {
     let mut crc = 0xFFFF_FFFFu32;
     for &b in data {
@@ -363,7 +515,7 @@ fn stats_y_timings_y_version() {
     assert!(s.contains("[stats]") && s.contains("palabras"), "{s}");
     assert!(s.contains("[time] parse") && s.contains("[time] total"), "{s}");
     let v = bin().arg("--version").output().unwrap();
-    assert!(String::from_utf8_lossy(&v.stdout).contains("durero 0.0.2"));
+    assert!(String::from_utf8_lossy(&v.stdout).contains(concat!("durero ", env!("CARGO_PKG_VERSION"))));
 }
 
 #[test]

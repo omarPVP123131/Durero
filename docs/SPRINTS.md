@@ -56,12 +56,12 @@ Todas independientes: distintos archivos o funciones; ninguna necesita a otra.
 
 ---
 
-## Sprint 2 — «PDF navegable y citas» (12 fases) · siguiente
+## Sprint 2 — «PDF navegable y citas» (12 fases) · **CERRADO** · v0.0.4
 
 Depende de Sprint 1 solo en que `pdfinfo` y `--check` ya existen (herramientas
 de verificación del propio sprint). Las fases entre sí: independientes.
 
-| # | Fase | Qué hará | Criterio de aceptación | Prueba prevista |
+| # | Fase | Qué se hizo | Criterio de aceptación | Prueba |
 |---|---|---|---|---|
 | 12 | **PDF-07** | `/Info` con Title/Author/CreationDate/Producer | `pdfinfo`/visores muestran título y autor | test de integración que busca `/Title` en el PDF |
 | 13 | **PDF-05** | Enlaces internos: `{ref}` y `[texto](url)` como `/Annots /Link` | un `{ref:sec:x}` produce `/Subtype /Link` con `/Dest` a la página de la sección | test: PDF contiene `/Subtype /Link` y `/Dest [` |
@@ -76,7 +76,30 @@ de verificación del propio sprint). Las fases entre sí: independientes.
 | 22 | **TIP-16** | Inspector tipográfico: cuenta ríos/viudas/huecos | `--typography-report` imprime conteos | manual/test |
 | 23 | **QA-11** | Determinismo en CI: dos builds → `cmp` | script `tools/check-determinism.sh` | script en verde |
 
-## Sprint 3 — «Documento que se lee» (12 fases)
+
+**Cierre Sprint 2** (v0.0.4): `cargo test` **43** pruebas en verde (integ 27, doc 6, pdf 6,
+synth 2, verify 2); arnés **29 conformes / 0 fallos** (25 casos: 11 ok + 14 error, + 4 ejemplos; 2 casos nuevos:
+`citas-bibliografia.dur` y `cita-sin-referencia.dur`); `tools/check-determinism.sh` **30 archivos idénticos byte a byte**;
+`bash tools/check-all.sh` → `check-all: OK` (ya con `pipefail`); ejemplos 4/4.
+
+| # | Fase | Hecha en | Prueba que la respalda |
+|---|---|---|---|
+| 12 | PDF-07 `/Info` | `emit` (objeto `/Info` + trailer) | integ `pdf_navegable_enlaces_marcadores_e_info` (`/Title`, `/Author`, `/CreationDate`, `/Producer`) |
+| 13 | PDF-05 `{ref}` → `/Dest` | `Seg::Ref`, `AnchorPos`, anotación `/Dest` | misma integración (`/Dest [`), fitz abre el enlace a la página 1 |
+| 14 | PDF-06 `/Outlines` | `emit` (raíz + nudo por `numbering.toc`) | misma integración (`/Outlines`, `/PageMode /UseOutlines`, `/Title (1  Introduccion)`), fitz `get_toc()` = 2 nudos |
+| 15 | PDF-14 `/URI` | `Seg::Link` → `/A <</S /URI …>>` | misma integración (`/S /URI /URI (https://portix.example/docs)`), fitz 3 enlaces |
+| 16 | BIB-02 `[@clave]` + `references` | `durero-doc` (`Cite`, `ReferencesBlock`), HTML y PDF | `durero_doc::tests::citas_se_numeran_por_aparicion_y_orden_apa_alfabetico` + arnés `citas-bibliografia.dur` |
+| 17 | BIB-03 APA | `cite_display`/`references_ordered` | integ `plantilla_apa_e_ieee_cambian_la_cita` (`(Pérez, 2024)`) |
+| 18 | BIB-04 IEEE | idem `[n]` por aparición | misma integ + unit (`cite_order`, `cite_num`) |
+| 19 | BIB-09 clave inexistente → `D0901` | `check_citations` antes de numerar; CLI sale 1 | integ `cita_sin_referencia_es_d0901` + arnés `casos/error/cita-sin-referencia.dur` |
+| 20 | OUT-05 `--embed` | `data_uri` + base64 propio en `durero-cli` | integ `embed_convierte_figuras_en_data_uri` |
+| 21 | TIP-11 viudas/huérfanas | `break_lines_narrow` (runt final) | unit `tip11_evita_la_linea_final_con_una_palabra`, `tip11_no_toca_una_distribucion_sana` |
+| 22 | TIP-16 inspector | `typography_report` + `--typography-report` | integ `informe_tipografico_no_cambia_el_pdf` + manual (`revista-portix`: 3 pág., 51 líneas, 7 guionadas, 0 viudas) |
+| 23 | QA-11 determinismo | `tools/check-determinism.sh`; `check-all.sh` con `pipefail` | script en verde: `determinismo: 30 archivo(s) idénticos byte a byte (0 fallos)` |
+
+---
+
+## Sprint 3 — «Documento que se lee» (12 fases) · siguiente
 
 | # | Fase | Criterio de aceptación |
 |---|---|---|

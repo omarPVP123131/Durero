@@ -44,8 +44,8 @@ implementada no se edita: si hay que cambiarla, se abre otra que la supera.
 | [0001](0001-png-nativo.md) | PNG nativo con `/FlateDecode` (sin ImageMagick) | Implementada | v0.0.2 |
 | [0002](0002-guionado.md) | Guionado del español en columnas estrechas | Implementada | v0.0.2 |
 | [0003](0003-kerning-anchos.md) | Kerning de pares AFM y anchos exactos | Implementada | v0.0.2 |
-| [0004](0004-citas.md) | Citas y bibliografía (`[@clave]` + `references`) | Borrador | — |
+| [0004](0004-citas.md) | Citas y bibliografía (`[@clave]` + `references`) | Implementada | v0.0.4 |
 | [0005](0005-notas-html.md) | Retorno de notas al pie en HTML | Implementada | v0.0.2 |
 | [0006](0006-slides.md) | Plantilla `slides` 16:9 | Borrador | — |
-| [0007](0007-pdf-navegable.md) | PDF navegable: bookmarks, enlaces internos, `/Info`, XMP | Borrador | — |
-| [0008](0008-html-autocontenido.md) | HTML autocontenido y EPUB 3 | Borrador | — |
+| [0007](0007-pdf-navegable.md) | PDF navegable: bookmarks, enlaces internos, `/Info`, XMP | Implementada (sin XMP) | v0.0.4 |
+| [0008](0008-html-autocontenido.md) | HTML autocontenido y EPUB 3 | En implementación (`--embed` hecho) | v0.0.4 (parcial) |

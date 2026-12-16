@@ -3,6 +3,45 @@
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el
 versionado semántico de la **especificación del lenguaje** (no del binario).
 
+## [v0.0.4] — 2026-12-16 · Sprint 2 «PDF navegable y citas»
+
+Cierre del **Sprint 2** (12 fases independientes, filas 12–23 de `docs/SPRINTS.md`):
+
+### Añadido
+
+- **Citas y bibliografía** (RFC-0004 → SPEC **v1.1**, BIB-02/03/04): marca `[@clave]` y
+  `[@clave, p. 12]`, bloque `references … end`; `template apa` cita `(García, 2023)` y ordena
+  la lista alfabéticamente; `ieee`/`article` citan `[n]` por orden de primera aparición; la
+  sección «Referencias»/«References» se compone al final (sangría francesa, filete IEEE).
+- **`D0901`** (BIB-09): cita a clave inexistente → error con la línea exacta y recordatorio de
+  la forma de la entrada; no se emite nada. Arnés: `casos/ok/citas-bibliografia.dur` y
+  `casos/error/cita-sin-referencia.dur` (29 casos en total).
+- **PDF navegable** (RFC-0007): `/Info` con `/Title`, `/Author`, `/CreationDate` (de `date`) y
+  `/Producer (Durero 0.0.4 (Ábada rc.1))`; `/Outlines` con un nudo por encabezado y
+  `/PageMode /UseOutlines`; `{ref}` → anotación `/Subtype /Link` con `/Dest` a la página;
+  `[texto](url)` → `/A <</S /URI /URI (…)>>`.
+- **`durero --embed`** (OUT-05): las figuras van como `data:image/png;base64,…` (base64 propio);
+  el HTML queda en un solo archivo.
+- **`durero --typography-report`** (TIP-16): `[typography] N páginas, N líneas de cuerpo,
+  N guionadas, N viudas, N justificadas tensas`; no altera el PDF.
+- **TIP-11**: control de la línea final huérfana en párrafos justificados (si la última línea
+  se queda con una palabra y la anterior tiene ≥ 3, se traspasa la última palabra).
+- **`tools/check-determinism.sh`** (QA-11): compone cada ejemplo y caso conforme dos veces y
+  compara con `cmp` (30 archivos idénticos byte a byte); `tools/check-all.sh` lo llama y ahora
+  usa `set -o pipefail` (un test rojo ya no queda enmascarado por `grep`).
+
+### Cambiado
+
+- `grammar.ebnf` v1.1 (bloque `references`, marca `cite`, `citation_key`).
+- Versión del workspace a 0.0.4 (el salto a 0.0.3 se había quedado sin hacer en `Cargo.toml`).
+- Pruebas: 27 integración + 6 doc + 6 pdf + 2 synth + 2 verify = **43** (antes 32).
+- `revista-portix.dur` con 3 citas reales (`[@portix-readme]`, `[@rfc-0024]`, `[@plan-seguridad]`)
+  compila en APA, IEEE y magazine (criterio de RFC-0004): prueba
+  `revista_portix_con_tres_citas_compila_en_apa_e_ieee`.
+- Claves de cita al estilo BibTeX (`portix-readme`, `rfc:0024`, `perez.2024`) admitidas.
+- Corrección: una cita dentro de una nota al pie `[^… [@clave] …]` ya no se corta en el
+  corchete de la cita (el cierre de `[^…]` ahora equilibra los `[` internos).
+
 ## [v0.0.3] — 2026-12-16 · Sprint 1 «Oficio y compuertas»
 
 Plan de sprints en `docs/SPRINTS.md` (340 fases repartidas en sprints de ≥ 10

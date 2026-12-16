@@ -1,6 +1,6 @@
 # RFC 0008 — HTML autocontenido (`--embed`) y EPUB 3
 
-- Estado: Borrador · Fecha: 2026-12-16 · Fase(s): OUT-05, OUT-06
+- Estado: **Parcialmente implementada** (`--embed`, OUT-05) en v0.0.4 · Fecha: 2026-12-16
 
 ## Motivación
 
@@ -14,3 +14,9 @@ se rompe. Y `book` + HTML es casi un EPUB: falta el contenedor `mimetype`,
   líneas); el documento queda en un solo archivo.
 - `durero libro.dur --epub`: zip (deflate «stored» o propio zlib) con
   `OEBPS/content.opf`, `nav.xhtml`, un XHTML por sección, portada como imagen.
+
+## Implementación (v0.0.4)
+
+`--embed` (OUT-05): `durero-cli` sustituye `src` de cada figura por
+`data:image/<mime>;base64,…` (base64 propio sin dependencias; la ruta se resuelve relativa al
+`.dur`). Prueba: `embed_convierte_figuras_en_data_uri`. Pendiente: `--epub` (OUT-06).

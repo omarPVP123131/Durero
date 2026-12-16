@@ -216,6 +216,10 @@ struct Ctx<'a> {
     labels: &'a BTreeMap<String, String>,
     p: &'a P,
     mf: MathFonts,
+    /// RFC-0004: referencias (clave → texto) y su orden/numeración
+    refs: BTreeMap<String, String>,
+    numbering: &'a Numbering,
+    template: Template,
 }
 
 #[derive(Clone)]
@@ -223,6 +227,10 @@ enum Seg {
     Txt { text: String, font: Font, size: f64 },
     Math { node: durero_doc::math::MathNode, size: f64 },
     Note { n: u32, size: f64 },
+    /// texto de un enlace externo `[texto](url)` → anotación `/URI` (RFC-0007)
+    Link { text: String, font: Font, size: f64, href: String },
+    /// `{ref:etiqueta}` → anotación interna `/Dest` a la página de la ancla
+    Ref { text: String, font: Font, size: f64, label: String },
 }
 
 #[derive(Clone)]
@@ -250,6 +258,8 @@ fn seg_w(ctx: &Ctx, seg: &Seg) -> f64 {
         Seg::Txt { text, font, size } => fonts::text_w(text, *size, *font),
         Seg::Math { node, size } => mathset::inline_width(node, ctx.values, *size, &ctx.mf),
         Seg::Note { n, size } => fonts::text_w(&format!("[{}]", n), *size, Font::Helv),
+        Seg::Link { text, font, size, .. } => fonts::text_w(text, *size, *font),
+        Seg::Ref { text, font, size, .. } => fonts::text_w(text, *size, *font),
     }
 }
 
@@ -317,6 +327,9 @@ fn flat_text(ctx: &Ctx, inls: &[Inline], out: &mut String) {
             }
             Inline::Math { node, .. } => out.push_str(&durero_doc::math::to_plain(node, ctx.values)),
             Inline::Footnote { content, .. } => flat_text(ctx, content, out),
+            Inline::Cite { key, locator, .. } => {
+                out.push_str(&doc::cite_display(key, locator, ctx.template, ctx.numbering, &ctx.refs));
+            }
         }
     }
 }
@@ -346,7 +359,32 @@ fn walk_inlines(
             }
             Inline::Bold(v) => walk_inlines(ctx, v, font.family_bold(), size, sink, notes),
             Inline::Italic(v) => walk_inlines(ctx, v, font.family_italic(), size, sink, notes),
-            Inline::Link { text, .. } => walk_inlines(ctx, text, font, size, sink, notes),
+            Inline::Link { text, href } => {
+                // enlace externo: mismo texto, pero cada tramo sabe su URL
+                let mut tmp = WordSink::new();
+                walk_inlines(ctx, text, font, size, &mut tmp, notes);
+                tmp.close();
+                for (wi, w) in tmp.words.into_iter().enumerate() {
+                    if wi > 0 {
+                        sink.close();
+                    }
+                    let segs: Vec<Seg> = w
+                        .segs
+                        .into_iter()
+                        .map(|g| match g {
+                            Seg::Txt { text, font, size } => Seg::Link { text, font, size, href: href.clone() },
+                            other => other,
+                        })
+                        .collect();
+                    let total: f64 = segs.iter().map(|g| seg_w(ctx, g)).sum();
+                    for g in segs {
+                        sink.add(g, 0.0);
+                    }
+                    if let Some(c) = sink.cur.as_mut() {
+                        c.w = total;
+                    }
+                }
+            }
             Inline::Interp { name, thousands, .. } => {
                 let raw = ctx.values.get(name).map(|s| s.as_str()).unwrap_or("?");
                 let shown = doc::present(raw, *thousands);
@@ -358,7 +396,8 @@ fn walk_inlines(
                     .get(label)
                     .cloned()
                     .unwrap_or_else(|| format!("\u{ab}{label}\u{bb}"));
-                sink.add_text(&shown, font, size);
+                let w = fonts::text_w(&shown, size, font);
+                sink.add(Seg::Ref { text: shown, font, size, label: label.clone() }, w);
             }
             Inline::Math { node, .. } => {
                 let w = mathset::inline_width(node, ctx.values, size, &ctx.mf);
@@ -372,6 +411,10 @@ fn walk_inlines(
                 let ns = size * 0.72;
                 let w = fonts::text_w(&format!("[{}]", n), ns, Font::Helv);
                 sink.add(Seg::Note { n, size: ns }, w);
+            }
+            Inline::Cite { key, locator, .. } => {
+                let shown = doc::cite_display(key, locator, ctx.template, ctx.numbering, &ctx.refs);
+                sink.add_text(&shown, font, size);
             }
         }
     }
@@ -391,6 +434,14 @@ fn break_lines(ctx: &Ctx, words: &[Word], max_w: f64, lead: f64, justify: bool, 
 /// palabra no cabe entera se prueba a cortarla por sílabas; el prefijo + guion
 /// cierra la línea y el sufijo abre la siguiente. Nunca en títulos ni en líneas
 /// sin justificar.
+/// Ancho de las palabras de una línea (sin huecos ni justificación).
+fn words_last_width(ws: &[Word]) -> f64 {
+    ws.iter().map(|w| w.w).sum()
+}
+fn w_last_of(total: f64) -> f64 {
+    total
+}
+
 fn break_lines_narrow(
     ctx: &Ctx,
     words: &[Word],
@@ -401,27 +452,17 @@ fn break_lines_narrow(
     narrow: &[f64],
 ) -> Vec<LineLay> {
     let mut out: Vec<LineLay> = Vec::new();
+    let mut lines_words: Vec<Vec<Word>> = Vec::new();
     let mut cur: Vec<Word> = Vec::new();
     let mut cur_w = 0.0f64;
     let width_of = |line_no: usize| max_w - narrow.get(line_no).copied().unwrap_or(0.0);
     let hyphenation = justify && max_w < 330.0;
 
-    fn flush(
-        ctx: &Ctx,
-        cur: &mut Vec<Word>,
-        cur_w: &mut f64,
-        out: &mut Vec<LineLay>,
-        lead: f64,
-        justify: bool,
-        space_w: f64,
-        line_w: f64,
-    ) {
-        if cur.is_empty() {
-            return;
-        }
+    /// Da forma a una línea: posiciones x de cada tramo y justificación.
+    fn make_line(ctx: &Ctx, cur: &[Word], cur_w: f64, line_w: f64, justify: bool, space_w: f64, lead: f64) -> LineLay {
         let gaps = cur.len().saturating_sub(1);
         let extra = if justify && gaps > 0 {
-            ((line_w - *cur_w) / gaps as f64).clamp(0.0, space_w * 2.0)
+            ((line_w - cur_w) / gaps as f64).clamp(0.0, space_w * 2.0)
         } else {
             0.0
         };
@@ -437,8 +478,25 @@ fn break_lines_narrow(
                 x += space_w + extra;
             }
         }
-        out.push(LineLay { spans, h: lead });
-        cur.clear();
+        LineLay { spans, h: lead }
+    }
+
+    fn flush(
+        ctx: &Ctx,
+        cur: &mut Vec<Word>,
+        cur_w: &mut f64,
+        out: &mut Vec<LineLay>,
+        words_out: &mut Vec<Vec<Word>>,
+        lead: f64,
+        justify: bool,
+        space_w: f64,
+        line_w: f64,
+    ) {
+        if cur.is_empty() {
+            return;
+        }
+        out.push(make_line(ctx, cur, *cur_w, line_w, justify, space_w, lead));
+        words_out.push(std::mem::take(cur));
         *cur_w = 0.0;
     }
 
@@ -484,7 +542,6 @@ fn break_lines_narrow(
             w: fonts::text_w(tail, size, font),
             chars: Some(tail.chars().map(|c| Seg::Txt { text: c.to_string(), font, size }).collect()),
         };
-        // medir con el mismo camino que seg_w (texto + kerning)
         let _ = ctx;
         Some((hw_word, tail_word))
     }
@@ -498,16 +555,14 @@ fn break_lines_narrow(
                 if let Some((head, tail)) = try_hyphen(w, avail, ctx) {
                     cur_w += gap + head.w;
                     cur.push(head);
-                    flush(ctx, &mut cur, &mut cur_w, &mut out, lead, justify, space_w, line_w);
+                    flush(ctx, &mut cur, &mut cur_w, &mut out, &mut lines_words, lead, justify, space_w, line_w);
+                    let tw = tail.w;
                     cur.push(tail);
-                    cur_w = cur
-                        .last()
-                        .map(|t| t.w)
-                        .unwrap_or(0.0);
+                    cur_w = tw;
                     continue;
                 }
             }
-            flush(ctx, &mut cur, &mut cur_w, &mut out, lead, justify, space_w, line_w);
+            flush(ctx, &mut cur, &mut cur_w, &mut out, &mut lines_words, lead, justify, space_w, line_w);
             cur.push(w.clone());
             cur_w = w.w;
         } else {
@@ -517,7 +572,40 @@ fn break_lines_narrow(
     }
     if !cur.is_empty() {
         let line_w = width_of(out.len());
-        flush(ctx, &mut cur, &mut cur_w, &mut out, lead, false, space_w, line_w);
+        flush(ctx, &mut cur, &mut cur_w, &mut out, &mut lines_words, lead, false, space_w, line_w);
+    }
+
+    // TIP-11: control de la línea final huérfana (runt). Si la última línea se
+    // queda con una sola palabra y la anterior tiene ≥ 3, se le pasa la última
+    // palabra de la anterior y se rehacen las dos.
+    if lines_words.len() >= 2 {
+        let last = lines_words.len() - 1;
+        let runt = lines_words[last].len() <= 1;
+        let prev_big = lines_words[last - 1].len() >= 3;
+        if runt && prev_big {
+            // solo si la palabra cabe de verdad en la última línea
+            let moved_w = words_last_width(&lines_words[last - 1]);
+            let fits = if lines_words[last].is_empty() {
+                moved_w <= width_of(last)
+            } else {
+                w_last_of(words_last_width(&lines_words[last])) + space_w + moved_w <= width_of(last)
+            };
+            if fits {
+                if let Some(moved) = lines_words[last - 1].pop() {
+                    lines_words[last].insert(0, moved);
+                    let w_prev: f64 = {
+                        let ws = &lines_words[last - 1];
+                        ws.iter().map(|w| w.w).sum::<f64>() + space_w * (ws.len().saturating_sub(1)) as f64
+                    };
+                    let w_last: f64 = {
+                        let ws = &lines_words[last];
+                        ws.iter().map(|w| w.w).sum::<f64>() + space_w * (ws.len().saturating_sub(1)) as f64
+                    };
+                    out[last - 1] = make_line(ctx, &lines_words[last - 1], w_prev, width_of(last - 1), justify, space_w, lead);
+                    out[last] = make_line(ctx, &lines_words[last], w_last, width_of(last), false, space_w, lead);
+                }
+            }
+        }
     }
     out
 }
@@ -552,6 +640,8 @@ enum El {
     Img { idx: usize, x: f64, w: f64, h: f64, gap: f64 },
     Rule { x: f64, w: f64, h: f64, color: Color, gap: f64 },
     VSpace(f64),
+    /// ancla invisible (etiqueta de sección/ecuación/figura) para `{ref}` y bookmarks
+    Anchor { key: String },
 }
 
 struct Flow {
@@ -590,6 +680,9 @@ impl Out {
     fn rule(&mut self, x: f64, w: f64, h: f64, color: Color) {
         self.els.push(El::Rule { x, w, h, color, gap: 0.0 });
     }
+    fn anchor(&mut self, key: &str) {
+        self.els.push(El::Anchor { key: key.to_string() });
+    }
     fn total_h(&self) -> f64 {
         self.els
             .iter()
@@ -599,6 +692,7 @@ impl Out {
                 El::Img { h, gap, .. } => h + gap,
                 El::Rule { h, gap, .. } => h + gap,
                 El::VSpace(v) => *v,
+                El::Anchor { .. } => 0.0,
             })
             .sum()
     }
@@ -744,6 +838,13 @@ fn heading_els(out: &mut Out, ctx: &Ctx, h: &doc::Heading) {
         out.vspace(2.5);
         out.rule(0.0, col_w, 1.3, p.pal.accent);
         out.vspace(1.0);
+    }
+    // ancla (VER/PDF-05): el nombre estable + el ancla canónica de la sección
+    if let Some(l) = &h.label {
+        out.els.push(El::Anchor { key: l.clone() });
+    }
+    if let Some(n) = &h.number {
+        out.els.push(El::Anchor { key: format!("sec-{}", n.replace('.', "-")) });
     }
 }
 
@@ -1072,6 +1173,9 @@ fn figure_els(
         }
     } else {
         out.vspace(6.0);
+    }
+    if let Some(l) = &f.label {
+        out.anchor(l);
     }
 }
 
@@ -1421,8 +1525,22 @@ struct Cursor {
     y: f64,
 }
 
-fn paginate(flows: &[Flow], reserve: &BTreeMap<usize, f64>, note_page: &mut BTreeMap<u32, usize>) -> Vec<Page> {
+/// Posición de un ancla tras paginar (para `{ref}` y bookmarks, RFC-0007).
+#[derive(Clone, Copy)]
+struct AnchorPos {
+    page: usize,
+    col: usize,
+    y: f64,
+}
+
+fn paginate(
+    flows: &[Flow],
+    reserve: &BTreeMap<usize, f64>,
+    note_page: &mut BTreeMap<u32, usize>,
+    anchors: &mut BTreeMap<String, AnchorPos>,
+) -> Vec<Page> {
     note_page.clear();
+    anchors.clear();
     let mut pages: Vec<Page> = Vec::new();
     for flow in flows {
         if flow.new_page_before || pages.is_empty() {
@@ -1451,6 +1569,7 @@ fn paginate(flows: &[Flow], reserve: &BTreeMap<usize, f64>, note_page: &mut BTre
                 El::Img { h, gap, .. } => (*h, *gap),
                 El::Rule { h, gap, .. } => (*h, *gap),
                 El::VSpace(v) => (*v, 0.0),
+                El::Anchor { .. } => (0.0, 0.0),
             };
             let page_reserve = |p_idx: usize| reserve.get(&p_idx).copied().unwrap_or(0.0);
             let bottom = geo.mb + page_reserve(cur.page);
@@ -1476,6 +1595,10 @@ fn paginate(flows: &[Flow], reserve: &BTreeMap<usize, f64>, note_page: &mut BTre
             let colx = geo.col_x(cur.col);
             // si tras saltar sigue sin caber (elemento enorme), se coloca igual
             match el {
+                El::Anchor { key } => {
+                    // el ancla apunta a la posición actual (página + columna + y)
+                    anchors.insert(key.clone(), AnchorPos { page: cur.page, col: cur.col, y: cur.y });
+                }
                 El::VSpace(v) => {
                     cur.y -= v;
                 }
@@ -1629,7 +1752,7 @@ pub fn render_with_dir(
 ) -> Vec<u8> {
     let p = params(doc.template);
     let mf = if p.body_font.family_regular() == Font::Helv { MathFonts::sans() } else { MathFonts::serif() };
-    let ctx = Ctx { values, labels: &numbering.labels, p: &p, mf };
+    let ctx = Ctx { values, labels: &numbering.labels, p: &p, mf, refs: doc::reference_map(doc), numbering, template: doc.template };
     let mut notes: Vec<FootNote> = Vec::new();
     let mut images: Vec<img::Image> = Vec::new();
 
@@ -1690,9 +1813,10 @@ pub fn render_with_dir(
     // ---- paginar con reserva de notas (punto fijo, hasta 4 pasadas) --------
     let mut reserve: BTreeMap<usize, f64> = BTreeMap::new();
     let mut note_page: BTreeMap<u32, usize> = BTreeMap::new();
+    let mut anchors: BTreeMap<String, AnchorPos> = BTreeMap::new();
     let mut pages: Vec<Page> = Vec::new();
     for _ in 0..4 {
-        pages = paginate(&flows, &reserve, &mut note_page);
+        pages = paginate(&flows, &reserve, &mut note_page, &mut anchors);
         let mut new_reserve: BTreeMap<usize, f64> = BTreeMap::new();
         for (pi, _) in pages.iter().enumerate() {
             let mut nums: Vec<u32> = note_page.iter().filter(|(_, v)| **v == pi).map(|(k, _)| *k).collect();
@@ -1717,10 +1841,56 @@ pub fn render_with_dir(
         v.sort_unstable();
     }
 
-    emit(doc, &p, &ctx, &pages, &nums, &notes, &images)
+    emit(doc, &p, &ctx, &pages, &nums, &notes, &images, &anchors)
 }
 
 /// Bloques del cuerpo → elementos (sin cabecera).
+
+/// RFC-0004: bloque `references … end` → lista de referencias compuesta en el
+/// estilo de la plantilla (APA: alfabética por clave, `(Autor, año)`; IEEE y
+/// article: por orden de cita, numeradas).
+fn references_els(out: &mut Out, ctx: &Ctx, d: &Document, numbering: &Numbering) {
+    let p = ctx.p;
+    let col_w = p.geo.col_w();
+    let title = match ctx.template {
+        Template::Ieee => "References",
+        _ => "Referencias",
+    };
+    let body_font = p.body_font;
+    let tfont = body_font.family_bold();
+    let tsize = if p.body_size >= 11.0 { 13.0 } else { 11.5 };
+    out.vspace(8.0);
+    let words = words_of(ctx, &[Inline::Text(title.to_string())], tfont, tsize, &mut Vec::new());
+    let lines = break_lines(ctx, &words, col_w, tsize * 1.2, false, fonts::text_w(" ", tsize, tfont));
+    push_lines(out, lines, tsize, 0.0, 4.0, None, None, 0.0);
+    if matches!(ctx.template, Template::Ieee) {
+        out.rule(0.0, col_w, 0.6, p.pal.rule);
+        out.vspace(3.0);
+    }
+    let entries = doc::references_ordered(d, ctx.template, numbering);
+    let hang = 16.0f64;
+    let space_w = fonts::text_w(" ", p.body_size, body_font);
+    for (i, (_key, text, num)) in entries.iter().enumerate() {
+        let shown = match ctx.template {
+            Template::Apa => text.clone(),
+            _ => format!("[{}] {}", num, text),
+        };
+        let w = words_of(ctx, &[Inline::Text(shown)], body_font, p.body_size, &mut Vec::new());
+        if w.is_empty() {
+            continue;
+        }
+        let mut lines = break_lines_narrow(ctx, &w, col_w, p.lead, false, space_w, &[hang, hang]);
+        // sangría francesa: primera línea al margen, resto a `hang`
+        for l in lines.iter_mut().skip(1) {
+            for (x, _) in l.spans.iter_mut() {
+                *x += hang;
+            }
+        }
+        let gap = if i + 1 == entries.len() { 6.0 } else if p.double_space { 0.0 } else { 5.0 };
+        push_lines(out, lines, p.body_size, 0.0, gap, None, None, 0.0);
+    }
+}
+
 fn body_els(
     doc: &Document,
     ctx: &Ctx,
@@ -1757,6 +1927,10 @@ fn body_els(
                 figure_els(&mut out, ctx, notes, f, images, base_dir);
                 cap_pending = false;
             }
+            Block::References(_) => {
+                references_els(&mut out, ctx, doc, ctx.numbering);
+                cap_pending = false;
+            }
             Block::Calc(_) | Block::Assert(_) => {}
         }
     }
@@ -1770,10 +1944,105 @@ fn body_els(
     out.els
 }
 
+
+// ============================================================================
+// TIP-16: inspector tipográfico — salud de la composición
+// ============================================================================
+
+/// Cuentas de salud tipográfica de un documento compuesto.
+#[derive(Clone, Debug, Default)]
+pub struct TypographyReport {
+    pub pages: usize,
+    pub lines: usize,
+    /// líneas terminadas en guion (guionado aplicado)
+    pub hyphenated: usize,
+    /// líneas con una sola palabra (viudas/huérfanas de composición)
+    pub runts: usize,
+    /// líneas justificadas con un solo hueco (estiración forzada)
+    pub tight_justified: usize,
+}
+
+/// Recorre las páginas ya paginadas y mide (TIP-16). No cambia el PDF: solo
+/// informa. Se usa desde `durero --typography-report`.
+pub fn typography_report(
+    doc: &Document,
+    values: &BTreeMap<String, String>,
+    numbering: &Numbering,
+) -> TypographyReport {
+    let p = params(doc.template);
+    let mf = if p.body_font.family_regular() == Font::Helv { MathFonts::sans() } else { MathFonts::serif() };
+    let ctx = Ctx {
+        values,
+        labels: &numbering.labels,
+        p: &p,
+        refs: doc::reference_map(doc),
+        numbering,
+        template: doc.template,
+        mf,
+    };
+    let mut notes: Vec<FootNote> = Vec::new();
+    let mut images: Vec<img::Image> = Vec::new();
+    let body_geo = p.geo;
+    let pages: Vec<Page>;
+    if p.cover {
+        let cgeo = Geo { columns: 1, gutter: 0.0, ml: p.geo.ml, mr: p.geo.mr, mt: p.geo.mt, mb: p.geo.mb };
+        pages = paginate(
+            &[
+                Flow { els: cover_els(doc, &ctx, numbering), geo: cgeo, bg: None, new_page_before: true, top: None, cover: true },
+                Flow { els: body_els(doc, &ctx, &mut notes, &mut images, None), geo: body_geo, bg: None, new_page_before: true, top: None, cover: false },
+            ],
+            &BTreeMap::new(),
+            &mut BTreeMap::new(),
+            &mut BTreeMap::new(),
+        );
+    } else {
+        let body = body_els(doc, &ctx, &mut notes, &mut images, None);
+        pages = paginate(
+            &[Flow { els: body, geo: body_geo, bg: None, new_page_before: true, top: None, cover: false }],
+            &BTreeMap::new(),
+            &mut BTreeMap::new(),
+            &mut BTreeMap::new(),
+        );
+    }
+    let mut rep = TypographyReport { pages: pages.len(), ..Default::default() };
+    for page in &pages {
+        for pl in &page.placed {
+            if let PK::Line { spans, size, .. } = &pl.kind {
+                // cuenta líneas del cuerpo (no capitulares sueltas ni filetes)
+                if (*size - p.body_size).abs() > 0.75 || spans.is_empty() {
+                    continue;
+                }
+                rep.lines += 1;
+                let mut words = 0usize;
+                let mut last_txt = String::new();
+                for (_, seg) in spans {
+                    if let Seg::Txt { text, .. } = seg {
+                        if !text.trim().is_empty() {
+                            words += text.split_whitespace().count();
+                            last_txt = text.clone();
+                        }
+                    }
+                }
+                if last_txt.trim_end().ends_with('-') {
+                    rep.hyphenated += 1;
+                }
+                if words <= 1 && spans.len() > 1 {
+                    rep.runts += 1;
+                }
+                if spans.len() == 2 {
+                    rep.tight_justified += 1;
+                }
+            }
+        }
+    }
+    rep
+}
+
 // ============================================================================
 // emitir el PDF
 // ============================================================================
 
+#[allow(clippy::too_many_arguments)]
 fn emit(
     doc: &Document,
     p: &P,
@@ -1782,10 +2051,10 @@ fn emit(
     page_notes: &[Vec<u32>],
     notes: &[FootNote],
     images: &[img::Image],
+    anchors: &BTreeMap<String, AnchorPos>,
 ) -> Vec<u8> {
     let n_pages = pages.len();
-    // fuentes: F1..F9 → objetos 3..11
-    let font_objs: Vec<&str> = vec![
+    const FONT_OBJS: [&str; 9] = [
         "/Helvetica /WinAnsiEncoding",
         "/Helvetica-Bold /WinAnsiEncoding",
         "/Helvetica-Oblique /WinAnsiEncoding",
@@ -1796,58 +2065,31 @@ fn emit(
         "/Times-BoldItalic /WinAnsiEncoding",
         "/Symbol",
     ];
-    let first_img_obj = 3 + font_objs.len(); // 12
-    let first_page_obj = first_img_obj + images.len();
-    let page_ids: Vec<usize> = (0..n_pages).map(|i| first_page_obj + i * 2).collect();
-    let content_ids: Vec<usize> = (0..n_pages).map(|i| first_page_obj + i * 2 + 1).collect();
 
-    let mut objs: Vec<Vec<u8>> = Vec::new();
-    objs.push(b"<< /Type /Catalog /Pages 2 0 R >>".to_vec());
-    let kids: Vec<String> = page_ids.iter().map(|id| format!("{} 0 R", id)).collect();
-    objs.push(format!("<< /Type /Pages /Kids [{}] /Count {} >>", kids.join(" "), n_pages).into_bytes());
-    for (name, f) in font_objs.iter().enumerate() {
-        let _ = name;
-        match *f {
-            "/Symbol" => objs.push(b"<< /Type /Font /Subtype /Type1 /BaseFont /Symbol >>".to_vec()),
-            spec => {
-                let (base, enc) = spec.split_once(' ').unwrap();
-                objs.push(format!("<< /Type /Font /Subtype /Type1 /BaseFont {} /Encoding {} >>", base, enc).into_bytes());
-            }
-        }
+    // ---- 1ª pasada: dibujar cada página (contenido + anotaciones) ------------
+    #[derive(Clone)]
+    enum Dest {
+        Page(usize),
+        Uri(String),
     }
-    // imágenes: JPEG tal cual (/DCTDecode) o PNG tal cual (/FlateDecode + Predictor 15)
-    for im in images {
-        let cs = if im.comps == 1 { "/DeviceGray" } else { "/DeviceRGB" };
-        let filter = match im.kind {
-            img::Kind::Jpeg => "/Filter /DCTDecode".to_string(),
-            img::Kind::Png => format!(
-                "/Filter /FlateDecode /DecodeParms << /Predictor 15 /Colors {} /BitsPerComponent 8 /Columns {} >>",
-                im.comps, im.w
-            ),
-        };
-        let mut obj = Vec::new();
-        obj.extend_from_slice(
-            format!(
-                "<< /Type /XObject /Subtype /Image /Width {} /Height {} /ColorSpace {} /BitsPerComponent 8 {} /Length {} >>\nstream\n",
-                im.w,
-                im.h,
-                cs,
-                filter,
-                im.data.len()
-            )
-            .as_bytes(),
-        );
-        obj.extend_from_slice(&im.data);
-        obj.extend_from_slice(b"\nendstream");
-        objs.push(obj);
+    struct LinkSpec {
+        rect: [f64; 4],
+        dest: Dest,
     }
-
-    let title_txt = doc.meta.title.as_ref().map(|t| doc::plain_text_in(t, ctx.values, ctx.labels)).unwrap_or_default();
+    let mut contents: Vec<Vec<u8>> = Vec::with_capacity(n_pages);
+    let mut page_annots: Vec<Vec<LinkSpec>> = Vec::with_capacity(n_pages);
+    let title_txt = doc
+        .meta
+        .title
+        .as_ref()
+        .map(|t| doc::plain_text_in(t, ctx.values, ctx.labels))
+        .unwrap_or_default();
     let show_running = doc.template == Template::Magazine;
     let show_head_rule = p.head_rule;
 
     for (pi, page) in pages.iter().enumerate() {
         let mut st = Stream::new();
+        let mut annots: Vec<LinkSpec> = Vec::new();
         // fondo
         if let Some(bg) = page.bg {
             st.rect(0.0, 0.0, PAGE_W, PAGE_H, bg);
@@ -1883,14 +2125,30 @@ fn emit(
                             }
                             Seg::Math { node, size: ssz } => {
                                 let bx = mathset::layout(node, ctx.values, *ssz, &ctx.mf);
-                                let bx_x = pl.x + sx;
-                                let baseline = pl.y + (size * 0.86).min(*ssz * 0.0) - 0.0;
-                                let _ = baseline;
-                                draw_math(&mut st, &bx, *font_of(ctx), bx_x, pl.y, p.pal.ink);
+                                draw_math(&mut st, &bx, *font_of(ctx), pl.x + sx, pl.y, p.pal.ink);
                             }
                             Seg::Note { n, size: ssz } => {
                                 let txt = format!("[{}]", n);
                                 st.text(Font::Helv, *ssz, p.pal.accent, pl.x + sx, pl.y + size * 0.36, &txt);
+                            }
+                            Seg::Link { text, font, size: ssz, href } => {
+                                // enlace externo: se dibuja en el color de acento y se anota /URI
+                                st.text(*font, *ssz, p.pal.accent, pl.x + sx, pl.y, text);
+                                let w = fonts::text_w(text, *ssz, *font);
+                                annots.push(LinkSpec {
+                                    rect: [pl.x + sx, pl.y - *ssz * 0.3, pl.x + sx + w, pl.y + *ssz * 0.95],
+                                    dest: Dest::Uri(href.clone()),
+                                });
+                            }
+                            Seg::Ref { text, font, size: ssz, label } => {
+                                st.text(*font, *ssz, p.pal.accent, pl.x + sx, pl.y, text);
+                                let w = fonts::text_w(text, *ssz, *font);
+                                if let Some(ap) = anchors.get(label) {
+                                    annots.push(LinkSpec {
+                                        rect: [pl.x + sx, pl.y - *ssz * 0.3, pl.x + sx + w, pl.y + *ssz * 0.95],
+                                        dest: Dest::Page(ap.page),
+                                    });
+                                }
                             }
                         }
                     }
@@ -1942,25 +2200,184 @@ fn emit(
             let fx = (PAGE_W - fw) / 2.0;
             st.text(Font::Helv, 8.0, p.pal.soft, fx, p.geo.mb / 2.0, &folio);
         }
+        contents.push(st.buf);
+        page_annots.push(annots);
+        let _ = pi;
+    }
+
+    // ---- numeración de objetos ------------------------------------------------
+    // 1 catálogo · 2 pages · 3..11 fuentes · imágenes · páginas/contenidos ·
+    // anotaciones · outlines · info
+    let first_img_obj = 3 + FONT_OBJS.len();
+    let first_page_obj = first_img_obj + images.len();
+    let mut next_id = first_page_obj + n_pages * 2;
+    let annot_base = next_id;
+    let total_annots: usize = page_annots.iter().map(|a| a.len()).sum();
+    next_id += total_annots;
+    // outlines: un nudo raíz + uno por entrada del índice
+    let toc_entries: Vec<&doc::TocEntry> = ctx.numbering.toc.iter().collect();
+    let outline_root_id = next_id;
+    let outline_first_id = next_id + 1;
+    next_id += 1 + toc_entries.len();
+    let info_id = next_id;
+    let _ = info_id;
+
+    let page_ids: Vec<usize> = (0..n_pages).map(|i| first_page_obj + i * 2).collect();
+    let content_ids: Vec<usize> = (0..n_pages).map(|i| first_page_obj + i * 2 + 1).collect();
+
+    let mut objs: Vec<Vec<u8>> = Vec::new();
+    let catalog = if toc_entries.is_empty() {
+        "<</Type /Catalog /Pages 2 0 R>>".to_string()
+    } else {
+        format!("<</Type /Catalog /Pages 2 0 R /Outlines {} 0 R /PageMode /UseOutlines>>", outline_root_id)
+    };
+    objs.push(catalog.into_bytes());
+    let kids: Vec<String> = page_ids.iter().map(|id| format!("{} 0 R", id)).collect();
+    objs.push(format!("<</Type /Pages /Kids [{}] /Count {}>>", kids.join(" "), n_pages).into_bytes());
+    for f in FONT_OBJS.iter() {
+        match *f {
+            "/Symbol" => objs.push(b"<</Type /Font /Subtype /Type1 /BaseFont /Symbol>>".to_vec()),
+            spec => {
+                let (base, enc) = spec.split_once(' ').unwrap();
+                objs.push(format!("<</Type /Font /Subtype /Type1 /BaseFont {} /Encoding {}>>", base, enc).into_bytes());
+            }
+        }
+    }
+    // imágenes: JPEG tal cual (/DCTDecode) o PNG tal cual (/FlateDecode + Predictor 15)
+    for im in images {
+        let cs = if im.comps == 1 { "/DeviceGray" } else { "/DeviceRGB" };
+        let filter = match im.kind {
+            img::Kind::Jpeg => "/Filter /DCTDecode".to_string(),
+            img::Kind::Png => format!(
+                "/Filter /FlateDecode /DecodeParms << /Predictor 15 /Colors {} /BitsPerComponent 8 /Columns {} >>",
+                im.comps, im.w
+            ),
+        };
+        let mut obj = Vec::new();
+        obj.extend_from_slice(
+            format!(
+                "<</Type /XObject /Subtype /Image /Width {} /Height {} /ColorSpace {} /BitsPerComponent 8 {} /Length {}>>\nstream\n",
+                im.w, im.h, cs, filter, im.data.len()
+            )
+            .as_bytes(),
+        );
+        obj.extend_from_slice(&im.data);
+        obj.extend_from_slice(b"\nendstream");
+        objs.push(obj);
+    }
+    // páginas + contenidos
+    let mut annot_cursor = annot_base;
+    for (pi, _page) in pages.iter().enumerate() {
         let mut res = String::from("/Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R /F4 6 0 R /F5 7 0 R /F6 8 0 R /F7 9 0 R /F8 10 0 R /F9 11 0 R >>");
         if !images.is_empty() {
             let xs: Vec<String> = (0..images.len()).map(|i| format!("/Im{} {} 0 R", i + 1, first_img_obj + i)).collect();
             res.push_str(&format!(" /XObject << {} >>", xs.join(" ")));
         }
+        let annot_ids: Vec<usize> = (0..page_annots[pi].len()).map(|i| annot_base + i + annot_cursor - annot_base).collect();
+        annot_cursor += page_annots[pi].len();
+        let annots_str = if annot_ids.is_empty() {
+            String::new()
+        } else {
+            let ids: Vec<String> = annot_ids.iter().map(|i| format!("{} 0 R", i)).collect();
+            format!(" /Annots [{}]", ids.join(" "))
+        };
         objs.push(
             format!(
-                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {:.2} {:.2}] /Resources << {} >> /Contents {} 0 R >>",
-                PAGE_W, PAGE_H, res, content_ids[pi]
+                "<</Type /Page /Parent 2 0 R /MediaBox [0 0 {:.2} {:.2}] /Resources << {} >>{} /Contents {} 0 R>>",
+                PAGE_W, PAGE_H, res, annots_str, content_ids[pi]
             )
             .into_bytes(),
         );
         let mut obj = Vec::new();
-        obj.extend_from_slice(format!("<< /Length {} >>\nstream\n", st.buf.len()).as_bytes());
-        obj.extend_from_slice(&st.buf);
+        obj.extend_from_slice(format!("<</Length {}>>\nstream\n", contents[pi].len()).as_bytes());
+        obj.extend_from_slice(&contents[pi]);
         obj.extend_from_slice(b"\nendstream");
         objs.push(obj);
     }
+    // anotaciones (una por enlace, en el orden de las páginas)
+    for annots in page_annots.iter() {
+        for a in annots {
+            let body = match &a.dest {
+                Dest::Uri(u) => format!(
+                    "/A <</S /URI /URI ({})>>",
+                    String::from_utf8_lossy(&fonts::pdf_escape(&fonts::winansi_bytes(u)))
+                ),
+                Dest::Page(pg) => {
+                    let pid = page_ids[(*pg).min(n_pages.saturating_sub(1))];
+                    format!("/Dest [{} 0 R /XYZ 0 {:.2} null]", pid, PAGE_H - p.geo.mt)
+                }
+            };
+            let obj = format!(
+                "<</Type /Annot /Subtype /Link /Rect [{:.2} {:.2} {:.2} {:.2}] /Border [0 0 0] {}>>",
+                a.rect[0], a.rect[1], a.rect[2], a.rect[3], body
+            );
+            objs.push(obj.into_bytes());
+        }
+    }
+    // outlines (bookmarks)
+    if !toc_entries.is_empty() {
+        let root = format!(
+            "<</Type /Outlines /First {} 0 R /Last {} 0 R /Count {}>>",
+            outline_first_id,
+            outline_first_id + toc_entries.len() - 1,
+            toc_entries.len()
+        );
+        objs.push(root.into_bytes());
+        for (i, e) in toc_entries.iter().enumerate() {
+            let my_id = outline_first_id + i;
+            let title = doc::plain_text_in(&e.title, ctx.values, ctx.labels);
+            let shown = if p.numbered {
+                format!("{}  {}", e.number, title)
+            } else {
+                title
+            };
+            let esc = String::from_utf8_lossy(&fonts::pdf_escape(&fonts::winansi_bytes(&shown))).to_string();
+            let dest = match anchors.get(&e.anchor) {
+                Some(ap) => {
+                    let pid = page_ids[ap.page.min(n_pages.saturating_sub(1))];
+                    format!("[{} 0 R /XYZ {:.2} {:.2} null]", pid, p.geo.col_x(ap.col), (ap.y + 10.0).min(PAGE_H))
+                }
+                None => format!("[{} 0 R /XYZ 0 {:.2} null]", page_ids[0], PAGE_H - p.geo.mt),
+            };
+            let mut dict = format!(
+                "<</Title ({}) /Parent {} 0 R /Dest {}",
+                esc, outline_root_id, dest
+            );
+            if i + 1 < toc_entries.len() {
+                dict.push_str(&format!(" /Next {} 0 R", my_id + 1));
+            }
+            if i > 0 {
+                dict.push_str(&format!(" /Prev {} 0 R", my_id - 1));
+            }
+            dict.push_str(">>");
+            objs.push(dict.into_bytes());
+        }
+    }
+    // /Info (PDF-07): Title / Author / CreationDate (del .dur) / Producer
+    let info_esc = |t: &str| -> String {
+        String::from_utf8_lossy(&fonts::pdf_escape(&fonts::winansi_bytes(t))).to_string()
+    };
+    let mut info = String::from("<</Producer (");
+    info.push_str(&info_esc(&format!("Durero {} (Ábada rc.1)", env!("CARGO_PKG_VERSION"))));
+    info.push(')');
+    if let Some(t) = &doc.meta.title {
+        info.push_str(&format!(" /Title ({})", info_esc(&doc::plain_text_in(t, ctx.values, ctx.labels))));
+    }
+    if let Some(a) = &doc.meta.author {
+        info.push_str(&format!(" /Author ({})", info_esc(&doc::plain_text_in(a, ctx.values, ctx.labels))));
+    }
+    if let Some(d) = &doc.meta.date {
+        let dt = doc::plain_text_in(d, ctx.values, ctx.labels);
+        // fecha del documento si es AAAA-MM-DD → D:AAAAMMDD000000Z (determinista)
+        let parts: Vec<&str> = dt.split('-').collect();
+        if parts.len() == 3 && parts.iter().all(|x| x.len() == 2 || x.len() == 4) && parts[0].len() == 4 {
+            info.push_str(&format!(" /CreationDate (D:{}{}{}000000Z)", parts[0], parts[1], parts[2]));
+        }
+    }
+    info.push_str(">>");
+    objs.push(info.into_bytes());
 
+    // ---- serialización --------------------------------------------------------
     let mut out: Vec<u8> = Vec::new();
     out.extend_from_slice(b"%PDF-1.4\n%\xE2\xE3\xCF\xD3\n");
     let mut offsets: Vec<usize> = Vec::new();
@@ -1978,8 +2395,9 @@ fn emit(
     }
     out.extend_from_slice(
         format!(
-            "trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{}\n%%EOF\n",
+            "trailer\n<</Size {} /Root 1 0 R /Info {} 0 R>>\nstartxref\n{}\n%%EOF\n",
             objs.len() + 1,
+            info_id,
             xref_pos
         )
         .as_bytes(),
@@ -2009,5 +2427,69 @@ fn draw_math(st: &mut Stream, bx: &mathset::MathBox, _f: Font, x: f64, baseline:
     }
     for b in &bx.bars {
         st.rect(x + b.x, baseline + b.y - 0.3, b.w, 0.6, color);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn ctx<'a>(p: &'a P, labels: &'a BTreeMap<String, String>, numbering: &'a Numbering, values: &'a BTreeMap<String, String>) -> Ctx<'a> {
+        Ctx { values, labels, p, mf: MathFonts::serif(), refs: BTreeMap::new(), numbering, template: Template::Article }
+    }
+
+    fn word(t: &str) -> Word {
+        let font = Font::Times;
+        let size = 10.5;
+        Word {
+            segs: vec![Seg::Txt { text: t.to_string(), font, size }],
+            w: fonts::text_w(t, size, font),
+            chars: None,
+        }
+    }
+
+    fn words_of(ws: &[&str]) -> Vec<Word> {
+        ws.iter().map(|w| word(w)).collect()
+    }
+
+    fn palabras_de(l: &LineLay) -> usize {
+        l.spans.iter().filter(|(_, s)| matches!(s, Seg::Txt { .. })).count()
+    }
+
+    /// TIP-11: ninguna línea final queda con una sola palabra si la anterior
+    /// tiene tres o más y la palabra cabe en la última línea.
+    #[test]
+    fn tip11_evita_la_linea_final_con_una_palabra() {
+        let p = params(Template::Article);
+        let values = BTreeMap::new();
+        let labels = BTreeMap::new();
+        let numbering = Numbering::default();
+        let c = ctx(&p, &labels, &numbering, &values);
+
+        let ws = words_of(&["aaa", "bbb", "ccc", "ddd", "eee", "fff", "ggg"]);
+        // ancho que cabe 4 palabras (3 huecos) pero no la 5ª → última línea quedaría con 3.
+        let w1 = ws[0].w;
+        let space = fonts::text_w(" ", 10.5, Font::Times);
+        let max_w = w1 * 4.0 + space * 3.0 + 1.0;
+        let lines = break_lines(&c, &ws, max_w, 14.0, false, space);
+        assert!(lines.len() >= 2, "debe haber al menos dos líneas");
+        let last_n = palabras_de(lines.last().unwrap());
+        assert!(last_n >= 2, "la última línea no debe quedar con {} palabra(s)", last_n);
+    }
+
+    /// TIP-11 no altera la partición cuando la última línea ya está bien.
+    #[test]
+    fn tip11_no_toca_una_distribucion_sana() {
+        let p = params(Template::Article);
+        let values = BTreeMap::new();
+        let labels = BTreeMap::new();
+        let numbering = Numbering::default();
+        let c = ctx(&p, &labels, &numbering, &values);
+        let ws = words_of(&["uno", "dos", "tres", "cuatro", "cinco", "seis"]);
+        let space = fonts::text_w(" ", 10.5, Font::Times);
+        let max_w = ws[0].w * 3.0 + space * 2.0 + 1.0;
+        let lines = break_lines(&c, &ws, max_w, 14.0, false, space);
+        let total: usize = lines.iter().map(palabras_de).sum();
+        assert_eq!(total, 6, "no se pierde ninguna palabra");
     }
 }

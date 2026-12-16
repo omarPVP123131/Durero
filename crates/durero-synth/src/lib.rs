@@ -150,7 +150,7 @@ fn collect_inline(inlines: &[Inline], interps: &mut Vec<(String, u32)>) {
                 }
             }
             Inline::Footnote { content, .. } => collect_inline(content, interps),
-            Inline::Text(_) | Inline::Code(_) | Inline::Ref { .. } => {}
+            Inline::Text(_) | Inline::Code(_) | Inline::Ref { .. } | Inline::Cite { .. } => {}
         }
     }
 }
@@ -196,7 +196,7 @@ fn collect_inlines(doc: &Document) -> Vec<(String, u32)> {
                     collect_inline(c, &mut interps);
                 }
             }
-            Block::Calc(_) | Block::Assert(_) => {}
+            Block::Calc(_) | Block::Assert(_) | Block::References(_) => {}
         }
     }
     interps

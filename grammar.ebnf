@@ -1,6 +1,6 @@
 (* ============================================================================
    Durero — gramática del lenguaje de documentos .dur
-   v1.0 · 2026-12-16 · congelada · acompaña a docs/SPEC.md
+   v1.1 · 2026-12-16 · congelada v1.0 + RFC-0004 (citas) · acompaña a docs/SPEC.md
 
    Notación: EBNF al estilo ISO.
      "x"   terminal          [ x ]   opcional
@@ -32,6 +32,7 @@ item           = blank_line
                | math_block
                | table_block
                | figure_block
+               | references_block
                | list_block
                | paragraph ;
 
@@ -114,6 +115,14 @@ figure_line    = "caption", ws1, inline_text, newline
                     alt: texto alternativo (HTML);
                     width: 0.1..1.0 factor del ancho de columna (por defecto 1.0) *)
 
+(* ---- references: bibliografía (RFC-0004, SPEC §3.3) ------------------------ *)
+
+references_block = "references", newline, { reference_entry }, "end", newline ;
+reference_entry  = citation_key, ":", ws1, inline_text, newline ;
+                 (* clave: Autor. Título. Editorial, año. — una por línea;
+                    las citas [@clave] del texto se resuelven contra estas claves;
+                    clave desconocida -> D0901 *)
+
 (* ---- prosa ----------------------------------------------------------------- *)
 
 prose_line     = any-char, { any-char }, newline ;   (* línea que no es en blanco, ni comentario %, ni directiva en col. 1 *)
@@ -121,6 +130,7 @@ inline_text    = { inline } ;
 inline         = text
                | interpolation
                | reference
+               | cite
                | footnote
                | inline_math
                | escape
@@ -130,6 +140,11 @@ inline_mark    = "**", text, "**"                   (* negrita *)
                | "`", text, "`"                     (* código: nada se interpreta *)
                | "[", text, "](", link_target, ")" ;  (* enlace *)
 reference      = "{", ws, "ref:", ws, label_name, ws, "}" ;   (* -> número resuelto *)
+cite           = "[@", citation_key, [ ",", ws1, locator ], "]" ;
+                 (* RFC-0004: en APA -> (Autor, año[, locator]); en IEEE/article -> [n[, locator]];
+                    la clave debe existir en un bloque references -> si no, D0901 *)
+locator        = { any-char - "]" } ;               (* «p. 12», «cap. 3»… *)
+citation_key   = ( letter | digit | "_" ), { letter | digit | "_" | "-" | ":" | "." } ;
 inline_math    = "$", math_text, "$" ;               (* fórmula en línea *)
 footnote       = "[^", { any-char - "]" }, "]" ;     (* nota al pie: se numera sola y
                                                         se compone al pie de la página *)
