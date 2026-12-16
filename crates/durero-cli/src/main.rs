@@ -22,6 +22,7 @@ fn main() {
             concat!("durero ", env!("CARGO_PKG_VERSION"), " — documentos verificados\n\n\
              uso: durero <archivo.dur> [--html | --no-pdf] [--out <dir>]\n\
              flags: --check · --stats · --timings · --typography-report · --embed · --no-color\n\
+             · --ttf <fuente.ttf>   incrusta un subconjunto de la fuente en el PDF\n\
              otros: durero pdfinfo <archivo.pdf> · durero --version\n\n\
              · calc … end   bloque de cálculo: Ábada literal (RFC-0003), sin azúcar\n\
              · assert …     contrato editorial: si es falso NO se emite el documento\n\
@@ -58,8 +59,18 @@ fn main() {
         .position(|a| a == "--out")
         .and_then(|i| args.get(i + 1))
         .map(PathBuf::from);
+    // TIP-34: --ttf <fuente.ttf> incrusta un subconjunto de la fuente en el PDF
+    let ttf_path = args
+        .iter()
+        .position(|a| a == "--ttf")
+        .and_then(|i| args.get(i + 1))
+        .map(PathBuf::from);
+    if args.iter().any(|a| a == "--ttf") && ttf_path.is_none() {
+        eprintln!("durero: --ttf necesita la ruta de una fuente .ttf");
+        std::process::exit(1);
+    }
 
-    std::process::exit(run(&path, only_html, no_pdf, check, timings, stats, typor, embed, color, out_dir));
+    std::process::exit(run(&path, only_html, no_pdf, check, timings, stats, typor, embed, color, out_dir, ttf_path));
 }
 
 /// HER-23: color en la salida si es terminal, sin `--no-color` ni `NO_COLOR`.
@@ -211,6 +222,7 @@ fn run(
     embed: bool,
     color: bool,
     out_dir: Option<PathBuf>,
+    ttf_path: Option<PathBuf>,
 ) -> i32 {
     use std::time::Instant;
     let t_all = Instant::now();
@@ -401,7 +413,13 @@ fn run(
     if !only_html && !no_pdf {
         let t_pdf = Instant::now();
         let base_dir = Path::new(path).parent().map(|p| p.to_path_buf());
-        let pdf_bytes = durero_pdf::render_with_dir(&parsed, &verified.values, &numbering, base_dir.as_deref());
+        let pdf_bytes = durero_pdf::render_with(
+            &parsed,
+            &verified.values,
+            &numbering,
+            base_dir.as_deref(),
+            ttf_path.as_deref(),
+        );
         let pdf_path = dir.join(format!("{}.pdf", stem));
         if let Err(e) = std::fs::write(&pdf_path, &pdf_bytes) {
             eprintln!("durero: no se pudo escribir {}: {}", pdf_path.display(), e);

@@ -93,6 +93,16 @@ impl Ttf {
         })
     }
 
+    /// Bytes completos del archivo (para el subconjunto).
+    pub fn raw(&self) -> &[u8] {
+        &self.data
+    }
+
+    /// (offset, longitud) de una tabla, si existe.
+    pub fn table_range(&self, tag: &[u8; 4]) -> Option<(usize, usize)> {
+        self.tables.get(tag).copied()
+    }
+
     /// Carga una fuente de un archivo.
     pub fn open(path: &std::path::Path) -> Tres<Ttf> {
         let bytes = std::fs::read(path).map_err(|e| format!("ttf: no se pudo leer {}: {}", path.display(), e))?;

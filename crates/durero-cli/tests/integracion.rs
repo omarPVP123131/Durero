@@ -818,3 +818,48 @@ fn pdfinfo_cuenta_paginas_y_fuentes() {
     assert!(s.contains("Helvetica"), "{s}");
     assert!(s.contains("fuentes: 9"), "{s}");
 }
+
+#[test]
+fn ttf_incrusta_subconjunto_con_tounicode() {
+    const LIB: &str = "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf";
+    if !std::path::Path::new(LIB).exists() {
+        eprintln!("(se salta: no está {})", LIB);
+        return;
+    }
+    let d = tmpdir("ttf");
+    let f = d.join("doc.dur");
+    std::fs::write(&f, DOC_OK).unwrap();
+    let out = bin().arg(&f).arg("--ttf").arg(LIB).arg("--out").arg(&d).output().unwrap();
+    assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
+    let pdf = std::fs::read(d.join("doc.pdf")).unwrap();
+    let has = |needle: &[u8]| pdf.windows(needle.len()).any(|w| w == needle);
+    assert!(has(b"/Subtype /TrueType"), "fuente TrueType declarada");
+    assert!(has(b"/FontFile2 6 0 R"), "FontFile2 referenciado");
+    assert!(has(b"/ToUnicode 7 0 R"), "ToUnicode referenciado");
+    assert!(has(b"/Encoding /WinAnsiEncoding"), "WinAnsiEncoding");
+    assert!(has(b"+LiberationSans"), "nombre PostScript con prefijo de subset");
+    // el FontFile2 lleva un TTF real (magic 0x00010000) al descomprimirlo
+    let head = b"<</Length1 ";
+    let p = pdf.windows(head.len()).position(|w| w == head).expect("dict del FontFile2");
+    let rest = &pdf[p + head.len()..];
+    let len1: usize = String::from_utf8_lossy(&rest[..rest.iter().position(|b| *b == b' ').unwrap()]).parse().unwrap();
+    // /Length del propio diccionario FontFile2 y el stream que le sigue
+    let dlen: usize = {
+        let lpos = rest.windows(8).position(|w| w == b"/Length ").unwrap();
+        let tail = &rest[lpos + 8..];
+        String::from_utf8_lossy(&tail[..tail.iter().position(|b| *b == b'>').unwrap()]).trim().parse().unwrap()
+    };
+    let sp = p + pdf[p..].windows(7).position(|w| w == b"stream\n").unwrap() + 7;
+    let decoded = durero_pdf::zlib::decompress(&pdf[sp..sp + dlen]).map(|v| v[..len1.min(v.len())].to_vec());
+    let decoded = decoded.expect("FontFile2 en Flate");
+    assert_eq!(&decoded[..4], &[0, 1, 0, 0], "cabecera TTF 0x00010000");
+    assert!(decoded.len() < 200_000, "el subconjunto pesa menos que la fuente entera: {}", decoded.len());
+    // sin --ttf no hay fuente incrustada (las 14 base, como antes)
+    let d2 = tmpdir("ttf-sin");
+    let f2 = d2.join("doc.dur");
+    std::fs::write(&f2, DOC_OK).unwrap();
+    let out2 = bin().arg(&f2).arg("--out").arg(&d2).output().unwrap();
+    assert!(out2.status.success());
+    let pdf2 = std::fs::read(d2.join("doc.pdf")).unwrap();
+    assert!(!pdf2.windows(10).any(|w| w == b"/FontFile2"), "sin --ttf no se incrusta");
+}

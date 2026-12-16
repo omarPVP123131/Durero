@@ -18,6 +18,7 @@ pub mod hyphen;
 pub mod mathset;
 pub mod zlib;
 pub mod ttf;
+pub mod subset;
 
 use durero_doc::{self as doc, Align, Block, Document, Inline, Numbering, Template};
 use fonts::Font;
@@ -1740,11 +1741,13 @@ fn notes_block_height(ctx: &Ctx, nums: &[u32], notes: &[FootNote]) -> f64 {
 
 struct Stream {
     buf: Vec<u8>,
+    /// TIP-34: caracteres que se dibujan (para el subconjunto de la TTF)
+    used: std::collections::BTreeSet<char>,
 }
 
 impl Stream {
     fn new() -> Stream {
-        Stream { buf: Vec::new() }
+        Stream { buf: Vec::new(), used: std::collections::BTreeSet::new() }
     }
     fn s(&mut self, t: &str) {
         self.buf.extend_from_slice(t.as_bytes());
@@ -1753,6 +1756,9 @@ impl Stream {
         self.s(&format!("{:.3} {:.3} {:.3} rg ", c.0, c.1, c.2));
     }
     fn text(&mut self, font: Font, size: f64, color: Color, x: f64, y: f64, text: &str) {
+        if font != Font::Symbol {
+            self.used.extend(text.chars());
+        }
         self.s("BT ");
         self.color(color);
         self.s(&format!("{} {:.2} Tf 1 0 0 1 {:.2} {:.2} Tm ", font.res(), size, x, y));
@@ -1793,6 +1799,18 @@ pub fn render_with_dir(
     values: &BTreeMap<String, String>,
     numbering: &Numbering,
     base_dir: Option<&Path>,
+) -> Vec<u8> {
+    render_with(doc, values, numbering, base_dir, None)
+}
+
+/// Como `render_with_dir`, con la opción TIP-34 de incrustar una fuente
+/// TrueType (`.ttf`) del sistema subseada para todo el texto.
+pub fn render_with(
+    doc: &Document,
+    values: &BTreeMap<String, String>,
+    numbering: &Numbering,
+    base_dir: Option<&Path>,
+    ttf_path: Option<&Path>,
 ) -> Vec<u8> {
     let p = params(doc.template);
     let mf = if p.body_font.family_regular() == Font::Helv { MathFonts::sans() } else { MathFonts::serif() };
@@ -1885,7 +1903,8 @@ pub fn render_with_dir(
         v.sort_unstable();
     }
 
-    emit(doc, &p, &ctx, &pages, &nums, &notes, &images, &anchors)
+    let tt = ttf_path.and_then(|p| ttf::Ttf::open(p).ok());
+    emit(doc, &p, &ctx, &pages, &nums, &notes, &images, &anchors, tt.as_ref())
 }
 
 /// Bloques del cuerpo → elementos (sin cabecera).
@@ -2096,8 +2115,11 @@ fn emit(
     notes: &[FootNote],
     images: &[img::Image],
     anchors: &BTreeMap<String, AnchorPos>,
+    ttf: Option<&ttf::Ttf>,
 ) -> Vec<u8> {
     let n_pages = pages.len();
+    // TIP-34: caracteres usados en todo el documento (para el subset TTF)
+    let mut used_chars: std::collections::BTreeSet<char> = std::collections::BTreeSet::new();
     const FONT_OBJS: [&str; 9] = [
         "/Helvetica /WinAnsiEncoding",
         "/Helvetica-Bold /WinAnsiEncoding",
@@ -2259,6 +2281,7 @@ fn emit(
             let fx = (PAGE_W - fw) / 2.0;
             st.text(Font::Helv, 8.0, p.pal.soft, fx, p.geo.mb / 2.0, &folio);
         }
+        used_chars.extend(st.used.iter().copied());
         contents.push(st.buf);
         page_annots.push(annots);
         let _ = pi;
@@ -2267,7 +2290,13 @@ fn emit(
     // ---- numeración de objetos ------------------------------------------------
     // 1 catálogo · 2 pages · 3..11 fuentes · imágenes · páginas/contenidos ·
     // anotaciones · outlines · info
-    let first_img_obj = 3 + FONT_OBJS.len();
+    // TIP-34: con TTF se incrusta un subconjunto de la fuente: F1..F8 pasan a
+    // ser UNA fuente TrueType (3) + Symbol (4) + descriptor (5) + FontFile2 (6)
+    // + ToUnicode (7).
+    let sub_opt: Option<subset::Subset> =
+        ttf.map(|t| subset::build(t, &used_chars, "LiberationSans"));
+    let n_font_objs = if sub_opt.is_some() { 5 } else { FONT_OBJS.len() };
+    let first_img_obj = 3 + n_font_objs;
     let first_page_obj = first_img_obj + images.len();
     let mut next_id = first_page_obj + n_pages * 2;
     let annot_base = next_id;
@@ -2312,12 +2341,62 @@ fn emit(
     objs.push(catalog.into_bytes());
     let kids: Vec<String> = page_ids.iter().map(|id| format!("{} 0 R", id)).collect();
     objs.push(format!("<</Type /Pages /Kids [{}] /Count {}>>", kids.join(" "), n_pages).into_bytes());
-    for f in FONT_OBJS.iter() {
-        match *f {
-            "/Symbol" => objs.push(b"<</Type /Font /Subtype /Type1 /BaseFont /Symbol>>".to_vec()),
-            spec => {
-                let (base, enc) = spec.split_once(' ').unwrap();
-                objs.push(format!("<</Type /Font /Subtype /Type1 /BaseFont {} /Encoding {}>>", base, enc).into_bytes());
+    if let Some(sub) = &sub_opt {
+        // 3: F1..F8 → la misma fuente TrueType incrustada (WinAnsiEncoding)
+        let widths: Vec<String> = sub.widths.iter().map(|w| w.to_string()).collect();
+        objs.push(
+            format!(
+                "<</Type /Font /Subtype /TrueType /BaseFont /{}+{} /FirstChar {} /LastChar {} /Widths [{}] /Encoding /WinAnsiEncoding /FontDescriptor 5 0 R /ToUnicode 7 0 R>>",
+                sub.tag, sub.ps_name, sub.first_char, sub.last_char, widths.join(" ")
+            )
+            .into_bytes(),
+        );
+        // 4: Symbol
+        objs.push(b"<</Type /Font /Subtype /Type1 /BaseFont /Symbol>>".to_vec());
+        // 5: FontDescriptor
+        objs.push(
+            format!(
+                "<</Type /FontDescriptor /FontName /{}+{} /Flags 32 /FontBBox [{} {} {} {}] /ItalicAngle 0 /Ascent {} /Descent {} /CapHeight {} /StemV 80 /FontFile2 6 0 R>>",
+                sub.tag, sub.ps_name, sub.bbox[0], sub.bbox[1], sub.bbox[2], sub.bbox[3], sub.ascent, sub.descent, sub.cap_height
+            )
+            .into_bytes(),
+        );
+        // 6: FontFile2 (TTF subseado en Flate; /Length1 = tamaño sin comprimir)
+        let packed = zlib::compress(&sub.bytes);
+        let mut ff = Vec::new();
+        ff.extend_from_slice(
+            format!(
+                "<</Length1 {} /Filter /FlateDecode /Length {}>>\nstream\n",
+                sub.bytes.len(),
+                packed.len()
+            )
+            .as_bytes(),
+        );
+        ff.extend_from_slice(&packed);
+        ff.extend_from_slice(b"\nendstream");
+        objs.push(ff);
+        // 7: ToUnicode (CMap de los códigos usados → Unicode)
+        let cm = sub.tounicode_cmap();
+        let packed_cm = zlib::compress(cm.as_bytes());
+        let mut tu = Vec::new();
+        tu.extend_from_slice(
+            format!("/Filter /FlateDecode /Length {}>>\nstream\n", packed_cm.len())
+                .as_bytes(),
+        );
+        // corregir el inicio del diccionario
+        let mut tu2: Vec<u8> = b"<</Type /CMap /CMapName /Adobe-Identity-UCS ".to_vec();
+        tu2.extend_from_slice(&tu);
+        tu2.extend_from_slice(&packed_cm);
+        tu2.extend_from_slice(b"\nendstream");
+        objs.push(tu2);
+    } else {
+        for f in FONT_OBJS.iter() {
+            match *f {
+                "/Symbol" => objs.push(b"<</Type /Font /Subtype /Type1 /BaseFont /Symbol>>".to_vec()),
+                spec => {
+                    let (base, enc) = spec.split_once(' ').unwrap();
+                    objs.push(format!("<</Type /Font /Subtype /Type1 /BaseFont {} /Encoding {}>>", base, enc).into_bytes());
+                }
             }
         }
     }
@@ -2346,7 +2425,11 @@ fn emit(
     // páginas + contenidos
     let mut annot_cursor = annot_base;
     for (pi, _page) in pages.iter().enumerate() {
-        let mut res = String::from("/Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R /F4 6 0 R /F5 7 0 R /F6 8 0 R /F7 9 0 R /F8 10 0 R /F9 11 0 R >>");
+        let mut res = if sub_opt.is_some() {
+            String::from("/Font << /F1 3 0 R /F2 3 0 R /F3 3 0 R /F4 3 0 R /F5 3 0 R /F6 3 0 R /F7 3 0 R /F8 3 0 R /F9 4 0 R >>")
+        } else {
+            String::from("/Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R /F4 6 0 R /F5 7 0 R /F6 8 0 R /F7 9 0 R /F8 10 0 R /F9 11 0 R >>")
+        };
         if !images.is_empty() {
             let xs: Vec<String> = (0..images.len()).map(|i| format!("/Im{} {} 0 R", i + 1, first_img_obj + i)).collect();
             res.push_str(&format!(" /XObject << {} >>", xs.join(" ")));
