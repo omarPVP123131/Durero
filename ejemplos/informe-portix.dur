@@ -1,0 +1,249 @@
+% informe-portix.dur — Reporte Portix OS como documento verificable
+% Los datos son la medición propia del árbol 00ed405 (2026-12-15).
+% Compila:  durero informe-portix.dur
+title Reporte — Portix OS
+author Omar Palomares Velasco
+date 2026-12-15
+
+**Qué es:** sistema operativo x86_64 escrito desde cero en Rust `no_std`: cargador propio
+(BIOS + UEFI), núcleo, espacio de usuario y su propia capa de compatibilidad con
+binarios de Linux.
+
+**Autor:** Omar Palomares Velasco (`omarPVP123131`) · **Licencia:** GPL-3.0
+
+**Repositorio:** [omarPVP123131/Portix-OS](https://github.com/omarPVP123131/Portix-OS) ·
+rama `master` · **{commits} commits** · {stars} estrellas · {forks} forks · {issues} issues abiertos
+
+**Versión publicada:** v2.1.1 · **en desarrollo:** 2.2.0 (preversión `2.2.0-alpha.3`,
+tag del 2026-12-15) · **inicio:** 2026-02-14
+
+% ── datos medidos: se declaran una vez; la prosa los interpola ──────────────
+calc
+-- recuentos (API de GitHub, 2026-12-15)
+type Conteo   = Decimal<9, 0>  where 0 .. 999999999;
+type Positivo = Decimal<9, 0>  where 1 .. 999999999;
+type Suma     = Decimal<12, 0> where 0 .. 4999999999;
+type Pct      = Decimal<14, 2> where 0.00 .. 99999999999.99;
+
+const commits  : Positivo = 614;
+const stars    : Conteo   = 4;
+const forks    : Conteo   = 0;
+const issues   : Conteo   = 0;
+
+-- tamaño del árbol (medido sobre 00ed405)
+const rust_loc       : Positivo = 226244;
+const kernel_loc     : Positivo = 83755;
+const userland_loc   : Positivo = 95255;
+const python_loc     : Positivo = 65322;
+const c_loc          : Positivo = 9860;
+const asm_loc        : Positivo = 3549;
+const md_loc         : Positivo = 33458;
+const files_total    : Positivo = 1230;
+const kernel_files   : Positivo = 144;
+const userland_bins  : Positivo = 109;
+const python_scripts : Positivo = 232;
+const md_docs        : Positivo = 188;
+
+-- proceso
+const rfc_total     : Positivo = 25;
+const ticket_total  : Positivo = 196;
+const ticket_done   : Conteo   = 64;
+const ticket_ready  : Conteo   = 41;
+const ticket_wait   : Conteo   = 88;
+const ticket_user   : Conteo   = 3;
+const ticket_block  : Conteo   = 0;
+const evidence_dirs : Positivo = 50;
+const suite_total   : Positivo = 3175;
+const suite_pass    : Positivo = 3175;
+const suite_fail    : Conteo   = 0;
+const ci_chunks     : Positivo = 6;
+
+-- núcleo y ABI
+const kernel_modules  : Positivo = 16;
+const abi_linux       : Positivo = 375;
+const abi_native      : Positivo = 354;
+const abi_native_arms : Positivo = 302;
+const abi_translated  : Positivo = 193;
+const abi_enosys      : Positivo = 182;
+const syscall_lines   : Positivo = 20600;
+const unsafe_total    : Positivo = 995;
+const unsafe_doc      : Conteo   = 60;
+const deuda_lines     : Positivo = 1010;
+const unwrap_count    : Positivo = 24;
+
+-- archivos gigantes
+const huge_syscall_lines : Positivo = 17142;
+const huge_process_lines : Positivo = 6373;
+const testposix_lines    : Positivo = 58722;
+const testposix_fns      : Positivo = 273;
+const ext2_lines         : Positivo = 2506;
+
+function tickets_sum() -> Suma is
+begin
+    return ticket_done + ticket_ready + ticket_wait + ticket_user + ticket_block;
+end tickets_sum;
+
+function pct_translated() -> Pct is
+begin
+    return (abi_translated'div(abi_linux, 4, half_even) * 100.00)'round(2, half_even);
+end pct_translated;
+
+function pct_kernel() -> Pct is
+begin
+    return (kernel_loc'div(rust_loc, 4, half_even) * 100.00)'round(2, half_even);
+end pct_kernel;
+
+function pct_unsafe_doc() -> Pct is
+begin
+    return (unsafe_doc'div(unsafe_total, 4, half_even) * 100.00)'round(2, half_even);
+end pct_unsafe_doc;
+end
+
+% contratos editoriales: si alguno es falso, no hay documento
+assert tickets_sum = ticket_total
+assert abi_translated + abi_enosys = abi_linux
+assert suite_pass = suite_total
+assert suite_fail = 0
+assert pct_translated > 50.00
+assert pct_kernel < 40.00
+assert pct_unsafe_doc < 10.00
+assert kernel_loc < userland_loc
+assert userland_loc < rust_loc
+
+section 1. En una frase
+
+*Un núcleo propio en Rust que ejecuta software de Linux sin modificar y quiere hacerlo
+más seguro que en Linux, con su propia ABI para lo que Linux no da.*
+
+La promesa que el propio proyecto escribe: *«ningún programa, con o sin privilegios, puede
+detener el núcleo ni tocar memoria que no sea suya. Un error es un código de error o la
+muerte de ese proceso, nunca una pantalla roja»* — y que hoy **todavía no se cumple** (lo
+dice el propio readme: la etapa A–C está por hacer).
+
+section 2. Tamaño — medido sobre el árbol actual (`00ed405`, 2026-12-15)
+
+table
+Lenguaje | Líneas | Archivos
+:--- | ---: | ---:
+Rust | {rust_loc:,} | 328
+· núcleo (`kernel/src`) | {kernel_loc:,} | {kernel_files}
+· espacio de usuario (`userland/`) | {userland_loc:,} | —
+Python (`scripts/`, herramientas y pruebas del repo) | {python_loc:,} | 289
+C (`userland/libc`, apps, `linux-gui`) | {c_loc:,} | 84
+Ensamblador (arranque, ISR, contexto) | {asm_loc:,} | 5
+Documentación `.md` | {md_loc:,} | {md_docs} solo en `docs/`
+end
+
+- **{userland_bins}** binarios en `userland/bin` (de `cat` a `portix-wm`, `portix-cc`, `dbg`), **{python_scripts}** scripts Python.
+- **{files_total:,}** archivos versionados. El núcleo declara **cero dependencias externas** (`kernel/Cargo.toml` con `[dependencies]` vacío): solo `core` y `alloc`.
+- Toolchain fijado: `nightly-2026-12-15` en `rust-toolchain.toml` (fuente única que leen build, clippy, pruebas y CI).
+
+section 3. Arquitectura
+
+Híbrida (decisión RFC-0002): memoria, procesos, VFS y planificador viven en el núcleo; los
+drivers, servicios de riesgo y el escritorio van a Ring 3 y son reiniciables.
+
+- **Arranque BIOS** (`boot/boot.asm`, `boot/stage2.asm`) — stage 1 de 512 B y stage 2 con A20, E820, VESA, GDT y modo largo.
+- **Cargador UEFI** (`boot/efi/`, `BOOTX64.EFI`, Rust puro) — framebuffer, mapa de memoria, `PortixBootInfo`.
+- **Núcleo** (`kernel/src/`, {kernel_modules} módulos) — mitad superior, paginación de 4 niveles, COW con conteo de referencias, buddy allocator (64 MiB, órdenes 0–11), SMP (ACPI/MADT, INIT-SIPI-SIPI, LAPIC, IPI), procesos/hilos/futexes, señales POSIX, VFS (ext2 RW, FAT32, ramfs, procfs, devfs), red (e1000, ARP, IPv4/IPv6, DHCP, DNS, UDP, TCP), syscalls.
+- **Dos ABI** (`kernel/src/syscall/`, {syscall_lines:,} líneas) — `int 0x80` = ABI nativa ({abi_native} nativas, {abi_native_arms} brazos); `syscall` = traductor Linux: **{abi_translated} llamadas Linux traducidas** de {abi_linux}; otras {abi_enosys} responden `ENOSYS`.
+- **Ring 3** (`userland/crates/portix-rt`, `userland/bin/`) — {userland_bins} utilidades propias; además ejecuta binarios de Debian 13 sin modificar (bash, coreutils, gcc, Qt6, GTK4, SDL2, OpenJDK).
+- **Escritorio** — `portix-wm` (compositor Wayland en Ring 3, tiling, workspaces) y `portix-wl`; DOOM de Debian jugable dentro (chocolate-doom + Freedoom).
+- **Red/TLS** (`userland/crates/portix-rt/src/tls13`) — TLS 1.3 en Ring 3 (X25519, HKDF, ChaCha20-Poly1305, RSA, X.509).
+
+Punto que la documentación repite con honestidad: **no es un microkernel puro** — los
+drivers aún están en Ring 0; moverlos a Ring 3 es la etapa E (RFC-0021/0023).
+
+section 4. Qué funciona y qué no (según el propio readme)
+
+table
+Área | Estado
+:--- | :---
+Arranque BIOS y UEFI, memoria con COW, procesos e hilos SMP, VFS (ext2, FAT32, ramfs, tmpfs) | **Funciona**
+Programas de Linux (glibc Debian 13): bash, coreutils, gcc, Qt6, GTK4, SDL2, OpenJDK | **Funciona** (llamadas cubiertas en `docs/ABI_SYSCALLS.md`)
+Red: DHCP, DNS, IPv4/IPv6, TCP/UDP, TLS 1.3; `pkg` con firmas de Debian | **Funciona**
+Escritorio | Hay dos (el del núcleo y `portix-wm`); se unifican en uno (RFC-0015)
+Aislamiento de programas, protecciones del procesador, núcleo sin pánicos | **No todavía** (etapas A–C)
+Hardware físico | Sin probar de forma sistemática (etapa F)
+end
+
+section 5. Cómo se trabaja — lo más singular del proyecto
+
+El repositorio no es solo código: es un **sistema de gobierno de ingeniería** completo.
+
+- **`docs/plan/PLAN_MAESTRO.md`** — dirección, 7 etapas (0/A–F), índice de decisiones. Es la fuente de verdad; un tablero de Google Sheets se genera *desde* el repo.
+- **{rfc_total} RFC** en `docs/plan/rfc/`, todas aprobadas, cada una con su decisión y su alternativa descartada.
+- **{ticket_total} tickets** (`docs/plan/TICKETS.md`): {ticket_done} hechos, {ticket_ready} listos, {ticket_wait} en espera, {ticket_user} del usuario, {ticket_block} bloqueados — la suma da el total. Cada ticket tiene criterio de hecho y prueba.
+- **Evidencia por ticket**: {evidence_dirs} carpetas en `docs/evidencias/` con el «antes y después» de cada cambio.
+- **Reglas de ingeniería** (RFC-0024) con comprobador: núcleo sin crates externas; `#![deny(warnings)]` en núcleo y cargador UEFI; `// SAFETY:` obligatorio en cada `unsafe` nuevo o tocado (deuda congelada en `scripts/deuda_safety.txt`, {deuda_lines:,} líneas; {unsafe_total} bloques `unsafe` en el núcleo, {unsafe_doc} con `// SAFETY:` ya); C con `-Werror`; cero `unwrap`/`expect` alcanzables ({unwrap_count} apariciones hoy, con calendario); punteros de usuario vía `UserPtr`/`UserSlice` (T-061); arranque, `linker.ld`, `arch/`, `mem/` y UEFI no se tocan sin preguntar.
+- **Certificación**: la suite completa son **{suite_total:,} comprobaciones** (constante `ESPERADAS` en `scripts/agregar_trozos.py`), repartidas en {ci_chunks} trozos paralelos con KVM en CI; el último total certificado es **{suite_pass}/{suite_total}/{suite_fail}** (run 49675492342, commit `4da3542`) y su fuente única es `docs/estado.json`, con un script que falla si el readme cita otro.
+- **CI** (`.github/workflows/build.yml`): cada push construye las 4 imágenes, arranca img e ISO en BIOS y UEFI de verdad en QEMU, exige raíz ext2 y PID 1, pasa la suite y firma los artefactos con atestación Sigstore (`gh attestation verify`).
+- **Trazabilidad del dato**: `scripts/verificar_regla.py` / `check_repo.py` / `c_del_repo.py` / `verificar_estado.py` — scripts que **fallan** si un documento contradice al repo.
+
+section 6. Fortalezas
+
+1. **Alcance real.** No es un «hello world» de OS: arranque BIOS+UEFI, COW, SMP, futexes, señales POSIX, TCP/IP completo, TLS 1.3, Wayland, y ejecuta Qt6/GTK4/OpenJDK de Debian sin modificar.
+2. **Honestidad medida.** El readme distingue «funciona» de «no todavía» con una tabla; hay {evidence_dirs} carpetas de evidencia antes/después; retiraron 13 módulos que compilaban pero nadie probaba (T-151) y un script impide que vuelvan; `verificar_estado.py` impide que el readme mienta sobre el total certificado.
+3. **Proceso auditable.** {rfc_total} RFC + {ticket_total} tickets + criterios de hecho + CI que certifica con KVM + atestación Sigstore. Es de los pocos hobbies-OS con una cadena completa: decisión, ticket, prueba y certificación.
+4. **Determinismo de entorno.** Nightly de Rust fijado y comprobado por script; «subir de nightly es un commit propio con la suite completa».
+5. **Cero dependencias en el núcleo** — `[dependencies]` vacío, solo `core` y `alloc`.
+
+section 7. Debilidades y riesgos (con evidencia)
+
+1. **La promesa de seguridad aún no se cumple.** Lo dice su readme: llamadas nativas privilegiadas sin control (RFC-0004), pánicos alcanzables (RFC-0006), sin SMEP/SMAP/UMIP (RFC-0007). Es un SAO experimental; no usar con datos que importen.
+2. **Deuda de `unsafe` y pánicos.** {unsafe_total} bloques `unsafe` en el núcleo y solo {unsafe_doc} `// SAFETY:` documentados ({pct_unsafe_doc} % de la deuda; congelada en `deuda_safety.txt`), más {unwrap_count} `unwrap`/`expect`/`panic!` alcanzables según el grep; el propio RFC-0024 reconoce que «cero unwrap» aún no se cumple.
+3. **Archivos enormes = dificultad de mantenimiento.** `kernel/src/syscall/mod.rs` con {huge_syscall_lines:,} líneas, `kernel/src/process/mod.rs` {huge_process_lines:,}, `userland/bin/test_posix/src/main.rs` **{testposix_lines:,}** líneas ({testposix_fns} funciones), `fs/ext2.rs` {ext2_lines:,}. Frente a la guía «funciones de 50–60 líneas» del propio `CODING_STANDARDS.md`, es la brecha más visible.
+4. **Comentarios y nombres mezclan idiomas.** El código está en inglés y la documentación en español (bien), pero los comentarios de código están en español y con referencias de proceso (`[T-025 E3a]`, «CICLO 50 / Fase B.2»), lo que ata el código a la gestión de proyectos.
+5. **Solo x86_64, hardware físico sin probar.** Todo lo certificado es QEMU (KVM); etapa F pendiente.
+6. **Bus factor 1.** {commits} commits, {stars} estrellas, {forks} forks: un solo autor, 35 000 líneas de documentación y {python_loc:,} de Python de herramientas. El riesgo de continuidad es real.
+7. **Volumen de documentación.** {md_docs} `.md` solo en `docs/` (+{md_loc:,} líneas): el coste de mantenerla sincronizada ya exige 4–5 scripts verificadores; la propia auditoría (T-050) documentó que la documentación «envejecía».
+8. **La CI se describe como «0 fallos en {ci_chunks} trozos / {suite_total:,} comprobaciones»** — un número que en sí mismo es frágil (ya hay tickets para pruebas que fallan por tiempo: T-221, T-220).
+
+section 8. Números clave (los que dicen algo)
+
+table
+Dato | Valor
+:--- | ---:
+Líneas de Rust | {rust_loc:,}
+Núcleo | {kernel_loc:,} líneas · {kernel_files} archivos · {kernel_modules} módulos
+Syscalls Linux traducidas | {abi_translated} de {abi_linux} ({abi_enosys} ENOSYS)
+Comprobaciones de la suite completa | {suite_total:,} ({suite_pass}/{suite_total}/{suite_fail} certificado)
+Tickets | {ticket_total} ({ticket_done} hechos · {ticket_ready} listos · {ticket_wait} en espera)
+RFC aprobadas | {rfc_total}
+Commits | {commits}
+`unsafe` en el núcleo | {unsafe_total} bloques · {unsafe_doc} con `// SAFETY:`
+Binarios de userland | {userland_bins}
+Arranque certificado | QEMU BIOS + UEFI (img e ISO)
+end
+
+section 9. Veredicto
+
+**Portix OS es un proyecto de sistemas operativos de alcance real, con una disciplina de
+proceso poco común** (RFC, ticket, prueba y certificación, con evidencia por ticket y CI que
+arranca las imágenes en KVM). Lo que promete en el titular —«más seguro que Linux»—
+**aún no lo cumple, y lo dice su propia documentación**; lo que sí cumple hoy es: arranca en
+BIOS y UEFI, ejecuta binarios de Debian sin modificar, tiene red con TLS 1.3 y un escritorio
+Wayland propio.
+
+Sus tres frentes pendientes, en orden de impacto: (1) cerrar la deuda de seguridad (etapas
+A–C: privilegios, pánicos, SMEP/SMAP); (2) partir los tres archivos gigantes
+(`syscall/mod.rs`, `process/mod.rs`, `test_posix/main.rs`); (3) separar los comentarios de
+código de las referencias de proceso (`[T-…]`), o al menos documentar la convención.
+
+section Fuentes
+
+- Repositorio clonado y medido el 2026-12-15: commit `00ed405` (`T-219: registro de la certificación 3175/3175/0 … tag v2.2.0-alpha.3`), 37 MB, {files_total:,} archivos versionados.
+- API de GitHub: metadatos, releases y tags (v2.2.0-alpha.3, alpha.2, alpha.1, v2.1.1, v2.1.0, v2.0.0, v1.0.0, v0.7.7).
+- Documentos del repo: `readme.md`, `docs/ARCHITECTURE.md`, `docs/plan/PLAN_MAESTRO.md`, `docs/plan/TICKETS.md`, `docs/plan/rfc/RFC-0024-reglas-de-ingenieria.md`, `docs/CODING_STANDARDS.md`, `docs/ABI_SYSCALLS.md`, `CHANGELOG.md`, `docs/estado.json`, `.github/workflows/build.yml`, `rust-toolchain.toml`.
+- Conteos propios (`find`/`wc`/`grep`) sobre el árbol clonado; no son cifras del readme.
+
+section Nota de verificación
+
+Este informe no está escrito a mano: es un fuente `.dur` que compila `durero` (0.0.1) con el
+comprobador Ábada (rc.1). Las cifras —{rust_loc:,}, {commits}, {pct_translated} % de syscalls
+traducidas, {pct_kernel} % del código en el núcleo— no aparecen tecleadas en la prosa: se
+declaran una sola vez como constantes del bloque `calc`, y el texto las interpola con
+`{nombre}`. Las relaciones entre ellas son contratos: `tickets_sum = ticket_total`,
+`abi_translated + abi_enosys = abi_linux`, `suite_pass = suite_total`. Si Ábada no los
+demuestra, no hay HTML ni PDF. La tabla completa de valores y de contratos queda al pie
+del HTML.
