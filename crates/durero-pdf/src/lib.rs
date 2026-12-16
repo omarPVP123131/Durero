@@ -17,6 +17,7 @@ pub mod img;
 pub mod hyphen;
 pub mod mathset;
 pub mod zlib;
+pub mod ttf;
 
 use durero_doc::{self as doc, Align, Block, Document, Inline, Numbering, Template};
 use fonts::Font;
