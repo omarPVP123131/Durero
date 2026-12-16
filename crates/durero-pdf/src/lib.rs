@@ -639,6 +639,7 @@ struct MathEl {
 enum Tag {
     P,
     H(u8),
+    Fig,
 }
 
 impl Tag {
@@ -648,6 +649,7 @@ impl Tag {
             Tag::H(1) => "H1",
             Tag::H(2) => "H2",
             Tag::H(_) => "H3",
+            Tag::Fig => "Figure",
         }
     }
 }
@@ -2158,15 +2160,11 @@ fn emit(
                 }
                 PK::Line { spans, size, color, drop, tag } => {
                     let col = color.unwrap_or(p.pal.ink);
-                    // PDF-09: el encabezado va marcado con su etiqueta lógica
-                    let mut mcid_here: Option<u32> = None;
-                    if matches!(tag, Tag::H(_)) {
-                        let mcid = mcid_next[pi];
-                        mcid_next[pi] += 1;
-                        mcid_here = Some(mcid);
-                        structs.push((*tag, pi, mcid));
-                        st.s(&format!("/{} <</MCID {}>> BDC\n", tag.name(), mcid));
-                    }
+                    // PDF-09: cada línea va marcada con su etiqueta lógica (H1..H3, P)
+                    let mcid = mcid_next[pi];
+                    mcid_next[pi] += 1;
+                    structs.push((*tag, pi, mcid));
+                    st.s(&format!("/{} <</MCID {}>> BDC\n", tag.name(), mcid));
                     // capitular
                     if let Some(d) = drop {
                         st.text(d.font, d.size, d.color, pl.x + 1.0, pl.y, &d.text);
@@ -2205,9 +2203,7 @@ fn emit(
                             }
                         }
                     }
-                    if mcid_here.is_some() {
-                        st.s("EMC\n");
-                    }
+                    st.s("EMC\n");
                 }
                 PK::Math(m) => {
                     let bx = mathset::MathBox {
@@ -2228,8 +2224,14 @@ fn emit(
                     }
                 }
                 PK::Img { idx, w, h } => {
+                    // PDF-09b: la imagen va marcada como Figure con su MCID
+                    let mcid = mcid_next[pi];
+                    mcid_next[pi] += 1;
+                    structs.push((Tag::Fig, pi, mcid));
+                    st.s(&format!("/Figure <</MCID {}>> BDC\n", mcid));
                     st.s("q ");
                     st.s(&format!("{:.2} 0 0 {:.2} {:.2} {:.2} cm /Im{} Do Q\n", w, h, pl.x, pl.y - h, idx + 1));
+                    st.s("EMC\n");
                 }
             }
         }
@@ -2281,7 +2283,7 @@ fn emit(
     let struct_root_id = next_id;
     let doc_elem_id = next_id + 1;
     let first_struct_elem = next_id + 2;
-    next_id += 2 + structs.len();
+    next_id += 3 + structs.len();
     let info_id = next_id;
     let _ = info_id;
 
@@ -2350,8 +2352,8 @@ fn emit(
         };
         objs.push(
             format!(
-                "<</Type /Page /Parent 2 0 R /MediaBox [0 0 {:.2} {:.2}] /Resources << {} >>{} /Contents {} 0 R>>",
-                PAGE_W, PAGE_H, res, annots_str, content_ids[pi]
+                "<</Type /Page /Parent 2 0 R /MediaBox [0 0 {:.2} {:.2}] /Resources << {} >>{} /StructParents {} /Contents {} 0 R>>",
+                PAGE_W, PAGE_H, res, annots_str, pi, content_ids[pi]
             )
             .into_bytes(),
         );
@@ -2428,15 +2430,19 @@ fn emit(
             objs.push(dict.into_bytes());
         }
     }
-    // PDF-09a: StructTreeRoot → Document → un StructElem por encabezado
+    // PDF-09: StructTreeRoot → Document → un StructElem por línea/figura,
+    // con su página y su MCID, y un ParentTree que mapea
+    // (página → MCID → StructElem) como exige el Tagged PDF.
+    let parent_tree_id = struct_root_id + 2 + structs.len();
     {
         // StructTreeRoot
-        let mut root = format!(
-            "<</Type /StructTreeRoot /K [{} 0 R] /ParentTree <</Nums [0 0]>>",
-            doc_elem_id
+        objs.push(
+            format!(
+                "<</Type /StructTreeRoot /K [{} 0 R] /ParentTree {} 0 R /ParentTreeNextKey {}>>",
+                doc_elem_id, parent_tree_id, n_pages
+            )
+            .into_bytes(),
         );
-        root.push_str(">>");
-        objs.push(root.into_bytes());
         // Document
         let kids: Vec<String> = (0..structs.len()).map(|i| format!("{} 0 R", first_struct_elem + i)).collect();
         let doc_elem = if kids.is_empty() {
@@ -2452,7 +2458,7 @@ fn emit(
             )
         };
         objs.push(doc_elem.into_bytes());
-        // un StructElem por encabezado, con su página y su MCID
+        // un StructElem por elemento marcado
         for (i, (tag, pi, mcid)) in structs.iter().enumerate() {
             let pid = page_ids[*pi.min(&(n_pages.saturating_sub(1)))];
             objs.push(
@@ -2467,6 +2473,23 @@ fn emit(
             );
             let _ = i;
         }
+        // ParentTree: /Nums [página [elem(mcid=0) elem(mcid=1) …] …]
+        let mut nums: Vec<String> = Vec::new();
+        for (pg, _) in pages.iter().enumerate() {
+            let mut elems: Vec<(usize, usize)> = structs
+                .iter()
+                .enumerate()
+                .filter(|(_, (_, sp, _))| *sp == pg)
+                .map(|(i, (_, _, mcid))| (*mcid as usize, first_struct_elem + i))
+                .collect();
+            if elems.is_empty() {
+                continue;
+            }
+            elems.sort_by_key(|(m, _)| *m);
+            let arr: Vec<String> = elems.iter().map(|(_, id)| format!("{} 0 R", id)).collect();
+            nums.push(format!("{} [{}]", pg, arr.join(" ")));
+        }
+        objs.push(format!("<</Nums [{}]>>", nums.join(" ")).into_bytes());
     }
     // /Info (PDF-07): Title / Author / CreationDate (del .dur) / Producer
     let info_esc = |t: &str| -> String {

@@ -570,10 +570,68 @@ fn pdf_etiquetado_declara_estructura() {
     assert!(raw.contains("/S /H1"), "encabezado H1 en el árbol");
     assert!(raw.contains("/S /H2"), "encabezado H2 en el árbol");
     let text = contenido(&pdf);
-    assert!(text.contains("/H1 <</MCID 0>> BDC"), "BDC de H1 en el contenido: {:.160}", text);
+    assert!(text.contains("/H1 <</MCID "), "BDC de H1 en el contenido: {:.160}", text);
+    assert!(text.contains("/H2 <</MCID "), "BDC de H2 en el contenido");
     assert!(text.contains("EMC"), "EMC cierra cada marcado");
     // cada BDC tiene su EMC
     assert_eq!(text.matches(" BDC").count(), text.matches("EMC").count(), "BDC/EMC equilibrados");
+}
+
+
+#[test]
+fn pdf_etiquetado_parrafos_figuras_y_parent_tree() {
+    // PDF-09b: todas las líneas van marcadas (P/H), las figuras como Figure,
+    // y el ParentTree mapea página → MCID → StructElem
+    let d = tmpdir("tagged2");
+    let png: Vec<u8> = vec![
+        0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 13, b'I', b'H', b'D', b'R', 0, 0, 0, 1, 0, 0, 0, 1,
+        8, 6, 0, 0, 0, 0x1f, 0x15, 0xc4, 0x89, 0, 0, 0, 13, b'I', b'D', b'A', b'T', 0x78, 0x9c, 0x63, 0xf8, 0xcf,
+        0xc0, 0xf0, 0x1f, 0x00, 0x05, 0x00, 0x01, 0xff, 0x89, 0x99, 0x3d, 0x1d, 0, 0, 0, 0, 73, b'E', b'N', b'D',
+        0xae, 0x42, 0x60, 0x82,
+    ];
+    std::fs::write(d.join("p.png"), &png).unwrap();
+    let src = "title Etiquetado\n\ndate 2026-12-16\n\nsection Uno\n\nProsa del apartado con su texto suficiente para una linea.\n\nfigure\nsource p.png\nwidth 0.4\ncaption Una figura\nend\n\nMas prosa despues de la figura.\n";
+    let f = d.join("doc.dur");
+    std::fs::write(&f, src).unwrap();
+    let out = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
+    assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
+    let pdf = std::fs::read(d.join("doc.pdf")).unwrap();
+    let raw = String::from_utf8_lossy(&pdf);
+    assert!(raw.contains("/S /P"), "párrafos etiquetados");
+    assert!(raw.contains("/S /Figure"), "figura como Figure");
+    assert!(raw.contains("/S /H1"), "encabezado H1");
+    assert!(raw.contains("/ParentTree "), "referencia al ParentTree");
+    assert!(raw.contains("/Type /StructTreeRoot /K"), "raíz");
+    assert!(raw.contains("/ParentTreeNextKey 1"), "una página → una clave");
+    assert!(raw.contains("/StructParents 0"), "la página declara su clave");
+    // el ParentTree tiene /Nums con la lista de elementos de la página 0
+    let pt = raw.find("/Nums [").expect("Nums");
+    let head = &raw[pt..];
+    assert!(head.starts_with("/Nums [0 ["), "Nums por página: {:.60}", head);
+    let text = contenido(&pdf);
+    assert!(text.contains("/P <</MCID 0>> BDC"), "BDC de párrafo");
+    assert!(text.contains("/Figure <</MCID"), "BDC de figura");
+    assert_eq!(text.matches(" BDC").count(), text.matches("EMC").count(), "BDC/EMC equilibrados");
+    // la xref sigue consistente: cada objeto apuntado empieza por «N 0 obj»
+    let xp = {
+        let i = pdf.windows(9).rposition(|w| w == b"startxref").unwrap();
+        let rest = &pdf[i + 9..];
+        let s = rest.iter().skip_while(|c| **c == b'\n').take_while(|c| c.is_ascii_digit()).copied().collect::<Vec<u8>>();
+        String::from_utf8_lossy(&s).parse::<usize>().unwrap()
+    };
+    let tail = &pdf[xp..];
+    let tr = tail.windows(7).position(|w| w == b"trailer").unwrap();
+    for (k, line) in String::from_utf8_lossy(&tail[..tr]).lines().skip(2).enumerate() {
+        if line.len() < 17 {
+            continue;
+        }
+        if let Ok(off) = line[..10].parse::<usize>() {
+            if off > 0 {
+                let want = format!("{} 0 obj", k);
+                assert!(pdf[off..].starts_with(want.as_bytes()), "xref: objeto {} mal apuntado", k);
+            }
+        }
+    }
 }
 
 fn crc32(data: &[u8]) -> u32 {
