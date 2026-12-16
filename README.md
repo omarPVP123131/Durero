@@ -24,26 +24,42 @@ durero informe.dur --no-pdf   # sin PDF
 durero informe.dur --out dir  # directorio de salida
 ```
 
-## El marcado `.dur`
+## El marcado `.dur` (sintaxis v0.3)
 
 **La sintaxis está en definición** — ver [`docs/SPEC.md`](docs/SPEC.md) y [`grammar.ebnf`](grammar.ebnf)
-(propuesta abierta, aún no congelada).
+(propuesta abierta, aún no congelada). Keywords en inglés (son sintaxis); prosa en español.
 
 ```
-# Título
+title Presupuesto
 
-Un párrafo con {total} y {total:sep=,}.
-
-~~~aba
+calc
 unit USD;
 type Monto = Decimal<12, 2>[USD] where 0.00 .. 99999999.99;
 const subtotal : Monto = 1250.00;
-total : Monto = (subtotal * 1.16)'round(2, half_even);
-~~~
 
-~~~assert total == 1450.00
-~~~
+function total() -> Monto is
+begin
+    return (subtotal * 1.16)'round(2, half_even);
+end total;
+end
+
+section Resultado
+
+El total con IVA es {total}; en letra grande, {total:,}.
+
+table
+Concepto | Monto
+:------- | ----:
+Total    | {total}
+end
+
+assert total = 1450.00
 ```
+
+Capas: prosa (`section`/`subsection`/`subsubsection`, párrafos, `- ` y `1. ` listas,
+`table … end`), cálculo (`calc … end` = **Ábada literal**, sin azúcar) y contrato
+(`assert …`; si es falso, el documento no se emite). Prosa admite `{valor}`,
+`{valor:,}` (miles), `**negrita**`, `*cursiva*`, `` `código` `` y `[texto](url)`.
 
 ## Arquitectura
 
@@ -77,7 +93,7 @@ depende solo de `durero-doc`; `durero-verify` es el único que conoce Ábada.
 ## Pruebas
 
 ```bash
-cargo test -p durero-cli     # 4 de integración: determinismo, D0210, D0101+span, D0111
+cargo test -p durero-cli     # 5 de integración: determinismo, D0210, D0101+span, D0111, D0900
 ```
 
 ## Estructura

@@ -142,7 +142,7 @@ pub fn verify(
                 return VerifyOutcome::EvalError {
                     code: "D0111",
                     msg: format!(
-                        "{{{}}} no existe en el documento (no es const, binding ni función del bloque ~~~aba~~~)",
+                        "{{{}}} no existe en el documento (no es const, binding ni función del bloque calc)",
                         name
                     ),
                     dur_line: Some(*dur_line),

@@ -21,10 +21,14 @@ fn main() {
         eprintln!(
             "durero 0.0.1 — documentos verificados\n\n\
              uso: durero <archivo.dur> [--html | --no-pdf] [--out <dir>]\n\n\
-             · ~~~aba~~~    bloque de cálculo (Ábada literal + azúcar `nombre : Tipo = expr;`)\n\
-             · ~~~assert~~~ contrato editorial: si es false NO se emite el documento\n\
-             · {{nombre}}   interpolación de un valor verificado\n\
-             · {{nombre:sep=,}}  presentación con separador de miles"
+             · calc … end   bloque de cálculo: Ábada literal (RFC-0003), sin azúcar\n\
+             · assert …     contrato editorial: si es falso NO se emite el documento\n\
+             · {{nombre}}     interpolación de un valor verificado\n\
+             · {{nombre:,}}   el mismo valor con separador de miles\n\
+             · section / subsection / subsubsection   encabezados\n\
+             · title / author / date   información del documento\n\
+             · - item  ·  1. item  ·  table … end   listas y tablas\n\
+             La especificación: docs/SPEC.md · la gramática: grammar.ebnf"
         );
         std::process::exit(if args.is_empty() { 1 } else { 0 });
     }
