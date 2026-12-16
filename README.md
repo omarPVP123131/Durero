@@ -14,6 +14,7 @@ v1.0.0-rc.1** (por path, in-process).
 ```bash
 cargo build --release
 ./target/release/durero ejemplos/presupuesto.dur
+./target/release/durero ejemplos/informe-portix.dur
 ```
 
 ```bash
@@ -85,7 +86,7 @@ cargo test -p durero-cli     # 4 de integración: determinismo, D0210, D0101+spa
 crates/      los 5 crates
 docs/        SPEC.md (sintaxis, en definición) · IDEA.md · HALLAZGOS-v0.md
 grammar.ebnf gramática formal del .dur
-ejemplos/    presupuesto.dur (el ejemplo canónico)
+ejemplos/    presupuesto.dur (el ejemplo canónico) · informe-portix.dur (reporte real)
 ```
 
 ## Historia
