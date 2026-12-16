@@ -44,7 +44,8 @@ heading_line   = ("section" | "subsection" | "subsubsection"), ws1, inline_text,
 
 (* ---- calc: the calculation, pure Ábada (see Part B) ------------------------ *)
 
-calc_block     = "calc", newline, { aba_line }, "end", newline ;
+calc_block     = "calc", newline, { calc_line }, "end", newline ;
+calc_line      = any-char, { any-char }, newline ;   (* any line until the closing "end" *)
                  (* the block ends at the first line whose entire content is
                     the word "end" starting at column 1. Inside Ábada every
                     end is named ("end total;", "end if;", …) or indented, so
@@ -71,7 +72,7 @@ rule_cell      = ws, ( ":---" | "---:" | ":---:" | "---" ), ws ;
 
 (* ---- prose ----------------------------------------------------------------- *)
 
-prose_line     = line_not_starting_with_keyword, newline ;
+prose_line     = any-char, { any-char }, newline ;   (* a line that is not blank, %-comment or a directive at column 1 *)
 inline_text    = { inline } ;
 inline         = text
                | interpolation
