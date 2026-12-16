@@ -1,4 +1,4 @@
-//! `durero` 0.0.1 — el binario del documento verificado.
+//! `durero` 0.0.2 — el binario del documento verificado.
 //!
 //!   durero informe.dur            → verifica, evalúa contratos → HTML + PDF
 //!   durero informe.dur --html     → solo HTML
@@ -19,7 +19,7 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.is_empty() || args[0] == "--help" || args[0] == "-h" {
         eprintln!(
-            "durero 0.0.1 — documentos verificados\n\n\
+            "durero 0.0.2 — documentos verificados\n\n\
              uso: durero <archivo.dur> [--html | --no-pdf] [--out <dir>]\n\n\
              · calc … end   bloque de cálculo: Ábada literal (RFC-0003), sin azúcar\n\
              · assert …     contrato editorial: si es falso NO se emite el documento\n\
@@ -458,9 +458,10 @@ fn render_html(
             body.push_str("<section class=\"footnotes\">\n<hr>\n<ol>\n");
             for (n, content) in notes.iter() {
                 body.push_str(&format!(
-                    "<li id=\"fn-{}\">{}</li>\n",
+                    "<li id=\"fn-{}\">{} <a class=\"fnback\" href=\"#fnref-{}\" aria-label=\"Volver a la llamada\">\u{21A9}</a></li>\n",
                     n,
-                    inline_html(content, &cx)
+                    inline_html(content, &cx),
+                    n
                 ));
             }
             body.push_str("</ol>\n</section>\n");
@@ -495,7 +496,7 @@ fn render_html(
         "<!doctype html>\n<html lang=\"es\">\n<head>\n<meta charset=\"utf-8\">\n\
 <title>Documento verificable</title>\n<style>{}{}</style>\n</head>\n<body class=\"template-{}\">\n\
 <main>\n{}</main>\n\
-<footer>\n<details><summary>Verificación (Durero 0.0.1 · Ábada rc.1)</summary>\n\
+<footer>\n<details><summary>Verificación (Durero 0.0.2 · Ábada rc.1)</summary>\n\
 <p>Los valores de este documento no se transcribieron: fueron calculados y verificados por Ábada antes de componerse.</p>\n\
 <table><thead><tr><th>valor</th><th>rénder exacto</th></tr></thead><tbody>{}</tbody></table>\n\
 <p>Contratos editoriales (si alguno hubiera fallado, este documento no existiría):</p><ul>{}</ul>\n\
@@ -611,6 +612,7 @@ sup.fnref a { text-decoration: none; }
 .footnotes { margin-top: 3rem; font-size: .86rem; color: #333; }
 .footnotes hr { border: 0; border-top: 1px solid #999; width: 30%; margin-left: 0; }
 .footnotes ol { padding-left: 1.4em; }
+.fnback { margin-left: .4em; text-decoration: none; color: #555; }
 .cname { font-family: ui-sans-serif, system-ui, sans-serif; font-size: .78rem; color: #666; }
 footer { max-width: 700px; margin: 2rem auto 0; padding: 0 1.5rem 4rem; font-size: .82rem; color: #555; font-family: ui-sans-serif, system-ui, sans-serif; }
 details { border-top: 1px solid #ddd; padding: 1rem 0; }

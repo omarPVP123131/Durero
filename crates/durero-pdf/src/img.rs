@@ -1,8 +1,10 @@
 //! `durero-pdf::img` — las imágenes de un `figure`.
 //!
 //! · **JPEG** → se incrusta tal cual con `/DCTDecode` (el PDF lo entiende).
-//! · **PNG** → si `magick`/`convert` está en el PATH se convierte a JPEG;
-//!   si no, la figura se compone sin imagen y lo dice su rótulo.
+//! · **PNG** (8 bits, sin entrelazar, gris o RGB, sin alfa) → **se incrusta tal
+//!   cual** con `/FlateDecode` + `/Predictor 15` (el predictor PNG): el PDF
+//!   lleva los mismos `IDAT` del archivo y **no hace falta ImageMagick**
+//!   (RFC-0001). PNG con alfa/paleta y SVG se convierten con `magick` si está.
 //! · **SVG** → se rasteriza con `magick` a `WIDTH×HEIGHT` en el color de
 //!   tinta de la plantilla (fondo blanco). Sin `magick` no hay imagen.
 //!
@@ -11,14 +13,80 @@
 use std::path::Path;
 use std::process::Command;
 
+/// Cómo se decodifica el flujo de la imagen en el PDF.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Kind {
+    /// `/DCTDecode` (JPEG)
+    Jpeg,
+    /// `/FlateDecode` + `/Predictor 15` (PNG incrustado tal cual)
+    Png,
+}
+
 /// Una imagen lista para incrustar.
 pub struct Image {
-    /// bytes del JPEG (el objeto XObject /Subtype /Image /Filter /DCTDecode)
-    pub jpeg: Vec<u8>,
+    /// bytes del flujo (JPEG entero, o la concatenación de los IDAT del PNG)
+    pub data: Vec<u8>,
     pub w: u32,
     pub h: u32,
     /// componentes por píxel (1 = gris, 3 = RGB)
     pub comps: u8,
+    pub kind: Kind,
+}
+
+/// Metadatos de un PNG que se puede incrustar tal cual (RFC-0001):
+/// devuelve `(w, h, comps, bytes_idat)` si es 8 bits, sin entrelazar, sin alfa.
+///
+/// El predictor de PNG usa por fila 1 byte de filtro + `comps` bytes por píxel,
+/// que es exactamente `/Predictor 15 /Colors comps /BitsPerComponent 8 /Columns w`
+/// del PDF. Los `IDAT` se copian en orden: el zlib stream es la concatenación.
+pub fn png_passthrough(bytes: &[u8]) -> Option<(u32, u32, u8, Vec<u8>)> {
+    if bytes.len() < 8 || &bytes[0..8] != b"\x89PNG\r\n\x1a\n" {
+        return None;
+    }
+    let mut i = 8usize;
+    let mut dims: Option<(u32, u32, u8)> = None;
+    let mut idat: Vec<u8> = Vec::new();
+    while i + 8 <= bytes.len() {
+        let len = u32::from_be_bytes([bytes[i], bytes[i + 1], bytes[i + 2], bytes[i + 3]]) as usize;
+        let typ = &bytes[i + 4..i + 8];
+        let data_start = i + 8;
+        let data_end = data_start.checked_add(len)?;
+        if data_end + 4 > bytes.len() {
+            return None;
+        }
+        match typ {
+            b"IHDR" => {
+                if len < 13 {
+                    return None;
+                }
+                let d = &bytes[data_start..data_start + 13];
+                let w = u32::from_be_bytes([d[0], d[1], d[2], d[3]]);
+                let h = u32::from_be_bytes([d[4], d[5], d[6], d[7]]);
+                let depth = d[8];
+                let ctype = d[9];
+                let interlace = d[12];
+                if depth != 8 || interlace != 0 {
+                    return None;
+                }
+                let comps = match ctype {
+                    0 => 1u8, // gris
+                    2 => 3u8, // RGB
+                    _ => return None, // paleta (3) y alfa (4/6) van por magick
+                };
+                dims = Some((w, h, comps));
+            }
+            b"tRNS" => return None, // transparencia: no soportada en passthrough
+            b"IDAT" => idat.extend_from_slice(&bytes[data_start..data_end]),
+            b"IEND" => break,
+            _ => {}
+        }
+        i = data_end + 4; // datos + CRC
+    }
+    let (w, h, comps) = dims?;
+    if idat.is_empty() || w == 0 || h == 0 {
+        return None;
+    }
+    Some((w, h, comps, idat))
 }
 
 /// Lee los atributos SOF de un JPEG: (ancho, alto, nº de componentes).
@@ -74,40 +142,53 @@ pub fn load(path: &Path, svg_ink: &str) -> Option<Image> {
     match ext.as_str() {
         "jpg" | "jpeg" => {
             let (w, h, comps) = jpeg_info(&raw)?;
-            Some(Image { jpeg: raw, w, h, comps })
+            Some(Image { data: raw, w, h, comps, kind: Kind::Jpeg })
         }
-        "png" | "svg" | "webp" | "gif" | "bmp" => {
-            let tmp = std::env::temp_dir().join(format!(
-                "durero-img-{}-{}.jpg",
-                std::process::id(),
-                path.file_stem().and_then(|s| s.to_str()).unwrap_or("img")
-            ));
-            let tmp_s = tmp.to_str()?;
-            let res_s = path.to_str()?;
-            let density = if ext == "svg" { Some("300") } else { None };
-            let mut args: Vec<&str> = Vec::new();
-            if let Some(d) = density {
-                args.extend(["-density", d]);
+        "png" => {
+            if let Some((w, h, comps, idat)) = png_passthrough(&raw) {
+                return Some(Image { data: idat, w, h, comps, kind: Kind::Png });
             }
-            let bg = "white";
-            let fill = if ext == "svg" { svg_ink } else { "black" };
-            // fondo blanco + tinta de la plantilla para SVG (símbolos en negro/blanco/color)
-            args.extend([res_s, "-background", bg, "-alpha", "remove"]);
-            if ext == "svg" {
-                args.extend(["-colorize", "100", "-fill", fill]);
-            }
-            args.extend(["-flatten", "-quality", "92", tmp_s]);
-            let ok = run_magick(&args);
-            let _ = &fill;
-            if !ok {
-                let _ = std::fs::remove_file(&tmp);
-                return None;
-            }
-            let jpeg = std::fs::read(&tmp).ok()?;
-            let _ = std::fs::remove_file(&tmp);
-            let (w, h, comps) = jpeg_info(&jpeg)?;
-            Some(Image { jpeg, w, h, comps })
+            // PNG con alfa/paleta/entrelazado: camino ImageMagick
+            convert_with_magick(path, ext.as_str(), svg_ink)
+        }
+        "svg" | "webp" | "gif" | "bmp" => {
+            convert_with_magick(path, ext.as_str(), svg_ink)
         }
         _ => None,
     }
+}
+
+/// Convierte cualquier formato que ImageMagick entienda a JPEG (camino de
+/// respaldo: PNG con alfa/paleta, SVG, webp, gif, bmp).
+fn convert_with_magick(path: &Path, ext: &str, svg_ink: &str) -> Option<Image> {
+    let tmp = std::env::temp_dir().join(format!(
+        "durero-img-{}-{}.jpg",
+        std::process::id(),
+        path.file_stem().and_then(|s| s.to_str()).unwrap_or("img")
+    ));
+    let tmp_s = tmp.to_str()?;
+    let res_s = path.to_str()?;
+    let density = if ext == "svg" { Some("300") } else { None };
+    let mut args: Vec<&str> = Vec::new();
+    if let Some(d) = density {
+        args.extend(["-density", d]);
+    }
+    let bg = "white";
+    let fill = if ext == "svg" { svg_ink } else { "black" };
+    // fondo blanco + tinta de la plantilla para SVG (símbolos en negro/blanco/color)
+    args.extend([res_s, "-background", bg, "-alpha", "remove"]);
+    if ext == "svg" {
+        args.extend(["-colorize", "100", "-fill", fill]);
+    }
+    args.extend(["-flatten", "-quality", "92", tmp_s]);
+    let ok = run_magick(&args);
+    let _ = &fill;
+    if !ok {
+        let _ = std::fs::remove_file(&tmp);
+        return None;
+    }
+    let jpeg = std::fs::read(&tmp).ok()?;
+    let _ = std::fs::remove_file(&tmp);
+    let (w, h, comps) = jpeg_info(&jpeg)?;
+    Some(Image { data: jpeg, w, h, comps, kind: Kind::Jpeg })
 }

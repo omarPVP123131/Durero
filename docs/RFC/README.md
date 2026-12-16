@@ -1,0 +1,51 @@
+# RFC — proceso de cambio de Durero
+
+La v1.0 del lenguaje `.dur` está **congelada** (`docs/SPEC.md` §13). Todo cambio
+que toque el lenguaje, las plantillas o el contrato de salida pasa por una RFC
+(Request for Comments) en esta carpeta. Las mejoras internas que no cambian
+nada observable (rendimiento, refactor, pruebas) no necesitan RFC: van en su
+fase del `docs/ROADMAP.md`.
+
+## Ciclo de vida
+
+| estado | significado |
+|---|---|
+| **Borrador** | idea escrita; se discute y se puede cambiar sin aviso |
+| **En revisión** | alcance y diseño cerrados; se busca objeción |
+| **Aceptada** | aprobada para la próxima versión; aún sin código |
+| **En implementación** | hay rama/trabajo en curso contra esta RFC |
+| **Implementada** | código, pruebas y documentación en el árbol |
+| **Rechazada** | se documenta por qué no; queda el registro |
+
+Número `NNNN` correlativo, nunca se reutiliza. Un estado solo avanza; una RFC
+implementada no se edita: si hay que cambiarla, se abre otra que la supera.
+
+## Plantilla
+
+```markdown
+# RFC NNNN — Título
+
+- Estado: Borrador · Fecha: AAAA-MM-DD · Autor: … · Fase(s): ÁREA-nn, …
+- Versión objetivo: v0.x.y
+
+## Motivación
+## Alcance (y lo que queda fuera)
+## Diseño
+## Compatibilidad con la v1.0 congelada
+## Alternativas consideradas
+## Plan de pruebas
+## Criterios de aceptación
+```
+
+## Índice
+
+| # | RFC | Estado | Implementada en |
+|---|---|---|---|
+| [0001](0001-png-nativo.md) | PNG nativo con `/FlateDecode` (sin ImageMagick) | Implementada | v0.0.2 |
+| [0002](0002-guionado.md) | Guionado del español en columnas estrechas | Implementada | v0.0.2 |
+| [0003](0003-kerning-anchos.md) | Kerning de pares AFM y anchos exactos | Implementada | v0.0.2 |
+| [0004](0004-citas.md) | Citas y bibliografía (`[@clave]` + `references`) | Borrador | — |
+| [0005](0005-notas-html.md) | Retorno de notas al pie en HTML | Implementada | v0.0.2 |
+| [0006](0006-slides.md) | Plantilla `slides` 16:9 | Borrador | — |
+| [0007](0007-pdf-navegable.md) | PDF navegable: bookmarks, enlaces internos, `/Info`, XMP | Borrador | — |
+| [0008](0008-html-autocontenido.md) | HTML autocontenido y EPUB 3 | Borrador | — |

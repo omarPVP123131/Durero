@@ -1,4 +1,4 @@
-# Durero 0.0.1 — documentos verificados
+# Durero 0.0.2 — documentos verificados
 
 > El documento es un programa que se verifica antes de emitirse.
 > Si sus números no cuadran, no hay PDF.
@@ -8,6 +8,15 @@
 Workspace Rust de 5 crates con dependencias unidireccionales (hoja → raíz),
 cero crates.io: la única dependencia es el facade de **Ábada
 v1.0.0-rc.1** (por path, in-process).
+
+## Mapa del proyecto
+
+- `docs/SPEC.md` — especificación v1.0 del lenguaje `.dur` (congelada)
+- `docs/ROADMAP.md` — **roadmap maestro: 340 fases en 18 áreas**
+- `docs/RFC/` — proceso de cambio y las RFC abiertas/implementadas
+- `arnes/` — arnés de conformidad (26 casos)
+- `ejemplos/` — cuatro documentos que se compilan de verdad
+- `CHANGELOG.md` — historia de versiones
 
 ## Uso
 

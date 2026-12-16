@@ -299,7 +299,9 @@ label fig:unsafe
 - Las figuras se **numeran solas** en orden de aparición (`Figura 1.`, `Figura 2.`…; en la
   plantilla `ieee`, `Fig. 1.`). `label nombre` tras `end` hace la figura referenciable con
   `{ref:nombre}`.
-- **JPEG** se incrusta tal cual (`/DCTDecode`). **PNG y SVG** se convierten con
+- **JPEG** se incrusta tal cual (`/DCTDecode`). **PNG** (8 bits, gris o RGB, sin alfa, sin
+  entrelazar) se incrusta **también tal cual** con `/FlateDecode` + `/Predictor 15` — no
+  hace falta ImageMagick (RFC-0001). **PNG con alfa/paleta** y **SVG** se convierten con
   ImageMagick (`magick`) si está instalado; si no lo está (o falta el archivo), la figura
   se compone **solo con su rótulo** y sin imagen — nunca se inventa un dibujo.
 

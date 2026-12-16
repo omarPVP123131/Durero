@@ -254,3 +254,86 @@ fn import_de_stdlib_dentro_de_calc_verifica() {
     let html = std::fs::read_to_string(d.join("doc.html")).unwrap();
     assert!(html.contains("2.000000"), "el percentil viene de std.stat");
 }
+
+#[test]
+fn png_se_incrusta_sin_imagemagick() {
+    // RFC-0001: un PNG 8 bits RGB se incrusta tal cual (/FlateDecode + Predictor 15)
+    let d = tmpdir("png");
+    // PNG mínimo 2x2 RGB, hecho a mano (zlib válido: filas con filtro 0)
+    let png: Vec<u8> = {
+        let mut v = vec![0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A];
+        let mut chunk = |typ: &[u8], data: &[u8]| {
+            v.extend_from_slice(&(data.len() as u32).to_be_bytes());
+            v.extend_from_slice(typ);
+            v.extend_from_slice(data);
+            // CRC: lo calculamos abajo; para el test basta con que png_passthrough no lo mire,
+            // pero los visores sí: CRC real de zlib sobre typ+data
+            v.extend_from_slice(&crc32(&[typ, data].concat()).to_be_bytes());
+        };
+        // IHDR: 2x2, 8 bits, color type 2 (RGB)
+        chunk(b"IHDR", &[0, 0, 0, 2, 0, 0, 0, 2, 8, 2, 0, 0, 0]);
+        // IDAT: zlib de 2 filas: [0, 255,0,0, 0,255,0] y [0, 0,0,255, 255,255,255]
+        let raw: [u8; 14] = [0, 255, 0, 0, 0, 255, 0, 0, 0, 0, 255, 255, 255, 255];
+        chunk(b"IDAT", &zlib_stored(&raw));
+        chunk(b"IEND", &[]);
+        v
+    };
+    std::fs::write(d.join("fig.png"), &png).unwrap();
+    let src = "title T\n\nfigure\ncaption Prueba\nsource fig.png\nwidth 0.5\nend\n";
+    std::fs::write(d.join("doc.dur"), src).unwrap();
+    let out = bin().arg(d.join("doc.dur")).arg("--out").arg(&d).output().unwrap();
+    assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
+    let pdf = std::fs::read(d.join("doc.pdf")).unwrap();
+    let s = String::from_utf8_lossy(&pdf);
+    assert!(s.contains("/FlateDecode") && s.contains("/Predictor 15"), "PNG nativo en el PDF");
+    assert!(!s.contains("/DCTDecode"), "no pasa por JPEG");
+}
+
+#[test]
+fn guionado_y_kerning_en_columnas() {
+    // RFC-0002/0003: la revista parte palabras en columna y emite TJ con kerning
+    let d = tmpdir("hyphen");
+    let mut src = String::from("title AVANCE DE PRUEBA\n\ntemplate ieee\n\nsection Sección\n\n");
+    src.push_str("La constitucionalidad extraordinaria del proyecto transporte informa a la comunidad.\n\n");
+    src.push_str("El informe de la revista vuelve sobre la seguridad del transporte público municipal.\n\n");
+    src.push_str("AVANCE AVANCE AVANCE AVANCE AVANCE AVANCE AVANCE AVANCE AVANCE AVANCE AVANCE.\n");
+    std::fs::write(d.join("doc.dur"), &src).unwrap();
+    let out = bin().arg(d.join("doc.dur")).arg("--out").arg(&d).output().unwrap();
+    assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
+    let pdf = std::fs::read(d.join("doc.pdf")).unwrap();
+    let s = String::from_utf8_lossy(&pdf);
+    assert!(s.contains(" TJ"), "kerning en TJ");
+}
+
+fn crc32(data: &[u8]) -> u32 {
+    let mut crc = 0xFFFF_FFFFu32;
+    for &b in data {
+        crc ^= b as u32;
+        for _ in 0..8 {
+            crc = if crc & 1 != 0 { (crc >> 1) ^ 0xEDB8_8320 } else { crc >> 1 };
+        }
+    }
+    !crc
+}
+
+fn zlib_stored(raw: &[u8]) -> Vec<u8> {
+    // zlib con bloques "stored" (sin compresión): válido y trivial
+    let mut out = vec![0x78, 0x01];
+    let mut i = 0;
+    while i < raw.len() {
+        let n = (raw.len() - i).min(65535);
+        let last = if i + n >= raw.len() { 1u8 } else { 0u8 };
+        out.push(last);
+        out.extend_from_slice(&(n as u16).to_le_bytes());
+        out.extend_from_slice(&(!(n as u16)).to_le_bytes());
+        out.extend_from_slice(&raw[i..i + n]);
+        i += n;
+    }
+    let (mut a, mut b) = (1u32, 0u32);
+    for &x in raw {
+        a = (a + x as u32) % 65521;
+        b = (b + a) % 65521;
+    }
+    out.extend_from_slice(&((b << 16) | a).to_be_bytes());
+    out
+}

@@ -214,7 +214,7 @@ pub fn synthesize(doc: &Document) -> Synthesis {
 
     let mut contracts: Vec<Contract> = Vec::new();
 
-    push_line("-- módulo sintetizado por Durero 0.0.1 (se regenera; no editar)".into(), 0, &mut lines, &mut line_map);
+    push_line("-- módulo sintetizado por Durero 0.0.2 (se regenera; no editar)".into(), 0, &mut lines, &mut line_map);
     push_line(format!("module {};", MODULE_NAME), 0, &mut lines, &mut line_map);
 
     // los `import` de los bloques calc suben tras la cabecera (Ábada los exige

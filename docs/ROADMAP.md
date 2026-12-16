@@ -1,0 +1,478 @@
+# Durero — roadmap maestro
+
+> **Estado base**: v0.0.2 (tag `v0.0.2`) / lenguaje `.dur` v1.0 congelado. RFC 0001, 0002, 0003 y 0005 implementadas.
+> **Objetivo**: de prototipo sólido a proyecto maduro y funcional — compilador de
+> documentos verificables con calidad de producción, tipografía de oficio y un
+> ecosistema alrededor.
+>
+> Cada fase tiene ID estable (`ÁREA-nn`), estado y criterio de cierre. Las fases
+> que tocan el lenguaje `.dur` o las plantillas pasan por un RFC en `docs/RFC/`
+> (ver `docs/RFC/README.md`) porque la v1.0 está congelada.
+>
+> **Leyenda**: `hecho` = ya en v0.0.1 · `en curso` = RFC abierto y trabajando ·
+> `pendiente` = por hacer · `congelado` = fuera hasta v1.x explícita.
+
+## Resumen por área
+
+| Área | Prefijo | Fases | Hechas | RFC |
+|---|---|---:|---:|---|
+| Ingeniería y calidad | ING | 24 | 6 | — |
+| Lenguaje `.dur` | LEN | 30 | 9 | — |
+| Verificación y contratos | VER | 24 | 8 | — |
+| Tipografía y composición | TIP | 36 | 10 | 0002, 0003 |
+| Plantillas y sistemas de diseño | PLA | 24 | 6 | 0006 |
+| Matemática | MAT | 20 | 5 | — |
+| Tablas y datos | TAB | 18 | 4 | — |
+| Figuras e imágenes | FIG | 16 | 5 | 0001 |
+| Citas y bibliografía | BIB | 16 | 1 | 0004 |
+| PDF profesional y accesibilidad | PDF | 22 | 3 | 0007 |
+| Rendimiento | REN | 14 | 3 | 0001 |
+| Otros formatos de salida | OUT | 16 | 4 | 0005 |
+| Herramientas | HER | 24 | 2 | — |
+| Ecosistema y extensiones | ECO | 14 | 1 | — |
+| QA (fuzz, benchmarks, cobertura) | QA | 16 | 2 | — |
+| Documentación | DOC | 14 | 5 | — |
+| Gobernanza y versionado | GOB | 12 | 5 | — |
+| **Total** | | **340** | **76** | |
+
+---
+
+## M0 · Ingeniería y calidad (ING) — 24 fases
+
+| ID | Fase | Estado / cierre |
+|---|---|---|
+| ING-01 | Workspace Cargo de 5 crates sin dependencias externas | hecho |
+| ING-02 | `cargo check --workspace` sin avisos | hecho |
+| ING-03 | `cargo test -p durero-cli` (14 tests de integración) | hecho |
+| ING-04 | Arnés de conformidad `arnes/arnes.sh` (26 casos) | hecho |
+| ING-05 | CHANGELOG desde v0.1 | hecho |
+| ING-06 | Tarball de release reproducible (`git archive`) | hecho |
+| ING-07 | CI en GitHub Actions: fmt + clippy + check + test + arnés | pendiente |
+| ING-08 | `cargo fmt --check` en verde y formateo del árbol | pendiente |
+| ING-09 | `cargo clippy -- -D warnings` en verde | pendiente |
+| ING-10 | Pruebas unitarias dentro de cada crate (`#[cfg(test)]`) | en curso (durero-pdf: 4) |
+| ING-11 | `cargo deny` / auditoría de licencias y avisos de seguridad | pendiente |
+| ING-12 | Perfil de release con LTO y `strip`; binario < 5 MB | pendiente |
+| ING-13 | Publicación de releases: script que etiqueta, archiva y sube | pendiente |
+| ING-14 | `rust-toolchain.toml` fijando la versión de Rust | pendiente |
+| ING-15 | Matriz de versiones de Rust soportadas (MSRV) | pendiente |
+| ING-16 | Cobertura de líneas con `llvm-cov` ≥ 80 % | pendiente |
+| ING-17 | `cargo doc` limpio y publicado (docs.rs o similar) | pendiente |
+| ING-18 | Tiempo de compilación en frío < 2 min (medir y trocear) | pendiente |
+| ING-19 | Script `tools/check-all.sh` = fmt+clippy+test+arnés+ejemplos | pendiente |
+| ING-20 | Pre-commit hook local (o `tools/hooks/`) | pendiente |
+| ING-21 | Versión única leída de `Cargo.toml` y expuesta en `--version` | pendiente |
+| ING-22 | Eliminar `target/` del flujo de trabajo; builds en `CARGO_TARGET_DIR` | pendiente |
+| ING-23 | Registro de decisiones de arquitectura (`docs/adr/`) | pendiente |
+| ING-24 | Política de compatibilidad semántica (SemVer documentado) | pendiente |
+
+## M1 · Lenguaje `.dur` (LEN) — 30 fases
+
+| ID | Fase | Estado / cierre |
+|---|---|---|
+| LEN-01 | 14 palabras clave de línea congeladas | hecho |
+| LEN-02 | 8 marcas en línea (`**`, `*`, `` ` ``, `[]()`, `{}`, `{ref:}`, `$…$`, `[^]`) | hecho |
+| LEN-03 | Bloques `calc`, `assert`, `math`, `table`, `figure` | hecho |
+| LEN-04 | `template article|magazine|apa|ieee|book` | hecho |
+| LEN-05 | `label` en encabezados, ecuaciones y figuras + `{ref:}` | hecho |
+| LEN-06 | `import` de stdlib y de módulo hermano `.aba` | hecho |
+| LEN-07 | Diagnósticos con línea (`D0900`, `D0111`, `D0210`…) | hecho |
+| LEN-08 | Gramática EBNF v1.0 (`grammar.ebnf`) | hecho |
+| LEN-09 | Especificación v1.0 congelada (`docs/SPEC.md`) | hecho |
+| LEN-10 | Continuaciones en listas y párrafos | hecho |
+| LEN-11 | Comentarios `%` y `%%` | hecho |
+| LEN-12 | Numerales `1.`/`*`/`-` de lista con sangría | pendiente |
+| LEN-13 | Escapes uniformes en todo el texto (`\*`, `\{`, `\\`) | pendiente |
+| LEN-14 | Columna real en `Span` (hoy siempre 1) | pendiente |
+| LEN-15 | Errores de sintaxis con subrayado y sugerencias («¿quisiste decir `section`?») | pendiente |
+| LEN-16 | Bloque `quote`/cita en bloque | pendiente |
+| LEN-17 | Bloque `note`/aviso (callout) con estilos por plantilla | pendiente |
+| LEN-18 | Bloque `code` con resaltado básico y lenguaje | pendiente |
+| LEN-19 | `columns`/`span` de bloque en dos columnas | pendiente |
+| LEN-20 | `title`/`author` múltiples y afiliación | pendiente |
+| LEN-21 | Metadatos: `keywords`, `abstract`, `license` | pendiente |
+| LEN-22 | Inclusiones: `include ruta.dur` con resolución relativa | pendiente |
+| LEN-23 | Variables de documento `let nombre = …` | pendiente |
+| LEN-24 | `calc` con múltiples bloques compartiendo ámbito | pendiente |
+| LEN-25 | Formato de interpolación: `{x:2}`, `{x:,}`, alineación | pendiente |
+| LEN-26 | Localización de palabras clave de plantilla (i18n del propio doc) | pendiente |
+| LEN-27 | Verificación de sintaxis con `durero check` (sin emitir) | pendiente |
+| LEN-28 | Modo estricto vs permisivo (`--strict`) | pendiente |
+| LEN-29 | Formateador canónico del `.dur` | pendiente |
+| LEN-30 | Parser incremental para editor | pendiente |
+
+## M2 · Verificación y contratos (VER) — 24 fases
+
+| ID | Fase | Estado / cierre |
+|---|---|---|
+| VER-01 | Pipeline `.dur` → Ábada → oráculo → contratos | hecho |
+| VER-02 | Contratos con nombre (`assert nombre: expr`) | hecho |
+| VER-03 | `D0210` por nombre, sin emitir nada | hecho |
+| VER-04 | Re-mapeo `E0xxx` de Ábada a línea del `.dur` | hecho |
+| VER-05 | Interpolaciones verificadas (`{valor}`) | hecho |
+| VER-06 | Ábada in-process (`check` → `lower` → `link`) | hecho |
+| VER-07 | Determinismo byte a byte del PDF | hecho |
+| VER-08 | `0 transcripciones a mano` reportado por el binario | hecho |
+| VER-09 | Re-mapeo de errores del `import` de usuario al fichero `.aba` | pendiente |
+| VER-10 | Re-mapeo con **columna** y fragmento resaltado | pendiente |
+| VER-11 | Contratos sobre valores formateados (p. ej. `{x:2}`) | pendiente |
+| VER-12 | Contratos de tipo de forma: `assert tipo: x : Decimal<14,2>` | pendiente |
+| VER-13 | Contratos de rango documentados en el PDF como nota técnica | pendiente |
+| VER-14 | Salida `--json` con valores, contratos y spans | pendiente |
+| VER-15 | Tiempo por capa (parse/synth/verify/pdf) en `--json` | pendiente |
+| VER-16 | Múltiples contratos en bloque con `assert … end` | pendiente |
+| VER-17 | Diagnóstico con código estable exportable (tabla de códigos) | pendiente |
+| VER-18 | Modo `--trace-valores` que vuelca el oráculo | pendiente |
+| VER-19 | Verificación de `{ref}`: referencias rotas → error | pendiente |
+| VER-20 | Verificación de etiquetas duplicadas | pendiente |
+| VER-21 | Comprobación de figuras: aviso si falta el archivo | pendiente |
+| VER-22 | `assert` sobre cadenas (texto) con predicados `len()`, `contiene()` | pendiente |
+| VER-23 | Verificación de totales en tablas (`row_sum`/`col_sum`) | pendiente |
+| VER-24 | Informe de verificación embebido en el PDF (apéndice opcional) | pendiente |
+
+## M3 · Tipografía y composición (TIP) — 36 fases
+
+| ID | Fase | Estado / cierre |
+|---|---|---|
+| TIP-01 | Medición AFM de las 9 fuentes base | hecho |
+| TIP-02 | Anchos reales de `—`, `–`, comillas tipográficas | hecho |
+| TIP-03 | Justificación con water-fill | hecho |
+| TIP-04 | Paginación con reserva de notas al pie por punto fijo | hecho |
+| TIP-05 | Capitulares en magazine y book | hecho |
+| TIP-06 | Cornisas y folio «n / total» | hecho |
+| TIP-07 | Filetes de sección y motivos de revista | hecho |
+| TIP-08 | Kerning de pares AFM en `seg_w` y en `break_lines` | hecho (RFC-0003, v0.0.2) |
+| TIP-09 | Guionado español por reglas (silabeador; sin diccionario) | hecho (RFC-0002, v0.0.2) |
+| TIP-10 | Guionado solo en columnas estrechas (< 330 pt) y con justificación | hecho (RFC-0002, v0.0.2) |
+| TIP-11 | Control de líneas viudas/huérfanas | pendiente |
+| TIP-12 | Versalitas reales por escalado 0,78 em | pendiente |
+| TIP-13 | Ligaduras `fi`/`fl` en fuentes Times/Helvetica | pendiente |
+| TIP-14 | Microtipografía: protrusión de puntuación al margen | pendiente |
+| TIP-15 | Tracking/`letter-spacing` opcional por estilo | pendiente |
+| TIP-16 | Radiografía de línea: contar huérfanos, ríos y huecos (métrica) | pendiente |
+| TIP-17 | Escalado óptico de titulares (óptica de display) | pendiente |
+| TIP-18 | Alineación óptica de comillas y guiones | pendiente |
+| TIP-19 | `break_lines` con penalización dinámica (Knuth–Plass simplificado) | pendiente |
+| TIP-20 | Folio alterno (par/impar) en book | pendiente |
+| TIP-21 | Encabezados corrientes por sección (`\markboth`-like) | pendiente |
+| TIP-22 | Sangría francesa en párrafos etiquetados | pendiente |
+| TIP-23 | Control de `widow`/`orphan` en listas y notas | pendiente |
+| TIP-24 | Ángulos de las comillas latinas «» configurables | pendiente |
+| TIP-25 | Números voladitos (oldstyle) simulados por escala | pendiente |
+| TIP-26 | Alineación de `decimal` point en columnas numéricas | pendiente |
+| TIP-27 | Espaciado de doble puntuación (`.,`) y de rayas | pendiente |
+| TIP-28 | Escalado de capitular por líneas cubiertas (2/3 líneas) | pendiente |
+| TIP-29 | Ajuste de la última línea de párrafo (mínimo 2 caracteres) | pendiente |
+| TIP-30 | Tabla de anchos AFM exacta para las 8 fuentes de texto | hecho (RFC-0003, v0.0.2) |
+| TIP-31 | Gestión de fuentes: elección por plantilla y por documento | pendiente |
+| TIP-32 | Soporte de fuentes Type1 externas (`.pfb` + `.afm`) | pendiente |
+| TIP-33 | Soporte de fuentes TrueType subseteadas (`.ttf`) | pendiente |
+| TIP-34 | Incrustación de fuentes y mapa ToUnicode | pendiente |
+| TIP-35 | Comprobaciones tipográficas: dobles espacios, `...` → `…` | pendiente |
+| TIP-36 | Informe de «salud tipográfica» por documento | pendiente |
+
+## M4 · Plantillas y sistemas de diseño (PLA) — 24 fases
+
+| ID | Fase | Estado / cierre |
+|---|---|---|
+| PLA-01 | Plantilla `article` | hecho |
+| PLA-02 | Plantilla `magazine` (portada + 2 col + capitulares) | hecho |
+| PLA-03 | Plantilla `apa` | hecho |
+| PLA-04 | Plantilla `ieee` | hecho |
+| PLA-05 | Plantilla `book` (portadilla + índice) | hecho |
+| PLA-06 | Hoja de estilos HTML por plantilla | hecho |
+| PLA-07 | `slides` 16:9 | pendiente |
+| PLA-08 | `poster` A0/A1 | pendiente |
+| PLA-09 | `letter`/`memo` | pendiente |
+| PLA-10 | `tufte` (margen ancho para notas) | pendiente |
+| PLA-11 | `cv`/currículum | pendiente |
+| PLA-12 | `informe-anual` con portada y secciones | pendiente |
+| PLA-13 | Paleta y acento por plantilla y por tema (`theme`) | pendiente |
+| PLA-14 | Variables de plantilla (`#`-opciones de documento) | pendiente |
+| PLA-15 | Geometría A5/B5 y `--page-size` | pendiente |
+| PLA-16 | Márgenes configurables (`--margin`) | pendiente |
+| PLA-17 | Página de créditos/colofón en book | pendiente |
+| PLA-18 | Índice analítico (`index` + `[palabra]`) | pendiente |
+| PLA-19 | Tabla de contenido automática en PDF (book ya en HTML) | pendiente |
+| PLA-20 | CSS print de respaldo por plantilla | pendiente |
+| PLA-21 | Galería de plantillas (`docs/plantillas/`) con PDF de muestra | pendiente |
+| PLA-22 | Compatibilidad LaTeX: mapear `\documentclass` y entornos básicos | pendiente |
+| PLA-23 | Derivación de plantilla desde un `.dur` (diseño inverso) | pendiente |
+| PLA-24 | Plantillas de usuario cargables (`template-mi.dur`) | pendiente |
+
+## M5 · Matemática (MAT) — 20 fases
+
+| ID | Fase | Estado / cierre |
+|---|---|---|
+| MAT-01 | Subconjunto TeX: fracciones, raíces, sub/sup, operadores | hecho |
+| MAT-02 | `\frac`, `\sqrt`, `\sum`, `\int`, `\lim` | hecho |
+| MAT-03 | Ecuaciones numeradas y `label` + `{ref}` | hecho |
+| MAT-04 | Notación decimal `Decimal` con `\text{}` | hecho |
+| MAT-05 | Fuente Symbol + Helvetica/Times en `mathset` | hecho |
+| MAT-06 | `aligned` y matrices (`bmatrix`, `pmatrix`) | pendiente |
+| MAT-07 | Numeración por secciones `(2.1)` | pendiente |
+| MAT-08 | Límites reales en `\sum`/`\int` (encima/debajo) | pendiente |
+| MAT-09 | `\left`/`\right` con delimitadores escalados | pendiente |
+| MAT-10 | `\text{}` con la fuente del cuerpo | pendiente |
+| MAT-11 | Negritas matemáticas (`\mathbf`) y vectores | pendiente |
+| MAT-12 | Espaciado fino (`\,`, `\quad`, `\hspace`) | pendiente |
+| MAT-13 | Teoremas/lemas/definiciones numerados | pendiente |
+| MAT-14 | Referencias a ecuaciones en el texto ya resueltas (`(1)`) | hecho |
+| MAT-15 | Gráficas de funciones desde Ábada (SVG nativo) | pendiente |
+| MAT-16 | Matrices numéricas interpoladas desde `calc` | pendiente |
+| MAT-17 | Integrales/sumas con llave sobre argumentos | pendiente |
+| MAT-18 | Accesibilidad matemática: MathML en HTML | pendiente |
+| MAT-19 | Compatibilidad con `unicode-math` simplificada | pendiente |
+| MAT-20 | Hipervínculo de ecuación a su número | pendiente |
+
+## M6 · Tablas y datos (TAB) — 18 fases
+
+| ID | Fase | Estado / cierre |
+|---|---|---|
+| TAB-01 | Tabla básica con alineaciones por columna | hecho |
+| TAB-02 | Water-fill de anchos de columna | hecho |
+| TAB-03 | Filetes por plantilla | hecho |
+| TAB-04 | Interpolación de cifras y `{ref}` en celdas | hecho |
+| TAB-05 | `Tabla N.` con caption y pie (`source`) | pendiente |
+| TAB-06 | Tabla a doble columna (`span`) | pendiente |
+| TAB-07 | Cabecera repetida al partir tabla entre páginas | pendiente |
+| TAB-08 | `table` con filas de totales/franjas (`footer`) | pendiente |
+| TAB-09 | Tablas desde matriz Ábada (`Matrix`) | pendiente |
+| TAB-10 | Orden y filtro declarativos en `table` | pendiente |
+| TAB-11 | Números alineados al punto decimal | pendiente |
+| TAB-12 | Celdas combinadas (`colspan`/`rowspan`) | pendiente |
+| TAB-13 | Tablas en HTML y en PDF con igual semántica (`<thead>`/`<tbody>`) | pendiente |
+| TAB-14 | Nota de tabla con símbolos (`*`, `†`) | pendiente |
+| TAB-15 | Estilo APA de tabla (líneas arriba/abajo y bajo cabecera) | pendiente |
+| TAB-16 | Estilo IEEE de tabla (filetes finos, título en versalitas) | pendiente |
+| TAB-17 | Rendimiento de tablas de 1000 filas (paginación) | pendiente |
+| TAB-18 | Verificación: totales de fila/columna como contrato | pendiente |
+
+## M7 · Figuras e imágenes (FIG) — 16 fases
+
+| ID | Fase | Estado / cierre |
+|---|---|---|
+| FIG-01 | JPEG incrustado `/DCTDecode` | hecho |
+| FIG-02 | PNG/SVG vía ImageMagick | hecho |
+| FIG-03 | `width` 0,1–1,0, `alt`, `source`, `caption` | hecho |
+| FIG-04 | Numeración «Figura N.» / «Fig. N.» | hecho |
+| FIG-05 | **PNG nativo con `/FlateDecode` + predictor PNG, sin ImageMagick** | hecho (RFC-0001, v0.0.2) |
+| FIG-06 | `figure` con dos imágenes / rejilla | pendiente |
+| FIG-07 | Síntesis vectorial mínima (rectas/áreas) → SVG | pendiente |
+| FIG-08 | SVG vectorial incrustado en PDF (subset mínimo de paths) | pendiente |
+| FIG-09 | `figure` flotante (float a la columna siguiente) | pendiente |
+| FIG-10 | Pie de figura con fuente y numeración de tabla cruzada | pendiente |
+| FIG-11 | Imagen con transparencia (α) sobre fondo | pendiente |
+| FIG-12 | Escalado de alta densidad (`3×`) para impresión | pendiente |
+| FIG-13 | Aviso si falta el archivo o la extensión no es soportada | pendiente |
+| FIG-14 | Deduplicación de imágenes repetidas | pendiente |
+| FIG-15 | Caché de conversiones (`~/.cache/durero`) | pendiente |
+| FIG-16 | Figuras con ancho de columna e hipervínculo a la fuente | pendiente |
+
+## M8 · Citas y bibliografía (BIB) — 16 fases
+
+| ID | Fase | Estado / cierre |
+|---|---|---|
+| BIB-01 | Citas escritas a mano en el párrafo | hecho |
+| BIB-02 | `[@clave]` con bloque `references … end` | en curso (RFC-0004) |
+| BIB-03 | Estilo APA author-year en el texto | pendiente (RFC-0004) |
+| BIB-04 | Estilo IEEE numérico `[3]` | pendiente (RFC-0004) |
+| BIB-05 | Formato BibTeX como entrada (`refs.bib`) | pendiente |
+| BIB-06 | Orden alfabético o de aparición | pendiente |
+| BIB-07 | Referencia a secciones, figuras, tablas y ecuaciones unificada | pendiente |
+| BIB-08 | `{ref:sec:x}` en prosa devuelve número o nombre | pendiente |
+| BIB-09 | Etiquetas duplicadas y citas huérfanas → error | pendiente |
+| BIB-10 | Bibliografía en HTML `<section class="references">` | pendiente |
+| BIB-11 | Notas al pie con cita completa (estilo Chicago simplificado) | pendiente |
+| BIB-12 | Cita de páginas `[@clave, p. 3]` | pendiente |
+| BIB-13 | Campos de entrada: autor, año, título, editorial, DOI, URL | pendiente |
+| BIB-14 | Enlaces DOI/URL clicables en el PDF | pendiente |
+| BIB-15 | Resolución de DOIs con caché local (opcional) | pendiente |
+| BIB-16 | Importación desde RIS/JSON | pendiente |
+
+## M9 · PDF profesional y accesibilidad (PDF) — 22 fases
+
+| ID | Fase | Estado / cierre |
+|---|---|---|
+| PDF-01 | Emisor PDF propio sin dependencias | hecho |
+| PDF-02 | Determinismo y compatibilidad con visores | hecho |
+| PDF-03 | 9 fuentes base con WinAnsi | hecho |
+| PDF-04 | Compresión Flate de streams de contenido (zlib propio) | pendiente |
+| PDF-05 | Hipervínculos internos (anclas, `{ref}` clicables) | pendiente |
+| PDF-06 | Outlines/bookmarks (árbol de secciones) | pendiente |
+| PDF-07 | `/Info` con Title/Author/Date/Subject/Keywords | pendiente |
+| PDF-08 | XMP metadata | pendiente |
+| PDF-09 | Tagged PDF (estructura lógica para lectura) | pendiente |
+| PDF-10 | PDF/A-2b (sintaxis, fuentes incrustadas, sin transparencias) | pendiente |
+| PDF-11 | PDF/UA y orden de lectura | pendiente |
+| PDF-12 | `ToUnicode` CMaps para copiar texto `—`/`–` correcto | pendiente |
+| PDF-13 | `CIDFont`/`Type0` para charset ampliado (opcional) | pendiente |
+| PDF-14 | Enlaces externos (`Annots /Link /URI`) | pendiente |
+| PDF-15 | Fusión de PDFs (portada externa, anexos) | pendiente |
+| PDF-16 | Comprobación del PDF contra `qpdf --check`/`pdfinfo` | pendiente |
+| PDF-17 | Firma digital (dominio: firmas documentales) | pendiente |
+| PDF-18 | Anotaciones de comentario y marcas de revisión | pendiente |
+| PDF-19 | Formularios PDF simples (`AcroForm`) | pendiente |
+| PDF-20 | Optimizador de comandos (merge de texto continuo) | pendiente |
+| PDF-21 | Visor de depuración: `--pdfmap` con coordenadas | pendiente |
+| PDF-22 | Preservación de metadatos en el HTML (espejo) | pendiente |
+
+## M10 · Rendimiento (REN) — 14 fases
+
+| ID | Fase | Estado / cierre |
+|---|---|---|
+| REN-01 | Medición base (debug): 8–11 ms doc común, 232 ms revista con PNG | hecho |
+| REN-02 | Medición JPG directo: 10–13 ms (cuello = ImageMagick) | hecho |
+| REN-03 | PNG nativo elimina `magick` del camino caliente (232 ms → 11 ms) | hecho (RFC-0001, v0.0.2) |
+| REN-04 | Banco de benchmarks (`cargo bench` o arnés cronometrado) | pendiente |
+| REN-05 | Medición en `--release` con LTO | pendiente |
+| REN-06 | Perfilado: presupuesto por fase y cotas máximas | pendiente |
+| REN-07 | Compresión Flate de streams reduce tamaño PDF | pendiente |
+| REN-08 | Caché de imagen → reutilizar XObject entre figuras iguales | pendiente |
+| REN-09 | Memoria pico < 64 MB en documentos de 100 páginas | pendiente |
+| REN-10 | Tiempo < 100 ms por página en documentos de 100 páginas | pendiente |
+| REN-11 | Paralelismo en el arnés (casos independientes) | pendiente |
+| REN-12 | Regresión de rendimiento en CI (umbral ±10 %) | pendiente |
+| REN-13 | Migración de `Vec<String>` a write directo (evitar allocs) | pendiente |
+| REN-14 | Perfil de usuario: 300 pág. en menos de 2 s en release | pendiente |
+
+## M11 · Otros formatos de salida (OUT) — 16 fases
+
+| ID | Fase | Estado / cierre |
+|---|---|---|
+| OUT-01 | HTML por plantilla con CSS embebido | hecho |
+| OUT-02 | Notas al pie en `<section class="footnotes">` | hecho |
+| OUT-03 | Índice de figuras/tablas en HTML (`<figure>`, `figcaption`) | hecho |
+| OUT-04 | Retorno de nota `#fn-N` → `#fnref-N` en HTML | hecho (RFC-0005, v0.0.2) |
+| OUT-05 | HTML autocontenido (`--embed` con data URI) | pendiente |
+| OUT-06 | EPUB 3 desde book/magazine | pendiente |
+| OUT-07 | Markdown de paso (round-trip) | pendiente |
+| OUT-08 | LaTeX generado (para comparar fidelidad) | pendiente |
+| OUT-09 | Docx (OOXML) básico | pendiente |
+| OUT-10 | Man page o documentación CLI exportable | pendiente |
+| OUT-11 | JSON AST (`--ast`) para herramientas | pendiente |
+| OUT-12 | Salida `--check` sin emitir artefactos | pendiente |
+| OUT-13 | Impresión directa (PS) | pendiente |
+| OUT-14 | Sitemap/índice para sitio estático (`--site`) | pendiente |
+| OUT-15 | RSS/Atom para changelog | pendiente |
+| OUT-16 | Salida `--watch` que recompile a demanda | pendiente |
+
+## M12 · Herramientas (HER) — 24 fases
+
+| ID | Fase | Estado / cierre |
+|---|---|---|
+| HER-01 | CLI `durero <doc.dur> --out <dir>` | hecho |
+| HER-02 | Códigos de salida y diagnósticos legibles | hecho |
+| HER-03 | `durero check` (solo verificar) | pendiente |
+| HER-04 | `durero fmt` (formateador) | pendiente |
+| HER-05 | `durero watch` (recompilación al guardar) | pendiente |
+| HER-06 | `durero init` (proyecto nuevo con plantilla) | pendiente |
+| HER-07 | `durero new figure` (generar gráfica de ejemplo) | pendiente |
+| HER-08 | `durero stats` (palabras, páginas, figuras, contratos) | pendiente |
+| HER-09 | `durero diff` (comparativa entre dos PDFs por texto extraído) | pendiente |
+| HER-10 | `durero pdfinfo` (páginas, fuentes, imágenes, tamaño) | pendiente |
+| HER-11 | `durero serve` (servidor local con recarga) | pendiente |
+| HER-12 | LSP: autocompletado de palabras clave | pendiente |
+| HER-13 | LSP: diagnóstico en línea | pendiente |
+| HER-14 | LSP: ir a la definición de etiqueta (`{ref:}`) | pendiente |
+| HER-15 | LSP: formato al guardar | pendiente |
+| HER-16 | Extensión de VS Code (sintaxis + LSP) | pendiente |
+| HER-17 | Syntax highlighting TextMate (`.tmLanguage`) | pendiente |
+| HER-18 | Gramática Tree-sitter | pendiente |
+| HER-19 | Plugin de pandoc (lector `.dur` → AST) | pendiente |
+| HER-20 | Filtro de formato en `pre-commit` | pendiente |
+| HER-21 | `durero run` sobre múltiples `.dur` y manifiesto (`book.toml`-like) | pendiente |
+| HER-22 | `--jobs N` para compilación en paralelo | pendiente |
+| HER-23 | Mensajes con colores y `--no-color` | pendiente |
+| HER-24 | Historial de compilaciones (`--timings`) | pendiente |
+
+## M13 · Ecosistema y extensiones (ECO) — 14 fases
+
+| ID | Fase | Estado / cierre |
+|---|---|---|
+| ECO-01 | Ejemplos canónicos: presupuesto, informe, auditoría, revista | hecho |
+| ECO-02 | Paquete estándar `std.doc` (utilidades de formato) | pendiente |
+| ECO-03 | Registro de plantillas de terceros (índice en JSON) | pendiente |
+| ECO-04 | Tema oscuro/claro en HTML | pendiente |
+| ECO-05 | `durero` en contenedor (Docker) reproducible | pendiente |
+| ECO-06 | Empaquetado nix/brew/deb | pendiente |
+| ECO-07 | WASM playground (`durero.wasm` en el navegador) | pendiente |
+| ECO-08 | Publicación en GitHub Pages desde book | pendiente |
+| ECO-09 | Comparativa pública con LaTeX (fidelidad, tiempos, tamaño) | pendiente |
+| ECO-10 | Sinergia con Ábada: `import std.stat` ya disponible | hecho |
+| ECO-11 | Módulo `std.doc.csv` para tablas desde CSV | pendiente |
+| ECO-12 | Módulo `std.doc.tex` (exportar a LaTeX) | pendiente |
+| ECO-13 | Integración con Inkscape/Graphviz para diagramas | pendiente |
+| ECO-14 | Plantillas de ejemplo para usuarios | pendiente |
+
+## M14 · QA (fuzz, benchmarks, cobertura) (QA) — 16 fases
+
+| ID | Fase | Estado / cierre |
+|---|---|---|
+| QA-01 | Arnés de conformidad 26 casos | hecho |
+| QA-02 | Tests de integración 14 | hecho |
+| QA-03 | Fuzz del parser con LCG propio (determinista) | pendiente |
+| QA-04 | Corpus de `.dur` malformados | pendiente |
+| QA-05 | Fuzz de `img` (PNG/JPEG truncados) | pendiente |
+| QA-06 | Comprobación en cada commit: arnés + tests | pendiente |
+| QA-07 | `cargo test` en parallel y `--nocapture` | pendiente |
+| QA-08 | Benchmarks de `break_lines` y `table_els` | pendiente |
+| QA-09 | Pruebas diferenciales PDF (bytes) contra expectativas | pendiente |
+| QA-10 | Golden files de HTML por plantilla | pendiente |
+| QA-11 | Prueba de determinismo en CI (dos builds → `cmp`) | pendiente |
+| QA-12 | Corpus de 50 documentos variados para regresión | pendiente |
+| QA-13 | Pruebas de rendimiento con 1000 párrafos | pendiente |
+| QA-14 | Medir cobertura de ramas en `break_lines`/`paginate` | pendiente |
+| QA-15 | Verificación con `qpdf --check` y `mutool info` en CI | pendiente |
+| QA-16 | Comparación visual PNG (diff de imagen) por página | pendiente |
+
+## M15 · Documentación (DOC) — 14 fases
+
+| ID | Fase | Estado / cierre |
+|---|---|---|
+| DOC-01 | `docs/SPEC.md` v1.0 (462 líneas) | hecho |
+| DOC-02 | `grammar.ebnf` v1.0 | hecho |
+| DOC-03 | `README.md` v1.0 | hecho |
+| DOC-04 | `CHANGELOG.md` | hecho |
+| DOC-05 | Ejemplos `.dur` con figuras | hecho |
+| DOC-06 | Guía de inicio rápido (quickstart) | pendiente |
+| DOC-07 | Manual del usuario por plantilla | pendiente |
+| DOC-08 | Recetario (cookbook) con 30 recetas | pendiente |
+| DOC-09 | Guía de estilos y convenciones del `.dur` | pendiente |
+| DOC-10 | Referencia de diagnósticos `D0xxx` y `E0xxx` | pendiente |
+| DOC-11 | Tutorial de figuras y tablas | pendiente |
+| DOC-12 | Guía de plantillas para diseñadores (geometría, colores) | pendiente |
+| DOC-13 | Guía de contribución (`CONTRIBUTING.md`) | pendiente |
+| DOC-14 | Sitio de documentación generado con el propio Durero | pendiente |
+
+## M16 · Gobernanza y versionado (GOB) — 12 fases
+
+| ID | Fase | Estado / cierre |
+|---|---|---|
+| GOB-01 | Tag `v0.0.1` con lista de cambios | hecho |
+| GOB-02 | CHANGELOG con formato Keep a Changelog | hecho |
+| GOB-03 | SPEC v1.0 congelada con §13 | hecho |
+| GOB-04 | Licencia doble MIT/Apache-2.0 | hecho |
+| GOB-05 | Proceso RFC documentado (`docs/RFC/README.md`) | hecho (v0.0.2) |
+| GOB-06 | Política de versiones: 0.0.x → 0.1 → 1.0 | pendiente |
+| GOB-07 | Línea de congelación: v1.1 y qué puede cambiar | pendiente |
+| GOB-08 | Revisión de compatibilidad antes de cada minor | pendiente |
+| GOB-09 | Archivo histórico de specs por versión | pendiente |
+| GOB-10 | Plantilla de release notes | pendiente |
+| GOB-11 | Registro de decisiones (`DECISIONS.md`) | pendiente |
+| GOB-12 | Comité de revisión (autorevisión documentada) | pendiente |
+
+---
+
+## Orden de ejecución recomendado (v0.0.2 → v0.1.0)
+
+1. **v0.0.2 — «sin ImageMagick»**: FIG-05 / REN-03 (RFC-0001), OUT-04 (RFC-0005),
+   ING-07..09 (CI, fmt, clippy), QA-11 (determinismo en CI).
+2. **v0.0.3 — «oficio tipográfico»**: TIP-08 (kerning, RFC-0003), TIP-09/10
+   (guionado, RFC-0002), TIP-11 (viudas/huérfanas), TIP-16 (métrica).
+3. **v0.0.4 — «de papel a publicación»**: BIB-02..04 (citas, RFC-0004), PDF-05/06/07
+   (enlaces, bookmarks, Info), OUT-05 (HTML autocontenido).
+4. **v0.0.5 — «documento que se lee»**: PDF-09/10 (tagged/PDF-A), TIP-33/34
+   (fuentes incrustadas), OUT-06 (EPUB).
+5. **v0.1.0 — «herramientas»**: HER-03..06 (check/fmt/watch/init), HER-12..18
+   (LSP/extensiones), DOC-06..14.

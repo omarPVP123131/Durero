@@ -3,6 +3,39 @@
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el
 versionado semántico de la **especificación del lenguaje** (no del binario).
 
+## [v0.0.2] — 2026-12-16 · «sin ImageMagick, con oficio»
+
+Ronda de RFCs de `docs/RFC/` (0001, 0002, 0003, 0005) sobre el roadmap
+`docs/ROADMAP.md` (340 fases, 18 áreas).
+
+### Añadido
+
+- **PNG nativo en el PDF (RFC-0001)** — un PNG de 8 bits RGB/gris se incrusta tal
+  cual con `/FlateDecode` + `/Predictor 15` (los mismos `IDAT` del archivo, sin
+  recomprimir). La `revista-portix` pasa de **232 ms a 11 ms** y de 248 KB a
+  134 KB, **sin ImageMagick**: la figura ya no depende de un programa externo.
+  PNG con alfa/paleta y SVG siguen por `magick` con respaldo a solo rótulo.
+- **Guionado del español (RFC-0002)** — silabeador por reglas (`hyphen.rs`):
+  diptongos/hiatos, dígrafos `ch`/`ll`/`rr`, grupos `pr pl br bl fr fl tr dr cr
+  cl gr gl`, triples `trans-por-te`; nunca una letra suelta a cada lado; solo en
+  columnas estrechas (< 330 pt) y con justificación; nunca títulos, URLs ni
+  código. La revista ya parte 7 líneas; las columnas dejan de abrir ríos.
+- **Kerning y anchos exactos (RFC-0003)** — tablas AFM completas de las 8 fuentes
+  de texto (NimbusSans/NimbusRoman, métricamente iguales a Helvetica/Times) y
+  sus **pares KPX** (~1 150 por fuente) con búsqueda binaria; `text_w` mide con
+  kerning y el emisor usa `[(tramo) k (tramo)] TJ` cuando hay pares. Fuera los
+  factores mágicos ×1,07 / ×1,02: `m` en Helvetica-Bold mide 889, no 891; `i`
+  278, no 238.
+- **Retorno de notas en HTML (RFC-0005)** — cada `<li id="fn-N">` termina en
+  `↩` que vuelve a `#fnref-N`; clase `.fnback`.
+
+### Cambiado
+
+- Versión 0.0.2; el pie «Documento verificado por Durero 0.0.2».
+- SPEC §6.2: el párrafo de imágenes describe PNG nativo.
+- `cargo test -p durero-pdf`: 4 pruebas unitarias (3 de guionado, 1 de kerning);
+  `cargo test -p durero-cli`: 16 (2 nuevas: PNG nativo sin magick, TJ con kerning).
+
 ## [v1.0] — 2026-12-16 · congelación del lenguaje
 
 **La especificación v1.0 congela el lenguaje `.dur`**: la lista de palabras clave de

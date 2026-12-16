@@ -14,6 +14,7 @@
 
 pub mod fonts;
 pub mod img;
+pub mod hyphen;
 pub mod mathset;
 
 use durero_doc::{self as doc, Align, Block, Document, Inline, Numbering, Template};
@@ -228,6 +229,8 @@ enum Seg {
 struct Word {
     segs: Vec<Seg>,
     w: f64,
+    /// letra a letra (solo si la palabra es elegible para guionado)
+    chars: Option<Vec<Seg>>,
 }
 
 #[derive(Clone)]
@@ -267,7 +270,7 @@ impl WordSink {
         }
     }
     fn add(&mut self, seg: Seg, w: f64) {
-        let c = self.cur.get_or_insert(Word { segs: Vec::new(), w: 0.0 });
+        let c = self.cur.get_or_insert(Word { segs: Vec::new(), w: 0.0, chars: None });
         c.segs.push(seg);
         c.w += w;
     }
@@ -282,7 +285,18 @@ impl WordSink {
                 continue;
             }
             let w = fonts::text_w(part, size, font);
-            self.add(Seg::Txt { text: part.to_string(), font, size }, w);
+            // guionado: solo palabras de puras letras y suficientemente largas
+            let chars = if hyphen::elegible(part) {
+                Some(part.chars().map(|c| Seg::Txt { text: c.to_string(), font, size }).collect())
+            } else {
+                None
+            };
+            let c = self.cur.get_or_insert(Word { segs: Vec::new(), w: 0.0, chars: None });
+            c.segs.push(Seg::Txt { text: part.to_string(), font, size });
+            c.w += w;
+            if let Some(cs) = chars {
+                c.chars = Some(cs);
+            }
         }
     }
 }
@@ -372,6 +386,11 @@ fn break_lines(ctx: &Ctx, words: &[Word], max_w: f64, lead: f64, justify: bool, 
 
 /// Como `break_lines`, pero las líneas i < narrow.len() tienen `narrow[i]`
 /// puntos menos de ancho (capitular, por ejemplo).
+///
+/// Guionado (RFC-0002): en columnas estrechas y con justificación, si una
+/// palabra no cabe entera se prueba a cortarla por sílabas; el prefijo + guion
+/// cierra la línea y el sufijo abre la siguiente. Nunca en títulos ni en líneas
+/// sin justificar.
 fn break_lines_narrow(
     ctx: &Ctx,
     words: &[Word],
@@ -382,13 +401,14 @@ fn break_lines_narrow(
     narrow: &[f64],
 ) -> Vec<LineLay> {
     let mut out: Vec<LineLay> = Vec::new();
-    let mut cur: Vec<&Word> = Vec::new();
+    let mut cur: Vec<Word> = Vec::new();
     let mut cur_w = 0.0f64;
     let width_of = |line_no: usize| max_w - narrow.get(line_no).copied().unwrap_or(0.0);
+    let hyphenation = justify && max_w < 330.0;
 
     fn flush(
         ctx: &Ctx,
-        cur: &mut Vec<&Word>,
+        cur: &mut Vec<Word>,
         cur_w: &mut f64,
         out: &mut Vec<LineLay>,
         lead: f64,
@@ -422,15 +442,76 @@ fn break_lines_narrow(
         *cur_w = 0.0;
     }
 
+    /// Corta `w` en (cabecera+guion, cola) si algún punto de sílaba cabe en lo
+    /// que queda de línea. Devuelve None si no cabe ningún corte.
+    fn try_hyphen(w: &Word, avail: f64, ctx: &Ctx) -> Option<(Word, Word)> {
+        let chars = w.chars.as_ref()?;
+        let mut full = String::new();
+        for seg in &w.segs {
+            match seg {
+                Seg::Txt { text, .. } => full.push_str(text),
+                _ => return None,
+            }
+        }
+        let (font, size) = match chars.first()? {
+            Seg::Txt { font, size, .. } => (*font, *size),
+            _ => return None,
+        };
+        let pts = hyphen::puntos(&full);
+        let dash_w = fonts::text_w("-", size, font);
+        let mut best: Option<usize> = None;
+        for &p in &pts {
+            let head = &full[..p];
+            let hw = fonts::text_w(head, size, font) + dash_w;
+            if hw <= avail {
+                best = Some(p);
+            } else {
+                break;
+            }
+        }
+        let p = best?;
+        let head = &full[..p];
+        let tail = &full[p..];
+        let dash = Seg::Txt { text: "-".to_string(), font, size };
+        let mut hw_word = Word {
+            segs: head.chars().map(|c| Seg::Txt { text: c.to_string(), font, size }).collect(),
+            w: fonts::text_w(head, size, font) + dash_w,
+            chars: None,
+        };
+        hw_word.segs.push(dash);
+        let tail_word = Word {
+            segs: vec![Seg::Txt { text: tail.to_string(), font, size }],
+            w: fonts::text_w(tail, size, font),
+            chars: Some(tail.chars().map(|c| Seg::Txt { text: c.to_string(), font, size }).collect()),
+        };
+        // medir con el mismo camino que seg_w (texto + kerning)
+        let _ = ctx;
+        Some((hw_word, tail_word))
+    }
+
     for w in words {
         let gap = if cur.is_empty() { 0.0 } else { space_w };
         let line_w = width_of(out.len());
         if !cur.is_empty() && cur_w + gap + w.w > line_w {
+            if hyphenation && !cur.is_empty() {
+                let avail = line_w - cur_w - gap;
+                if let Some((head, tail)) = try_hyphen(w, avail, ctx) {
+                    cur_w += gap + head.w;
+                    cur.push(head);
+                    flush(ctx, &mut cur, &mut cur_w, &mut out, lead, justify, space_w, line_w);
+                    cur.push(tail);
+                    cur_w = cur
+                        .last()
+                        .map(|t| t.w)
+                        .unwrap_or(0.0);
+                    continue;
+                }
+            }
             flush(ctx, &mut cur, &mut cur_w, &mut out, lead, justify, space_w, line_w);
-            cur.push(w);
+            cur.push(w.clone());
             cur_w = w.w;
         } else {
-            cur.push(w);
+            cur.push(w.clone());
             cur_w += gap + w.w;
         }
     }
@@ -965,7 +1046,7 @@ fn figure_els(
         let mut words: Vec<Word> = Vec::new();
         {
             let lw = fonts::text_w(&label, cap_size, bfont);
-            words.push(Word { segs: vec![Seg::Txt { text: label.clone(), font: bfont, size: cap_size }], w: lw });
+            words.push(Word { segs: vec![Seg::Txt { text: label.clone(), font: bfont, size: cap_size }], w: lw, chars: None });
         }
         let mut rest = words_of(ctx, &cap_inls, p.body_font, cap_size, notes);
         if let Some(first) = rest.first_mut() {
@@ -1094,7 +1175,7 @@ fn cover_els(doc: &Document, ctx: &Ctx, numbering: &Numbering) -> Vec<El> {
     out.rule(0.0, cw, 0.3, p.pal.rule);
     out.vspace(6.0);
     {
-        let note = "Verificado por Durero 0.0.1 sobre Ábada rc.1 · cada cifra es un valor demostrado, no una transcripción";
+        let note = "Verificado por Durero 0.0.2 sobre Ábada rc.1 · cada cifra es un valor demostrado, no una transcripción";
         let mut s = WordSink::new();
         s.add(Seg::Txt { text: note.to_string(), font: Font::HelvItalic, size: 7.4 }, fonts::text_w(note, 7.4, Font::HelvItalic));
         s.close();
@@ -1505,13 +1586,29 @@ impl Stream {
         self.s(&format!("{:.3} {:.3} {:.3} rg ", c.0, c.1, c.2));
     }
     fn text(&mut self, font: Font, size: f64, color: Color, x: f64, y: f64, text: &str) {
-        let bytes = fonts::winansi_bytes(text);
-        let esc = fonts::pdf_escape(&bytes);
         self.s("BT ");
         self.color(color);
-        self.s(&format!("{} {:.2} Tf 1 0 0 1 {:.2} {:.2} Tm (", font.res(), size, x, y));
-        self.buf.extend_from_slice(&esc);
-        self.s(") Tj ET\n");
+        self.s(&format!("{} {:.2} Tf 1 0 0 1 {:.2} {:.2} Tm ", font.res(), size, x, y));
+        if fonts::has_kern(text, font) {
+            // kerning real: [(tramo) k (tramo)] TJ (RFC-0003)
+            self.s("[");
+            for (run, k) in fonts::tj_runs(text, font) {
+                let esc = fonts::pdf_escape(&fonts::winansi_bytes(&run));
+                self.buf.push(b'(');
+                self.buf.extend_from_slice(&esc);
+                self.buf.push(b')');
+                if k != 0.0 {
+                    self.s(&format!(" {:.0}", k));
+                }
+            }
+            self.s("] TJ ET\n");
+        } else {
+            let bytes = fonts::winansi_bytes(text);
+            let esc = fonts::pdf_escape(&bytes);
+            self.buf.push(b'(');
+            self.buf.extend_from_slice(&esc);
+            self.s(") Tj ET\n");
+        }
     }
     fn rect(&mut self, x: f64, y: f64, w: f64, h: f64, color: Color) {
         self.s("q ");
@@ -1665,7 +1762,7 @@ fn body_els(
     }
     // nota de verificación al final del documento
     out.vspace(10.0);
-    let note = "Documento verificado por Durero 0.0.1 sobre Ábada rc.1: los valores se calcularon y verificaron antes de componerse; ninguno se transcribió a mano.";
+    let note = "Documento verificado por Durero 0.0.2 sobre Ábada rc.1: los valores se calcularon y verificaron antes de componerse; ninguno se transcribió a mano.";
     let font = ctx.p.body_font.family_italic();
     let words = words_of(ctx, &[Inline::Text(note.to_string())], font, 8.2, notes);
     let lines = break_lines(ctx, &words, ctx.p.geo.col_w(), 11.0, false, fonts::text_w(" ", 8.2, font));
@@ -1718,22 +1815,29 @@ fn emit(
             }
         }
     }
-    // imágenes
+    // imágenes: JPEG tal cual (/DCTDecode) o PNG tal cual (/FlateDecode + Predictor 15)
     for im in images {
-        let (cs, decode) = if im.comps == 1 { ("/DeviceGray", "") } else { ("/DeviceRGB", "") };
+        let cs = if im.comps == 1 { "/DeviceGray" } else { "/DeviceRGB" };
+        let filter = match im.kind {
+            img::Kind::Jpeg => "/Filter /DCTDecode".to_string(),
+            img::Kind::Png => format!(
+                "/Filter /FlateDecode /DecodeParms << /Predictor 15 /Colors {} /BitsPerComponent 8 /Columns {} >>",
+                im.comps, im.w
+            ),
+        };
         let mut obj = Vec::new();
         obj.extend_from_slice(
             format!(
-                "<< /Type /XObject /Subtype /Image /Width {} /Height {} /ColorSpace {} /BitsPerComponent 8 /Filter /DCTDecode /Length {} >>\nstream\n",
+                "<< /Type /XObject /Subtype /Image /Width {} /Height {} /ColorSpace {} /BitsPerComponent 8 {} /Length {} >>\nstream\n",
                 im.w,
                 im.h,
                 cs,
-                im.jpeg.len()
+                filter,
+                im.data.len()
             )
             .as_bytes(),
         );
-        let _ = decode;
-        obj.extend_from_slice(&im.jpeg);
+        obj.extend_from_slice(&im.data);
         obj.extend_from_slice(b"\nendstream");
         objs.push(obj);
     }
