@@ -1206,3 +1206,59 @@ fn lsp_formato_al_guardar() {
     assert!(seg.contains("title T\\n\\nsection Uno\\n"), "{seg}");
     assert!(seg.contains("\"line\":0,\"character\":0"), "{seg}");
 }
+
+#[test]
+fn pre_commit_falla_si_no_formateado() {
+    let d = tmpdir("precommit");
+    // mini repo git con el hook copiado
+    let git = |args: &[&str]| {
+        let st = std::process::Command::new("git")
+            .current_dir(&d)
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(st.status.success(), "git {:?}: {}", args, String::from_utf8_lossy(&st.stderr));
+    };
+    git(&["init", "-q"]);
+    git(&["config", "user.email", "t@t"]);
+    git(&["config", "user.name", "t"]);
+    let hook = d.join("pre-commit");
+    std::fs::copy(
+        std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tools/hooks/pre-commit"),
+        &hook,
+    )
+    .unwrap();
+    let f = d.join("doc.dur");
+    // sin formatear: el hook falla
+    std::fs::write(&f, "title   T  \n\n\n\nHola.\n").unwrap();
+    git(&["add", "doc.dur"]);
+    let out = std::process::Command::new("sh")
+        .arg(&hook)
+        .current_dir(&d)
+        .env("DURERO_BIN", env!("CARGO_BIN_EXE_durero"))
+        .output()
+        .unwrap();
+    assert!(!out.status.success(), "el hook debe fallar con un .dur sin formatear");
+    assert!(String::from_utf8_lossy(&out.stderr).contains("no está formateado"));
+    // formateado: el hook pasa
+    let _ = bin().arg("fmt").arg(&f).output().unwrap();
+    git(&["add", "doc.dur"]);
+    let out2 = std::process::Command::new("sh")
+        .arg(&hook)
+        .current_dir(&d)
+        .env("DURERO_BIN", env!("CARGO_BIN_EXE_durero"))
+        .output()
+        .unwrap();
+    assert!(out2.status.success(), "stderr: {}", String::from_utf8_lossy(&out2.stderr));
+    // .dur que no verifica (autor sin texto): el hook falla aunque esté formateado
+    std::fs::write(&f, "title T\n\nauthor\n").unwrap();
+    git(&["add", "doc.dur"]);
+    let out3 = std::process::Command::new("sh")
+        .arg(&hook)
+        .current_dir(&d)
+        .env("DURERO_BIN", env!("CARGO_BIN_EXE_durero"))
+        .output()
+        .unwrap();
+    assert!(!out3.status.success(), "un .dur que no verifica debe fallar el hook");
+    assert!(String::from_utf8_lossy(&out3.stderr).contains("no verifica"));
+}

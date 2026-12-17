@@ -1,0 +1,46 @@
+#!/bin/sh
+# HER-20 — hook de pre-commit de Durero.
+#
+# Sobre los .dur que entran en el commit (staged):
+#   1. `durero fmt --check`  → el documento debe estar formateado
+#   2. `durero check`        → el documento debe verificar (sin emitir artefactos)
+#
+# Instalación:  ln -s ../../tools/hooks/pre-commit .git/hooks/pre-commit
+# El binario se busca en DURERO_BIN, luego en target/debug/durero del repo.
+set -e
+
+BIN="${DURERO_BIN:-}"
+if [ -z "$BIN" ]; then
+  if command -v durero >/dev/null 2>&1; then
+    BIN="durero"
+  else
+    TOP="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+    if [ -x "$TOP/target/debug/durero" ]; then
+      BIN="$TOP/target/debug/durero"
+    else
+      echo "pre-commit: no encuentro el binario durero (define DURERO_BIN o compila con cargo build)" >&2
+      exit 1
+    fi
+  fi
+fi
+
+FILES="$(git diff --cached --name-only --diff-filter=ACM -- '*.dur')"
+if [ -z "$FILES" ]; then
+  exit 0
+fi
+
+FAIL=0
+for f in $FILES; do
+  if [ ! -f "$f" ]; then
+    continue
+  fi
+  if ! "$BIN" fmt "$f" --check >/dev/null 2>&1; then
+    echo "pre-commit: $f no está formateado — corre: durero fmt $f" >&2
+    FAIL=1
+  fi
+  if ! "$BIN" check "$f" >/dev/null 2>&1; then
+    echo "pre-commit: $f no verifica — corre: durero check $f" >&2
+    FAIL=1
+  fi
+done
+exit $FAIL
