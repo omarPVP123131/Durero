@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Documento verificable</title>
+<style>
+body { margin: 0; background: #faf9f7; color: #1a1a1a; font-family: Georgia, 'Times New Roman', serif; }
+main { max-width: 700px; margin: 0 auto; padding: 4rem 1.5rem 2rem; font-size: 1.05rem; line-height: 1.65; }
+h1, h2, h3, h4 { font-family: Georgia, serif; line-height: 1.2; margin: 1.6em 0 .5em; }
+h1.doc { font-size: 2.1rem; letter-spacing: -.01em; margin-top: 0; }
+h2 { font-size: 1.5rem; } h3 { font-size: 1.2rem; } h4 { font-size: 1.02rem; }
+p { text-align: justify; margin: 0 0 1em; }
+.byline { color: #666; font-size: .9rem; margin-bottom: 2.5rem; font-family: ui-sans-serif, system-ui, sans-serif; }
+.v { font-family: ui-monospace, 'SF Mono', Consolas, monospace; font-size: .93em; background: #eef0f3; padding: .05em .3em; border-radius: 3px; }
+ul, ol { margin: 0 0 1em; padding-left: 1.4em; }
+li { margin: .25em 0; }
+table { border-collapse: collapse; margin: .8rem 0 1.2rem; width: 100%; font-size: .95rem; }
+th { text-align: left; border-bottom: 1.5px solid #333; padding: .3rem .6rem; }
+td { border-bottom: 1px solid #ddd; padding: .25rem .6rem; }
+th.r, td.r { text-align: right; } th.c, td.c { text-align: center; }
+th.d, td.d { text-align: right; font-variant-numeric: tabular-nums; }
+.decimal-cell { display: inline-flex; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.dec-int { display: inline-block; text-align: right; }
+.dec-dot { display: inline-block; width: 1ch; text-align: center; }
+.dec-frac { display: inline-block; text-align: left; }
+code { font-family: ui-monospace, Consolas, monospace; font-size: .9em; background: #f0f0ee; padding: .05em .25em; border-radius: 3px; }
+pre { overflow-x: auto; white-space: pre-wrap; overflow-wrap: anywhere; background: #f3f4f6; border: 1px solid #e1e4e8; border-radius: 4px; padding: .8rem 1rem; margin: 1rem 0; line-height: 1.45; }
+pre code { display: block; white-space: inherit; overflow-wrap: inherit; background: transparent; padding: 0; border-radius: 0; font-size: .9em; }
+a { color: #1a4d8f; }
+.toc { border-top: 1px solid #ddd; border-bottom: 1px solid #ddd; padding: 1rem 0 .6rem; margin: 2rem 0 2.5rem; font-size: .95rem; }
+.toc-title { font-family: ui-sans-serif, system-ui, sans-serif; font-size: .78rem; text-transform: uppercase; letter-spacing: .08em; color: #777; margin-bottom: .5rem; }
+.toc ol { list-style: none; margin: 0; padding: 0; }
+.toc li { margin: .18em 0; }
+.toc li.l2 { padding-left: 1.4em; } .toc li.l3 { padding-left: 2.8em; }
+.toc a { text-decoration: none; color: #1a1a1a; }
+.toc a:hover { color: #1a4d8f; }
+.toc .n { display: inline-block; min-width: 2.2em; font-family: ui-monospace, Consolas, monospace; font-size: .85em; color: #666; }
+.hn { font-variant-numeric: tabular-nums; color: #555; margin-right: .2em; }
+a.ref { text-decoration: none; border-bottom: 1px dotted #1a4d8f; }
+.eq { display: flex; align-items: center; justify-content: center; gap: 1rem; margin: 1.4rem 0; position: relative; }
+.math-grid { display: inline-flex; align-items: center; vertical-align: middle; }
+.math-matrix { display: inline-table; border-collapse: collapse; border: 0; margin: 0 .2em; }
+.math-matrix tr, .math-matrix td { border: 0; padding: .08em .35em; }
+.math-matrix .math-left { text-align: right; }
+.math-delim { font-size: 1.35em; }
+.eq .eqbody { flex: 1; text-align: center; font-size: 1.15rem; }
+.eq .mn { position: absolute; right: 0; color: #555; font-family: ui-sans-serif, system-ui, sans-serif; font-size: .85rem; }
+.m { font-family: Georgia, 'Times New Roman', serif; }
+.m i { font-style: italic; }
+.frac { display: inline-flex; flex-direction: column; vertical-align: middle; text-align: center; font-size: .85em; line-height: 1.1; }
+.frac > span:first-child { border-bottom: .07em solid currentColor; padding: 0 .25em; }
+.frac > span:last-child { padding: 0 .25em; }
+.sqrt { white-space: nowrap; }
+.theorem { border-left: 3px solid #8aa0bb; padding: .45em .8em; background: #f5f7fa; }
+blockquote.quote { border-left: 3px solid #8aa0bb; margin: 1rem 0; padding: .15em 0 .15em 1rem; color: #424b55; }
+aside.note { display: block; border-left: 4px solid #2676c9; background: #f3f6fa; margin: 1.2rem 0; padding: .7rem 1rem; }
+aside.note > strong { display: block; margin-bottom: .35rem; color: #174f91; font-family: ui-sans-serif, system-ui, sans-serif; }
+aside.note > p:last-child { margin-bottom: 0; }
+table caption { caption-side: top; text-align: left; font-weight: 400; margin-bottom: .35em; }
+.table-source { font-size: .86em; color: #626b76; margin-top: .3em; }
+.theorem strong { color: #174f91; }
+figure { margin: 1.6rem 0; text-align: center; }
+figure img { max-width: 100%; height: auto; }
+figcaption { font-size: .88rem; color: #444; text-align: left; margin-top: .5rem; }
+.figlabel { font-weight: 700; margin-right: .25em; }
+sup.fnref { font-size: .7em; line-height: 0; }
+sup.fnref a { text-decoration: none; }
+.footnotes { margin-top: 3rem; font-size: .86rem; color: #333; }
+.footnotes hr { border: 0; border-top: 1px solid #999; width: 30%; margin-left: 0; }
+.footnotes ol { padding-left: 1.4em; }
+.fnback { margin-left: .4em; text-decoration: none; color: #555; }
+.cname { font-family: ui-sans-serif, system-ui, sans-serif; font-size: .78rem; color: #666; }
+footer { max-width: 700px; margin: 2rem auto 0; padding: 0 1.5rem 4rem; font-size: .82rem; color: #555; font-family: ui-sans-serif, system-ui, sans-serif; }
+details { border-top: 1px solid #ddd; padding: 1rem 0; }
+summary { cursor: pointer; font-weight: 600; }
+.durt-ornaments{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none}.durt-ornaments-background{z-index:-1}.durt-ornaments-foreground{z-index:10}
+@media print{.durt-ornaments{width:100%;height:100%}}
+@font-face { font-family: 'DureroBody'; src: url('fonts/durero-font-body.ttf') format('truetype'); font-weight: normal; font-style: normal; font-display: swap; }body.template-article main { font-family: 'DureroBody', sans-serif; }@font-face { font-family: 'DureroHeading'; src: url('fonts/durero-font-heading.ttf') format('truetype'); font-weight: normal; font-style: normal; font-display: swap; }body.template-article h1.doc, body.template-article h1:not(.doc), body.template-article h2, body.template-article h3, body.template-article h4, body.template-article .refhead { font-family: 'DureroHeading', sans-serif; }@font-face { font-family: 'DureroCaption'; src: url('fonts/durero-font-caption.ttf') format('truetype'); font-weight: normal; font-style: normal; font-display: swap; }body.template-article figure figcaption, body.template-article table caption { font-family: 'DureroCaption', sans-serif; }@font-face { font-family: 'DureroMono'; src: url('fonts/durero-font-mono.ttf') format('truetype'); font-weight: normal; font-style: normal; font-display: swap; }body.template-article code, body.template-article pre { font-family: 'DureroMono', monospace; }@page { size: 595.28pt 841.89pt; }@page { margin: 54.00pt 46.00pt 52.00pt 46.00pt; }@page durero-body { size: 595.28pt 841.89pt; margin: 50.00pt 46.28pt 49.89pt 46.00pt; }.durt-body-region { page: durero-body; column-count: 2; column-gap: 18.00pt; }.durt-body-region [data-durt-column-span="all"] { column-span: all; break-inside: avoid; page-break-inside: avoid; } .durt-body-region [data-durt-column="2"] { break-before: column; break-inside: avoid; page-break-inside: avoid; }@page durero-cover { size: 595.28pt 841.89pt; margin: 44.00pt 42.28pt 62.89pt 42.00pt; }.durt-cover-region { page: durero-cover; break-after: page; page-break-after: always; }.durt-body-region .durt-header-region { position: fixed; left: 42.00pt; top: 18.00pt; width: 511.00pt; height: 20.00pt; }.durt-body-region .durt-footer-region { position: fixed; left: 42.00pt; top: 808.00pt; width: 511.00pt; height: 17.00pt; text-align: center; }.durt-page-number::before { content: counter(page); }body.template-article .durt-body-region { background-color: #f4f1e8; border-color: #c7d0d8; border-style: solid; border-width: 0.7pt;}body.template-article .durt-cover-region { background-color: #f4f1e8; border-color: #c7d0d8; border-style: solid; border-width: 0.7pt;}body.template-article .durt-footer-region { border-style: solid; border-top-color: #c7d0d8; border-top-width: 0.6pt;}body.template-article .durt-header-region { border-bottom-color: #e85d3f; border-bottom-width: 1pt; border-style: solid;}body.template-article { background-color: #f4f1e8; }body.template-article, body.template-article main { color: #14253d; }body.template-article h1.doc, body.template-article h1:not(.doc), body.template-article h2, body.template-article h3, body.template-article h4, body.template-article a, body.template-article .figlabel { color: #e85d3f; }body.template-article .byline, body.template-article figcaption { color: #64748b; }body.template-article h1.doc, body.template-article h2, body.template-article figure, body.template-article table, body.template-article th, body.template-article td, body.template-article blockquote { border-color: #c7d0d8; }body.template-article .byline { color: #64748b; font-size: 9pt;}body.template-article .theorem { background-color: #f4f1e8; border-color: #e85d3f; border-style: solid; border-width: 2pt; padding: 9pt 12pt 9pt 12pt;}body.template-article blockquote { color: #237a78; font-size: 13pt; line-height: 1.38;}body.template-article figcaption { color: #64748b; font-size: 8.5pt;}body.template-article h1.doc { color: #14253d; font-size: 31pt; font-weight: 700; letter-spacing: -0.45pt;}body.template-article h2 { color: #14253d; font-size: 22pt; font-weight: 700;}body.template-article h3 { color: #237a78; font-size: 15pt; font-weight: 700;}body.template-article h4 { color: #e85d3f; font-size: 12pt; font-weight: 700;}body.template-article main { color: #14253d; font-size: 10.5pt; line-height: 1.42; margin-bottom: 8pt;}body.template-article thead th { background-color: #14253d; color: #f4f1e8;}body.template-article [data-durt-component="paragraph"][data-durt-first] { color: #64748b; font-size: 11.5pt; line-height: 1.4;}body.template-article [data-durt-component="paragraph"][data-durt-within~="sec\3a deuda"] { color: #237a78; font-size: 10.5pt;}body.template-article [data-durt-component="figure-caption"][data-durt-first] { color: #237a78; font-size: 9pt; font-weight: 700;}body.template-article [data-durt-component="table-row"][data-durt-last] { color: #e85d3f;}body.template-article [data-durt-component="figure"][data-durt-label="fig\3a unsafe"] { background-color: #f4f1e8; border-color: #e85d3f; border-style: solid; border-width: 1pt; padding: 8pt 8pt 8pt 8pt;}body.template-article [data-durt-component="figure"][data-durt-label="fig\3a unsafe"] img { width: 355pt !important;}</style>
+</head>
+<body class="template-article theme-light">
+<main data-durt-component="body" data-durt-occurrence="1" data-durt-occurrence-parity="odd" data-durt-first="true" data-durt-last="true">
+<svg aria-hidden="true" class="durt-ornaments durt-ornaments-background" viewBox="0 0 595.28 841.89" width="595.28pt" height="841.89pt" preserveAspectRatio="none"><line x1="42" y1="792" x2="553" y2="792" fill="none" stroke="#e85d3f" stroke-width="0.8"/></svg><section class="durt-cover-region" data-durt-component="cover" data-durt-occurrence="1" data-durt-occurrence-parity="odd" data-durt-first="true" data-durt-last="true"><h1 class="doc" data-durt-component="title" data-durt-occurrence="1" data-durt-occurrence-parity="odd" data-durt-first="true" data-durt-last="true">Portix OS — la promesa y la evidencia</h1>
+<p class="byline" data-durt-component="byline" data-durt-occurrence="1" data-durt-occurrence-parity="odd" data-durt-first="true" data-durt-last="true">Omar Palomares Velasco · 2026-12-16</p>
+<nav class="toc" data-durt-component="toc" data-durt-occurrence="1" data-durt-occurrence-parity="odd" data-durt-first="true" data-durt-last="true"><div class="toc-title">Índice</div><ol>
+<li class="l1"><a href="#sec:promesa"><span class="n">1</span> La promesa</a></li>
+<li class="l1"><a href="#sec:deuda"><span class="n">2</span> La deuda de unsafe</a></li>
+<li class="l1"><a href="#sec:avance"><span class="n">3</span> El avance de seguridad</a></li>
+<li class="l1"><a href="#sec:suite"><span class="n">4</span> La suite, en verde</a></li>
+<li class="l1"><a href="#sec:veredicto"><span class="n">5</span> Veredicto</a></li>
+<li class="l1"><a href="#sec:limites"><span class="n">6</span> Lo que la plantilla no puede dibujar</a></li>
+</ol></nav>
+<blockquote class="quote" data-durt-component="quote" data-durt-occurrence="1" data-durt-occurrence-parity="odd" data-durt-first="true" data-durt-last="true">
+<p>«Que ningún programa, con o sin privilegios, pueda detener el núcleo ni tocar memoria que no sea suya».</p>
+</blockquote>
+<p data-durt-component="paragraph" data-durt-occurrence="1" data-durt-occurrence-parity="odd" data-durt-first="true"><strong>Qué es esta revista:</strong> un retrato medido de Portix OS — el sistema operativo x86_64 escrito desde cero en Rust <code>no_std</code> — con sus números calculados y demostrados por el compilador, no copiados a mano.</p>
+</section><section class="durt-body-region"><div class="durt-header-region" data-durt-component="header" data-durt-occurrence="1" data-durt-occurrence-parity="odd" data-durt-first="true" data-durt-last="true">Portix OS — la promesa y la evidencia<span class="durt-page-number"></span></div><aside class="note" role="note" data-durt-component="note" data-durt-occurrence="1" data-durt-occurrence-parity="odd" data-durt-first="true" data-durt-column="2">
+<strong>Corte de evidencia</strong>
+<p>Este dossier refleja el árbol <code>7aa0f75</code> medido el 16 de diciembre de 2026. Sus cifras describen ese snapshot, no una garantía del kernel ni el estado de un build posterior.</p>
+</aside>
+<h2 id="sec:promesa" data-durt-component="h1" data-durt-occurrence="1" data-durt-occurrence-parity="odd" data-durt-first="true" data-durt-label="sec:promesa" data-durt-heading-level="1"><span class="hn">1</span> La promesa</h2>
+<p data-durt-component="paragraph" data-durt-occurrence="2" data-durt-occurrence-parity="even" data-durt-within="sec:promesa">Portix OS promete lo que casi ningún sistema de aficionado se atreve a prometer: <em>que ningún programa, con o sin privilegios, pueda detener el núcleo ni tocar memoria que no sea suya</em>. El propio readme añade, en negrita, que hoy todavía no se cumple<sup class="fnref"><a href="#fn-1" id="fnref-1">[1]</a></sup> <span class="cite"><a href="#ref-portix-readme">[1]</a></span></p>
+<p data-durt-component="paragraph" data-durt-occurrence="3" data-durt-occurrence-parity="odd" data-durt-within="sec:promesa"><strong>Lo que este número mide:</strong> cuánto <code>unsafe</code> hay en el núcleo y cuánto está documentado; cuánto del plan de seguridad está hecho; y qué dice la suite de pruebas. Todo con cifras que salen de un bloque <code>calc</code> y pasan por contratos: si una suma no cuadra, la revista <strong>no se imprime</strong>.</p>
+<h2 id="sec:deuda" data-durt-component="h1" data-durt-occurrence="2" data-durt-occurrence-parity="even" data-durt-label="sec:deuda" data-durt-heading-level="1" data-durt-within="sec:promesa"><span class="hn">2</span> La deuda de unsafe</h2>
+<p data-durt-component="paragraph" data-durt-occurrence="4" data-durt-occurrence-parity="even" data-durt-within="sec:deuda">El número que más dice del estado real: el núcleo contiene <strong><span class="v">995</span> bloques <code>unsafe</code></strong> y solo <strong><span class="v">60</span> llevan un comentario <code>// SAFETY:</code> que justifique la invariante</strong> — el <strong><span class="v">6.03</span> %</strong>. Dicho de otro modo: por cada bloque <code>unsafe</code> documentado hay algo más de quince sin documentar<sup class="fnref"><a href="#fn-2" id="fnref-2">[2]</a></sup>.</p>
+<table data-durt-component="table" data-durt-occurrence="1" data-durt-occurrence-parity="odd" data-durt-first="true" data-durt-last="true" data-durt-within="sec:deuda">
+<thead>
+<tr><th data-durt-component="table-head" data-durt-occurrence="1" data-durt-occurrence-parity="odd" data-durt-first="true" data-durt-last="true" data-durt-within="sec:deuda">Módulo del núcleo</th><th class="r" data-durt-component="table-head" data-durt-occurrence="1" data-durt-occurrence-parity="odd" data-durt-first="true" data-durt-last="true" data-durt-within="sec:deuda">Bloques <code>unsafe</code></th></tr>
+</thead>
+<tbody>
+<tr data-durt-component="table-row" data-durt-occurrence="1" data-durt-occurrence-parity="odd" data-durt-first="true" data-durt-within="sec:deuda"><td><code>kernel/src/process</code></td><td class="r"><span class="v">227</span></td></tr>
+<tr data-durt-component="table-row" data-durt-occurrence="2" data-durt-occurrence-parity="even" data-durt-within="sec:deuda"><td><code>kernel/src/syscall</code></td><td class="r"><span class="v">204</span></td></tr>
+<tr data-durt-component="table-row" data-durt-occurrence="3" data-durt-occurrence-parity="odd" data-durt-within="sec:deuda"><td><code>kernel/src/drivers</code></td><td class="r"><span class="v">184</span></td></tr>
+<tr data-durt-component="table-row" data-durt-occurrence="4" data-durt-occurrence-parity="even" data-durt-within="sec:deuda"><td><code>kernel/src/arch</code></td><td class="r"><span class="v">111</span></td></tr>
+<tr data-durt-component="table-row" data-durt-occurrence="5" data-durt-occurrence-parity="odd" data-durt-within="sec:deuda"><td><code>kernel/src/mem</code></td><td class="r"><span class="v">106</span></td></tr>
+<tr data-durt-component="table-row" data-durt-occurrence="6" data-durt-occurrence-parity="even" data-durt-within="sec:deuda"><td><code>kernel/src/console</code></td><td class="r"><span class="v">38</span></td></tr>
+<tr data-durt-component="table-row" data-durt-occurrence="7" data-durt-occurrence-parity="odd" data-durt-within="sec:deuda"><td>archivos sueltos</td><td class="r"><span class="v">38</span></td></tr>
+<tr data-durt-component="table-row" data-durt-occurrence="8" data-durt-occurrence-parity="even" data-durt-within="sec:deuda"><td><code>kernel/src/lkm</code></td><td class="r"><span class="v">23</span></td></tr>
+<tr data-durt-component="table-row" data-durt-occurrence="9" data-durt-occurrence-parity="odd" data-durt-within="sec:deuda"><td><code>kernel/src/graphics</code></td><td class="r"><span class="v">21</span></td></tr>
+<tr data-durt-component="table-row" data-durt-occurrence="10" data-durt-occurrence-parity="even" data-durt-within="sec:deuda"><td><code>kernel/src/net</code></td><td class="r"><span class="v">18</span></td></tr>
+<tr data-durt-component="table-row" data-durt-occurrence="11" data-durt-occurrence-parity="odd" data-durt-within="sec:deuda"><td><code>kernel/src/time</code></td><td class="r"><span class="v">14</span></td></tr>
+<tr data-durt-component="table-row" data-durt-occurrence="12" data-durt-occurrence-parity="even" data-durt-within="sec:deuda"><td><code>kernel/src/system</code></td><td class="r"><span class="v">7</span></td></tr>
+<tr data-durt-component="table-row" data-durt-occurrence="13" data-durt-occurrence-parity="odd" data-durt-within="sec:deuda"><td><code>kernel/src/ui</code></td><td class="r"><span class="v">2</span></td></tr>
+<tr data-durt-component="table-row" data-durt-occurrence="14" data-durt-occurrence-parity="even" data-durt-last="true" data-durt-within="sec:deuda"><td><code>kernel/src/fs</code></td><td class="r"><span class="v">2</span></td></tr>
+</tbody>
+</table>
+<p data-durt-component="paragraph" data-durt-occurrence="5" data-durt-occurrence-parity="odd" data-durt-within="sec:deuda">Las catorce filas suman exactamente <span class="v">995</span>: lo garantiza el contrato <code>inventario_cuadra</code>, no una cuenta a ojo. La mediana por módulo es <strong><span class="v">23</span></strong> —media docena de módulos concentran la mayor parte— y la densidad es de <strong><span class="v">11.90</span></strong> bloques por cada mil líneas de núcleo (<span class="v">83,755</span> líneas en <span class="v">138</span> archivos).</p>
+<figure data-durt-component="figure" data-durt-occurrence="1" data-durt-occurrence-parity="odd" data-durt-first="true" data-durt-label="fig:unsafe" data-durt-within="sec:deuda" data-durt-column-span="all">
+<img src="images/unsafe-por-modulo.png" alt="Barras horizontales: process 227, syscall 204, drivers 184, arch 111, mem 106" style="width:100%">
+<figcaption id="fig:unsafe" data-durt-component="figure-caption" data-durt-occurrence="1" data-durt-occurrence-parity="odd" data-durt-first="true" data-durt-label="fig:unsafe" data-durt-within="sec:deuda"><span class="figlabel">Figura 1</span> Bloques <code>unsafe</code> por módulo del núcleo (14 filas, <span class="v">995</span> en total)</figcaption>
+</figure>
+<h2 id="sec:avance" data-durt-component="h1" data-durt-occurrence="3" data-durt-occurrence-parity="odd" data-durt-label="sec:avance" data-durt-heading-level="1" data-durt-within="sec:deuda"><span class="hn">3</span> El avance de seguridad</h2>
+<p data-durt-component="paragraph" data-durt-occurrence="6" data-durt-occurrence-parity="even" data-durt-within="sec:avance">La seguridad se juega en tres etapas (A, B, C) repartidas entre tres RFC<span class="cite"><a href="#ref-plan-seguridad">[3]</a></span>. De los <strong><span class="v">22</span> tickets</strong> que las componen, <span class="v">3</span> están hechos, <span class="v">4</span> listos y <span class="v">15</span> en espera: el <strong><span class="v">13.64</span> %</strong> del camino.</p>
+<div class="eq" id="eq:avance" data-durt-component="math" data-durt-occurrence="1" data-durt-occurrence-parity="odd" data-durt-first="true" data-durt-last="true" data-durt-label="eq:avance" data-durt-within="sec:avance"><span class="eqbody"><span class="frac"><span>hecho</span><span>total</span></span>×100=<span class="v">13.64</span></span><span class="mn">(3.1)</span></div>
+<p data-durt-component="paragraph" data-durt-occurrence="7" data-durt-occurrence-parity="odd" data-durt-within="sec:avance">La ecuación <a class="ref" href="#eq:avance">(3.1)</a> es el avance exacto. Y en el proceso entero —los <strong><span class="v">196</span> tickets</strong> del plan— hay <span class="v">66</span> hechos y <span class="v">130</span> abiertos: el trabajo no falta, lo que falta es el que toca hardware<sup class="fnref"><a href="#fn-3" id="fnref-3">[3]</a></sup>.</p>
+<h2 id="sec:suite" data-durt-component="h1" data-durt-occurrence="4" data-durt-occurrence-parity="even" data-durt-label="sec:suite" data-durt-heading-level="1" data-durt-within="sec:avance"><span class="hn">4</span> La suite, en verde</h2>
+<p data-durt-component="paragraph" data-durt-occurrence="8" data-durt-occurrence-parity="even" data-durt-within="sec:suite">La red de seguridad del proyecto es su suite: <strong><span class="v">3175</span> de <span class="v">3175</span> comprobaciones</strong>, <span class="v">0</span> fallos. Y el ABI de Linux va por <strong><span class="v">193</span> de <span class="v">375</span></strong> llamadas traducidas (<span class="v">182</span> devuelven <code>ENOSYS</code> de forma honesta).</p>
+<aside class="note" role="note" data-durt-component="note" data-durt-occurrence="2" data-durt-occurrence-parity="even" data-durt-within="sec:suite">
+<strong>Cómo leer la evidencia</strong>
+<p>La suite verde demuestra el conjunto de comprobaciones de ese commit; no demuestra por sí sola aislamiento, seguridad en hardware físico ni ausencia universal de fallos.</p>
+</aside>
+<pre data-durt-component="code" data-durt-occurrence="1" data-durt-occurrence-parity="odd" data-durt-first="true" data-durt-last="true" data-durt-within="sec:suite"><code class="language-text">README.md
+kernel/src/syscall/
+docs/plan/TICKETS.md
+docs/evidencias/
+.github/workflows/build.yml</code></pre>
+<figure data-durt-component="figure" data-durt-occurrence="2" data-durt-occurrence-parity="even" data-durt-last="true" data-durt-label="fig:suite" data-durt-within="sec:suite">
+<img src="images/suite.png" alt="Curva creciente de comprobaciones hasta 3175" style="width:92%">
+<figcaption id="fig:suite" data-durt-component="figure-caption" data-durt-occurrence="2" data-durt-occurrence-parity="even" data-durt-last="true" data-durt-label="fig:suite" data-durt-within="sec:suite"><span class="figlabel">Figura 2</span> La suite de comprobaciones, en verde: <span class="v">3175</span> / <span class="v">3175</span> / <span class="v">0</span></figcaption>
+</figure>
+<h2 id="sec:veredicto" data-durt-component="h1" data-durt-occurrence="5" data-durt-occurrence-parity="odd" data-durt-label="sec:veredicto" data-durt-heading-level="1" data-durt-within="sec:suite"><span class="hn">5</span> Veredicto</h2>
+<p data-durt-component="paragraph" data-durt-occurrence="9" data-durt-occurrence-parity="odd" data-durt-within="sec:veredicto">El retrato que sale de las cifras es coherente: un proyecto que trata su propia seguridad como problema de ingeniería —con inventario, ticket y prueba— y que mide la deuda en vez de esconderla. Lo que aún no hay es el cumplimiento de la promesa: <span class="v">6.03</span> % de <code>unsafe</code> documentado y <span class="v">13.64</span> % del plan de seguridad hecho.</p>
+<p data-durt-component="paragraph" data-durt-occurrence="10" data-durt-occurrence-parity="even" data-durt-within="sec:veredicto">Como resume la sección <a class="ref" href="#sec:promesa">1</a>, la disciplina es real; <strong>la promesa sigue siendo una meta</strong>. Y en este documento, al menos, las cifras que lo dicen se han demostrado solas: <span class="v">995</span> bloques, <span class="v">60</span> documentados, <span class="v">130</span> tickets abiertos.</p>
+<h2 id="sec:limites" data-durt-component="h1" data-durt-occurrence="6" data-durt-occurrence-parity="even" data-durt-last="true" data-durt-label="sec:limites" data-durt-heading-level="1" data-durt-within="sec:veredicto"><span class="hn">6</span> Lo que la plantilla no puede dibujar</h2>
+<p data-durt-component="paragraph" data-durt-occurrence="11" data-durt-occurrence-parity="odd" data-durt-within="sec:limites">Este dossier lleva la paleta, la geometría de página, la caja de dos columnas, los roles tipográficos y las regiones de cabecera, cuerpo y pie en una plantilla <code>.durt</code> local. Las citas, notas y bloques de código usan semántica del documento; las figuras son activos raster ya preparados. Es una composición editorial reproducible, no un lienzo libre.</p>
+<aside class="note" role="note" data-durt-component="note" data-durt-occurrence="3" data-durt-occurrence-parity="odd" data-durt-last="true" data-durt-within="sec:limites">
+<strong>Límite de diseño observado</strong>
+<p><code>.durt</code> admite overrides tipados; no admite CSS ni HTML arbitrarios, ni define un perfil editorial nuevo. La retícula y el comportamiento de los bloques siguen dependiendo del perfil integrado <code>magazine</code> y del compositor de Durero. Para una dirección de arte más singular hacen falta nuevas capacidades del renderizador o una etapa externa de diseño.</p>
+</aside>
+<p data-durt-component="paragraph" data-durt-occurrence="12" data-durt-occurrence-parity="even" data-durt-last="true" data-durt-within="sec:limites">La prueba también deja una frontera práctica: la misma fuente compone PDF y HTML, pero sus salidas no tienen por qué compartir idéntica composición. Las dos figuras de este ejemplo llegan como PNG, no como gráficos vectoriales editables. Una plantilla puede ordenar mejor la página; no convierte esos activos en arte vectorial ni reemplaza la revisión visual de ambos formatos.</p>
+<section class="references" data-durt-component="reference" data-durt-occurrence="1" data-durt-occurrence-parity="odd" data-durt-first="true" data-durt-last="true" data-durt-within="sec:limites">
+<h2 class="refhead">Referencias</h2>
+<ol class="reflist">
+<li id="ref-portix-readme" data-durt-component="reference" data-durt-occurrence="1" data-durt-occurrence-parity="odd" data-durt-first="true" data-durt-label="portix-readme" data-durt-within="sec:limites">[1] Portix OS. README del proyecto: «ningún programa, con o sin privilegios, puede detener el núcleo». 2026.</li>
+<li id="ref-rfc-0024" data-durt-component="reference" data-durt-occurrence="2" data-durt-occurrence-parity="even" data-durt-label="rfc-0024" data-durt-within="sec:limites">[2] Portix OS. RFC-0024: política de unsafe y comentarios SAFETY. 2026.</li>
+<li id="ref-plan-seguridad" data-durt-component="reference" data-durt-occurrence="3" data-durt-occurrence-parity="odd" data-durt-last="true" data-durt-label="plan-seguridad" data-durt-within="sec:limites">[3] Portix OS. Plan de seguridad por etapas A–C: tickets, RFC y suite. 2026.</li>
+</ol>
+</section>
+<section class="footnotes">
+<hr>
+<ol>
+<li id="fn-1">La promesa es el norte del plan (etapas A–C); no es una propiedad que el binario de la versión publicada pueda exhibir todavía. <a class="fnback" href="#fnref-1" aria-label="Volver a la llamada">↩</a></li>
+<li id="fn-2"><code>// SAFETY:</code> es obligatorio desde RFC-0024<span class="cite"><a href="#ref-rfc-0024">[2]</a></span> para el <code>unsafe</code> nuevo o tocado; la deuda heredada quedó congelada en <code>scripts/deuda_safety.txt</code> (<span class="v">1,010</span> líneas). <a class="fnback" href="#fnref-2" aria-label="Volver a la llamada">↩</a></li>
+<li id="fn-3">Etapa A: generador y llamadas privilegiadas. Etapa B: núcleo sin paradas. Etapa C: protecciones (NX, SMEP/SMAP). <a class="fnback" href="#fnref-3" aria-label="Volver a la llamada">↩</a></li>
+</ol>
+</section>
+<div class="durt-footer-region" data-durt-component="footer" data-durt-occurrence="1" data-durt-occurrence-parity="odd" data-durt-first="true" data-durt-last="true"><span class="durt-page-number"></span></div><svg aria-hidden="true" class="durt-ornaments durt-ornaments-foreground" viewBox="0 0 595.28 841.89" width="595.28pt" height="841.89pt" preserveAspectRatio="none"><circle cx="536.5" cy="43.5" r="8.5" fill="#237a78" stroke="none" stroke-width="1"/><rect x="42" y="38" width="188" height="5" fill="#e85d3f" stroke="none" stroke-width="1"/></svg></section></main>
+<footer>
+<details><summary>Verificación (Durero 0.1.0, Ábada rc.1)</summary>
+<p>Los valores de este documento no se transcribieron: fueron calculados y verificados por Ábada antes de componerse.</p>
+<table><thead><tr><th>valor</th><th>rénder exacto</th></tr></thead><tbody><tr><td><code>unsafe_blocks</code></td><td>995</td></tr>
+<tr><td><code>unsafe_documented</code></td><td>60</td></tr>
+<tr><td><code>unsafe_pct</code></td><td>6.03</td></tr>
+<tr><td><code>deuda_lines</code></td><td>1010</td></tr>
+<tr><td><code>unsafe_process</code></td><td>227</td></tr>
+<tr><td><code>unsafe_syscall</code></td><td>204</td></tr>
+<tr><td><code>unsafe_drivers</code></td><td>184</td></tr>
+<tr><td><code>unsafe_arch</code></td><td>111</td></tr>
+<tr><td><code>unsafe_mem</code></td><td>106</td></tr>
+<tr><td><code>unsafe_console</code></td><td>38</td></tr>
+<tr><td><code>unsafe_root</code></td><td>38</td></tr>
+<tr><td><code>unsafe_lkm</code></td><td>23</td></tr>
+<tr><td><code>unsafe_graphics</code></td><td>21</td></tr>
+<tr><td><code>unsafe_net</code></td><td>18</td></tr>
+<tr><td><code>unsafe_time</code></td><td>14</td></tr>
+<tr><td><code>unsafe_system</code></td><td>7</td></tr>
+<tr><td><code>unsafe_ui</code></td><td>2</td></tr>
+<tr><td><code>unsafe_fs</code></td><td>2</td></tr>
+<tr><td><code>mediana_modulos</code></td><td>23</td></tr>
+<tr><td><code>unsafe_por_klinea</code></td><td>11.90</td></tr>
+<tr><td><code>kernel_loc</code></td><td>83755</td></tr>
+<tr><td><code>kernel_files</code></td><td>138</td></tr>
+<tr><td><code>sec_total</code></td><td>22</td></tr>
+<tr><td><code>sec_done</code></td><td>3</td></tr>
+<tr><td><code>sec_ready</code></td><td>4</td></tr>
+<tr><td><code>sec_wait</code></td><td>15</td></tr>
+<tr><td><code>sec_done_pct</code></td><td>13.64</td></tr>
+<tr><td><code>tickets_total</code></td><td>196</td></tr>
+<tr><td><code>tickets_done</code></td><td>66</td></tr>
+<tr><td><code>tickets_open</code></td><td>130</td></tr>
+<tr><td><code>suite_pass</code></td><td>3175</td></tr>
+<tr><td><code>suite_total</code></td><td>3175</td></tr>
+<tr><td><code>suite_fail</code></td><td>0</td></tr>
+<tr><td><code>abi_translated</code></td><td>193</td></tr>
+<tr><td><code>abi_linux</code></td><td>375</td></tr>
+<tr><td><code>abi_enosys</code></td><td>182</td></tr></tbody></table>
+<p>Contratos editoriales (si alguno hubiera fallado, este documento no existiría):</p><ul><li><code>unsafe_process + unsafe_syscall + unsafe_drivers + unsafe_arch + unsafe_mem + unsafe_console + unsafe_root + unsafe_lkm + unsafe_graphics + unsafe_net + unsafe_time + unsafe_system + unsafe_ui + unsafe_fs = unsafe_blocks</code> <span class="cname">inventario_cuadra</span></li>
+<li><code>tickets_done + tickets_ready + tickets_wait + tickets_user = tickets_total</code> <span class="cname">tickets_cuadra</span></li>
+<li><code>sec_done + sec_ready + sec_wait = sec_total</code> <span class="cname">seguridad_cuadra</span></li>
+<li><code>suite_pass = suite_total</code> <span class="cname">suite_verde</span></li>
+<li><code>suite_fail = 0</code> <span class="cname">sin_fallos</span></li>
+<li><code>abi_translated + abi_enosys = abi_linux</code> <span class="cname">abi_cuadra</span></li>
+<li><code>unsafe_pct &lt; 10.00</code> <span class="cname">deuda_menor_que_uno_por_mil</span></li>
+<li><code>sec_done_pct &lt; 25.00</code> <span class="cname">avance_seguridad_bajo_cuarto</span></li>
+<li><code>mediana_modulos &lt; 100</code> <span class="cname">mediana_bajo_cien</span></li></ul>
+</details>
+</footer>
+</body>
+</html>

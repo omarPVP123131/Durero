@@ -1,7 +1,8 @@
 # RFC 0014 — `.durt` v2: sistema de diseño declarativo
 
-- Estado: Aceptada · Fecha: 2026-12-17 · Autor: mantenedor · Fase(s): 135, 138
+- Estado: Aceptada · Fecha: 2026-12-17 · Autor: mantenedor · Fase(s): 135, 138, 140–143
 - Versión objetivo: v0.2.0
+- Implementación escalonada: enmienda de secuencia aprobada el 2026-12-17 (ver sección final); el contrato objetivo no se reduce.
 
 ## Motivación
 
@@ -348,6 +349,38 @@ Para una propiedad concreta:
 Las referencias de tokens se resuelven antes de aplicar precedencia de flags.
 Una propiedad desconocida, sin implementación en ambos backends o de tipo
 incorrecto causa error; jamás se ignora silenciosamente.
+
+## Enmienda de secuencia de implementación — 2026-12-17
+
+Por decisión de replanificación aprobada por el usuario, esta RFC conserva su
+alcance normativo completo como contrato objetivo, pero su implementación se
+acepta de forma escalonada. Esta enmienda no declara que lo no implementado sea
+conforme ni cambia silenciosamente la semántica de `.durt` v2.
+
+FASE-138 queda confirmada con el subconjunto que está efectivamente probado en
+PDF y HTML: parser/modelo tipado v2; tokens, herencia/cascada y selectores
+semánticos soportados; estilos tipográficos y de caja con consumidor en ambos
+renderizadores; adornos vectoriales `line`, `rect` y `circle`; placements de
+portada/orden cubiertos por showcase; `column=2` en la retícula de dos columnas
+y span de ancho completo para la figura del caso de aceptación. Se preserva la
+compatibilidad v1. Los adornos `image` y placements no implementados se
+rechazan con diagnóstico, no se interpretan como soporte.
+
+El trabajo restante se asigna a cuatro fases de diseño independientes que
+comienzan después del cierre documental de FASE-139:
+
+| Fase | Criterio pendiente de RFC-0014 |
+|---|---|
+| 140 | Slots, retículas generales, orden/selección de columnas y spans parciales en un modelo compartido PDF/HTML; overflow/colisión estructural explícita. |
+| 141 | Verificación de intención visual PDF/HTML mediante navegador real, tolerancias publicadas y capturas reproducibles. |
+| 142 | Guardas completas de overflow/colisiones, legibilidad/contraste, accesibilidad y activos/adornos de imagen local con preflight seguro. |
+| 143 | Galería de diseños y documentación de capacidades sincronizada con el esquema; suite de cierre con gates completos. |
+
+La aceptación de FASE-138 se respalda con `docs/SPRINT-17.md`,
+`docs/QA-FASE-138-2026-12-17.md`, las pruebas dirigidas y `check-all: OK` del
+2026-12-17. Esta matriz no sustituye la inspección visual en navegador, que
+queda explícitamente para FASE-141. No hay autorización de tag, release ni
+publicación.
 
 ## Alternativas consideradas
 

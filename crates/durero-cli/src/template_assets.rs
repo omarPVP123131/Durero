@@ -81,33 +81,45 @@ pub fn resolve(
     let mut unique = HashMap::<PathBuf, usize>::new();
     let mut total_bytes = 0usize;
 
-    let mut font_assets = Vec::<(String, String)>::new();
+    let mut font_assets = Vec::<(String, String, String)>::new();
     for role in FONT_ROLES {
-        let primary_key = format!("font.{role}");
-        if let Some(Value::String(path)) = template.get(&primary_key) {
-            font_assets.push((primary_key, path.clone()));
+        let output_key = format!("font.{role}");
+        let v2_key = format!("font.{role}.file");
+        if let Some(Value::String(path)) = template.get(&v2_key) {
+            font_assets.push((output_key, v2_key, path.clone()));
+        } else if let Some(Value::String(path)) = template.get(&output_key) {
+            font_assets.push((output_key.clone(), output_key, path.clone()));
         }
         let fallback_key = format!("font.{role}.fallbacks");
-        if let Some(Value::String(paths)) = template.get(&fallback_key) {
-            for (index, path) in paths.split(';').map(str::trim).enumerate() {
-                if !path.is_empty() {
+        match template.get(&fallback_key) {
+            Some(Value::StringList(paths)) => {
+                for (index, path) in paths.iter().enumerate() {
                     font_assets.push((
                         format!("font.{role}.fallback.{}", index + 1),
-                        path.to_owned(),
+                        fallback_key.clone(),
+                        path.clone(),
                     ));
                 }
             }
+            Some(Value::String(paths)) => {
+                for (index, path) in paths.split(';').map(str::trim).enumerate() {
+                    if !path.is_empty() {
+                        font_assets.push((
+                            format!("font.{role}.fallback.{}", index + 1),
+                            fallback_key.clone(),
+                            path.to_owned(),
+                        ));
+                    }
+                }
+            }
+            _ => {}
         }
     }
 
-    for (key, declared) in font_assets {
-        let line = template.line(&key).unwrap_or_else(|| {
-            let role = key.split('.').nth(1).unwrap_or("");
-            template
-                .line(&format!("font.{role}.fallbacks"))
-                .unwrap_or(1)
-        });
-        let key = key.as_str();
+    for (output_key, source_key, declared) in font_assets {
+        let line = template.line(&source_key).unwrap_or(1);
+        let diagnostic_key = source_key.as_str();
+        let role_key = output_key.as_str();
         let normalized = declared.replace('\\', "/");
         let relative = Path::new(&normalized);
         if relative.is_absolute()
@@ -118,7 +130,7 @@ pub fn resolve(
             return Err(vec![diagnostic(
                 template,
                 line,
-                key,
+                diagnostic_key,
                 "la ruta de activo debe ser relativa y no contener traversal".into(),
             )]);
         }
@@ -128,7 +140,7 @@ pub fn resolve(
             vec![diagnostic(
                 template,
                 line,
-                key,
+                diagnostic_key,
                 format!("no se pudo resolver el activo {declared:?}: {error}"),
             )]
         })?;
@@ -136,19 +148,19 @@ pub fn resolve(
             return Err(vec![diagnostic(
                 template,
                 line,
-                key,
+                diagnostic_key,
                 "el activo resuelto queda fuera del directorio de la plantilla".into(),
             )]);
         }
         if let Some(index) = unique.get(&canonical).copied() {
-            result.by_role.insert(key.to_owned(), index);
+            result.by_role.insert(role_key.to_owned(), index);
             continue;
         }
         if unique.len() >= MAX_ASSETS {
             return Err(vec![diagnostic(
                 template,
                 line,
-                key,
+                diagnostic_key,
                 format!("no se permiten más de {MAX_ASSETS} activos"),
             )]);
         }
@@ -157,7 +169,7 @@ pub fn resolve(
             vec![diagnostic(
                 template,
                 line,
-                key,
+                diagnostic_key,
                 format!("no se pudo inspeccionar el activo {declared:?}: {error}"),
             )]
         })?;
@@ -165,7 +177,7 @@ pub fn resolve(
             return Err(vec![diagnostic(
                 template,
                 line,
-                key,
+                diagnostic_key,
                 "el activo debe ser un archivo regular".into(),
             )]);
         }
@@ -173,7 +185,7 @@ pub fn resolve(
             return Err(vec![diagnostic(
                 template,
                 line,
-                key,
+                diagnostic_key,
                 format!("el activo excede el límite de {MAX_ASSET_BYTES} bytes"),
             )]);
         }
@@ -182,7 +194,7 @@ pub fn resolve(
             vec![diagnostic(
                 template,
                 line,
-                key,
+                diagnostic_key,
                 format!("no se pudo abrir el activo {declared:?}: {error}"),
             )]
         })?;
@@ -190,7 +202,7 @@ pub fn resolve(
             vec![diagnostic(
                 template,
                 line,
-                key,
+                diagnostic_key,
                 format!("no se pudo inspeccionar el activo {declared:?}: {error}"),
             )]
         })?;
@@ -198,7 +210,7 @@ pub fn resolve(
             return Err(vec![diagnostic(
                 template,
                 line,
-                key,
+                diagnostic_key,
                 "el activo debe ser un archivo regular".into(),
             )]);
         }
@@ -206,7 +218,7 @@ pub fn resolve(
             return Err(vec![diagnostic(
                 template,
                 line,
-                key,
+                diagnostic_key,
                 format!("el activo excede el límite de {MAX_ASSET_BYTES} bytes"),
             )]);
         }
@@ -217,7 +229,7 @@ pub fn resolve(
             vec![diagnostic(
                 template,
                 line,
-                key,
+                diagnostic_key,
                 format!("no se pudo leer el activo {declared:?}: {error}"),
             )]
         })?;
@@ -225,7 +237,7 @@ pub fn resolve(
             return Err(vec![diagnostic(
                 template,
                 line,
-                key,
+                diagnostic_key,
                 format!("el activo excede el límite de {MAX_ASSET_BYTES} bytes"),
             )]);
         }
@@ -233,7 +245,7 @@ pub fn resolve(
             vec![diagnostic(
                 template,
                 line,
-                key,
+                diagnostic_key,
                 format!("fuente TrueType no utilizable: {error}"),
             )]
         })?;
@@ -241,7 +253,7 @@ pub fn resolve(
             vec![diagnostic(
                 template,
                 line,
-                key,
+                diagnostic_key,
                 "desbordamiento al sumar tamaños de activos".into(),
             )]
         })?;
@@ -249,7 +261,7 @@ pub fn resolve(
             return Err(vec![diagnostic(
                 template,
                 line,
-                key,
+                diagnostic_key,
                 format!("los activos exceden el límite total de {MAX_TOTAL_ASSET_BYTES} bytes"),
             )]);
         }
@@ -260,7 +272,7 @@ pub fn resolve(
             bytes,
         });
         unique.insert(canonical, index);
-        result.by_role.insert(key.to_owned(), index);
+        result.by_role.insert(role_key.to_owned(), index);
     }
 
     Ok(result)
@@ -317,6 +329,30 @@ mod tests {
         assert!(asset
             .canonical_path
             .starts_with(root.canonicalize().unwrap()));
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn resuelve_fuentes_v2_file_y_fallbacks_stringlist() {
+        let root = temp_root("v2-font-files");
+        fs::create_dir_all(root.join("fonts")).unwrap();
+        fs::write(root.join("fonts/body.ttf"), TEST_FONT).unwrap();
+        fs::write(root.join("fonts/fallback.ttf"), TEST_FONT).unwrap();
+        let path = root.join("brand.durt");
+        let source = r##"durt_version = 2
+font.body.file = "fonts/body.ttf"
+font.body.fallbacks = ["fonts/fallback.ttf"]
+"##;
+        fs::write(&path, source).unwrap();
+        let model = durero_template::parse(path.display().to_string(), source)
+            .unwrap()
+            .validate()
+            .unwrap();
+        let assets = resolve(&path, &model).unwrap();
+        assert_eq!(assets.files.len(), 2);
+        assert_eq!(assets.get("font.body").unwrap().bytes, TEST_FONT);
+        assert_eq!(assets.get("font.body.fallback.1").unwrap().bytes, TEST_FONT);
+        assert_eq!(assets.total_bytes(), TEST_FONT.len() * 2);
         let _ = fs::remove_dir_all(root);
     }
 

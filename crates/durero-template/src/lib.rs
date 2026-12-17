@@ -13,6 +13,14 @@ pub const MAX_TEXT_BYTES: usize = 256;
 pub const MAX_REGIONS: usize = 32;
 pub const MAX_FONT_BYTES: usize = 8 * 1024 * 1024;
 
+const V2_MAX_TEMPLATE_BYTES: usize = 256 * 1024;
+const V2_MAX_PHYSICAL_LINES: usize = 2_048;
+const V2_MAX_LINE_BYTES: usize = 2_048;
+const V2_MAX_ASSIGNMENTS: usize = 4_096;
+const V2_MAX_KEY_BYTES: usize = 128;
+const V2_MAX_TEXT_BYTES: usize = 512;
+const V2_MAX_REGIONS: usize = 64;
+
 /// Valores escalares permitidos por la gramática `.durt` v1.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Value {
@@ -20,6 +28,8 @@ pub enum Value {
     Bool(bool),
     Number(f64),
     NumberList(Vec<f64>),
+    StringList(Vec<String>),
+    BoolList(Vec<bool>),
 }
 
 /// Asignación tipada, conservada con su texto y ubicación de origen.
@@ -43,36 +53,244 @@ pub struct ParsedTemplate {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Template {
     pub file: String,
+    pub version: u8,
     entries: BTreeMap<String, Assignment>,
 }
 
+/// Modelo normalizado compartido: valores validados y referencias a tokens resueltas.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct DesignModel {
+    pub version: u8,
+    values: BTreeMap<String, Value>,
+}
+
+/// Contexto semántico mínimo para resolver una regla declarativa.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct StyleContext<'a> {
+    pub component: &'a str,
+    pub label: Option<&'a str>,
+    pub heading_level: Option<u8>,
+    pub within: Option<&'a str>,
+    pub occurrence: u32,
+    pub is_last: bool,
+}
+
+/// Estilo por componente ya cascado, más placement semántico opcional.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct ResolvedStyle {
+    pub properties: BTreeMap<String, Value>,
+    pub region: Option<String>,
+    pub order: Option<i32>,
+    pub column: Option<u8>,
+    pub column_span: Option<u8>,
+}
+
+impl DesignModel {
+    pub fn get(&self, key: &str) -> Option<&Value> {
+        self.values.get(key)
+    }
+
+    pub fn iter(&self) -> impl Iterator<Item = (&str, &Value)> {
+        self.values.iter().map(|(key, value)| (key.as_str(), value))
+    }
+
+    /// Propiedades de un estilo nombrado ya aplanadas por herencia.
+    pub fn named_style(&self, name: &str) -> BTreeMap<String, Value> {
+        fn collect(
+            model: &DesignModel,
+            name: &str,
+            out: &mut BTreeMap<String, Value>,
+            depth: usize,
+        ) {
+            if depth >= 8 {
+                return;
+            }
+            if let Some(Value::String(parent)) = model.get(&format!("style.{name}.extends")) {
+                collect(model, parent, out, depth + 1);
+            }
+            let prefix = format!("style.{name}.");
+            for (key, value) in model.iter() {
+                if let Some(property) = key.strip_prefix(&prefix) {
+                    if property != "extends" {
+                        out.insert(property.to_owned(), value.clone());
+                    }
+                }
+            }
+        }
+        let mut out = BTreeMap::new();
+        collect(self, name, &mut out, 0);
+        out
+    }
+
+    /// Resuelve estilo base → herencia → selectores en orden creciente de
+    /// especificidad/prioridad, sin depender del orden textual del archivo.
+    pub fn resolve_style(&self, context: StyleContext<'_>) -> ResolvedStyle {
+        let mut resolved = ResolvedStyle {
+            properties: self.named_style(context.component),
+            ..ResolvedStyle::default()
+        };
+        if let Some(Value::String(region)) =
+            self.get(&format!("placement.{}.region", context.component))
+        {
+            resolved.region = Some(region.clone());
+        }
+        if let Some(Value::Number(order)) =
+            self.get(&format!("placement.{}.order", context.component))
+        {
+            resolved.order = Some(*order as i32);
+        }
+        if let Some(Value::Number(column)) =
+            self.get(&format!("placement.{}.column", context.component))
+        {
+            resolved.column = Some(*column as u8);
+        }
+        if let Some(Value::Number(span)) =
+            self.get(&format!("placement.{}.column_span", context.component))
+        {
+            resolved.column_span = Some(*span as u8);
+        }
+        let selector_names: std::collections::BTreeSet<_> = self
+            .values
+            .keys()
+            .filter_map(|key| {
+                key.strip_prefix("selector.")?
+                    .split_once('.')
+                    .map(|(name, _)| name.to_owned())
+            })
+            .collect();
+        let mut matched = Vec::<(usize, i32, String)>::new();
+        for name in selector_names {
+            let value = |field: &str| self.get(&format!("selector.{name}.{field}"));
+            let string = |field: &str| match value(field) {
+                Some(Value::String(v)) => Some(v.as_str()),
+                _ => None,
+            };
+            if string("component").is_some_and(|component| component != context.component) {
+                continue;
+            }
+            if string("label").is_some_and(|label| Some(label) != context.label) {
+                continue;
+            }
+            if string("within").is_some_and(|selector| {
+                !context.within.is_some_and(|path| {
+                    path.split_whitespace().any(|ancestor| ancestor == selector)
+                })
+            }) {
+                continue;
+            }
+            if let Some(Value::Number(level)) = value("heading_level") {
+                if context.heading_level != Some(*level as u8) {
+                    continue;
+                }
+            }
+            if let Some(Value::String(occurrence)) = value("occurrence") {
+                let matches = match occurrence.as_str() {
+                    "odd" => context.occurrence % 2 == 1,
+                    "even" => context.occurrence % 2 == 0,
+                    "first" => context.occurrence == 1,
+                    "last" => context.is_last,
+                    index => index.parse::<u32>().ok() == Some(context.occurrence),
+                };
+                if !matches {
+                    continue;
+                }
+            }
+            let specificity = [
+                "component",
+                "label",
+                "heading_level",
+                "within",
+                "occurrence",
+            ]
+            .iter()
+            .filter(|field| value(field).is_some())
+            .count();
+            let priority = match value("priority") {
+                Some(Value::Number(n)) => *n as i32,
+                _ => 0,
+            };
+            matched.push((specificity, priority, name));
+        }
+        matched.sort();
+        for (_, _, name) in matched {
+            if let Some(Value::String(style)) = self.get(&format!("selector.{name}.style")) {
+                resolved.properties.extend(self.named_style(style));
+            }
+            if let Some(Value::String(region)) = self.get(&format!("selector.{name}.region")) {
+                resolved.region = Some(region.clone());
+            }
+            if let Some(Value::Number(order)) = self.get(&format!("selector.{name}.order")) {
+                resolved.order = Some(*order as i32);
+            }
+            if let Some(Value::Number(column)) = self.get(&format!("selector.{name}.column")) {
+                resolved.column = Some(*column as u8);
+            }
+            if let Some(Value::Number(span)) = self.get(&format!("selector.{name}.column_span")) {
+                resolved.column_span = Some(*span as u8);
+            }
+        }
+        resolved
+    }
+}
+
 impl Template {
+    /// Proyecta el esquema validado a un modelo inmutable y resuelve referencias estáticas.
+    pub fn design_model(&self) -> DesignModel {
+        let values = self
+            .entries
+            .iter()
+            .map(|(key, assignment)| {
+                let value = resolve_design_value(&self.entries, key)
+                    .unwrap_or_else(|| assignment.value.clone());
+                (key.clone(), value)
+            })
+            .collect();
+        DesignModel {
+            version: self.version,
+            values,
+        }
+    }
+
     /// Tokens compartidos de composición de página y paleta ya normalizados.
     pub fn style_overrides(&self) -> StyleOverrides {
-        let number = |key: &str| match self.get(key) {
+        let design = self.design_model();
+        let number = |key: &str| match design.get(key) {
             Some(Value::Number(value)) => Some(*value),
             _ => None,
         };
-        let color = |key: &str| match self.get(key) {
-            Some(Value::String(value)) => parse_rgb(value),
-            _ => None,
+        let color = |key: &str| {
+            let token = match key {
+                "palette.ink" => "token.color.ink",
+                "palette.accent" => "token.color.accent",
+                "palette.background" => "token.color.paper",
+                "palette.soft" => "token.color.muted",
+                "palette.rule" => "token.color.rule",
+                _ => key,
+            };
+            match design.get(key).or_else(|| design.get(token)) {
+                Some(Value::String(value)) => parse_rgb(value),
+                _ => None,
+            }
         };
-        let margins_pt = match self.get("page.margin_pt") {
+        let margins_pt = match design.get("page.margin_pt") {
             Some(Value::NumberList(values)) if values.len() == 4 => {
                 Some([values[0], values[1], values[2], values[3]])
             }
             _ => None,
         };
         let mut regions = BTreeMap::new();
-        for (key, assignment) in &self.entries {
+        for key in self.entries.keys() {
             let parts: Vec<_> = key.split('.').collect();
             if parts.len() != 3 || parts[0] != "region" {
                 continue;
             }
+            let Some(value) = design.get(key) else {
+                continue;
+            };
             let region = regions
                 .entry(parts[1].to_owned())
                 .or_insert_with(RegionOverrides::default);
-            match (parts[2], &assignment.value) {
+            match (parts[2], value) {
                 ("rect_pt", Value::NumberList(values)) if values.len() == 4 => {
                     region.rect_pt = Some([values[0], values[1], values[2], values[3]]);
                 }
@@ -84,37 +302,46 @@ impl Template {
                 _ => {}
             }
         }
-        let flow = match self.get("layout.flow") {
+        let flow = match design.get("layout.flow") {
             Some(Value::String(value)) => LayoutFlow::from_name(value),
             _ => None,
         };
-        let font_path = |key: &str| match self.get(key) {
-            Some(Value::String(value)) => Some(value.clone()),
-            _ => None,
+        let font_path = |role: &str| {
+            let legacy_key = format!("font.{role}");
+            let file_key = format!("font.{role}.file");
+            match design.get(&file_key).or_else(|| design.get(&legacy_key)) {
+                Some(Value::String(value)) => Some(value.clone()),
+                _ => None,
+            }
         };
-        let font_fallbacks = |key: &str| match self.get(key) {
-            Some(Value::String(value)) => value
-                .split(';')
-                .map(str::trim)
-                .filter(|path| !path.is_empty())
-                .map(str::to_owned)
-                .collect(),
-            _ => Vec::new(),
+        let font_fallbacks = |role: &str| {
+            let key = format!("font.{role}.fallbacks");
+            match design.get(&key) {
+                Some(Value::StringList(paths)) => paths.clone(),
+                Some(Value::String(value)) => value
+                    .split(';')
+                    .map(str::trim)
+                    .filter(|path| !path.is_empty())
+                    .map(str::to_owned)
+                    .collect(),
+                _ => Vec::new(),
+            }
         };
         StyleOverrides {
             base_profile: self.base_profile().map(str::to_owned),
+            design: design.clone(),
             page_width_pt: number("page.width_pt"),
             page_height_pt: number("page.height_pt"),
             margins_pt,
             fonts: FontOverrides {
-                body: font_path("font.body"),
-                body_fallbacks: font_fallbacks("font.body.fallbacks"),
-                heading: font_path("font.heading"),
-                heading_fallbacks: font_fallbacks("font.heading.fallbacks"),
-                caption: font_path("font.caption"),
-                caption_fallbacks: font_fallbacks("font.caption.fallbacks"),
-                mono: font_path("font.mono"),
-                mono_fallbacks: font_fallbacks("font.mono.fallbacks"),
+                body: font_path("body"),
+                body_fallbacks: font_fallbacks("body"),
+                heading: font_path("heading"),
+                heading_fallbacks: font_fallbacks("heading"),
+                caption: font_path("caption"),
+                caption_fallbacks: font_fallbacks("caption"),
+                mono: font_path("mono"),
+                mono_fallbacks: font_fallbacks("mono"),
             },
             layout: LayoutOverrides {
                 body_columns: number("layout.body.columns").map(|value| value as u8),
@@ -244,6 +471,7 @@ pub struct FontOverrides {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct StyleOverrides {
     pub base_profile: Option<String>,
+    pub design: DesignModel,
     pub page_width_pt: Option<f64>,
     pub page_height_pt: Option<f64>,
     /// Orden: superior, derecho, inferior, izquierdo.
@@ -274,20 +502,75 @@ impl fmt::Display for Diagnostic {
 
 impl std::error::Error for Diagnostic {}
 
-/// Parsea `clave = valor` y exige `durt_version = 1` como primera asignación.
+#[derive(Clone, Copy)]
+struct TemplateLimits {
+    bytes: usize,
+    lines: usize,
+    line_bytes: usize,
+    assignments: usize,
+    key_bytes: usize,
+    text_bytes: usize,
+    regions: usize,
+}
+
+fn limits_for(version: u8) -> TemplateLimits {
+    if version == 2 {
+        TemplateLimits {
+            bytes: V2_MAX_TEMPLATE_BYTES,
+            lines: V2_MAX_PHYSICAL_LINES,
+            line_bytes: V2_MAX_LINE_BYTES,
+            assignments: V2_MAX_ASSIGNMENTS,
+            key_bytes: V2_MAX_KEY_BYTES,
+            text_bytes: V2_MAX_TEXT_BYTES,
+            regions: V2_MAX_REGIONS,
+        }
+    } else {
+        TemplateLimits {
+            bytes: MAX_TEMPLATE_BYTES,
+            lines: MAX_PHYSICAL_LINES,
+            line_bytes: MAX_LINE_BYTES,
+            assignments: MAX_ASSIGNMENTS,
+            key_bytes: MAX_KEY_BYTES,
+            text_bytes: MAX_TEXT_BYTES,
+            regions: MAX_REGIONS,
+        }
+    }
+}
+
+fn declared_version(source: &str) -> u8 {
+    for raw_line in source.lines() {
+        let line = strip_comment(raw_line).trim();
+        if line.is_empty() {
+            continue;
+        }
+        let Some((key, raw_value)) = line.split_once('=') else {
+            return 1;
+        };
+        if key.trim() != "durt_version" {
+            return 1;
+        }
+        return match parse_number(raw_value.trim()) {
+            Ok(2.0) => 2,
+            _ => 1,
+        };
+    }
+    1
+}
+
+/// Parsea `clave = valor` y exige `durt_version` como primera asignación.
 /// Los valores se convierten a escalares tipados; comentarios `#` fuera de
-/// strings y líneas vacías se ignoran.
+/// strings y líneas vacías se ignoran. v1 mantiene sus límites originales.
 pub fn parse_bytes(
     file: impl Into<String>,
     bytes: &[u8],
 ) -> Result<ParsedTemplate, Vec<Diagnostic>> {
     let file = file.into();
-    if bytes.len() > MAX_TEMPLATE_BYTES {
+    if bytes.len() > V2_MAX_TEMPLATE_BYTES {
         return Err(vec![Diagnostic {
             file,
             line: 1,
             key: None,
-            message: format!("plantilla excede el límite de {MAX_TEMPLATE_BYTES} bytes"),
+            message: format!("plantilla excede el límite de {V2_MAX_TEMPLATE_BYTES} bytes"),
         }]);
     }
     let source = std::str::from_utf8(bytes).map_err(|error| {
@@ -308,12 +591,14 @@ pub fn parse_bytes(
 
 pub fn parse(file: impl Into<String>, source: &str) -> Result<ParsedTemplate, Vec<Diagnostic>> {
     let file = file.into();
-    if source.len() > MAX_TEMPLATE_BYTES {
+    let version = declared_version(source);
+    let limits = limits_for(version);
+    if source.len() > limits.bytes {
         return Err(vec![Diagnostic {
             file,
             line: 1,
             key: None,
-            message: format!("plantilla excede el límite de {MAX_TEMPLATE_BYTES} bytes"),
+            message: format!("plantilla excede el límite de {} bytes", limits.bytes),
         }]);
     }
     if source.starts_with('\u{feff}') {
@@ -333,12 +618,12 @@ pub fn parse(file: impl Into<String>, source: &str) -> Result<ParsedTemplate, Ve
             message: "byte NUL no permitido".into(),
         }]);
     }
-    if source.lines().count() > MAX_PHYSICAL_LINES {
+    if source.lines().count() > limits.lines {
         return Err(vec![Diagnostic {
             file,
-            line: MAX_PHYSICAL_LINES + 1,
+            line: limits.lines + 1,
             key: None,
-            message: format!("la plantilla excede {MAX_PHYSICAL_LINES} líneas físicas"),
+            message: format!("la plantilla excede {} líneas físicas", limits.lines),
         }]);
     }
     let mut assignments = Vec::new();
@@ -346,12 +631,12 @@ pub fn parse(file: impl Into<String>, source: &str) -> Result<ParsedTemplate, Ve
 
     for (index, raw_line) in source.lines().enumerate() {
         let line_no = index + 1;
-        if raw_line.trim_end_matches('\r').len() > MAX_LINE_BYTES {
+        if raw_line.trim_end_matches('\r').len() > limits.line_bytes {
             diagnostics.push(Diagnostic {
                 file: file.clone(),
                 line: line_no,
                 key: None,
-                message: format!("la línea excede {MAX_LINE_BYTES} bytes"),
+                message: format!("la línea excede {} bytes", limits.line_bytes),
             });
             continue;
         }
@@ -369,21 +654,21 @@ pub fn parse(file: impl Into<String>, source: &str) -> Result<ParsedTemplate, Ve
             continue;
         };
         let key = raw_key.trim();
-        if key.len() > MAX_KEY_BYTES {
+        if key.len() > limits.key_bytes {
             diagnostics.push(Diagnostic {
                 file: file.clone(),
                 line: line_no,
                 key: None,
-                message: format!("la clave excede {MAX_KEY_BYTES} bytes"),
+                message: format!("la clave excede {} bytes", limits.key_bytes),
             });
             continue;
         }
-        if assignments.len() >= MAX_ASSIGNMENTS {
+        if assignments.len() >= limits.assignments {
             diagnostics.push(Diagnostic {
                 file: file.clone(),
                 line: line_no,
                 key: Some(key.to_owned()),
-                message: format!("la plantilla excede {MAX_ASSIGNMENTS} asignaciones"),
+                message: format!("la plantilla excede {} asignaciones", limits.assignments),
             });
             continue;
         }
@@ -406,7 +691,7 @@ pub fn parse(file: impl Into<String>, source: &str) -> Result<ParsedTemplate, Ve
             });
             continue;
         }
-        let parsed_value = match parse_value(value) {
+        let parsed_value = match parse_value(value, version) {
             Ok(value) => value,
             Err(message) => {
                 diagnostics.push(Diagnostic {
@@ -418,16 +703,19 @@ pub fn parse(file: impl Into<String>, source: &str) -> Result<ParsedTemplate, Ve
                 continue;
             }
         };
-        if let Value::String(text) = &parsed_value {
-            if text.len() > MAX_TEXT_BYTES {
-                diagnostics.push(Diagnostic {
-                    file: file.clone(),
-                    line: line_no,
-                    key: Some(key.to_owned()),
-                    message: format!("el texto excede {MAX_TEXT_BYTES} bytes"),
-                });
-                continue;
-            }
+        let text_too_long = match &parsed_value {
+            Value::String(text) => text.len() > limits.text_bytes,
+            Value::StringList(values) => values.iter().any(|text| text.len() > limits.text_bytes),
+            _ => false,
+        };
+        if text_too_long {
+            diagnostics.push(Diagnostic {
+                file: file.clone(),
+                line: line_no,
+                key: Some(key.to_owned()),
+                message: format!("el texto excede {} bytes", limits.text_bytes),
+            });
+            continue;
         }
         assignments.push(Assignment {
             key: key.to_owned(),
@@ -442,7 +730,8 @@ pub fn parse(file: impl Into<String>, source: &str) -> Result<ParsedTemplate, Ve
             file: file.clone(),
             line: assignments.first().map(|a| a.line).unwrap_or(1),
             key: Some("durt_version".into()),
-            message: "la primera asignación debe ser `durt_version = 1`".into(),
+            message: "la primera asignación debe ser `durt_version = 1` o `durt_version = 2`"
+                .into(),
         });
     }
 
@@ -457,6 +746,14 @@ impl ParsedTemplate {
     /// Valida claves, unicidad y tipos; conserva asignaciones fuente para
     /// diagnósticos posteriores y acceso al modelo ya tipado.
     pub fn validate(self) -> Result<Template, Vec<Diagnostic>> {
+        let version = self
+            .assignments
+            .first()
+            .map(|assignment| match &assignment.value {
+                Value::Number(version) if *version == 2.0 => 2,
+                _ => 1,
+            })
+            .unwrap_or(1);
         let mut diagnostics = Vec::new();
         let mut seen = HashSet::new();
         let mut entries = BTreeMap::new();
@@ -471,16 +768,19 @@ impl ParsedTemplate {
                 });
                 continue;
             }
-            let Some(expected) = value_kind(&assignment.key) else {
+            let Some(expected) = value_kind_for_version(&assignment.key, version) else {
                 diagnostics.push(Diagnostic {
                     file: self.file.clone(),
                     line: assignment.line,
                     key: Some(assignment.key.clone()),
-                    message: "clave desconocida para el esquema `.durt` v1".into(),
+                    message: format!("clave desconocida para el esquema `.durt` v{version}"),
                 });
                 continue;
             };
-            if !matches_kind(&assignment.value, expected) {
+            let is_v2_reference = version == 2
+                && matches!(&assignment.value, Value::String(value) if value.starts_with('$'))
+                && assignment.key != "durt_version";
+            if !is_v2_reference && !matches_kind(&assignment.value, expected) {
                 diagnostics.push(Diagnostic {
                     file: self.file.clone(),
                     line: assignment.line,
@@ -489,12 +789,14 @@ impl ParsedTemplate {
                 });
                 continue;
             }
-            if assignment.key == "durt_version" && assignment.value != Value::Number(1.0) {
+            if assignment.key == "durt_version"
+                && assignment.value != Value::Number(f64::from(version))
+            {
                 diagnostics.push(Diagnostic {
                     file: self.file.clone(),
                     line: assignment.line,
                     key: Some(assignment.key.clone()),
-                    message: "versión de esquema no soportada (se requiere 1)".into(),
+                    message: "versión de esquema no soportada (se requiere 1 o 2)".into(),
                 });
                 continue;
             }
@@ -515,11 +817,16 @@ impl ParsedTemplate {
             entries.insert(assignment.key.clone(), assignment);
         }
 
-        validate_semantics(&self.file, &entries, &mut diagnostics);
+        if version == 1 {
+            validate_semantics(&self.file, &entries, &mut diagnostics);
+        } else {
+            validate_v2_semantics(&self.file, &entries, &mut diagnostics);
+        }
 
         if diagnostics.is_empty() {
             Ok(Template {
                 file: self.file,
+                version,
                 entries,
             })
         } else {
@@ -531,16 +838,20 @@ impl ParsedTemplate {
 #[derive(Clone, Copy)]
 enum ValueKind {
     String,
+    Bool,
     Number,
     NumberList,
+    StringList,
 }
 
 impl fmt::Display for ValueKind {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
             ValueKind::String => "cadena",
+            ValueKind::Bool => "booleano",
             ValueKind::Number => "número",
             ValueKind::NumberList => "lista numérica",
+            ValueKind::StringList => "lista de cadenas",
         })
     }
 }
@@ -584,6 +895,852 @@ fn value_kind(key: &str) -> Option<ValueKind> {
     }
 }
 
+fn value_kind_for_version(key: &str, version: u8) -> Option<ValueKind> {
+    if version == 1 {
+        return value_kind(key);
+    }
+    if key.starts_with("font.") && key.ends_with(".fallbacks") {
+        return Some(ValueKind::StringList);
+    }
+    if let Some(kind) = value_kind(key) {
+        return Some(kind);
+    }
+    let parts: Vec<_> = key.split('.').collect();
+    if parts
+        .iter()
+        .any(|part| part.is_empty() || !valid_identifier(part, 32))
+    {
+        return None;
+    }
+    match parts.as_slice() {
+        ["token", category, _name] if matches!(*category, "color" | "space" | "size") => {
+            Some(if *category == "color" {
+                ValueKind::String
+            } else {
+                ValueKind::Number
+            })
+        }
+        ["font", role, prop] if matches!(*role, "body" | "heading" | "caption" | "mono") => {
+            match *prop {
+                "file" | "style" | "color" | "align" => Some(ValueKind::String),
+                "fallbacks" => Some(ValueKind::StringList),
+                "weight" | "size_pt" | "leading_ratio" | "tracking_pt" | "indent_pt"
+                | "space_before_pt" | "space_after_pt" => Some(ValueKind::Number),
+                _ => None,
+            }
+        }
+        ["style", _name, prop] => match *prop {
+            "extends" | "color" | "background" | "border_color" | "border_side" | "align"
+            | "fit" => Some(ValueKind::String),
+            "size_pt" | "weight" | "leading_ratio" | "tracking_pt" | "indent_pt"
+            | "space_before_pt" | "space_after_pt" | "border_width_pt" | "radius_pt"
+            | "width_pt" => Some(ValueKind::Number),
+            "padding_pt" | "margin_pt" => Some(ValueKind::NumberList),
+            _ => None,
+        },
+        ["selector", _name, prop] => match *prop {
+            "component" | "label" | "within" | "occurrence" | "style" | "region" => {
+                Some(ValueKind::String)
+            }
+            "heading_level" | "order" | "column" | "column_span" | "priority" => {
+                Some(ValueKind::Number)
+            }
+            _ => None,
+        },
+        ["placement", component, prop] if v2_component(component) => match *prop {
+            "region" => Some(ValueKind::String),
+            "order" | "column" | "column_span" => Some(ValueKind::Number),
+            _ => None,
+        },
+        ["layout", region, prop] if valid_identifier(region, 32) => match *prop {
+            "mode" => Some(ValueKind::String),
+            "columns" => Some(ValueKind::Number),
+            "gap_pt" => Some(ValueKind::Number),
+            _ => None,
+        },
+        ["ornament", _name, prop] => match *prop {
+            "kind" | "fill" | "stroke" | "layer" | "asset" | "fit" => Some(ValueKind::String),
+            "rect_pt" => Some(ValueKind::NumberList),
+            "stroke_width_pt" => Some(ValueKind::Number),
+            _ => None,
+        },
+        ["region", _id, prop] => match *prop {
+            "rect_pt" | "padding_pt" | "margin_pt" => Some(ValueKind::NumberList),
+            "role" | "master" | "background" | "border_color" | "border_side" => {
+                Some(ValueKind::String)
+            }
+            "columns" | "gap_pt" | "border_width_pt" | "order" => Some(ValueKind::Number),
+            "overlay" => Some(ValueKind::Bool),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+fn valid_identifier(value: &str, max: usize) -> bool {
+    !value.is_empty()
+        && value.len() <= max
+        && value.as_bytes()[0].is_ascii_lowercase()
+        && value
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-' || b == b'_')
+}
+
+fn v2_component(value: &str) -> bool {
+    matches!(
+        value,
+        "page"
+            | "body"
+            | "title"
+            | "byline"
+            | "h1"
+            | "h2"
+            | "h3"
+            | "h4"
+            | "paragraph"
+            | "list"
+            | "quote"
+            | "note"
+            | "code"
+            | "table"
+            | "table-head"
+            | "table-row"
+            | "table-caption"
+            | "figure"
+            | "figure-caption"
+            | "footnote"
+            | "reference"
+            | "link"
+            | "math"
+            | "header"
+            | "footer"
+            | "rule"
+            | "toc"
+            | "cover"
+    )
+}
+
+fn resolve_design_value(entries: &BTreeMap<String, Assignment>, key: &str) -> Option<Value> {
+    let mut value = entries.get(key)?.value.clone();
+    let mut visited = HashSet::new();
+    for _ in 0..8 {
+        let Value::String(reference) = &value else {
+            return Some(value);
+        };
+        let Some(token_key) = reference.strip_prefix('$') else {
+            return Some(value);
+        };
+        if !visited.insert(token_key.to_owned()) {
+            return None;
+        }
+        let token = entries.get(token_key)?;
+        if !token_key.starts_with("token.") {
+            return None;
+        }
+        value = token.value.clone();
+    }
+    None
+}
+
+fn validate_v2_semantics(
+    file: &str,
+    entries: &BTreeMap<String, Assignment>,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    let report = |key: &str, message: &str, diagnostics: &mut Vec<Diagnostic>| {
+        diagnostics.push(Diagnostic {
+            file: file.to_owned(),
+            line: entries.get(key).map(|a| a.line).unwrap_or(1),
+            key: Some(key.to_owned()),
+            message: message.to_owned(),
+        });
+    };
+    let number = |key: &str| match resolve_design_value(entries, key) {
+        Some(Value::Number(n)) => Some(n),
+        _ => None,
+    };
+    if let Some(Value::String(profile)) = entries.get("extends").map(|a| &a.value) {
+        if !is_base_profile(profile) {
+            report("extends", "perfil base desconocido", diagnostics);
+        }
+    }
+    if let Some(Value::String(flow)) = entries.get("layout.flow").map(|a| &a.value) {
+        if !matches!(flow.as_str(), "continuous" | "section-break") {
+            report(
+                "layout.flow",
+                "flujo debe ser `continuous` o `section-break`",
+                diagnostics,
+            );
+        }
+    }
+
+    // Keep all v1-compatible dimensions and palette semantics in v2 as well.
+    for key in ["page.width_pt", "page.height_pt"] {
+        if number(key).is_some_and(|n| !(72.0..=14_400.0).contains(&n)) {
+            report(key, "dimensión debe estar entre 72 y 14400 pt", diagnostics);
+        }
+    }
+    if let Some(Value::NumberList(margins)) = entries.get("page.margin_pt").map(|a| &a.value) {
+        if margins.len() != 4
+            || margins
+                .iter()
+                .any(|m| !m.is_finite() || *m < 0.0 || *m > 14_400.0)
+        {
+            report(
+                "page.margin_pt",
+                "se requieren cuatro márgenes no negativos en puntos",
+                diagnostics,
+            );
+        } else if margins[0] + margins[2] >= number("page.height_pt").unwrap_or(792.0)
+            || margins[1] + margins[3] >= number("page.width_pt").unwrap_or(612.0)
+        {
+            report(
+                "page.margin_pt",
+                "los márgenes deben dejar área de composición",
+                diagnostics,
+            );
+        }
+    }
+    for (key, min, max) in [
+        ("layout.body.columns", 1.0, 24.0),
+        ("layout.body.gap_pt", 0.0, 144.0),
+    ] {
+        if let Some(n) = number(key) {
+            if n.fract() != 0.0 && key.ends_with("columns") || !(min..=max).contains(&n) {
+                report(key, "valor de layout fuera de rango", diagnostics);
+            }
+        }
+    }
+
+    let mut tokens = BTreeMap::<String, (&Value, &Assignment)>::new();
+    let token_refs = entries.values().filter(|assignment| {
+        matches!(&assignment.value, Value::String(value) if value.starts_with('$'))
+    }).count();
+    for (key, assignment) in entries {
+        if key.starts_with("token.") {
+            tokens.insert(key.clone(), (&assignment.value, assignment));
+        }
+        if key.starts_with("style.") && key.ends_with(".color")
+            || key.starts_with("style.")
+                && (key.ends_with(".background") || key.ends_with(".border_color"))
+            || key.starts_with("ornament.") && (key.ends_with(".fill") || key.ends_with(".stroke"))
+            || key.starts_with("region.")
+                && (key.ends_with(".background") || key.ends_with(".border_color"))
+        {
+            if let Value::String(value) = &assignment.value {
+                if !value.starts_with('$') && parse_rgb(value).is_none() {
+                    report(
+                        key,
+                        "color debe ser #RRGGBB o una referencia a token",
+                        diagnostics,
+                    );
+                }
+            }
+        }
+        if key.starts_with("font.")
+            && key.ends_with(".size_pt")
+            && number(key).is_some_and(|n| !(4.0..=144.0).contains(&n))
+        {
+            report(
+                key,
+                "tamaño de fuente debe estar entre 4 y 144 pt",
+                diagnostics,
+            );
+        }
+        if key.starts_with("style.")
+            && key.ends_with(".size_pt")
+            && number(key).is_some_and(|n| !(4.0..=144.0).contains(&n))
+        {
+            report(
+                key,
+                "tamaño de fuente debe estar entre 4 y 144 pt",
+                diagnostics,
+            );
+        }
+        if key.ends_with(".leading_ratio") && number(key).is_some_and(|n| !(0.8..=3.0).contains(&n))
+        {
+            report(key, "leading_ratio debe estar entre 0.8 y 3.0", diagnostics);
+        }
+        if key.ends_with(".tracking_pt") && number(key).is_some_and(|n| !(-5.0..=20.0).contains(&n))
+        {
+            report(key, "tracking_pt debe estar entre -5 y 20 pt", diagnostics);
+        }
+        if key.ends_with(".weight") {
+            if let Some(n) = number(key) {
+                if n.fract() != 0.0 || !(100.0..=900.0).contains(&n) || n % 100.0 != 0.0 {
+                    report(key, "weight debe ser uno de 100, 200, …, 900", diagnostics);
+                }
+            }
+        }
+        let numeric_range = if key.ends_with(".heading_level") {
+            Some((1.0, 6.0, true))
+        } else if key.ends_with(".priority") {
+            Some((0.0, 999.0, true))
+        } else if key.ends_with(".column")
+            || key.ends_with(".column_span")
+            || key.ends_with(".columns")
+        {
+            Some((1.0, 24.0, true))
+        } else if key.ends_with(".gap_pt")
+            || key.ends_with(".border_width_pt")
+            || key.ends_with(".radius_pt")
+            || key.ends_with(".stroke_width_pt")
+        {
+            Some((0.0, 144.0, false))
+        } else if key.ends_with(".order") {
+            Some((0.0, 100_000.0, true))
+        } else {
+            None
+        };
+        if let (Some(value), Some((min, max, integer))) = (number(key), numeric_range) {
+            if value < min || value > max || (integer && value.fract() != 0.0) {
+                report(
+                    key,
+                    "valor numérico fuera del rango del esquema",
+                    diagnostics,
+                );
+            }
+        }
+        if key.ends_with(".padding_pt") || key.ends_with(".margin_pt") {
+            if let Some(Value::NumberList(values)) = entries.get(key).map(|a| &a.value) {
+                if values.len() != 4 || values.iter().any(|v| !v.is_finite() || *v < 0.0) {
+                    report(key, "se requieren cuatro medidas no negativas", diagnostics);
+                }
+            }
+        }
+        if key.ends_with(".rect_pt") {
+            if let Some(Value::NumberList(values)) = entries.get(key).map(|a| &a.value) {
+                let line_ornament = key
+                    .strip_prefix("ornament.")
+                    .and_then(|rest| rest.split_once('.').map(|(id, _)| id))
+                    .and_then(|id| entries.get(&format!("ornament.{id}.kind")))
+                    .is_some_and(|assignment| assignment.value == Value::String("line".into()));
+                let invalid_extent = if line_ornament {
+                    values.get(2).is_some_and(|width| *width < 0.0)
+                        || values.get(3).is_some_and(|height| *height < 0.0)
+                        || (values.get(2) == Some(&0.0) && values.get(3) == Some(&0.0))
+                } else {
+                    values.get(2).is_some_and(|width| *width <= 0.0)
+                        || values.get(3).is_some_and(|height| *height <= 0.0)
+                };
+                if values.len() != 4 || invalid_extent {
+                    report(
+                        key,
+                        "rect_pt requiere [x, y, ancho, alto] con dimensiones válidas",
+                        diagnostics,
+                    );
+                }
+            }
+        }
+        if key.starts_with("region.") && key.ends_with(".role") {
+            if let Value::String(role) = &assignment.value {
+                if !matches!(role.as_str(), "cover" | "header" | "body" | "footer") {
+                    report(key, "rol de región no admitido", diagnostics);
+                }
+            }
+        }
+        if key.starts_with("region.") && key.ends_with(".border_side") {
+            if let Value::String(side) = &assignment.value {
+                if !side.starts_with('$')
+                    && !matches!(side.as_str(), "all" | "top" | "right" | "bottom" | "left")
+                {
+                    report(
+                        key,
+                        "border_side debe ser all, top, right, bottom o left",
+                        diagnostics,
+                    );
+                }
+            }
+        }
+        if key.starts_with("layout.") && key.ends_with(".mode") {
+            if let Value::String(mode) = &assignment.value {
+                if !matches!(
+                    mode.as_str(),
+                    "flow" | "columns" | "grid" | "stack" | "overlay"
+                ) {
+                    report(
+                        key,
+                        "modo debe ser flow, columns, grid, stack u overlay",
+                        diagnostics,
+                    );
+                }
+            }
+        }
+    }
+    for (key, assignment) in entries {
+        if key.starts_with("token.color.") {
+            if let Value::String(color) = &assignment.value {
+                if !color.starts_with('$') && parse_rgb(color).is_none() {
+                    report(
+                        key,
+                        "token de color debe ser #RRGGBB o referencia",
+                        diagnostics,
+                    );
+                }
+            }
+        }
+        if key.starts_with("font.") && key.ends_with(".file") {
+            if let Value::String(path) = &assignment.value {
+                if !safe_relative_asset(path)
+                    || !(path.to_ascii_lowercase().ends_with(".ttf")
+                        || path.to_ascii_lowercase().ends_with(".otf"))
+                {
+                    report(
+                        key,
+                        "la fuente debe ser una ruta relativa local .ttf/.otf segura",
+                        diagnostics,
+                    );
+                }
+            }
+        }
+        if key.starts_with("font.") && key.ends_with(".fallbacks") {
+            let role = key
+                .strip_prefix("font.")
+                .and_then(|rest| rest.strip_suffix(".fallbacks"))
+                .unwrap_or("");
+            let has_primary = entries.contains_key(&format!("font.{role}.file"))
+                || entries.contains_key(&format!("font.{role}"));
+            if !has_primary {
+                report(
+                    key,
+                    "fallbacks requiere una fuente primaria para el rol",
+                    diagnostics,
+                );
+            }
+            if let Value::StringList(paths) = &assignment.value {
+                if paths.len() > 8
+                    || paths.iter().any(|path| {
+                        !safe_relative_asset(path)
+                            || !(path.to_ascii_lowercase().ends_with(".ttf")
+                                || path.to_ascii_lowercase().ends_with(".otf"))
+                    })
+                {
+                    report(
+                        key,
+                        "fallbacks requiere hasta ocho rutas locales .ttf/.otf seguras",
+                        diagnostics,
+                    );
+                }
+            }
+        }
+    }
+    if tokens.len() > 256 || token_refs > 256 {
+        report(
+            "token",
+            "se permiten hasta 256 tokens/referencias",
+            diagnostics,
+        );
+    }
+    let count_named = |prefix: &str| {
+        entries
+            .keys()
+            .filter_map(|key| {
+                let rest = key.strip_prefix(prefix)?;
+                rest.split_once('.').map(|(name, _)| name)
+            })
+            .collect::<std::collections::BTreeSet<_>>()
+            .len()
+    };
+    let limits = limits_for(2);
+    for (prefix, limit, label) in [
+        ("region.", limits.regions, "regiones"),
+        ("selector.", 256, "selectores"),
+        ("ornament.", 32, "adornos"),
+    ] {
+        if count_named(prefix) > limit {
+            report(
+                prefix.trim_end_matches('.'),
+                &format!("se permiten hasta {limit} {label}"),
+                diagnostics,
+            );
+        }
+    }
+
+    // Resolve static references, with no interpolation into asset paths.
+    for (key, assignment) in entries {
+        let Value::String(reference) = &assignment.value else {
+            continue;
+        };
+        if !reference.starts_with('$') {
+            continue;
+        }
+        let is_asset = key.ends_with(".file") || key.ends_with(".asset");
+        let mut current = reference.as_str();
+        let mut visited = HashSet::new();
+        let mut resolved = None;
+        for _ in 0..8 {
+            let Some(next_key) = current.strip_prefix('$') else {
+                break;
+            };
+            if !visited.insert(next_key.to_owned()) {
+                break;
+            }
+            match tokens.get(next_key) {
+                Some((Value::String(next), _)) if next.starts_with('$') => current = next,
+                Some((target, _)) => {
+                    resolved = Some(*target);
+                    break;
+                }
+                None => break,
+            }
+        }
+        let expected = value_kind_for_version(key, 2);
+        if is_asset
+            || resolved.is_none()
+            || expected.is_some_and(|kind| !matches_kind(resolved.unwrap(), kind))
+        {
+            diagnostics.push(Diagnostic {
+                file: file.to_owned(),
+                line: assignment.line,
+                key: Some(key.clone()),
+                message: if is_asset {
+                    "no se permiten referencias de token en rutas de activos".into()
+                } else {
+                    "referencia de token inexistente, cíclica, demasiado profunda o de tipo incompatible".into()
+                },
+            });
+        }
+    }
+
+    let names = |prefix: &str| -> std::collections::BTreeSet<String> {
+        entries
+            .keys()
+            .filter_map(|key| {
+                let rest = key.strip_prefix(prefix)?;
+                let (name, _) = rest.split_once('.')?;
+                Some(name.to_owned())
+            })
+            .collect()
+    };
+    let styles = names("style.");
+    let regions = names("region.");
+    let page_width = number("page.width_pt").unwrap_or(612.0);
+    let page_height = number("page.height_pt").unwrap_or(792.0);
+    let mut rects: Vec<(String, [f64; 4], String)> = Vec::new();
+    for id in &regions {
+        let rect_key = format!("region.{id}.rect_pt");
+        let role_key = format!("region.{id}.role");
+        if !valid_region_id(id) {
+            report(&rect_key, "id de región inválido", diagnostics);
+        }
+        let rect = match entries.get(&rect_key).map(|a| &a.value) {
+            Some(Value::NumberList(values)) if values.len() == 4 => {
+                Some([values[0], values[1], values[2], values[3]])
+            }
+            _ => {
+                report(
+                    &rect_key,
+                    "cada región requiere rect_pt = [x, y, ancho, alto]",
+                    diagnostics,
+                );
+                None
+            }
+        };
+        let role = match entries.get(&role_key).map(|a| &a.value) {
+            Some(Value::String(role))
+                if matches!(role.as_str(), "cover" | "header" | "body" | "footer") =>
+            {
+                Some(role.clone())
+            }
+            _ => {
+                report(
+                    &role_key,
+                    "cada región requiere un role válido",
+                    diagnostics,
+                );
+                None
+            }
+        };
+        if let Some(rect) = rect {
+            let [x, y, width, height] = rect;
+            if !x.is_finite()
+                || !y.is_finite()
+                || !width.is_finite()
+                || !height.is_finite()
+                || x < 0.0
+                || y < 0.0
+                || width <= 0.0
+                || height <= 0.0
+                || x + width > page_width
+                || y + height > page_height
+            {
+                report(
+                    &rect_key,
+                    "región fuera de página o con área no positiva",
+                    diagnostics,
+                );
+            }
+            if let Some(role) = role {
+                let master_key = format!("region.{id}.master");
+                let master = match entries.get(&master_key).map(|a| &a.value) {
+                    Some(Value::String(master)) => master.clone(),
+                    _ => role,
+                };
+                rects.push((id.clone(), rect, master));
+            }
+        }
+        for suffix in ["columns", "gap_pt"] {
+            let key = format!("region.{id}.{suffix}");
+            if let Some(value) = number(&key) {
+                let valid = if suffix == "columns" {
+                    value.fract() == 0.0 && (1.0..=24.0).contains(&value)
+                } else {
+                    (0.0..=144.0).contains(&value)
+                };
+                if !valid {
+                    report(&key, "valor de región fuera de rango", diagnostics);
+                }
+            }
+        }
+    }
+    for i in 0..rects.len() {
+        for j in i + 1..rects.len() {
+            let (id_a, a, master_a) = &rects[i];
+            let (id_b, b, master_b) = &rects[j];
+            if master_a == master_b
+                && a[0] < b[0] + b[2]
+                && b[0] < a[0] + a[2]
+                && a[1] < b[1] + b[3]
+                && b[1] < a[1] + a[3]
+            {
+                let key = format!("region.{id_b}.rect_pt");
+                report(
+                    &key,
+                    &format!("la región se solapa con {id_a:?} en el mismo maestro"),
+                    diagnostics,
+                );
+            }
+        }
+    }
+    let mut roles_seen = BTreeMap::<String, String>::new();
+    for id in &regions {
+        if let Some(Value::String(role)) = entries
+            .get(&format!("region.{id}.role"))
+            .map(|assignment| &assignment.value)
+        {
+            if let Some(previous) = roles_seen.insert(role.clone(), id.clone()) {
+                report(
+                    &format!("region.{id}.role"),
+                    &format!("el rol {role:?} ya está asignado a la región {previous:?}"),
+                    diagnostics,
+                );
+            }
+        }
+    }
+    let selector_names = names("selector.");
+    for selector in &selector_names {
+        let prefix = format!("selector.{selector}.");
+        let predicates = [
+            "component",
+            "label",
+            "heading_level",
+            "within",
+            "occurrence",
+        ]
+        .iter()
+        .filter(|name| entries.contains_key(&format!("{prefix}{name}")))
+        .count();
+        let actions = ["style", "region", "order", "column", "column_span"]
+            .iter()
+            .filter(|name| entries.contains_key(&format!("{prefix}{name}")))
+            .count();
+        if predicates == 0 || predicates > 4 || actions == 0 {
+            report(
+                &prefix,
+                "selector requiere 1–4 predicados y al menos una acción",
+                diagnostics,
+            );
+        }
+    }
+    for (key, assignment) in entries {
+        let Value::String(value) = &assignment.value else {
+            continue;
+        };
+        let invalid = if key.ends_with(".component") {
+            !v2_component(value)
+        } else if key.ends_with(".heading_level") {
+            value.parse::<u8>().map_or(true, |n| !(1..=6).contains(&n))
+        } else if key.ends_with(".occurrence") {
+            !matches!(value.as_str(), "first" | "last" | "odd" | "even")
+                && value.parse::<u32>().map_or(true, |n| n == 0)
+        } else if key.ends_with(".style") {
+            !styles.contains(value)
+        } else if key.ends_with(".region") {
+            !regions.contains(value)
+        } else if key.ends_with(".align") {
+            !matches!(
+                value.as_str(),
+                "left" | "center" | "right" | "justify" | "start" | "end"
+            )
+        } else {
+            false
+        };
+        if invalid {
+            report(
+                key,
+                "valor de selector/estilo/layout no definido por el esquema",
+                diagnostics,
+            );
+        }
+    }
+    for (prefix, nameset) in [
+        ("selector", selector_names),
+        ("placement", names("placement.")),
+    ] {
+        for name in nameset {
+            let base = format!("{prefix}.{name}");
+            let region = match entries.get(&format!("{base}.region")).map(|a| &a.value) {
+                Some(Value::String(region)) if regions.contains(region) => region.as_str(),
+                _ => "body",
+            };
+            let column = number(&format!("{base}.column"));
+            let span = number(&format!("{base}.column_span"));
+            if column.is_none() && span.is_none() {
+                continue;
+            }
+            let columns = number(&format!("region.{region}.columns"))
+                .or_else(|| number("layout.body.columns"))
+                .unwrap_or(1.0);
+            let start = column.unwrap_or(1.0);
+            let end = start + span.unwrap_or(1.0) - 1.0;
+            if start < 1.0 || end > columns {
+                report(
+                    &format!("{base}.column"),
+                    &format!(
+                        "placement ocupa columnas {start:.0}–{end:.0}, pero la región {region:?} tiene {columns:.0} columna(s)"
+                    ),
+                    diagnostics,
+                );
+            }
+        }
+    }
+    let ornaments = names("ornament.");
+    let page_width = number("page.width_pt").unwrap_or(612.0);
+    let page_height = number("page.height_pt").unwrap_or(792.0);
+    for ornament in &ornaments {
+        let prefix = format!("ornament.{ornament}.");
+        let kind_key = format!("{prefix}kind");
+        let kind = match entries.get(&kind_key).map(|assignment| &assignment.value) {
+            Some(Value::String(kind))
+                if matches!(kind.as_str(), "line" | "rect" | "circle" | "image") =>
+            {
+                kind.as_str()
+            }
+            _ => {
+                report(
+                    &kind_key,
+                    "kind requiere line, rect, circle o image",
+                    diagnostics,
+                );
+                continue;
+            }
+        };
+        if kind == "image" {
+            report(
+                &kind_key,
+                "ornament image no está implementado por ambos renderizadores",
+                diagnostics,
+            );
+        }
+        let rect_key = format!("{prefix}rect_pt");
+        let rect = match entries.get(&rect_key).map(|assignment| &assignment.value) {
+            Some(Value::NumberList(values)) if values.len() == 4 => {
+                [values[0], values[1], values[2], values[3]]
+            }
+            _ => {
+                report(
+                    &rect_key,
+                    "cada adorno requiere rect_pt = [x, y, ancho, alto]",
+                    diagnostics,
+                );
+                continue;
+            }
+        };
+        let [x, y, width, height] = rect;
+        let valid_extent = if kind == "line" {
+            width >= 0.0 && height >= 0.0 && (width > 0.0 || height > 0.0)
+        } else {
+            width > 0.0 && height > 0.0
+        };
+        if !x.is_finite()
+            || !y.is_finite()
+            || !width.is_finite()
+            || !height.is_finite()
+            || x < 0.0
+            || y < 0.0
+            || x + width > page_width
+            || y + height > page_height
+            || !valid_extent
+        {
+            report(
+                &rect_key,
+                "adorno fuera de página o con área no válida",
+                diagnostics,
+            );
+        }
+        let fill = entries.contains_key(&format!("{prefix}fill"));
+        let stroke = entries.contains_key(&format!("{prefix}stroke"));
+        if kind != "line" && !fill && !stroke {
+            report(
+                &kind_key,
+                "rect y circle requieren fill o stroke",
+                diagnostics,
+            );
+        }
+        if kind == "line" && !stroke {
+            report(
+                &format!("{prefix}stroke"),
+                "line requiere stroke",
+                diagnostics,
+            );
+        }
+        if let Some(Value::String(layer)) = entries.get(&format!("{prefix}layer")).map(|a| &a.value)
+        {
+            if !matches!(layer.as_str(), "background" | "foreground") {
+                report(
+                    &format!("{prefix}layer"),
+                    "layer debe ser background o foreground",
+                    diagnostics,
+                );
+            }
+        }
+    }
+    for style in &styles {
+        let base_key = format!("style.{style}.extends");
+        if !entries.contains_key(&base_key) {
+            continue;
+        }
+        let mut current = style.as_str();
+        let mut visited = HashSet::new();
+        let mut invalid = false;
+        for _ in 0..8 {
+            if !visited.insert(current.to_owned()) {
+                invalid = true;
+                break;
+            }
+            let key = format!("style.{current}.extends");
+            let Some(Value::String(parent)) = entries.get(&key).map(|a| &a.value) else {
+                break;
+            };
+            if !styles.contains(parent) {
+                invalid = true;
+                break;
+            }
+            current = parent;
+        }
+        if !invalid {
+            invalid = entries.contains_key(&format!("style.{current}.extends"));
+        }
+        if invalid {
+            report(
+                &base_key,
+                "herencia de estilos inexistente, cíclica o superior a ocho niveles",
+                diagnostics,
+            );
+        }
+    }
+}
+
 fn parse_rgb(value: &str) -> Option<Rgb> {
     let hex = value.strip_prefix('#')?;
     if hex.len() != 6 || !hex.as_bytes().iter().all(u8::is_ascii_hexdigit) {
@@ -600,8 +1757,10 @@ fn matches_kind(value: &Value, expected: ValueKind) -> bool {
     matches!(
         (value, expected),
         (Value::String(_), ValueKind::String)
+            | (Value::Bool(_), ValueKind::Bool)
             | (Value::Number(_), ValueKind::Number)
             | (Value::NumberList(_), ValueKind::NumberList)
+            | (Value::StringList(_), ValueKind::StringList)
     )
 }
 
@@ -1001,23 +2160,18 @@ fn strip_comment(line: &str) -> &str {
     line
 }
 
-fn parse_value(raw: &str) -> Result<Value, String> {
-    if raw.starts_with('"') {
-        return parse_string(raw).map(Value::String);
+fn parse_value(raw: &str, version: u8) -> Result<Value, String> {
+    if !(raw.starts_with('[') || raw.ends_with(']')) {
+        return parse_scalar(raw);
     }
-    match raw {
-        "true" => return Ok(Value::Bool(true)),
-        "false" => return Ok(Value::Bool(false)),
-        _ => {}
+    if !(raw.starts_with('[') && raw.ends_with(']')) {
+        return Err("lista sin corchete de cierre/apertura".into());
     }
-    if raw.starts_with('[') || raw.ends_with(']') {
-        if !(raw.starts_with('[') && raw.ends_with(']')) {
-            return Err("lista numérica sin corchete de cierre/apertura".into());
-        }
-        let inner = &raw[1..raw.len() - 1];
-        if inner.trim().is_empty() {
-            return Ok(Value::NumberList(Vec::new()));
-        }
+    let inner = &raw[1..raw.len() - 1];
+    if inner.trim().is_empty() {
+        return Ok(Value::NumberList(Vec::new()));
+    }
+    if version == 1 {
         let mut values = Vec::new();
         for item in inner.split(',') {
             let item = item.trim();
@@ -1028,7 +2182,91 @@ fn parse_value(raw: &str) -> Result<Value, String> {
         }
         return Ok(Value::NumberList(values));
     }
+
+    let items = split_list_items(inner)?;
+    let parsed = items
+        .iter()
+        .map(|item| parse_scalar(item.trim()))
+        .collect::<Result<Vec<_>, _>>()?;
+    match parsed.first() {
+        Some(Value::Number(_)) if parsed.iter().all(|value| matches!(value, Value::Number(_))) => {
+            Ok(Value::NumberList(
+                parsed
+                    .into_iter()
+                    .map(|value| match value {
+                        Value::Number(value) => value,
+                        _ => unreachable!(),
+                    })
+                    .collect(),
+            ))
+        }
+        Some(Value::String(_)) if parsed.iter().all(|value| matches!(value, Value::String(_))) => {
+            Ok(Value::StringList(
+                parsed
+                    .into_iter()
+                    .map(|value| match value {
+                        Value::String(value) => value,
+                        _ => unreachable!(),
+                    })
+                    .collect(),
+            ))
+        }
+        Some(Value::Bool(_)) if parsed.iter().all(|value| matches!(value, Value::Bool(_))) => {
+            Ok(Value::BoolList(
+                parsed
+                    .into_iter()
+                    .map(|value| match value {
+                        Value::Bool(value) => value,
+                        _ => unreachable!(),
+                    })
+                    .collect(),
+            ))
+        }
+        _ => Err("las listas deben ser homogéneas y contener solo escalares".into()),
+    }
+}
+
+fn parse_scalar(raw: &str) -> Result<Value, String> {
+    if raw.starts_with('"') {
+        return parse_string(raw).map(Value::String);
+    }
+    match raw {
+        "true" => return Ok(Value::Bool(true)),
+        "false" => return Ok(Value::Bool(false)),
+        _ => {}
+    }
     parse_number(raw).map(Value::Number)
+}
+
+fn split_list_items(inner: &str) -> Result<Vec<&str>, String> {
+    let mut items = Vec::new();
+    let mut start = 0usize;
+    let mut quoted = false;
+    let mut escaped = false;
+    for (index, ch) in inner.char_indices() {
+        if quoted {
+            if escaped {
+                escaped = false;
+            } else if ch == '\\' {
+                escaped = true;
+            } else if ch == '"' {
+                quoted = false;
+            }
+        } else if ch == '"' {
+            quoted = true;
+        } else if ch == ',' {
+            items.push(&inner[start..index]);
+            start = index + ch.len_utf8();
+        }
+    }
+    if quoted || escaped {
+        return Err("cadena sin cierre en lista".into());
+    }
+    items.push(&inner[start..]);
+    if items.iter().any(|item| item.trim().is_empty()) {
+        return Err("elemento vacío en lista".into());
+    }
+    Ok(items)
 }
 
 fn parse_string(raw: &str) -> Result<String, String> {
@@ -1175,7 +2413,7 @@ palette.ink = 7
     fn version_y_perfil_base_desconocidos_se_rechazan() {
         let version = parse(
             "future.durt",
-            r#"durt_version = 2
+            r#"durt_version = 3
 extends = "article"
 "#,
         )
@@ -1195,6 +2433,124 @@ extends = "unknown"
         assert!(base
             .iter()
             .any(|e| e.message.contains("perfil base desconocido")));
+    }
+
+    #[test]
+    fn v2_acepta_listas_homogeneas_tokens_y_estilos_tipados() {
+        let source = r##"durt_version = 2
+extends = "article"
+token.color.ink = "#132238"
+token.space.unit_pt = 4
+style.title.size_pt = "$token.space.unit_pt"
+page.margin_pt = [44, 42, 50, 42]
+style.body.size_pt = 10.5
+style.body.leading_ratio = 1.42
+style.body.color = "$token.color.ink"
+font.body.file = "fonts/Body.ttf"
+font.body.fallbacks = ["fonts/Latin.ttf", "fonts/CJK.ttf"]
+selector.hero.component = "figure"
+selector.hero.label = "fig:main"
+selector.hero.style = "body"
+ornament.bar.kind = "rect"
+ornament.bar.rect_pt = [42, 44, 180, 5]
+ornament.bar.fill = "#E85D3F"
+ornament.bar.layer = "foreground"
+"##;
+        let parsed = parse("v2.durt", source).unwrap();
+        assert_eq!(
+            parsed.assignments[10].value,
+            Value::StringList(vec!["fonts/Latin.ttf".into(), "fonts/CJK.ttf".into()])
+        );
+        let template = parsed.validate().unwrap();
+        assert_eq!(template.version, 2);
+        assert_eq!(
+            template.get("style.body.size_pt"),
+            Some(&Value::Number(10.5))
+        );
+        let model = template.design_model();
+        assert_eq!(model.version, 2);
+        assert_eq!(model.get("style.title.size_pt"), Some(&Value::Number(4.0)));
+        assert_eq!(
+            model.get("style.body.color"),
+            Some(&Value::String("#132238".into()))
+        );
+        let overrides = template.style_overrides();
+        assert_eq!(overrides.palette.ink, parse_rgb("#132238"));
+        assert_eq!(overrides.fonts.body.as_deref(), Some("fonts/Body.ttf"));
+        assert_eq!(overrides.fonts.body_fallbacks.len(), 2);
+    }
+
+    #[test]
+    fn modelo_v2_cascada_herencia_y_selector_de_label_deterministicamente() {
+        let source = r##"durt_version = 2
+extends = "article"
+region.body.rect_pt = [40, 40, 532, 712]
+region.body.role = "body"
+style.figure.color = "#112233"
+style.card.extends = "figure"
+style.card.background = "#F4F1E8"
+style.hero.extends = "card"
+style.hero.border_width_pt = 2
+style.last.border_width_pt = 3
+style.context.background = "#DDEEFF"
+selector.context.component = "figure"
+selector.context.within = "sec:parent"
+selector.context.style = "context"
+selector.context.priority = 50
+selector.figure.component = "figure"
+selector.figure.style = "card"
+selector.hero.component = "figure"
+selector.hero.label = "fig:main"
+selector.hero.style = "hero"
+selector.hero.region = "body"
+selector.hero.priority = 30
+selector.last.component = "figure"
+selector.last.occurrence = "last"
+selector.last.style = "last"
+"##;
+        let model = parse("cascade.durt", source)
+            .unwrap()
+            .validate()
+            .unwrap()
+            .design_model();
+        let style = model.resolve_style(StyleContext {
+            component: "figure",
+            label: Some("fig:main"),
+            heading_level: None,
+            within: Some("sec:parent sub:child"),
+            occurrence: 1,
+            is_last: true,
+        });
+        assert_eq!(
+            style.properties.get("color"),
+            Some(&Value::String("#112233".into()))
+        );
+        assert_eq!(
+            style.properties.get("background"),
+            Some(&Value::String("#DDEEFF".into()))
+        );
+        assert_eq!(
+            style.properties.get("border_width_pt"),
+            Some(&Value::Number(2.0))
+        );
+        assert_eq!(style.region.as_deref(), Some("body"));
+    }
+
+    #[test]
+    fn v2_rechaza_listas_mixtas_referencias_rotas_y_versiones_desconocidas() {
+        let mixed = "durt_version = 2\npage.margin_pt = [1, \"mixed\"]\n";
+        assert!(parse("mixed-v2.durt", mixed).is_err());
+        let dangling = r##"durt_version = 2
+token.color.ink = "$token.color.missing"
+style.body.color = "$token.color.ink"
+"##;
+        let errors = parse("dangling-v2.durt", dangling)
+            .unwrap()
+            .validate()
+            .unwrap_err();
+        assert!(errors
+            .iter()
+            .any(|error| error.message.contains("referencia de token")));
     }
 
     #[test]
@@ -1493,6 +2849,70 @@ font.body = "body.woff"
                 "debió rechazar la ruta: {source}"
             );
         }
+    }
+
+    #[test]
+    fn v2_region_rechaza_color_filete_lado_y_roles_duplicados() {
+        let source = r##"durt_version = 2
+region.body.rect_pt = [40, 40, 500, 700]
+region.body.role = "body"
+region.body.background = "#bad"
+region.body.border_side = "diagonal"
+region.alternate.rect_pt = [0, 0, 20, 20]
+region.alternate.role = "body"
+"##;
+        let errors = parse("invalid-region-style.durt", source)
+            .unwrap()
+            .validate()
+            .unwrap_err();
+        assert!(errors.iter().any(|error| {
+            error.key.as_deref() == Some("region.body.background")
+                && error.message.contains("color")
+        }));
+        assert!(errors.iter().any(|error| {
+            error.key.as_deref() == Some("region.body.border_side")
+                && error.message.contains("border_side")
+        }));
+        assert!(
+            errors
+                .iter()
+                .any(|error| error.message.contains("ya está asignado")),
+            "{errors:?}"
+        );
+    }
+
+    #[test]
+    fn v2_slots_rechazan_region_ausente_y_span_fuera_de_reticula() {
+        let source = r##"durt_version = 2
+layout.body.columns = 2
+region.body.rect_pt = [40, 40, 500, 700]
+region.body.role = "body"
+selector.valid.component = "figure"
+selector.valid.region = "body"
+selector.valid.column = 1
+selector.valid.column_span = 2
+selector.overflow.component = "paragraph"
+selector.overflow.region = "body"
+selector.overflow.column = 2
+selector.overflow.column_span = 2
+selector.missing.component = "table"
+selector.missing.region = "absent"
+"##;
+        let errors = parse("invalid-slot.durt", source)
+            .unwrap()
+            .validate()
+            .unwrap_err();
+        assert!(errors.iter().any(|error| {
+            error.key.as_deref() == Some("selector.overflow.column")
+                && error.message.contains("tiene 2 columna")
+        }));
+        assert!(errors.iter().any(|error| {
+            error.key.as_deref() == Some("selector.missing.region")
+                && error.message.contains("no definido")
+        }));
+        assert!(!errors
+            .iter()
+            .any(|error| error.key.as_deref() == Some("selector.valid.column")));
     }
 
     #[test]

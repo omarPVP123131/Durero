@@ -1,8 +1,11 @@
-# Sprint 17 — «Unicode base y sistema de diseño `.durt`» · FASE-137 EN CURSO
+# Sprint 17 — «Unicode base y sistema de diseño `.durt`» · FASE-138 CERRADA CON ALCANCE REPLANIFICADO
 
-**Estado:** plan de Sprint 17 aprobado; FASE-135 (RFC-0014) y FASE-136
-(RFC-0015) aceptadas y cerradas. FASE-137 implementa Type 0/CID y cobertura PDF
-base. No hay autorización de tag, release ni publicación.
+**Estado:** plan de Sprint 17 aprobado; FASE-135 (RFC-0014), FASE-136
+(RFC-0015), FASE-137 y FASE-138 están confirmadas. FASE-138 se cierra con el
+subconjunto de implementación documentado en esta página; el contrato completo
+de RFC-0014 se mantiene y sus capacidades pendientes se asignan a FASE-140–143
+por replan aprobado el 2026-12-17. La compuerta integral pasó el 2026-12-17.
+No hay autorización de tag, release ni publicación.
 
 **Decisión de secuencia:** Sprint 17 cubre `.durt` rico y el camino Unicode base
 para escrituras que no requieren shaping complejo; shaping árabe/índico y otras
@@ -57,19 +60,80 @@ conveniencia.
 | **135** | **RFC-0014: `.durt` como sistema de diseño.** Especificar v2, límites/tipos, tokens y estilos reutilizables, selectores semánticos por tipo/label/contexto, precedencia, layout/slots, primitivas vectoriales decorativas, activos y guardas de legibilidad/overflow. | RFC cubre compatibilidad v1, modelo compartido PDF/HTML, seguridad y pruebas; checker verifica contrato y plan. El diseño es CSS-like en control pero declarativo y seguro: no ejecuta CSS/HTML/TeX arbitrarios ni permite que contenido se recorte. |
 | **136** | **RFC-0015: texto Unicode base.** Definir fuentes de respaldo, selección de glifo, fuentes Type 0/CID, `/ToUnicode`, extracción y diagnósticos de cobertura. Dejar especificado qué escrituras se admiten sin shaping y registrar shaping complejo como alcance posterior. | RFC fija una matriz comprobable de Latin Extended, griego, cirílico y CJK (según la cobertura real de los fixtures), las reglas de secuencias combinantes, el comportamiento si falta un glifo y los formatos/licencias de fuentes; añade corpus antes de implementar. Árabe/índico se enumeran como pendientes de shaping, no como conformes. |
 | **137** | **Motor de texto PDF Unicode base.** Salir de WinAnsi hacia fuentes Type 0/CID y CMaps; resolver cmap formato 12, fuentes de respaldo y texto Unicode que no requiera shaping complejo; preservar extracción. | PDF muestra los casos cubiertos; ninguna cadena se convierte silenciosamente a `?`; `/ToUnicode` reproduce exactamente el texto; falta de glifo produce diagnóstico; escrituras complejas sin shaping dan aviso o error explícito; pruebas en un lector PDF independiente. |
-| **138** | **`.durt` enriquecido en ambos renderizadores.** Parsear/validar v2; aplicar herencia/cascada de estilos, selectores por componente/label/contexto, slots, tipografía, cajas y retículas/regiones en PDF y HTML. | Showcase de aceptación define una identidad propia sin heredar el carácter visual de un perfil; selectores, tokens y adornos dan resultado compartido; overflow/colisiones inválidas se diagnostican; activos inseguros fallan antes de publicar; `.durt` v1 conserva su resultado. |
+| **138 (alcance replanificado)** | **Núcleo `.durt` v2 compartido.** Parsear/validar el esquema implementado; modelo tipado, tokens, herencia/cascada, selectores semánticos y tipografía/cajas soportadas; adornos vectoriales básicos; placements de portada y los casos de columna/span probados. | Showcase con identidad propia; propiedades del subconjunto aplicadas y probadas en PDF/HTML; entradas inválidas/activos inseguros fallan antes de publicar; regresiones v1 pasan; limitaciones expresadas sin prometer soporte. La matriz completa de RFC-0014 continúa en FASE-140–143. |
 | **139** | **Showcase y cierre técnico.** Matriz visual Unicode base, galería `.durt`, documentación, fixtures de regresión y gates. | PDF y HTML se revisan visualmente; corpus cubre Latin Extended, griego, cirílico y CJK con fuentes de prueba apropiadas, y confirma diagnóstico para glifos ausentes/shaping no incluido; `pdfinfo`, extractor Unicode, `qpdf --check` y `mutool info` pasan; determinismo, arnés, `check-all`, Clippy, fmt y `git diff --check` pasan. Cierre técnico no publica una versión. |
 
 ## Avance actual
 
-FASE-137 ya emite fuentes Type 0/CID con `Identity-H`, `/ToUnicode`
-UTF-16BE y `/CIDToGIDMap` explícito para el camino `--ttf`; la subset conserva
-GID y genera cmap formato 12. La extracción/rasterización se verificó con
-Liberation Sans para Latin Extended, griego y cirílico. D0902 bloquea marks y
-scripts fuera del shaping base; D0903 bloquea falta de glifo o encoding base
-insuficiente, sin publicar artefactos parciales. Sigue pendiente el fallback
-por rol/cadena `.durt` y el corpus multi-fuente/CJK; por ello la fase permanece
-en curso.
+FASE-137 está confirmada en `7fb5fee`. Emite fuentes Type 0/CID con
+`Identity-H`, `/ToUnicode` UTF-16BE y `/CIDToGIDMap` explícito; la subset
+conserva GID y genera cmap formato 12. La cadena/fallback por rol `.durt` y
+pruebas de cobertura CJK están en la suite. D0902 bloquea marks y scripts fuera
+del shaping base; D0903 bloquea falta de glifo o encoding base insuficiente sin
+publicar artefactos parciales. La revisión visual del corpus más amplio queda
+para la fase de cierre FASE-139.
+
+FASE-138 se confirma con alcance replanificado. El modelo v2 resuelve herencia y
+cascada; HTML emite CSS desde valores tipados y atributos `data-durt-*` para
+bloques, portada, captions, celdas/filas de tabla, referencias y regiones. PDF
+aplica estilo resuelto en títulos/cabeceras, párrafos, listas, bloques
+semánticos, matemáticas, figuras, tablas y referencias. Selectores contextuales
+y ocurrencias propias para filas/captions se cubren en integración.
+Adornos `line`, `rect` y `circle` se emiten en HTML/SVG y PDF; `image` se
+rechaza con diagnóstico explícito porque no tiene paridad de renderizado. Las
+regiones con roles compartidos también aplican fondo y borde (incluido lado de
+borde) en ambos backends; se validan color, lado y unicidad de rol. Para
+selectores/placements se rechazan referencias a regiones ausentes y spans que
+exceden las columnas declaradas; adornos fuera del tamaño efectivo impuesto por
+flags de página se bloquean antes de emitir. La colocación a todo el ancho para
+spans que cubren la retícula se enruta en PDF/HTML. También se admite
+`column=2` en retículas de dos columnas; slots generales, spans parciales y
+selección de otras columnas quedan asignados a FASE-140/141. El preflight de
+activos v2 ya resuelve `font.<role>.file` y listas tipadas de fallback, y los
+publica para HTML y PDF.
+
+Se añadió el showcase `showcase/portix-os/portix-showcase-v2.durt`, que reúne
+tokens, tipografía local, cascada contextual, regiones decoradas y adornos
+vectoriales sobre el `.dur` Portix existente. La última generación integrada
+está en `showcase/portix-os/output/acceptance-column2/`: PDF de 4 páginas con
+2 imágenes y fuente local incrustada, más HTML. La portada combina título, índice,
+entradilla y cita; la entradilla y la cita se enrutan a la zona `cover` en ambos
+renderizadores. `selector.order` ordena esos componentes dentro de `cover`; el
+showcase coloca la cita antes de la entradilla y destaca la cita con 13 pt,
+mientras la entradilla usa 11.5 pt y el tono muted. En PDF, los elementos se insertan
+antes del relleno elástico del pie para que no desborden a una segunda página.
+El test de integración comprueba ese orden y que la portada ocupa una página.
+
+La revisión visual manual del PDF rasterizado con PyMuPDF cubrió portada y las
+4 páginas. La portada ya no se corta ni produce una página casi vacía. La figura
+`fig:unsafe` ahora usa el ancho completo de la retícula de dos columnas; el
+compositor reserva el mismo tramo vertical en ambas columnas y evita que el
+contenido posterior se superponga. En HTML se emite `column-span: all` para el
+mismo selector. El aviso de evidencia también se coloca en la segunda columna
+en la salida de aceptación. Se prueba el hueco compartido entre columnas. `column=2` en una retícula de
+dos columnas también tiene prueba PDF y atributo/CSS compartido en HTML. Los spans parciales y otras posiciones de columna todavía fallan con
+diagnóstico explícito en PDF; los roles de región distintos de cover/body siguen
+sin flujo PDF.
+
+FASE-138 queda cerrada con este alcance limitado y trazable: regresiones `.durt`
+v1; modelo v2, cascade/selectores, estilos/tokens y adornos vectoriales que el
+showcase usa; placements de portada/orden, `column=2` en dos columnas y span de
+ancho completo probados en PDF/HTML; y gates globales verdes. No se declara que
+el subconjunto implemente toda RFC-0014. Slots/retículas generales y otras
+columnas/spans se asignan a FASE-140; paridad visual navegador/PDF a FASE-141;
+guardas completas de overflow, colisiones, legibilidad y activos a FASE-142; y
+galería, documentación y cierre del lote a FASE-143. La aceptación por fase
+registrará limitaciones y no convertirá gates no ejecutados en conformidad.
+
+El 2026-12-17 `bash tools/check-all.sh` terminó en `check-all: OK`: build,
+check/test workspace, arnés (31/0), ejemplos (6/6), corpus malformado (14/14),
+QA-13 (1.000 párrafos × 3; mediana 0,079 s, máximo 0,081 s), checkers de docs,
+contratos, integración y determinismo (34 archivos, 0 fallos). `cargo fmt`,
+Clippy workspace con `-D warnings` y `git diff --check` también pasaron. La
+matriz de resultados está en
+[`QA-FASE-138-2026-12-17.md`](QA-FASE-138-2026-12-17.md). La inspección manual
+rasterizada de PDF ya está registrada; todavía no se declara una verificación
+visual en navegador. No hay autorización de tag, release ni publicación.
 
 ## Decisiones acordadas
 
@@ -92,7 +156,10 @@ en curso.
 
 ## Evidencia del showcase
 
-El PDF corregido está en `showcase/portix-os/output/portix-showcase.pdf`.
-Sus cifras son exclusivamente del árbol Portix `7aa0f75`, medido el
-2026-12-16. Incluye una sección que declara los límites actuales del `.durt` y
-no presenta ese snapshot como estado vigente.
+La generación revisada de PDF y HTML está en
+`showcase/portix-os/output/acceptance-column2/`. El PDF tiene 4 páginas (1 de
+portada y 3 de cuerpo); la figura del inventario ocupa el ancho de dos columnas.
+Se inspeccionó visualmente tras rasterizarlo. Sus cifras
+son exclusivamente del árbol Portix `7aa0f75`, medido el 2026-12-16. Incluye una
+sección que declara los límites actuales del `.durt` y no presenta ese snapshot
+como estado vigente.

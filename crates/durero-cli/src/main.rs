@@ -22,6 +22,7 @@ mod watch;
 use durero_doc as doc;
 use durero_synth as synth;
 use durero_template as template;
+use durero_template::Value;
 use durero_verify as verify;
 use std::collections::BTreeMap;
 use std::io::Read;
@@ -990,7 +991,11 @@ fn run(
                     debug_assert!(assets.total_bytes() <= template_assets::MAX_TOTAL_ASSET_BYTES);
                     debug_assert!(["font.body", "font.heading", "font.caption", "font.mono"]
                         .iter()
-                        .all(|key| assets.get(key).is_some() == template_model.get(key).is_some()));
+                        .all(|key| {
+                            let declared = template_model.get(key).is_some()
+                                || template_model.get(&format!("{key}.file")).is_some();
+                            assets.get(key).is_some() == declared
+                        }));
                     assets
                 }
                 Err(diagnostics) => {
@@ -1774,6 +1779,74 @@ pub(crate) fn html_decimal_cell(raw: &str, left: usize, right: usize) -> String 
     format!("<span class=\"decimal-cell\"><span class=\"dec-int\" style=\"width:{}ch\">{}</span>{}<span class=\"dec-frac\" style=\"width:{}ch\">{}</span></span>", left, html_escape(whole), dot, right, html_escape(frac))
 }
 
+fn html_block_identity(block: &doc::Block) -> (&'static str, Option<&str>, Option<u8>) {
+    match block {
+        doc::Block::Heading(heading) => (
+            match heading.level {
+                1 => "h1",
+                2 => "h2",
+                3 => "h3",
+                _ => "h4",
+            },
+            heading.label.as_deref(),
+            Some(heading.level),
+        ),
+        doc::Block::Paragraph(paragraph) => (
+            "paragraph",
+            paragraph
+                .theorem
+                .as_ref()
+                .and_then(|mark| mark.label.as_deref()),
+            None,
+        ),
+        doc::Block::Math(math) => ("math", math.label.as_deref(), None),
+        doc::Block::Table(_) => ("table", None, None),
+        doc::Block::Figure(figure) => ("figure", figure.label.as_deref(), None),
+        doc::Block::List(_) => ("list", None, None),
+        doc::Block::References(_) => ("reference", None, None),
+        doc::Block::Quote(_) => ("quote", None, None),
+        doc::Block::Note(_) => ("note", None, None),
+        doc::Block::Code(_) | doc::Block::Calc(_) => ("code", None, None),
+        doc::Block::Assert(_) => ("note", None, None),
+    }
+}
+
+fn html_design_attrs(
+    v2: bool,
+    component: &str,
+    label: Option<&str>,
+    heading_level: Option<u8>,
+    occurrence: u32,
+    is_last: bool,
+    within: Option<&str>,
+) -> String {
+    if !v2 {
+        return String::new();
+    }
+    let mut attrs = format!(
+        " data-durt-component=\"{}\" data-durt-occurrence=\"{}\" data-durt-occurrence-parity=\"{}\"",
+        component,
+        occurrence,
+        if occurrence % 2 == 0 { "even" } else { "odd" },
+    );
+    if occurrence == 1 {
+        attrs.push_str(" data-durt-first=\"true\"");
+    }
+    if is_last {
+        attrs.push_str(" data-durt-last=\"true\"");
+    }
+    if let Some(label) = label {
+        attrs.push_str(&format!(" data-durt-label=\"{}\"", html_escape(label)));
+    }
+    if let Some(level) = heading_level {
+        attrs.push_str(&format!(" data-durt-heading-level=\"{level}\""));
+    }
+    if let Some(within) = within {
+        attrs.push_str(&format!(" data-durt-within=\"{}\"", html_escape(within)));
+    }
+    attrs
+}
+
 #[allow(clippy::too_many_arguments)] // rendering options retained as explicit parameters
 fn render_html(
     docm: &doc::Document,
@@ -1798,6 +1871,7 @@ fn render_html(
     };
     let mut body = String::new();
     let mut cover = String::new();
+    let mut cover_placements = Vec::<(i32, usize, String)>::new();
     let has_cover_region = style.is_some_and(|style| {
         style
             .layout
@@ -1805,9 +1879,14 @@ fn render_html(
             .values()
             .any(|region| region.role == Some(template::RegionRole::Cover))
     });
+    let v2_design = style.is_some_and(|style| style.design.version == 2);
 
     if let Some(t) = &docm.meta.title {
-        cover.push_str(&format!("<h1 class=\"doc\">{}</h1>\n", inline_html(t, &cx)));
+        let attrs = html_design_attrs(v2_design, "title", None, None, 1, true, None);
+        cover.push_str(&format!(
+            "<h1 class=\"doc\"{attrs}>{}</h1>\n",
+            inline_html(t, &cx)
+        ));
     }
     let mut by: Vec<String> = Vec::new();
     if let Some(a) = &docm.meta.author {
@@ -1817,11 +1896,18 @@ fn render_html(
         by.push(inline_html(d, &cx));
     }
     if !by.is_empty() {
-        cover.push_str(&format!("<p class=\"byline\">{}</p>\n", by.join(" · ")));
+        let attrs = html_design_attrs(v2_design, "byline", None, None, 1, true, None);
+        cover.push_str(&format!(
+            "<p class=\"byline\"{attrs}>{}</p>\n",
+            by.join(" · ")
+        ));
     }
 
     if numbering.toc.len() >= 2 {
-        cover.push_str("<nav class=\"toc\"><div class=\"toc-title\">Índice</div><ol>\n");
+        let attrs = html_design_attrs(v2_design, "toc", None, None, 1, true, None);
+        cover.push_str(&format!(
+            "<nav class=\"toc\"{attrs}><div class=\"toc-title\">Índice</div><ol>\n"
+        ));
         for e in &numbering.toc {
             cover.push_str(&format!(
                 "<li class=\"l{}\"><a href=\"#{}\"><span class=\"n\">{}</span> {}</a></li>\n",
@@ -1837,7 +1923,102 @@ fn render_html(
         body.push_str(&cover);
     }
 
+    let mut component_totals = BTreeMap::<String, u32>::new();
     for block in &docm.blocks {
+        if matches!(block, doc::Block::Calc(_) | doc::Block::Assert(_)) {
+            continue;
+        }
+        let (component, _, _) = html_block_identity(block);
+        *component_totals.entry(component.to_owned()).or_default() += 1;
+    }
+    let mut component_seen = BTreeMap::<String, u32>::new();
+    let table_head_total = component_totals.get("table").copied().unwrap_or_default();
+    let mut table_head_seen = 0u32;
+    let table_caption_total = docm
+        .blocks
+        .iter()
+        .filter(|block| matches!(block, doc::Block::Table(table) if table.caption.is_some()))
+        .count() as u32;
+    let mut table_caption_seen = 0u32;
+    let table_row_total = docm
+        .blocks
+        .iter()
+        .map(|block| match block {
+            doc::Block::Table(table) => table.rows.len() as u32,
+            _ => 0,
+        })
+        .sum::<u32>();
+    let mut table_row_seen = 0u32;
+    let figure_caption_total = docm
+        .blocks
+        .iter()
+        .filter(|block| matches!(block, doc::Block::Figure(figure) if figure.caption.as_ref().or(figure.title.as_ref()).is_some_and(|text| !text.is_empty())))
+        .count() as u32;
+    let mut figure_caption_seen = 0u32;
+    let mut section_stack = Vec::<(u8, String)>::new();
+    for (block_index, block) in docm.blocks.iter().enumerate() {
+        let block_output_start = body.len();
+        let (component, label, heading_level) = html_block_identity(block);
+        let within = section_stack
+            .iter()
+            .map(|(_, name)| name.as_str())
+            .collect::<Vec<_>>()
+            .join(" ");
+        let is_visual_block = !matches!(block, doc::Block::Calc(_) | doc::Block::Assert(_));
+        let occurrence = component_seen.entry(component.to_owned()).or_default();
+        if is_visual_block {
+            *occurrence += 1;
+        }
+        let is_last = is_visual_block
+            && *occurrence
+                == component_totals
+                    .get(component)
+                    .copied()
+                    .unwrap_or(*occurrence);
+        let mut durt_attrs = html_design_attrs(
+            v2_design,
+            component,
+            label,
+            heading_level,
+            *occurrence,
+            is_last,
+            (!within.is_empty()).then_some(within.as_str()),
+        );
+        let resolved_placement = style.map(|style| {
+            style.design.resolve_style(template::StyleContext {
+                component,
+                label,
+                heading_level,
+                within: (!within.is_empty()).then_some(within.as_str()),
+                occurrence: *occurrence,
+                is_last,
+            })
+        });
+        let placement_region = resolved_placement
+            .as_ref()
+            .and_then(|resolved| resolved.region.as_deref());
+        let available_columns = placement_region
+            .and_then(|region| {
+                style
+                    .and_then(|style| style.layout.regions.get(region))
+                    .and_then(|layout| layout.columns)
+            })
+            .or_else(|| style.and_then(|style| style.layout.body_columns))
+            .unwrap_or(1);
+        if resolved_placement.as_ref().is_some_and(|resolved| {
+            resolved.column.unwrap_or(1) == 1
+                && resolved
+                    .column_span
+                    .is_some_and(|span| span > 1 && span == available_columns)
+        }) {
+            durt_attrs.push_str(" data-durt-column-span=\"all\"");
+        } else if available_columns == 2
+            && resolved_placement.as_ref().is_some_and(|resolved| {
+                resolved.column == Some(2) && resolved.column_span.unwrap_or(1) == 1
+            })
+        {
+            durt_attrs.push_str(" data-durt-column=\"2\"");
+        }
         match block {
             doc::Block::Heading(h) => {
                 let tag = format!("h{}", h.level + 1);
@@ -1853,9 +2034,10 @@ fn render_html(
                     None => String::new(),
                 };
                 body.push_str(&format!(
-                    "<{0} id=\"{1}\">{2}{3}</{0}>\n",
+                    "<{0} id=\"{1}\"{2}>{3}{4}</{0}>\n",
                     tag,
                     html_escape(&anchor),
+                    durt_attrs,
                     num,
                     inline_html(&h.content, &cx),
                 ));
@@ -1869,19 +2051,23 @@ fn render_html(
                         .unwrap_or_default();
                     let number = mark.number.as_deref().unwrap_or("?");
                     body.push_str(&format!(
-                        "<p class=\"theorem theorem-{}\"{}><strong>{} {}.</strong> {}</p>\n",
+                        "<p class=\"theorem theorem-{}\"{}{}><strong>{} {}.</strong> {}</p>\n",
                         match mark.kind {
                             doc::TheoremKind::Theorem => "theorem",
                             doc::TheoremKind::Lemma => "lemma",
                             doc::TheoremKind::Definition => "definition",
                         },
                         id,
+                        durt_attrs,
                         mark.kind.spanish(),
                         html_escape(number),
                         inline_html(&p.content, &cx)
                     ));
                 } else {
-                    body.push_str(&format!("<p>{}</p>\n", inline_html(&p.content, &cx)));
+                    body.push_str(&format!(
+                        "<p{durt_attrs}>{}</p>\n",
+                        inline_html(&p.content, &cx)
+                    ));
                 }
             }
             doc::Block::Math(m) => {
@@ -1894,29 +2080,50 @@ fn render_html(
                     None => String::new(),
                 };
                 body.push_str(&format!(
-                    "<div class=\"eq\"{0}><span class=\"eqbody\">{1}</span>{2}</div>\n",
+                    "<div class=\"eq\"{0}{1}><span class=\"eqbody\">{2}</span>{3}</div>\n",
                     anchor,
+                    durt_attrs,
                     math_html(&m.ast, &cx),
                     num
                 ));
             }
             doc::Block::List(l) => {
                 let tag = if l.ordered { "ol" } else { "ul" };
-                body.push_str(&format!("<{tag}>\n"));
+                body.push_str(&format!("<{tag}{durt_attrs}>\n"));
                 for item in &l.items {
                     body.push_str(&format!("<li>{}</li>\n", inline_html(item, &cx)));
                 }
                 body.push_str(&format!("</{tag}>\n"));
             }
             doc::Block::Table(t) => {
-                body.push_str("<table>\n");
+                body.push_str(&format!("<table{durt_attrs}>\n"));
                 if let Some(caption) = &t.caption {
+                    table_caption_seen += 1;
+                    let caption_attrs = html_design_attrs(
+                        v2_design,
+                        "table-caption",
+                        None,
+                        None,
+                        table_caption_seen,
+                        table_caption_seen == table_caption_total,
+                        (!within.is_empty()).then_some(within.as_str()),
+                    );
                     body.push_str(&format!(
-                        "<caption><strong>Tabla {}.</strong> {}</caption>\n",
+                        "<caption{caption_attrs}><strong>Tabla {}.</strong> {}</caption>\n",
                         t.number.as_deref().unwrap_or("?"),
                         inline_html(caption, &cx)
                     ));
                 }
+                table_head_seen += 1;
+                let head_attrs = html_design_attrs(
+                    v2_design,
+                    "table-head",
+                    None,
+                    None,
+                    table_head_seen,
+                    table_head_seen == table_head_total,
+                    (!within.is_empty()).then_some(within.as_str()),
+                );
                 body.push_str("<thead>\n<tr>");
                 for (c, cell) in t.header.iter().enumerate() {
                     let al = match t.align.get(c).copied().unwrap_or(doc::Align::Left) {
@@ -1925,11 +2132,24 @@ fn render_html(
                         doc::Align::Center => " class=\"c\"",
                         doc::Align::Decimal => " class=\"d\"",
                     };
-                    body.push_str(&format!("<th{al}>{}</th>", inline_html(cell, &cx)));
+                    body.push_str(&format!(
+                        "<th{al}{head_attrs}>{}</th>",
+                        inline_html(cell, &cx)
+                    ));
                 }
                 body.push_str("</tr>\n</thead>\n<tbody>\n");
                 for row in &t.rows {
-                    body.push_str("<tr>");
+                    table_row_seen += 1;
+                    let row_attrs = html_design_attrs(
+                        v2_design,
+                        "table-row",
+                        None,
+                        None,
+                        table_row_seen,
+                        table_row_seen == table_row_total,
+                        (!within.is_empty()).then_some(within.as_str()),
+                    );
+                    body.push_str(&format!("<tr{row_attrs}>"));
                     for (c, cell) in row.iter().enumerate() {
                         let al = match t.align.get(c).copied().unwrap_or(doc::Align::Left) {
                             doc::Align::Left => "",
@@ -1958,7 +2178,7 @@ fn render_html(
             }
             doc::Block::Figure(f) => {
                 let num = f.number.clone().unwrap_or_default();
-                body.push_str("<figure>\n");
+                body.push_str(&format!("<figure{durt_attrs}>\n"));
                 if let Some(src) = &f.source {
                     let alt = f.alt.clone().unwrap_or_default();
                     let uri = if embed {
@@ -1983,9 +2203,20 @@ fn render_html(
                         Some(l) => format!(" id=\"{}\"", html_escape(l)),
                         None => String::new(),
                     };
+                    figure_caption_seen += 1;
+                    let caption_attrs = html_design_attrs(
+                        v2_design,
+                        "figure-caption",
+                        f.label.as_deref(),
+                        None,
+                        figure_caption_seen,
+                        figure_caption_seen == figure_caption_total,
+                        (!within.is_empty()).then_some(within.as_str()),
+                    );
                     body.push_str(&format!(
-                        "<figcaption{}><span class=\"figlabel\">Figura {}</span> {}</figcaption>\n",
+                        "<figcaption{}{}><span class=\"figlabel\">Figura {}</span> {}</figcaption>\n",
                         anchor,
+                        caption_attrs,
                         html_escape(&num),
                         inline_html(&cap, &cx)
                     ));
@@ -1995,20 +2226,33 @@ fn render_html(
             doc::Block::References(_) => {
                 // RFC-0004: la lista de referencias compuesta al estilo de la plantilla
                 let entries = doc::references_ordered(docm, docm.template, numbering);
-                body.push_str("<section class=\"references\">\n<h2 class=\"refhead\">");
+                body.push_str(&format!(
+                    "<section class=\"references\"{durt_attrs}>\n<h2 class=\"refhead\">"
+                ));
                 body.push_str(match docm.template {
                     doc::Template::Ieee => "References",
                     _ => "Referencias",
                 });
                 body.push_str("</h2>\n<ol class=\"reflist\">\n");
-                for (key, text, num) in entries {
+                let reference_total = entries.len() as u32;
+                for (index, (key, text, num)) in entries.into_iter().enumerate() {
+                    let reference_attrs = html_design_attrs(
+                        v2_design,
+                        "reference",
+                        Some(&key),
+                        None,
+                        index as u32 + 1,
+                        index as u32 + 1 == reference_total,
+                        (!within.is_empty()).then_some(within.as_str()),
+                    );
                     let (shown, prefix) = match docm.template {
                         doc::Template::Apa => (text.clone(), String::new()),
                         _ => (text.clone(), format!("[{}] ", num)),
                     };
                     body.push_str(&format!(
-                        "<li id=\"ref-{}\">{}{}</li>\n",
+                        "<li id=\"ref-{}\"{}>{}{}</li>\n",
                         html_escape(&key),
+                        reference_attrs,
                         html_escape(&prefix),
                         html_escape(&shown)
                     ));
@@ -2016,14 +2260,16 @@ fn render_html(
                 body.push_str("</ol>\n</section>\n");
             }
             doc::Block::Quote(q) => {
-                body.push_str("<blockquote class=\"quote\">\n");
+                body.push_str(&format!("<blockquote class=\"quote\"{durt_attrs}>\n"));
                 for paragraph in &q.paragraphs {
                     body.push_str(&format!("<p>{}</p>\n", inline_html(paragraph, &cx)));
                 }
                 body.push_str("</blockquote>\n");
             }
             doc::Block::Note(n) => {
-                body.push_str("<aside class=\"note\" role=\"note\">\n");
+                body.push_str(&format!(
+                    "<aside class=\"note\" role=\"note\"{durt_attrs}>\n"
+                ));
                 if let Some(title) = &n.title {
                     body.push_str(&format!("<strong>{}</strong>\n", inline_html(title, &cx)));
                 }
@@ -2039,12 +2285,53 @@ fn render_html(
                     .map(|lang| format!(" class=\"language-{}\"", html_escape(lang)))
                     .unwrap_or_default();
                 body.push_str(&format!(
-                    "<pre><code{class}>{}</code></pre>\n",
+                    "<pre{durt_attrs}><code{class}>{}</code></pre>\n",
                     html_escape(&c.code)
                 ));
             }
             doc::Block::Calc(_) | doc::Block::Assert(_) => {}
         }
+        if let doc::Block::Heading(heading) = block {
+            while section_stack
+                .last()
+                .is_some_and(|(level, _)| *level >= heading.level)
+            {
+                section_stack.pop();
+            }
+            let section_name = heading
+                .label
+                .clone()
+                .unwrap_or_else(|| match heading.level {
+                    1 => "section".into(),
+                    2 => "subsection".into(),
+                    3 => "subsubsection".into(),
+                    _ => "heading".into(),
+                });
+            section_stack.push((heading.level, section_name));
+        }
+        let targets_cover = placement_region.is_some_and(|region| {
+            style.is_some_and(|style| {
+                style
+                    .layout
+                    .regions
+                    .get(region)
+                    .is_some_and(|layout| layout.role == Some(template::RegionRole::Cover))
+            })
+        });
+        if targets_cover && block_output_start < body.len() {
+            cover_placements.push((
+                resolved_placement
+                    .as_ref()
+                    .and_then(|resolved| resolved.order)
+                    .unwrap_or(block_index as i32),
+                block_index,
+                body.split_off(block_output_start),
+            ));
+        }
+    }
+    cover_placements.sort_by_key(|(order, source_index, _)| (*order, *source_index));
+    for (_, _, fragment) in cover_placements {
+        cover.push_str(&fragment);
     }
 
     // notas al pie, en orden de cita
@@ -2112,8 +2399,17 @@ fn render_html(
             .find(|region| region.role == Some(template::RegionRole::Footer))
     });
     let mut main_content = String::new();
+    if let Some(style) = style {
+        main_content.push_str(&design_ornament_svg(
+            &style.design,
+            style.page_width_pt.unwrap_or(612.0),
+            style.page_height_pt.unwrap_or(792.0),
+            "background",
+        ));
+    }
     if has_cover_region {
-        main_content.push_str("<section class=\"durt-cover-region\">");
+        let attrs = html_design_attrs(v2_design, "cover", None, None, 1, true, None);
+        main_content.push_str(&format!("<section class=\"durt-cover-region\"{attrs}>"));
         main_content.push_str(&cover);
         main_content.push_str("</section>");
     }
@@ -2128,17 +2424,28 @@ fn render_html(
                 .as_ref()
                 .map(|title| inline_html(title, &cx))
                 .unwrap_or_default();
+            let attrs = html_design_attrs(v2_design, "header", None, None, 1, true, None);
             main_content.push_str(&format!(
-                "<div class=\"durt-header-region\">{}<span class=\"durt-page-number\"></span></div>",
+                "<div class=\"durt-header-region\"{attrs}>{}<span class=\"durt-page-number\"></span></div>",
                 title
             ));
         }
     }
     main_content.push_str(&body);
     if footer_region.is_some_and(|region| region.rect_pt.is_some()) {
-        main_content.push_str(
-            "<div class=\"durt-footer-region\"><span class=\"durt-page-number\"></span></div>",
-        );
+        let attrs = html_design_attrs(v2_design, "footer", None, None, 1, true, None);
+        main_content.push_str(&format!(
+            "<div class=\"durt-footer-region\"{attrs}><span class=\"durt-page-number\"></span></div>"
+        ));
+    }
+    let main_attrs = html_design_attrs(v2_design, "body", None, None, 1, true, None);
+    if let Some(style) = style {
+        main_content.push_str(&design_ornament_svg(
+            &style.design,
+            style.page_width_pt.unwrap_or(612.0),
+            style.page_height_pt.unwrap_or(792.0),
+            "foreground",
+        ));
     }
     if has_layout {
         main_content.push_str("</section>");
@@ -2146,7 +2453,7 @@ fn render_html(
     format!(
         "<!doctype html>\n<html lang=\"es\">\n<head>\n<meta charset=\"utf-8\">\n\
 <title>Documento verificable</title>\n<style>{}{}{}{}{}{}</style>\n</head>\n<body class=\"template-{} theme-{}\">\n\
-<main>\n{}</main>\n\
+<main{main_attrs}>\n{}</main>\n\
 <footer>\n<details><summary>Verificación (Durero {}, Ábada rc.1)</summary>\n\
 <p>Los valores de este documento no se transcribieron: fueron calculados y verificados por Ábada antes de componerse.</p>\n\
 <table><thead><tr><th>valor</th><th>rénder exacto</th></tr></thead><tbody>{}</tbody></table>\n\
@@ -2167,6 +2474,84 @@ fn render_html(
     )
 }
 
+fn design_region_css(design: &template::DesignModel, scope: &str) -> String {
+    let ids: std::collections::BTreeSet<String> = design
+        .iter()
+        .filter_map(|(key, _)| {
+            key.strip_prefix("region.")?
+                .split_once('.')
+                .map(|(id, _)| id.to_owned())
+        })
+        .collect();
+    let mut css = String::new();
+    for id in ids {
+        let role = match design.get(&format!("region.{id}.role")) {
+            Some(Value::String(role)) => role.as_str(),
+            _ => continue,
+        };
+        let class = match role {
+            "cover" => "durt-cover-region",
+            "body" => "durt-body-region",
+            "header" => "durt-header-region",
+            "footer" => "durt-footer-region",
+            _ => continue,
+        };
+        let side = match design.get(&format!("region.{id}.border_side")) {
+            Some(Value::String(side)) => match side.as_str() {
+                "top" | "right" | "bottom" | "left" => Some(side.as_str()),
+                _ => None,
+            },
+            _ => None,
+        };
+        let mut declarations = BTreeMap::<&str, String>::new();
+        if let Some(Value::String(color)) = design.get(&format!("region.{id}.background")) {
+            if let Some(color) = parse_css_hex(color) {
+                declarations.insert("background-color", color);
+            }
+        }
+        if let Some(Value::Number(width)) = design.get(&format!("region.{id}.border_width_pt")) {
+            declarations.insert(
+                match side {
+                    Some(side) => match side {
+                        "top" => "border-top-width",
+                        "right" => "border-right-width",
+                        "bottom" => "border-bottom-width",
+                        _ => "border-left-width",
+                    },
+                    None => "border-width",
+                },
+                format!("{width}pt"),
+            );
+            declarations.insert("border-style", "solid".into());
+        }
+        if let Some(Value::String(color)) = design.get(&format!("region.{id}.border_color")) {
+            if let Some(color) = parse_css_hex(color) {
+                declarations.insert(
+                    match side {
+                        Some(side) => match side {
+                            "top" => "border-top-color",
+                            "right" => "border-right-color",
+                            "bottom" => "border-bottom-color",
+                            _ => "border-left-color",
+                        },
+                        None => "border-color",
+                    },
+                    color,
+                );
+            }
+        }
+        if declarations.is_empty() {
+            continue;
+        }
+        css.push_str(&format!("{scope} .{class} {{"));
+        for (property, value) in declarations {
+            css.push_str(&format!(" {property}: {value};"));
+        }
+        css.push('}');
+    }
+    css
+}
+
 /// Genera CSS solo desde tokens tipados; no evalúa ni interpola texto del `.durt`.
 fn template_style_css(
     style: &template::StyleOverrides,
@@ -2176,6 +2561,13 @@ fn template_style_css(
     margin: Option<f64>,
 ) -> String {
     let mut css = String::new();
+    if style
+        .design
+        .iter()
+        .any(|(key, _)| key.starts_with("ornament."))
+    {
+        css.push_str(".durt-ornaments{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none}.durt-ornaments-background{z-index:-1}.durt-ornaments-foreground{z-index:10}\n@media print{.durt-ornaments{width:100%;height:100%}}\n");
+    }
     let scope = format!("body.template-{}", profile.name());
     for (key, output_name, family) in TEMPLATE_FONT_OUTPUTS {
         let (primary, fallbacks) = match key {
@@ -2291,6 +2683,9 @@ fn template_style_css(
             ".durt-body-region {{ page: durero-body; column-count: {}; column-gap: {:.2}pt; }}",
             columns, gap
         ));
+        css.push_str(
+            ".durt-body-region [data-durt-column-span=\"all\"] { column-span: all; break-inside: avoid; page-break-inside: avoid; } .durt-body-region [data-durt-column=\"2\"] { break-before: column; break-inside: avoid; page-break-inside: avoid; }",
+        );
     }
     if let Some([x, y, w, h]) = cover_region.and_then(|region| region.rect_pt) {
         let cover_margins = margins_for_rect([x, y, w, h]);
@@ -2317,6 +2712,7 @@ fn template_style_css(
     if style.layout.flow == Some(template::LayoutFlow::SectionBreak) {
         css.push_str(".durt-body-region h2:not(:first-of-type) { break-before: page; page-break-before: always; }");
     }
+    css.push_str(&design_region_css(&style.design, &scope));
 
     // El modo oscuro explícito conserva su paleta de contraste; coincide con PDF.
     if !theme_explicit {
@@ -2358,7 +2754,321 @@ fn template_style_css(
             ));
         }
     }
+    css.push_str(&design_component_css(&style.design, &scope));
     css
+}
+
+fn design_component_css(design: &template::DesignModel, scope: &str) -> String {
+    let selectors: BTreeMap<&str, &str> = [
+        ("page", "body"),
+        ("body", "main"),
+        ("title", "h1.doc"),
+        ("byline", ".byline"),
+        ("h1", "h2"),
+        ("h2", "h3"),
+        ("h3", "h4"),
+        ("h4", "h4"),
+        ("paragraph", "p"),
+        ("list", "ul, ol"),
+        ("quote", "blockquote"),
+        ("note", ".theorem"),
+        ("code", "pre, code"),
+        ("table", "table"),
+        ("table-head", "thead th"),
+        ("table-row", "tbody tr"),
+        ("table-caption", "table caption"),
+        ("figure", "figure"),
+        ("figure-caption", "figcaption"),
+        ("footnote", ".footnotes"),
+        ("reference", ".references"),
+        ("link", "a"),
+        ("math", ".eq"),
+        ("header", ".durt-header-region"),
+        ("footer", ".durt-footer-region"),
+        ("rule", "hr"),
+        ("toc", ".toc"),
+        ("cover", ".durt-cover-region"),
+    ]
+    .into_iter()
+    .collect();
+    let mut grouped = BTreeMap::<String, BTreeMap<&'static str, String>>::new();
+    for (key, value) in design.iter() {
+        let Some(rest) = key.strip_prefix("style.") else {
+            continue;
+        };
+        let Some((component, property)) = rest.split_once('.') else {
+            continue;
+        };
+        let Some(base_selector) = selectors.get(component) else {
+            continue;
+        };
+        let selector = if component == "page" {
+            scope.to_owned()
+        } else if matches!(property, "fit" | "width_pt") && component == "figure" {
+            format!("{scope} {base_selector} img")
+        } else {
+            format!("{scope} {base_selector}")
+        };
+        let Some((property_name, mut css_value)) = design_property_css(property, value) else {
+            continue;
+        };
+        if property == "width_pt" {
+            css_value.push_str(" !important");
+        }
+        let declarations = grouped.entry(selector).or_default();
+        declarations.insert(property_name, css_value);
+        if property == "border_width_pt" {
+            declarations.insert("border-style", "solid".into());
+        }
+    }
+    let mut selector_rules =
+        Vec::<(usize, i32, String, String, BTreeMap<&'static str, String>)>::new();
+    let selector_names: std::collections::BTreeSet<_> = design
+        .iter()
+        .filter_map(|(key, _)| {
+            key.strip_prefix("selector.")?
+                .split_once('.')
+                .map(|(name, _)| name.to_owned())
+        })
+        .collect();
+    for name in selector_names {
+        let mut predicates = Vec::new();
+        for (field, attribute) in [
+            ("component", "data-durt-component"),
+            ("label", "data-durt-label"),
+            ("within", "data-durt-within"),
+        ] {
+            if let Some(Value::String(value)) = design.get(&format!("selector.{name}.{field}")) {
+                let operator = if field == "within" { "~=" } else { "=" };
+                predicates.push(format!(
+                    "[{attribute}{operator}\"{}\"]",
+                    css_string_literal(value)
+                ));
+            }
+        }
+        if let Some(Value::Number(level)) = design.get(&format!("selector.{name}.heading_level")) {
+            predicates.push(format!("[data-durt-heading-level=\"{:.0}\"]", level));
+        }
+        if let Some(Value::String(occurrence)) = design.get(&format!("selector.{name}.occurrence"))
+        {
+            let predicate = match occurrence.as_str() {
+                "first" => "[data-durt-first]".to_owned(),
+                "last" => "[data-durt-last]".to_owned(),
+                "odd" | "even" => format!("[data-durt-occurrence-parity=\"{occurrence}\"]"),
+                index => format!("[data-durt-occurrence=\"{index}\"]"),
+            };
+            predicates.push(predicate);
+        }
+        if predicates.is_empty() {
+            continue;
+        }
+        let target = format!("{scope} {}", predicates.join(""));
+        let Some(Value::String(style_name)) = design.get(&format!("selector.{name}.style")) else {
+            continue;
+        };
+        let figure_selector = matches!(
+            design.get(&format!("selector.{name}.component")),
+            Some(Value::String(component)) if component == "figure"
+        );
+        let mut declarations_by_target = BTreeMap::<String, BTreeMap<&'static str, String>>::new();
+        for (property, value) in design.named_style(style_name) {
+            if let Some((css_name, mut css_value)) = design_property_css(&property, &value) {
+                if property == "width_pt" {
+                    css_value.push_str(" !important");
+                }
+                let property_target =
+                    if figure_selector && matches!(property.as_str(), "width_pt" | "fit") {
+                        format!("{target} img")
+                    } else {
+                        target.clone()
+                    };
+                let declarations = declarations_by_target.entry(property_target).or_default();
+                declarations.insert(css_name, css_value);
+                if property == "border_width_pt" {
+                    declarations.insert("border-style", "solid".into());
+                }
+            }
+        }
+        if declarations_by_target.is_empty() {
+            continue;
+        }
+        let specificity = [
+            "component",
+            "label",
+            "heading_level",
+            "within",
+            "occurrence",
+        ]
+        .iter()
+        .filter(|field| design.get(&format!("selector.{name}.{field}")).is_some())
+        .count();
+        let priority = match design.get(&format!("selector.{name}.priority")) {
+            Some(Value::Number(n)) => *n as i32,
+            _ => 0,
+        };
+        for (target, declarations) in declarations_by_target {
+            selector_rules.push((specificity, priority, name.clone(), target, declarations));
+        }
+    }
+    selector_rules.sort_by(|a, b| (a.0, a.1, &a.2, &a.3).cmp(&(b.0, b.1, &b.2, &b.3)));
+
+    let mut css = String::new();
+    for (selector, declarations) in grouped {
+        css.push_str(&selector);
+        css.push_str(" {");
+        for (name, value) in declarations {
+            css.push_str(&format!(" {name}: {value};"));
+        }
+        css.push('}');
+    }
+    for (_, _, _, selector, declarations) in selector_rules {
+        css.push_str(&selector);
+        css.push_str(" {");
+        for (name, value) in declarations {
+            css.push_str(&format!(" {name}: {value};"));
+        }
+        css.push('}');
+    }
+    css
+}
+
+fn design_ornament_svg(
+    design: &template::DesignModel,
+    page_width: f64,
+    page_height: f64,
+    target_layer: &str,
+) -> String {
+    let names: std::collections::BTreeSet<String> = design
+        .iter()
+        .filter_map(|(key, _)| {
+            key.strip_prefix("ornament.")?
+                .split_once('.')
+                .map(|(name, _)| name.to_owned())
+        })
+        .collect();
+    let mut shapes = String::new();
+    for name in names {
+        let layer = match design.get(&format!("ornament.{name}.layer")) {
+            Some(Value::String(layer)) => layer.as_str(),
+            _ => "foreground",
+        };
+        if layer != target_layer {
+            continue;
+        }
+        let kind = match design.get(&format!("ornament.{name}.kind")) {
+            Some(Value::String(kind)) => kind.as_str(),
+            _ => continue,
+        };
+        let Some(Value::NumberList(rect)) = design.get(&format!("ornament.{name}.rect_pt")) else {
+            continue;
+        };
+        if rect.len() != 4 {
+            continue;
+        }
+        let [x, y, width, height] = [rect[0], rect[1], rect[2], rect[3]];
+        let color = |property: &str| match design.get(&format!("ornament.{name}.{property}")) {
+            Some(Value::String(value)) => parse_css_hex(value).unwrap_or_else(|| "none".into()),
+            _ => "none".into(),
+        };
+        let fill = color("fill");
+        let stroke = color("stroke");
+        let stroke_width = match design.get(&format!("ornament.{name}.stroke_width_pt")) {
+            Some(Value::Number(width)) => *width,
+            _ => 1.0,
+        };
+        let shape = match kind {
+            "line" => format!(
+                "<line x1=\"{x}\" y1=\"{y}\" x2=\"{}\" y2=\"{}\" fill=\"none\" stroke=\"{stroke}\" stroke-width=\"{stroke_width}\"/>",
+                x + width,
+                y + height
+            ),
+            "rect" => format!(
+                "<rect x=\"{x}\" y=\"{y}\" width=\"{width}\" height=\"{height}\" fill=\"{fill}\" stroke=\"{stroke}\" stroke-width=\"{stroke_width}\"/>",
+            ),
+            "circle" => format!(
+                "<circle cx=\"{}\" cy=\"{}\" r=\"{}\" fill=\"{fill}\" stroke=\"{stroke}\" stroke-width=\"{stroke_width}\"/>",
+                x + width / 2.0,
+                y + height / 2.0,
+                width.min(height) / 2.0
+            ),
+            _ => continue,
+        };
+        shapes.push_str(&shape);
+    }
+    if shapes.is_empty() {
+        return String::new();
+    }
+    format!(
+        "<svg aria-hidden=\"true\" class=\"durt-ornaments durt-ornaments-{target_layer}\" viewBox=\"0 0 {page_width} {page_height}\" width=\"{page_width}pt\" height=\"{page_height}pt\" preserveAspectRatio=\"none\">{shapes}</svg>"
+    )
+}
+
+fn design_property_css(property: &str, value: &Value) -> Option<(&'static str, String)> {
+    let (name, css_value) = match (property, value) {
+        ("size_pt", Value::Number(n)) => ("font-size", format!("{n}pt")),
+        ("weight", Value::Number(n)) => ("font-weight", format!("{n:.0}")),
+        ("leading_ratio", Value::Number(n)) => ("line-height", format!("{n}")),
+        ("tracking_pt", Value::Number(n)) => ("letter-spacing", format!("{n}pt")),
+        ("indent_pt", Value::Number(n)) => ("text-indent", format!("{n}pt")),
+        ("space_before_pt", Value::Number(n)) => ("margin-top", format!("{n}pt")),
+        ("space_after_pt", Value::Number(n)) => ("margin-bottom", format!("{n}pt")),
+        ("border_width_pt", Value::Number(n)) => ("border-width", format!("{n}pt")),
+        ("radius_pt", Value::Number(n)) => ("border-radius", format!("{n}pt")),
+        ("width_pt", Value::Number(n)) => ("width", format!("{n}pt")),
+        ("padding_pt" | "margin_pt", Value::NumberList(values)) if values.len() == 4 => (
+            if property == "padding_pt" {
+                "padding"
+            } else {
+                "margin"
+            },
+            values
+                .iter()
+                .map(|n| format!("{n}pt"))
+                .collect::<Vec<_>>()
+                .join(" "),
+        ),
+        ("color" | "background" | "border_color", Value::String(color)) => (
+            match property {
+                "color" => "color",
+                "background" => "background-color",
+                _ => "border-color",
+            },
+            parse_css_hex(color)?,
+        ),
+        ("align", Value::String(align)) => (
+            "text-align",
+            match align.as_str() {
+                "left" | "center" | "right" | "justify" | "start" | "end" => align.clone(),
+                _ => return None,
+            },
+        ),
+        ("fit", Value::String(fit)) if matches!(fit.as_str(), "contain" | "cover") => {
+            ("object-fit", fit.clone())
+        }
+        _ => return None,
+    };
+    Some((name, css_value))
+}
+
+fn css_string_literal(value: &str) -> String {
+    let mut escaped = String::new();
+    for ch in value.chars() {
+        if ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_') {
+            escaped.push(ch);
+        } else {
+            escaped.push('\\');
+            escaped.push_str(&format!("{:x} ", ch as u32));
+        }
+    }
+    escaped
+}
+
+fn parse_css_hex(value: &str) -> Option<String> {
+    let digits = value.strip_prefix('#')?;
+    if digits.len() != 6 || !digits.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+        return None;
+    }
+    Some(format!("#{}", digits.to_ascii_lowercase()))
 }
 
 fn css_rgb(color: template::Rgb) -> String {
@@ -2632,6 +3342,63 @@ mod template_style_tests {
             },
             ..template::StyleOverrides::default()
         }
+    }
+
+    #[test]
+    fn v2_estilos_tipados_generan_css_local_sin_interp_retida() {
+        let source = r##"durt_version = 2
+extends = "article"
+token.color.ink = "#132238"
+style.body.size_pt = 10.5
+style.body.leading_ratio = 1.42
+style.body.color = "$token.color.ink"
+style.title.size_pt = 34
+style.title.weight = 700
+style.title.tracking_pt = -0.3
+style.title.align = "center"
+style.hero.background = "#F4F1E8"
+style.hero.width_pt = 280
+selector.hero.component = "figure"
+selector.hero.label = "fig:main"
+selector.hero.style = "hero"
+"##;
+        let template = template::parse("style.durt", source)
+            .unwrap()
+            .validate()
+            .unwrap();
+        let css = design_component_css(&template.design_model(), "body.template-article");
+        assert!(css.contains("font-size: 10.5pt"));
+        assert!(css.contains("line-height: 1.42"));
+        assert!(css.contains("color: #132238"));
+        assert!(css.contains("font-size: 34pt"));
+        assert!(css.contains("letter-spacing: -0.3pt"));
+        assert!(css.contains("text-align: center"));
+        assert!(css.contains("[data-durt-component=\"figure\"][data-durt-label=\"fig\\3a main\"]"));
+        assert!(css.contains("background-color: #f4f1e8"));
+        assert!(css.contains("img { width: 280pt !important;"));
+        assert!(!css.contains("$token"));
+    }
+
+    #[test]
+    fn atributos_html_v2_representan_contexto_y_ocurrencia() {
+        let attrs = html_design_attrs(
+            true,
+            "table-row",
+            Some("fila:uno"),
+            None,
+            3,
+            true,
+            Some("section-a subsection-b"),
+        );
+        assert!(attrs.contains("data-durt-component=\"table-row\""));
+        assert!(attrs.contains("data-durt-label=\"fila:uno\""));
+        assert!(attrs.contains("data-durt-occurrence=\"3\""));
+        assert!(attrs.contains("data-durt-occurrence-parity=\"odd\""));
+        assert!(attrs.contains("data-durt-last=\"true\""));
+        assert!(attrs.contains("data-durt-within=\"section-a subsection-b\""));
+        assert!(
+            !html_design_attrs(false, "paragraph", None, None, 1, true, None).contains("data-durt")
+        );
     }
 
     #[test]

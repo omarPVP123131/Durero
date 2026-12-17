@@ -1413,6 +1413,252 @@ fn base_profile_durt_prevalece_y_tokens_llegan_a_pdf_y_html() {
 }
 
 #[test]
+fn durt_v2_selectores_contextuales_etiquetan_html_y_compilan_pdf() {
+    let d = tmpdir("durt-v2-selectors");
+    let source = d.join("doc.dur");
+    let style = d.join("tema.durt");
+    std::fs::write(
+        &source,
+        "title Diseño propio\n\nsection Principal\nlabel sec:parent\n\nTexto principal.\n\nsubsection Detalle\nlabel sec:child\n\nPárrafo dentro de la subsección.\n\nquote\nCita destinada a la segunda columna.\nend\n\nfigure\ncaption Figura contextual\nend\nlabel fig:one\n\ntable\ncaption Datos\nNombre | Valor\n:----- | -----:\nA | 1\nend\n",
+    )
+    .unwrap();
+    std::fs::write(
+        &style,
+        r##"durt_version = 2
+extends = "article"
+style.context.color = "#123456"
+style.hero.width_pt = 240
+style.finalrow.color = "#AA2244"
+style.firstcaption.color = "#334455"
+layout.body.columns = 2
+selector.context.component = "paragraph"
+selector.context.within = "sec:parent"
+selector.context.style = "context"
+selector.right-quote.component = "quote"
+selector.right-quote.column = 2
+selector.figure.component = "figure"
+selector.figure.label = "fig:one"
+selector.figure.style = "hero"
+selector.figure.column_span = 2
+selector.finalrow.component = "table-row"
+selector.finalrow.occurrence = "last"
+selector.finalrow.style = "finalrow"
+selector.firstcaption.component = "figure-caption"
+selector.firstcaption.occurrence = "first"
+selector.firstcaption.style = "firstcaption"
+"##,
+    )
+    .unwrap();
+    let result = bin()
+        .arg(&source)
+        .arg("--template-file")
+        .arg(&style)
+        .arg("--out")
+        .arg(&d)
+        .output()
+        .unwrap();
+    assert!(
+        result.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let html = std::fs::read_to_string(d.join("doc.html")).unwrap();
+    assert!(html.contains("data-durt-component=\"paragraph\""));
+    assert!(html.contains("data-durt-within=\"sec:parent sec:child\""));
+    assert!(html.contains("data-durt-column=\"2\""));
+    assert!(html.contains("break-before: column"));
+    assert!(html.contains("data-durt-component=\"figure-caption\""));
+    assert!(html.contains("data-durt-column-span=\"all\""));
+    assert!(html.contains("column-span: all; break-inside: avoid"));
+    assert!(html.contains("data-durt-component=\"table-row\""));
+    assert!(html.contains("[data-durt-within~=\"sec\\3a parent\"]"));
+    assert!(html.contains("[data-durt-component=\"table-row\"][data-durt-last]"));
+    assert!(html.contains("[data-durt-component=\"figure-caption\"][data-durt-first]"));
+    assert!(html.contains("img { width: 240pt !important;"));
+    assert!(html.contains("color: #aa2244"));
+    assert!(html.contains("color: #334455"));
+    assert!(std::fs::read(d.join("doc.pdf"))
+        .unwrap()
+        .starts_with(b"%PDF-1.4"));
+}
+
+#[test]
+fn placement_de_parrafo_y_cita_en_portada_es_compartido_pdf_html() {
+    let d = tmpdir("durt-placement-cover");
+    let source = d.join("editorial.dur");
+    let style = d.join("editorial.durt");
+    std::fs::write(
+        &source,
+        "title Portix editorial\n\nauthor Equipo Portix\n\nUna entradilla seleccionada debe abrir la portada.\n\nquote\nLa promesa del proyecto, destacada como una cita.\nend\n\nsection Evidencia\n\nEl cuerpo continúa en la región editorial.\n",
+    )
+    .unwrap();
+    std::fs::write(
+        &style,
+        r##"durt_version = 2
+extends = "article"
+region.cover.rect_pt = [40, 40, 515, 720]
+region.cover.role = "cover"
+region.body.rect_pt = [46, 50, 503, 742]
+region.body.role = "body"
+region.body.columns = 2
+region.body.gap_pt = 18
+selector.lead.component = "paragraph"
+selector.lead.occurrence = "first"
+selector.lead.region = "cover"
+selector.lead.order = 20
+selector.pullquote.component = "quote"
+selector.pullquote.occurrence = "first"
+selector.pullquote.region = "cover"
+selector.pullquote.order = 10
+"##,
+    )
+    .unwrap();
+    let result = bin()
+        .arg(&source)
+        .arg("--template-file")
+        .arg(&style)
+        .arg("--out")
+        .arg(&d)
+        .output()
+        .unwrap();
+    assert!(
+        result.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+
+    let html = std::fs::read_to_string(d.join("editorial.html")).unwrap();
+    let cover_start = html.find("<section class=\"durt-cover-region\"").unwrap();
+    let body_start = html.find("<section class=\"durt-body-region\"").unwrap();
+    let cover_html = &html[cover_start..body_start];
+    let body_html = &html[body_start..];
+    assert!(cover_html.contains("Una entradilla seleccionada debe abrir la portada."));
+    assert!(cover_html.contains("La promesa del proyecto, destacada como una cita."));
+    assert!(
+        cover_html
+            .find("La promesa del proyecto, destacada como una cita.")
+            .unwrap()
+            < cover_html
+                .find("Una entradilla seleccionada debe abrir la portada.")
+                .unwrap()
+    );
+    assert!(!body_html.contains("Una entradilla seleccionada debe abrir la portada."));
+    assert!(body_html.contains("El cuerpo continúa en la región editorial."));
+
+    let pdf = std::fs::read(d.join("editorial.pdf")).unwrap();
+    let pdf_text = contenido(&pdf);
+    // El PDF se comprueba como artefacto generado; el texto de página usa
+    // códigos CID y no puede validarse con una búsqueda ASCII en el stream.
+    assert!(
+        pdf_text.contains("BT"),
+        "el PDF debe contener operaciones de texto"
+    );
+    let info = bin()
+        .arg("pdfinfo")
+        .arg(d.join("editorial.pdf"))
+        .output()
+        .unwrap();
+    assert!(info.status.success());
+    assert!(
+        String::from_utf8_lossy(&info.stdout).contains("páginas: 2"),
+        "la portada debe caber en una página y el cuerpo ocupar otra"
+    );
+}
+
+#[test]
+fn durt_v2_caja_de_region_se_renderiza_en_html_y_pdf() {
+    let d = tmpdir("durt-v2-region-box");
+    let source = d.join("doc.dur");
+    let style = d.join("tema.durt");
+    std::fs::write(&source, "title Caja de región\n\nTexto en el cuerpo.\n").unwrap();
+    std::fs::write(
+        &style,
+        r##"durt_version = 2
+region.body.rect_pt = [40, 50, 500, 700]
+region.body.role = "body"
+region.body.background = "#F4F1E8"
+region.body.border_color = "#E85D3F"
+region.body.border_width_pt = 2
+region.body.border_side = "left"
+"##,
+    )
+    .unwrap();
+    let result = bin()
+        .arg(&source)
+        .arg("--template-file")
+        .arg(&style)
+        .arg("--out")
+        .arg(&d)
+        .output()
+        .unwrap();
+    assert!(
+        result.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let html = std::fs::read_to_string(d.join("doc.html")).unwrap();
+    assert!(html.contains("background-color: #f4f1e8"));
+    assert!(html.contains("border-left-width: 2pt"));
+    assert!(html.contains("border-left-color: #e85d3f"));
+    assert!(std::fs::read(d.join("doc.pdf"))
+        .unwrap()
+        .starts_with(b"%PDF-1.4"));
+}
+
+#[test]
+fn durt_v2_adornos_se_renderizan_en_html_y_pdf() {
+    let d = tmpdir("durt-v2-ornaments");
+    let source = d.join("doc.dur");
+    let style = d.join("tema.durt");
+    std::fs::write(
+        &source,
+        "title Adornos\n\nUna página para probar formas vectoriales.\n",
+    )
+    .unwrap();
+    std::fs::write(
+        &style,
+        r##"durt_version = 2
+ornament.paper.kind = "rect"
+ornament.paper.rect_pt = [10, 10, 40, 20]
+ornament.paper.fill = "#F4F1E8"
+ornament.paper.layer = "background"
+ornament.rule.kind = "line"
+ornament.rule.rect_pt = [30, 40, 80, 0]
+ornament.rule.stroke = "#E85D3F"
+ornament.rule.stroke_width_pt = 2
+ornament.rule.layer = "foreground"
+ornament.dot.kind = "circle"
+ornament.dot.rect_pt = [50, 50, 20, 20]
+ornament.dot.fill = "#132238"
+"##,
+    )
+    .unwrap();
+    let result = bin()
+        .arg(&source)
+        .arg("--template-file")
+        .arg(&style)
+        .arg("--out")
+        .arg(&d)
+        .output()
+        .unwrap();
+    assert!(
+        result.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let html = std::fs::read_to_string(d.join("doc.html")).unwrap();
+    assert!(html.contains("durt-ornaments-background"));
+    assert!(html.contains("<rect x=\"10\" y=\"10\" width=\"40\" height=\"20\""));
+    assert!(html.contains("durt-ornaments-foreground"));
+    assert!(html.contains("<line x1=\"30\" y1=\"40\" x2=\"110\" y2=\"40\""));
+    assert!(html.contains("<circle cx=\"60\" cy=\"60\" r=\"10\""));
+    let pdf = std::fs::read(d.join("doc.pdf")).unwrap();
+    let pdf = String::from_utf8_lossy(&pdf);
+    assert!(pdf.starts_with("%PDF-1.4"));
+    assert!(pdf.contains("/MediaBox [0 0 595.28 841.89]"));
+}
+
+#[test]
 fn tokens_omitidos_heredan_del_perfil_base_integrado() {
     let d = tmpdir("template-base-defaults");
     let source = d.join("doc.dur");
@@ -1558,6 +1804,62 @@ fn region_cover_genera_portada_y_body_en_pdf_html() {
             .count(),
         2
     );
+}
+
+#[test]
+fn durt_v2_file_y_fallbacks_tipados_se_publican_en_html_y_pdf() {
+    let d = tmpdir("durt-v2-font-assets");
+    let source = d.join("doc.dur");
+    let style = d.join("fonts-v2.durt");
+    let font_dir = d.join("fonts");
+    std::fs::create_dir_all(&font_dir).unwrap();
+    std::fs::copy(
+        font_fixture("LiberationSans-Regular.ttf"),
+        font_dir.join("body.ttf"),
+    )
+    .unwrap();
+    std::fs::copy(
+        font_fixture("LiberationSans-Regular.ttf"),
+        font_dir.join("fallback.ttf"),
+    )
+    .unwrap();
+    std::fs::write(&source, "title Tipografía v2\n\nTexto con acento: á.\n").unwrap();
+    std::fs::write(
+        &style,
+        r##"durt_version = 2
+font.body.file = "fonts/body.ttf"
+font.body.fallbacks = ["fonts/fallback.ttf"]
+"##,
+    )
+    .unwrap();
+    let output_dir = d.join("out");
+    let result = bin()
+        .arg(&source)
+        .arg("--template-file")
+        .arg(&style)
+        .arg("--out")
+        .arg(&output_dir)
+        .output()
+        .unwrap();
+    assert!(
+        result.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let html = std::fs::read_to_string(output_dir.join("doc.html")).unwrap();
+    assert!(html.contains("fonts/durero-font-body.ttf"));
+    assert!(html.contains("fonts/durero-font-body-fallback-1.ttf"));
+    assert_eq!(
+        std::fs::read(output_dir.join("fonts/durero-font-body.ttf")).unwrap(),
+        std::fs::read(font_dir.join("body.ttf")).unwrap()
+    );
+    assert_eq!(
+        std::fs::read(output_dir.join("fonts/durero-font-body-fallback-1.ttf")).unwrap(),
+        std::fs::read(font_dir.join("fallback.ttf")).unwrap()
+    );
+    let pdf = std::fs::read(output_dir.join("doc.pdf")).unwrap();
+    assert!(pdf.starts_with(b"%PDF-1.4"));
+    assert!(String::from_utf8_lossy(&pdf).contains("/Subtype /Type0"));
 }
 
 #[test]

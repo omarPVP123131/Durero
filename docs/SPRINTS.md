@@ -371,11 +371,11 @@ CI/Assets verdes.
 | 118 | Herencia de perfil y prioridad de flags | `e47323a` |
 | 119 | Fixture compartido, documentación y gates | `95be22d` |
 
-Sprint 13 fue aprobado. Sprint 14 («Regiones y flujo multipágina», fases 120–124) está completado para revisión: FASE-120 (`a9d2196`) modeló tokens tipados; FASE-121 (`4b5aced`) aplicó región body/columnas en PDF; FASE-122 (`ddc0edd`) añadió regiones de maestro y flujo por sección en PDF; FASE-123 (`24c926e`) los reflejó en HTML; FASE-124 (`5e0e88e`) cierra fixtures compartidos, docs y gates. Plan: [`SPRINT-14.md`](SPRINT-14.md). Cierre de Sprint 14 aprobado. Sprint 15 («Fuentes locales validadas», fases 125–129) se completó y aprobó el 2026-12-17: FASE-125 (`c4aab9f`) implementa preflight SFNT; FASE-126 (`efac59f`) incrusta subsets PDF por rol; FASE-127 (`d4f2da1`) publica activos HTML locales; FASE-128 (`b6b5963`) verifica rollback transaccional; FASE-129 (`29d1fce`) cierra documentación, fixtures y gates. Plan y cierre: [`SPRINT-15.md`](SPRINT-15.md). Sprint 16 («Bloques semánticos básicos», fases 130–134) fue aprobado y completado para revisión: FASE-130 (`98ecd92`) aceptó RFC-0013; FASE-131 (`4192c58`) añadió AST/parser; FASE-132 (`6b012ad`) dio render semántico; FASE-133 (`66cc282`) añadió código literal; FASE-134 (`9d8450e`) cerró fixtures, docs y gates (`check-all: OK`). No hay autorización de publicación. El plan aprobado de Sprint 17 se encuentra en [`SPRINT-17.md`](SPRINT-17.md); FASE-135 cerró con RFC-0014 aceptada y checker; FASE-136 cerró con RFC-0015 aceptada. FASE-137 implementa el motor Unicode base; FASE-138 implementará los renderizadores `.durt` v2. Shaping de escrituras complejas queda para una propuesta futura Sprint 18. No hay autorización de release/publicación.
+Sprint 13 fue aprobado. Sprint 14 («Regiones y flujo multipágina», fases 120–124) está completado para revisión: FASE-120 (`a9d2196`) modeló tokens tipados; FASE-121 (`4b5aced`) aplicó región body/columnas en PDF; FASE-122 (`ddc0edd`) añadió regiones de maestro y flujo por sección en PDF; FASE-123 (`24c926e`) los reflejó en HTML; FASE-124 (`5e0e88e`) cierra fixtures compartidos, docs y gates. Plan: [`SPRINT-14.md`](SPRINT-14.md). Cierre de Sprint 14 aprobado. Sprint 15 («Fuentes locales validadas», fases 125–129) se completó y aprobó el 2026-12-17: FASE-125 (`c4aab9f`) implementa preflight SFNT; FASE-126 (`efac59f`) incrusta subsets PDF por rol; FASE-127 (`d4f2da1`) publica activos HTML locales; FASE-128 (`b6b5963`) verifica rollback transaccional; FASE-129 (`29d1fce`) cierra documentación, fixtures y gates. Plan y cierre: [`SPRINT-15.md`](SPRINT-15.md). Sprint 16 («Bloques semánticos básicos», fases 130–134) fue aprobado y completado para revisión: FASE-130 (`98ecd92`) aceptó RFC-0013; FASE-131 (`4192c58`) añadió AST/parser; FASE-132 (`6b012ad`) dio render semántico; FASE-133 (`66cc282`) añadió código literal; FASE-134 (`9d8450e`) cerró fixtures, docs y gates (`check-all: OK`). No hay autorización de publicación. El plan aprobado de Sprint 17 se encuentra en [`SPRINT-17.md`](SPRINT-17.md); FASE-135 cerró con RFC-0014 aceptada y checker; FASE-136 cerró con RFC-0015 aceptada. FASE-137 está confirmada; FASE-138 se confirma con alcance replanificado para el núcleo `.durt` v2 compartido. Se integraron placements ordenables de portada, span de figura a todo el ancho y `column=2` para el aviso en PDF/HTML; se revisó visualmente el PDF Portix de 4 páginas y `check-all` pasó el 2026-12-17. El resto de RFC-0014 se distribuye en cuatro fases de diseño aprobadas (140–143) tras FASE-139. Shaping de escrituras complejas queda para una propuesta futura. No hay autorización de release/publicación.
 
 ---
 
-## Sprint 17 — «Unicode base y sistema de diseño `.durt`» · AUTORIZADO · FASE-137 EN CURSO
+## Sprint 17 — «Unicode base y sistema de diseño `.durt`» · AUTORIZADO · FASE-137/138 CONFIRMADAS
 
 El usuario aprobó cinco fases con esta división: `.durt` v2 rico y texto Unicode
 base en Sprint 17; shaping de escrituras complejas queda para Sprint 18 futuro,
@@ -387,13 +387,29 @@ No hay release, tag ni publicación autorizados. El plan detallado está en
 |---|---|---|
 | 135 | RFC-0014 para `.durt` v2: estilos reutilizables, selectores semánticos, layout y primitivas seguras | Completada; RFC aceptada, sin parser/render |
 | 136 | RFC-0015 para Unicode PDF base, fallback y escrituras sin shaping complejo | Completada; RFC aceptada |
-| 137 | PDF Unicode Type 0/CID, ToUnicode y fallback de fuentes para el corpus acordado | En curso |
-| 138 | Parser/modelo `.durt` v2 y estilos/layout declarativos compartidos PDF/HTML | Pendiente |
+| 137 | PDF Unicode Type 0/CID, ToUnicode y fallback de fuentes para el corpus acordado | Confirmada (`7fb5fee`) |
+| 138 | Parser/modelo `.durt` v2 y estilos/layout declarativos compartidos PDF/HTML | Confirmada con alcance replanificado; QA `check-all: OK` el 2026-12-17 |
 | 139 | Showcase, fixtures, documentación y gates; cierre técnico sin promoción | Pendiente |
 
 **Regla de avance:** RFC-0014 debe ser aceptada antes de FASE-136; RFC-0015 debe
 ser aceptada antes de FASE-137. Cada fase añadirá pruebas y tendrá su propio
 commit. Los scripts de shaping completo no se declaran conformes en Sprint 17.
+La evidencia QA del 2026-12-17 está en [`QA-FASE-138-2026-12-17.md`](QA-FASE-138-2026-12-17.md). El cierre replanificado de FASE-138 cubre solo el subconjunto explícito de `SPRINT-17.md`; RFC-0014 conserva el contrato objetivo.
+
+### Continuación aprobada: cuatro fases de diseño (140–143)
+
+El usuario aprobó la replanificación el 2026-12-17: las capacidades de RFC-0014
+que exceden el subconjunto cerrado de FASE-138 quedan asignadas a este track.
+Son cuatro fases numeradas, no un Sprint nuevo; comenzarán después del cierre
+documental de FASE-139. Cada fase tendrá pruebas, evidencia y commit aislado.
+No se autoriza por ello tag, release ni publicación.
+
+| Fase | Enfoque | Criterio de aceptación propuesto | Dependencia |
+|---|---|---|---|
+| 140 | **Slots, retículas y placements generales**: modelo de regiones/slots, selección/orden de columnas y spans parciales | Casos cover/body y una retícula de varias columnas verifican placements por label, `order`, `column` y `column_span`; PDF/HTML consumen el mismo modelo; overflow y colisión no se silencian | RFC-0014; cierre de FASE-139 |
+| 141 | **Paridad visual verificable PDF/HTML**: fixtures de referencia y prueba real en navegador a tamaño de página | Showcase propio inspeccionado en PDF y navegador; geometría, color, tipografía y cajas dentro de tolerancias publicadas; capturas reproducibles y diferencias registradas, sin exigir saltos idénticos | FASE-140 |
+| 142 | **Guardas editoriales y activos**: overflow, colisiones, contraste/legibilidad, accesibilidad y adornos de imagen local | Matriz positiva/negativa en ambos backends; diagnóstico medible para overflow/contraste; semántica/alt preservados; imagen decorativa local solo se acepta si tiene paridad y preflight seguro | FASE-141 |
+| 143 | **Galería de diseños y cierre del track**: fixtures, documentación, guía de capacidades y gates | Galería ejecutable representa el subconjunto soportado; RFC/manual/documentación coinciden; `check-all`, fmt, Clippy, arnés y determinismo verdes; cierre técnico sin tag/release/publicación | FASE-142 |
 
 ---
 

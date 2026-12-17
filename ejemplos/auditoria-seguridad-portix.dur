@@ -174,7 +174,7 @@ En espera | {sec_wait} | T-067…T-072 (SMEP, SMAP, W^X, ASLR, Spectre/KPTI), T-
 end
 
 Lo que sí está hecho es la **mitad alta del corte**: la puerta de hardware que estaba
-abierta a cualquier binario de Linux (`int 0x80` → `BLOCK_READ`, `IOPORT`…) se cerró
+abierta a cualquier binario de Linux (`int 0x80` llegaba a `BLOCK_READ`, además de `IOPORT`…) se cerró
 antes de la auditoría y tiene prueba que fallaba antes y pasa después (TEST 4943). El
 inventario de **T-163** repasa las capacidades de `capabilities(7)` una a una: cada
 llamada tiene su comprobación citada con fichero y línea (`docs/evidencias/t163/`).
@@ -191,7 +191,7 @@ section Lo que sigue abierto, con nombre
   protecciones de CPU no existen todavía.
 - **Pánicos alcanzables.** {unwrap_panic} `unwrap`/`expect`/`panic!` y {asserts_kernel}
   `assert!` fuera de pruebas en el núcleo, más el montón que al agotarse entra en
-  pánico. La escalera «reenvío → NMI → aislar» del RFC-0006 no está construida.
+  pánico. La secuencia «reenvío, luego NMI y aislamiento» del RFC-0006 no está construida.
 - **W^X del núcleo y ASLR (T-069, T-070).** Sin verificar; la pila y `mmap` tienen
   direcciones fijas.
 - **Concesión por dispositivo (T-139).** La etapa (a) —solo root— es transitoria; la

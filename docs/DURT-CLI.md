@@ -1,10 +1,25 @@
 # Plantillas `.durt` desde la CLI
 
-`--template-file` carga y valida un archivo `.durt` v1. La geometría, los
-márgenes, la paleta y los roles tipográficos se proyectan a PDF y HTML. Las
-fuentes locales se prevalidan antes de componer: PDF las incrusta como
-subconjuntos TrueType con `ToUnicode`; HTML copia los bytes validados junto al
-archivo y genera `@font-face` con URL relativa local.
+`--template-file` carga y valida archivos `.durt` v1 y el subconjunto
+implementado de v2. La geometría, márgenes, paleta y roles tipográficos se
+proyectan a PDF y HTML. Las fuentes locales se prevalidan antes de componer: PDF
+las incrusta como subconjuntos TrueType con `ToUnicode`; HTML copia los bytes
+validados junto al archivo y genera `@font-face` con URL relativa local.
+
+## Estado de `.durt` v2
+
+La implementación v2 de FASE-138 tiene soporte compartido probado para tokens,
+herencia/cascada, selectores semánticos, estilos tipográficos y de caja con
+consumidor en ambos backends, adornos vectoriales `line`, `rect` y `circle`, y
+placements cubiertos por el showcase (portada con orden, `column=2` en dos
+columnas y span completo). No es todavía una implementación completa de RFC-0014.
+Los slots/retículas generales, spans parciales, selección general de columnas,
+flujo PDF de otros roles de región, paridad visual validada en navegador,
+matriz completa de overflow/colisiones y adornos de imagen local están
+pendientes de FASE-140–143. Las propiedades o placements sin soporte se
+rechazan explícitamente cuando corresponde; no se debe inferir soporte por la
+mera aceptación de una clave en un esquema. Consulte la [RFC-0014](RFC/0014-sistema-de-diseno-durt.md)
+y el plan de fases para el alcance detallado.
 
 ## Uso
 

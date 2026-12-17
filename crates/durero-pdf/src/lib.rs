@@ -23,10 +23,12 @@ pub mod ttf;
 pub mod zlib;
 
 use durero_doc::{self as doc, Align, Block, Document, Inline, Numbering, Template};
-use durero_template::{LayoutFlow, RegionRole, Rgb, StyleOverrides};
+use durero_template::{
+    DesignModel, LayoutFlow, RegionRole, ResolvedStyle, Rgb, StyleContext, StyleOverrides, Value,
+};
 use fonts::Font;
 use mathset::MathFonts;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 /// Bytes preflightados por la CLI para los cuatro roles tipográficos `.durt`.
@@ -152,6 +154,14 @@ impl Geo {
 }
 
 #[derive(Clone, Copy)]
+enum PdfTextAlign {
+    Left,
+    Center,
+    Right,
+    Justify,
+}
+
+#[derive(Clone, Copy)]
 struct Pal {
     ink: Color,
     accent: Color,
@@ -159,6 +169,7 @@ struct Pal {
     rule: Color,
 }
 
+#[derive(Clone)]
 struct P {
     geo: Geo,
     body_font: Font,
@@ -166,7 +177,9 @@ struct P {
     lead: f64,
     para_gap: f64,
     justify: bool,
+    alignment: Option<PdfTextAlign>,
     indent_first: bool,
+    indent_pt: Option<f64>,
     pal: Pal,
     h1: f64,
     h2: f64,
@@ -186,6 +199,7 @@ struct P {
     drop_color: Option<Color>,
     dark: bool,
     background_override: Option<Color>,
+    design: DesignModel,
     section_break: bool,
     cover_region: Option<[f64; 4]>,
     header_region: Option<[f64; 4]>,
@@ -210,7 +224,9 @@ fn params(t: Template) -> P {
             lead: 16.0,
             para_gap: 12.0,
             justify: false,
+            alignment: None,
             indent_first: false,
+            indent_pt: None,
             pal: Pal {
                 ink: (0.08, 0.10, 0.13),
                 accent: (0.08, 0.10, 0.13),
@@ -235,6 +251,7 @@ fn params(t: Template) -> P {
             drop_color: None,
             dark: false,
             background_override: None,
+            design: DesignModel::default(),
             section_break: false,
             cover_region: None,
             header_region: None,
@@ -256,7 +273,9 @@ fn params(t: Template) -> P {
             lead: 14.2,
             para_gap: 4.5,
             justify: true,
+            alignment: None,
             indent_first: false,
+            indent_pt: None,
             pal: Pal {
                 ink: (0.10, 0.09, 0.08),
                 accent: (0.69, 0.13, 0.13),
@@ -281,6 +300,7 @@ fn params(t: Template) -> P {
             drop_color: Some((0.69, 0.13, 0.13)),
             dark: false,
             background_override: None,
+            design: DesignModel::default(),
             section_break: false,
             cover_region: None,
             header_region: None,
@@ -302,7 +322,9 @@ fn params(t: Template) -> P {
             lead: 27.6, // doble espacio
             para_gap: 0.0,
             justify: false,
+            alignment: None,
             indent_first: true,
+            indent_pt: None,
             pal: Pal {
                 ink: (0.0, 0.0, 0.0),
                 accent: (0.0, 0.0, 0.0),
@@ -327,6 +349,7 @@ fn params(t: Template) -> P {
             drop_color: None,
             dark: false,
             background_override: None,
+            design: DesignModel::default(),
             section_break: false,
             cover_region: None,
             header_region: None,
@@ -348,7 +371,9 @@ fn params(t: Template) -> P {
             lead: 11.6,
             para_gap: 3.2,
             justify: true,
+            alignment: None,
             indent_first: true,
+            indent_pt: None,
             pal: Pal {
                 ink: (0.0, 0.0, 0.0),
                 accent: (0.05, 0.18, 0.42),
@@ -373,6 +398,7 @@ fn params(t: Template) -> P {
             drop_color: None,
             dark: false,
             background_override: None,
+            design: DesignModel::default(),
             section_break: false,
             cover_region: None,
             header_region: None,
@@ -394,7 +420,9 @@ fn params(t: Template) -> P {
             lead: 16.4,
             para_gap: 0.0,
             justify: true,
+            alignment: None,
             indent_first: true,
+            indent_pt: None,
             pal: Pal {
                 ink: (0.09, 0.08, 0.07),
                 accent: (0.09, 0.08, 0.07),
@@ -419,6 +447,7 @@ fn params(t: Template) -> P {
             drop_color: None,
             dark: false,
             background_override: None,
+            design: DesignModel::default(),
             section_break: false,
             cover_region: None,
             header_region: None,
@@ -440,7 +469,9 @@ fn params(t: Template) -> P {
             lead: 34.0,
             para_gap: 16.0,
             justify: false,
+            alignment: None,
             indent_first: false,
+            indent_pt: None,
             pal: Pal {
                 ink: (0.08, 0.12, 0.19),
                 accent: (0.12, 0.35, 0.64),
@@ -465,6 +496,7 @@ fn params(t: Template) -> P {
             drop_color: None,
             dark: false,
             background_override: None,
+            design: DesignModel::default(),
             section_break: false,
             cover_region: None,
             header_region: None,
@@ -486,7 +518,9 @@ fn params(t: Template) -> P {
             lead: 42.0,
             para_gap: 24.0,
             justify: false,
+            alignment: None,
             indent_first: false,
+            indent_pt: None,
             pal: Pal {
                 ink: (0.08, 0.12, 0.19),
                 accent: (0.12, 0.35, 0.64),
@@ -511,6 +545,7 @@ fn params(t: Template) -> P {
             drop_color: None,
             dark: false,
             background_override: None,
+            design: DesignModel::default(),
             section_break: false,
             cover_region: None,
             header_region: None,
@@ -532,7 +567,9 @@ fn params(t: Template) -> P {
             lead: 32.0,
             para_gap: 18.0,
             justify: false,
+            alignment: None,
             indent_first: false,
+            indent_pt: None,
             pal: Pal {
                 ink: (0.08, 0.12, 0.19),
                 accent: (0.12, 0.35, 0.64),
@@ -557,6 +594,7 @@ fn params(t: Template) -> P {
             drop_color: None,
             dark: false,
             background_override: None,
+            design: DesignModel::default(),
             section_break: false,
             cover_region: None,
             header_region: None,
@@ -578,7 +616,9 @@ fn params(t: Template) -> P {
             lead: 16.5,
             para_gap: 10.0,
             justify: false,
+            alignment: None,
             indent_first: false,
+            indent_pt: None,
             pal: Pal {
                 ink: (0.12, 0.14, 0.17),
                 accent: (0.12, 0.28, 0.45),
@@ -603,6 +643,7 @@ fn params(t: Template) -> P {
             drop_color: None,
             dark: false,
             background_override: None,
+            design: DesignModel::default(),
             section_break: false,
             cover_region: None,
             header_region: None,
@@ -624,7 +665,9 @@ fn params(t: Template) -> P {
             lead: 15.5,
             para_gap: 8.0,
             justify: false,
+            alignment: None,
             indent_first: false,
+            indent_pt: None,
             pal: Pal {
                 ink: (0.10, 0.12, 0.16),
                 accent: (0.52, 0.19, 0.12),
@@ -649,6 +692,7 @@ fn params(t: Template) -> P {
             drop_color: None,
             dark: false,
             background_override: None,
+            design: DesignModel::default(),
             section_break: false,
             cover_region: None,
             header_region: None,
@@ -703,6 +747,33 @@ pub fn validate_style_layout(
             }
         }
     }
+    let ornament_ids = style
+        .design
+        .iter()
+        .filter_map(|(key, _)| {
+            key.strip_prefix("ornament.")?
+                .split_once('.')
+                .map(|(id, _)| id.to_owned())
+        })
+        .collect::<std::collections::BTreeSet<_>>();
+    for id in ornament_ids {
+        if let Some(Value::NumberList(rect)) = style.design.get(&format!("ornament.{id}.rect_pt")) {
+            if rect.len() == 4 {
+                let [x, y, width, height] = [rect[0], rect[1], rect[2], rect[3]];
+                if x < 0.0
+                    || y < 0.0
+                    || width <= 0.0
+                    || height < 0.0
+                    || x + width > geo.page_w
+                    || y + height > geo.page_h
+                {
+                    return Err(format!(
+                        "ornament.{id}.rect_pt queda fuera del tamaño de página efectivo"
+                    ));
+                }
+            }
+        }
+    }
     if [geo.ml, geo.mr, geo.mt, geo.mb]
         .iter()
         .any(|value| !value.is_finite() || *value < 0.0)
@@ -714,6 +785,62 @@ pub fn validate_style_layout(
     Ok(())
 }
 
+fn resolved_number(style: &ResolvedStyle, property: &str) -> Option<f64> {
+    match style.properties.get(property) {
+        Some(Value::Number(value)) => Some(*value),
+        _ => None,
+    }
+}
+
+fn value_color(value: &Value) -> Option<Color> {
+    let Value::String(value) = value else {
+        return None;
+    };
+    let hex = value.strip_prefix('#')?;
+    if hex.len() != 6 {
+        return None;
+    }
+    Some(pdf_color(Rgb {
+        red: u8::from_str_radix(&hex[0..2], 16).ok()?,
+        green: u8::from_str_radix(&hex[2..4], 16).ok()?,
+        blue: u8::from_str_radix(&hex[4..6], 16).ok()?,
+    }))
+}
+
+fn pdf_text_align(value: &Value) -> Option<PdfTextAlign> {
+    match value {
+        Value::String(value) => match value.as_str() {
+            "left" | "start" => Some(PdfTextAlign::Left),
+            "center" => Some(PdfTextAlign::Center),
+            "right" | "end" => Some(PdfTextAlign::Right),
+            "justify" => Some(PdfTextAlign::Justify),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+fn pdf_cell_alignment(align: Option<PdfTextAlign>) -> (Option<Align>, bool) {
+    match align {
+        Some(PdfTextAlign::Left) => (Some(Align::Left), false),
+        Some(PdfTextAlign::Center) => (Some(Align::Center), false),
+        Some(PdfTextAlign::Right) => (Some(Align::Right), false),
+        Some(PdfTextAlign::Justify) => (Some(Align::Left), true),
+        None => (None, false),
+    }
+}
+
+fn design_number(design: &DesignModel, key: &str) -> Option<f64> {
+    match design.get(key) {
+        Some(Value::Number(value)) => Some(*value),
+        _ => None,
+    }
+}
+
+fn design_color(design: &DesignModel, key: &str) -> Option<Color> {
+    value_color(design.get(key)?)
+}
+
 fn resolved_params(
     template: Template,
     dark: bool,
@@ -722,6 +849,7 @@ fn resolved_params(
     style: &StyleOverrides,
 ) -> P {
     let mut params = params(template);
+    params.design = style.design.clone();
     if let Some(width) = style.page_width_pt {
         params.geo.page_w = width;
     }
@@ -771,7 +899,57 @@ fn resolved_params(
     if let Some(color) = style.palette.rule {
         params.pal.rule = pdf_color(color);
     }
-    params.background_override = style.palette.background.map(pdf_color);
+    for component in ["body", "paragraph"] {
+        if let Some(size) = design_number(&style.design, &format!("style.{component}.size_pt")) {
+            params.body_size = size;
+        }
+        if let Some(ratio) =
+            design_number(&style.design, &format!("style.{component}.leading_ratio"))
+        {
+            params.lead = params.body_size * ratio;
+        }
+        if let Some(gap) =
+            design_number(&style.design, &format!("style.{component}.space_after_pt"))
+        {
+            params.para_gap = gap;
+        }
+        if let Some(indent) = design_number(&style.design, &format!("style.{component}.indent_pt"))
+        {
+            params.indent_pt = Some(indent);
+            params.indent_first = indent > 0.0;
+        }
+        if let Some(align) = style
+            .design
+            .get(&format!("style.{component}.align"))
+            .and_then(pdf_text_align)
+        {
+            params.justify = matches!(align, PdfTextAlign::Justify);
+            params.alignment = Some(align);
+        }
+        if let Some(color) = design_color(&style.design, &format!("style.{component}.color")) {
+            params.pal.ink = color;
+        }
+    }
+    for (component, field) in [
+        ("h1", &mut params.h1),
+        ("h2", &mut params.h2),
+        ("h3", &mut params.h3),
+    ] {
+        if let Some(size) = design_number(&style.design, &format!("style.{component}.size_pt")) {
+            *field = size;
+        }
+    }
+    if let Some(color) = design_color(&style.design, "style.h1.color") {
+        params.pal.accent = color;
+    }
+    if let Some(color) = design_color(&style.design, "style.figure-caption.color") {
+        params.pal.soft = color;
+    }
+    params.background_override = style
+        .palette
+        .background
+        .map(pdf_color)
+        .or_else(|| design_color(&style.design, "style.page.background"));
     params.section_break = style.layout.flow == Some(LayoutFlow::SectionBreak);
     for region in style.layout.regions.values() {
         let Some(rect) = region.rect_pt else { continue };
@@ -860,6 +1038,27 @@ struct Ctx<'a> {
     heading_font: Option<Font>,
     caption_font: Option<Font>,
     mono_font: Option<Font>,
+    style_within: Option<String>,
+    style_occurrence: u32,
+    style_is_last: bool,
+}
+
+fn context_with_params<'a>(source: &Ctx<'a>, params: &'a P) -> Ctx<'a> {
+    Ctx {
+        values: source.values,
+        labels: source.labels,
+        p: params,
+        mf: source.mf,
+        refs: source.refs.clone(),
+        numbering: source.numbering,
+        template: source.template,
+        heading_font: source.heading_font,
+        caption_font: source.caption_font,
+        mono_font: source.mono_font,
+        style_within: source.style_within.clone(),
+        style_occurrence: source.style_occurrence,
+        style_is_last: source.style_is_last,
+    }
 }
 
 #[derive(Clone)]
@@ -1512,6 +1711,11 @@ enum El {
     VSpace(f64),
     /// salto explícito de página (usado por la plantilla slides)
     PageBreak,
+    /// cambio explícito al comienzo de una columna
+    ColumnStart(u8),
+    /// comienzo/fin de un bloque que ocupa toda la retícula multicolumna
+    ColumnSpanStart,
+    ColumnSpanEnd,
     TableHeaderStart,
     TableBodyStart,
     TableEnd,
@@ -1581,6 +1785,9 @@ impl Out {
                 | El::TableHeaderStart
                 | El::TableBodyStart
                 | El::TableEnd
+                | El::ColumnStart(_)
+                | El::ColumnSpanStart
+                | El::ColumnSpanEnd
                 | El::Anchor { .. } => 0.0,
             })
             .sum()
@@ -1663,11 +1870,27 @@ fn push_lines_tag(
 fn heading_els(out: &mut Out, ctx: &Ctx, h: &doc::Heading) {
     let p = ctx.p;
     let col_w = p.geo.col_w();
-    let size = match h.level {
-        1 => p.h1,
-        2 => p.h2,
-        _ => p.h3,
+    let component = match h.level {
+        1 => "h1",
+        2 => "h2",
+        3 => "h3",
+        _ => "h4",
     };
+    let resolved_style = p.design.resolve_style(StyleContext {
+        component,
+        label: h.label.as_deref(),
+        heading_level: Some(h.level),
+        within: ctx.style_within.as_deref(),
+        occurrence: ctx.style_occurrence,
+        is_last: ctx.style_is_last,
+    });
+    let size = resolved_number(&resolved_style, "size_pt")
+        .or_else(|| design_number(&p.design, &format!("style.{component}.size_pt")))
+        .unwrap_or(match h.level {
+            1 => p.h1,
+            2 => p.h2,
+            _ => p.h3,
+        });
     let mut title = doc::plain_text_in(&h.content, ctx.values, ctx.labels);
     if p.numbered {
         if let Some(n) = &h.number {
@@ -1683,7 +1906,7 @@ fn heading_els(out: &mut Out, ctx: &Ctx, h: &doc::Heading) {
     let italic = ctx
         .heading_font
         .unwrap_or_else(|| p.body_font.family_italic());
-    let (font, color, center) = if p.ieee {
+    let (mut font, default_color, mut center) = if p.ieee {
         match h.level {
             1 => (bold, Some(p.pal.accent), true),
             2 => (italic, None, false),
@@ -1702,18 +1925,44 @@ fn heading_els(out: &mut Out, ctx: &Ctx, h: &doc::Heading) {
     } else {
         (italic, None, false)
     };
+    if let Some(weight) = resolved_number(&resolved_style, "weight") {
+        font = if weight >= 600.0 {
+            p.body_font.family_bold()
+        } else {
+            p.body_font.family_regular()
+        };
+    }
+    let color = resolved_style
+        .properties
+        .get("color")
+        .and_then(value_color)
+        .or(default_color);
+    let mut right = false;
+    if let Some(align) = resolved_style
+        .properties
+        .get("align")
+        .and_then(pdf_text_align)
+    {
+        center = matches!(align, PdfTextAlign::Center);
+        right = matches!(align, PdfTextAlign::Right);
+    }
 
-    let before = if p.double_space || p.apa {
-        0.0
-    } else {
-        match h.level {
-            1 => 15.0,
-            2 => 9.0,
-            _ => 6.0,
-        }
-    };
+    let before = resolved_number(&resolved_style, "space_before_pt")
+        .or_else(|| design_number(&p.design, &format!("style.{component}.space_before_pt")))
+        .unwrap_or(if p.double_space || p.apa {
+            0.0
+        } else {
+            match h.level {
+                1 => 15.0,
+                2 => 9.0,
+                _ => 6.0,
+            }
+        });
     out.vspace(before);
-    let lead = if p.double_space { p.lead } else { size * 1.2 };
+    let lead = resolved_number(&resolved_style, "leading_ratio")
+        .or_else(|| design_number(&p.design, &format!("style.{component}.leading_ratio")))
+        .map(|ratio| size * ratio)
+        .unwrap_or(if p.double_space { p.lead } else { size * 1.2 });
     let mut sink = WordSink::new();
     // los encabezados van en plano (sin notas al pie)
     let mut no_notes = Vec::new();
@@ -1749,20 +1998,23 @@ fn heading_els(out: &mut Out, ctx: &Ctx, h: &doc::Heading) {
             fonts::text_w(" ", size, font),
         );
     }
-    if center {
-        for l in lines.iter_mut() {
-            let total: f64 = l
+    if center || right {
+        for line in lines.iter_mut() {
+            let total: f64 = line
                 .spans
                 .iter()
-                .map(|(x, s)| *x + seg_w(ctx, s))
+                .map(|(x, segment)| *x + seg_w(ctx, segment))
                 .fold(0.0f64, f64::max);
-            let off = ((col_w - total) / 2.0).max(0.0);
-            for (x, _) in l.spans.iter_mut() {
-                *x += off;
+            let slack = (col_w - total).max(0.0);
+            let offset = if center { slack / 2.0 } else { slack };
+            for (x, _) in line.spans.iter_mut() {
+                *x += offset;
             }
         }
     }
-    let gap_last = if p.double_space { 0.0 } else { 3.5 };
+    let gap_last = resolved_number(&resolved_style, "space_after_pt")
+        .or_else(|| design_number(&p.design, &format!("style.{component}.space_after_pt")))
+        .unwrap_or(if p.double_space { 0.0 } else { 3.5 });
     push_lines_tag(
         out,
         lines,
@@ -1821,7 +2073,71 @@ fn paragraph_els_in_region(
     x_offset: f64,
     width: f64,
 ) {
+    let mut local_params = ctx.p.clone();
+    let paragraph_label = para.theorem.as_ref().and_then(|mark| mark.label.as_deref());
+    let paragraph_style = local_params.design.resolve_style(StyleContext {
+        component: "paragraph",
+        label: paragraph_label,
+        heading_level: None,
+        within: ctx.style_within.as_deref(),
+        occurrence: ctx.style_occurrence,
+        is_last: ctx.style_is_last,
+    });
+    if let Some(weight) = resolved_number(&paragraph_style, "weight") {
+        local_params.body_font = if weight >= 600.0 {
+            local_params.body_font.family_bold()
+        } else {
+            local_params.body_font.family_regular()
+        };
+    }
+    if let Some(size) = resolved_number(&paragraph_style, "size_pt") {
+        local_params.body_size = size;
+    }
+    if let Some(ratio) = resolved_number(&paragraph_style, "leading_ratio") {
+        local_params.lead = local_params.body_size * ratio;
+    }
+    if let Some(gap) = resolved_number(&paragraph_style, "space_after_pt") {
+        local_params.para_gap = gap;
+    }
+    if let Some(indent) = resolved_number(&paragraph_style, "indent_pt") {
+        local_params.indent_pt = Some(indent);
+        local_params.indent_first = indent > 0.0;
+    }
+    if let Some(align) = paragraph_style
+        .properties
+        .get("align")
+        .and_then(pdf_text_align)
+    {
+        local_params.justify = matches!(align, PdfTextAlign::Justify);
+        local_params.alignment = Some(align);
+    }
+    if let Some(color) = paragraph_style
+        .properties
+        .get("color")
+        .and_then(value_color)
+    {
+        local_params.pal.ink = color;
+    }
+    let local_ctx = Ctx {
+        values: ctx.values,
+        labels: ctx.labels,
+        p: &local_params,
+        mf: ctx.mf,
+        refs: ctx.refs.clone(),
+        numbering: ctx.numbering,
+        template: ctx.template,
+        heading_font: ctx.heading_font,
+        caption_font: ctx.caption_font,
+        mono_font: ctx.mono_font,
+        style_within: ctx.style_within.clone(),
+        style_occurrence: ctx.style_occurrence,
+        style_is_last: ctx.style_is_last,
+    };
+    let ctx = &local_ctx;
     let p = ctx.p;
+    if let Some(before) = resolved_number(&paragraph_style, "space_before_pt") {
+        out.vspace(before);
+    }
     let col_w = width;
     let body_font = font_override.unwrap_or(p.body_font);
     let is_refs = starts_with_refs(&para.content);
@@ -1882,11 +2198,11 @@ fn paragraph_els_in_region(
             }
         }
     } else if p.indent_first && !is_refs {
-        first_x = if p.double_space {
+        first_x = p.indent_pt.unwrap_or(if p.double_space {
             p.body_size * 3.0
         } else {
             p.body_size * 1.35
-        };
+        });
     }
     if p.ref_hang && is_refs {
         // primera línea al margen, resto sangradas (sangría francesa)
@@ -1896,6 +2212,32 @@ fn paragraph_els_in_region(
                 *x += 18.0;
             }
         }
+    }
+    match p.alignment.unwrap_or(if p.justify {
+        PdfTextAlign::Justify
+    } else {
+        PdfTextAlign::Left
+    }) {
+        PdfTextAlign::Center | PdfTextAlign::Right => {
+            for (index, line) in lines.iter_mut().enumerate() {
+                let used = line
+                    .spans
+                    .iter()
+                    .map(|(x, segment)| *x + seg_w(ctx, segment))
+                    .fold(0.0f64, f64::max);
+                let reserved = if index == 0 { first_x } else { 0.0 };
+                let slack = (col_w - reserved - used).max(0.0);
+                let offset = if matches!(p.alignment, Some(PdfTextAlign::Center)) {
+                    slack / 2.0
+                } else {
+                    slack
+                };
+                for (x, _) in line.spans.iter_mut() {
+                    *x += offset;
+                }
+            }
+        }
+        PdfTextAlign::Left | PdfTextAlign::Justify => {}
     }
     let last_gap = if p.para_gap > 0.0 {
         p.para_gap
@@ -2028,7 +2370,8 @@ fn list_els(out: &mut Out, ctx: &Ctx, notes: &mut Vec<FootNote>, l: &doc::ListBl
         if words.is_empty() {
             continue;
         }
-        let lines = break_lines(ctx, &words, col_w - mw, p.lead, false, space_w);
+        let justify = p.design.version == 2 && p.justify;
+        let lines = break_lines(ctx, &words, col_w - mw, p.lead, justify, space_w);
         let n = lines.len();
         for (i, mut line) in lines.into_iter().enumerate() {
             for (x, _) in line.spans.iter_mut() {
@@ -2047,12 +2390,35 @@ fn list_els(out: &mut Out, ctx: &Ctx, notes: &mut Vec<FootNote>, l: &doc::ListBl
                     ),
                 );
             }
+            match p.alignment.unwrap_or(if p.justify {
+                PdfTextAlign::Justify
+            } else {
+                PdfTextAlign::Left
+            }) {
+                PdfTextAlign::Center | PdfTextAlign::Right => {
+                    let used = line
+                        .spans
+                        .iter()
+                        .map(|(x, segment)| *x + seg_w(ctx, segment))
+                        .fold(0.0f64, f64::max);
+                    let slack = (col_w - used).max(0.0);
+                    let offset = if matches!(p.alignment, Some(PdfTextAlign::Center)) {
+                        slack / 2.0
+                    } else {
+                        slack
+                    };
+                    for (x, _) in line.spans.iter_mut() {
+                        *x += offset;
+                    }
+                }
+                PdfTextAlign::Left | PdfTextAlign::Justify => {}
+            }
             out.push(El::Line {
                 spans: line.spans,
                 h: line.h,
                 size: p.body_size,
                 gap: if i + 1 == n { 2.5 } else { 0.0 },
-                color: None,
+                color: (p.design.version == 2).then_some(p.pal.ink),
                 drop: None,
                 tag: Tag::P,
             });
@@ -2064,7 +2430,15 @@ fn list_els(out: &mut Out, ctx: &Ctx, notes: &mut Vec<FootNote>, l: &doc::ListBl
 fn math_els(out: &mut Out, ctx: &Ctx, m: &doc::MathBlock) {
     let p = ctx.p;
     let col_w = p.geo.col_w();
-    let base = mathset::display_size();
+    let style = p.design.resolve_style(StyleContext {
+        component: "math",
+        label: m.label.as_deref(),
+        heading_level: None,
+        within: ctx.style_within.as_deref(),
+        occurrence: ctx.style_occurrence,
+        is_last: ctx.style_is_last,
+    });
+    let base = resolved_number(&style, "size_pt").unwrap_or_else(mathset::display_size);
     let bx = mathset::layout(&m.ast, ctx.values, base, &ctx.mf);
     out.vspace(4.0);
     out.push(El::Math {
@@ -2094,7 +2468,7 @@ fn numeric_parts(s: &str) -> Option<(&str, &str)> {
     Some(s.split_once('.').unwrap_or((s, "")))
 }
 
-fn table_els(out: &mut Out, ctx: &Ctx, t: &doc::TableBlock) {
+fn table_els(out: &mut Out, ctx: &Ctx, t: &doc::TableBlock, occurrences: TableOccurrences) {
     let p = ctx.p;
     let col_w = p.geo.col_w();
     let size = p.body_size - 1.2;
@@ -2117,12 +2491,54 @@ fn table_els(out: &mut Out, ctx: &Ctx, t: &doc::TableBlock) {
         .collect();
     let bold_font = p.body_font.family_bold();
     let regular = p.body_font;
+    let table_head_style = p.design.resolve_style(StyleContext {
+        component: "table-head",
+        label: None,
+        heading_level: None,
+        within: ctx.style_within.as_deref(),
+        occurrence: occurrences.head.index,
+        is_last: occurrences.head.is_last(),
+    });
+    let row_styles = (0..rows_txt.len())
+        .map(|index| {
+            let occurrence = occurrences.first_row + index as u32 + 1;
+            p.design.resolve_style(StyleContext {
+                component: "table-row",
+                label: None,
+                heading_level: None,
+                within: ctx.style_within.as_deref(),
+                occurrence,
+                is_last: occurrence == occurrences.rows_total,
+            })
+        })
+        .collect::<Vec<_>>();
+    let (head_align, head_justify) = pdf_cell_alignment(
+        table_head_style
+            .properties
+            .get("align")
+            .and_then(pdf_text_align)
+            .or(p.alignment),
+    );
+    let head_color = table_head_style
+        .properties
+        .get("color")
+        .and_then(value_color)
+        .unwrap_or(p.pal.accent);
+    let head_font = resolved_number(&table_head_style, "weight")
+        .map(|weight| if weight >= 600.0 { bold_font } else { regular })
+        .unwrap_or(bold_font);
+    let head_size = resolved_number(&table_head_style, "size_pt").unwrap_or(size);
     let mut decimal_left = vec![0.0f64; ncol];
-    for row in &rows_txt {
+    for (row_index, row) in rows_txt.iter().enumerate() {
+        let row_style = &row_styles[row_index];
+        let row_size = resolved_number(row_style, "size_pt").unwrap_or(size);
+        let row_font = resolved_number(row_style, "weight")
+            .map(|weight| if weight >= 600.0 { bold_font } else { regular })
+            .unwrap_or(regular);
         for (c, cell) in row.iter().enumerate().take(ncol) {
             if t.align.get(c) == Some(&Align::Decimal) {
                 if let Some((whole, _)) = numeric_parts(cell) {
-                    decimal_left[c] = decimal_left[c].max(fonts::text_w(whole, size, regular));
+                    decimal_left[c] = decimal_left[c].max(fonts::text_w(whole, row_size, row_font));
                 }
             }
         }
@@ -2131,11 +2547,16 @@ fn table_els(out: &mut Out, ctx: &Ctx, t: &doc::TableBlock) {
     // reparto water-fill de anchos
     let mut natural = vec![0.0f64; ncol];
     for (c, h) in header_txt.iter().enumerate() {
-        natural[c] = fonts::text_w(h, size, bold_font);
+        natural[c] = fonts::text_w(h, head_size, head_font);
     }
-    for r in &rows_txt {
-        for (c, cell) in r.iter().enumerate() {
-            natural[c] = natural[c].max(fonts::text_w(cell, size, regular));
+    for (row_index, row) in rows_txt.iter().enumerate() {
+        let row_style = &row_styles[row_index];
+        let row_size = resolved_number(row_style, "size_pt").unwrap_or(size);
+        let row_font = resolved_number(row_style, "weight")
+            .map(|weight| if weight >= 600.0 { bold_font } else { regular })
+            .unwrap_or(regular);
+        for (c, cell) in row.iter().enumerate() {
+            natural[c] = natural[c].max(fonts::text_w(cell, row_size, row_font));
         }
     }
     let mut remaining = col_w - 2.0 * pad * ncol as f64;
@@ -2164,8 +2585,6 @@ fn table_els(out: &mut Out, ctx: &Ctx, t: &doc::TableBlock) {
         flexible.retain(|c| !fixed.contains(c));
     }
 
-    let line_h = size + 3.0;
-    let space_w = fonts::text_w(" ", size, regular);
     if let Some(caption) = &t.caption {
         let mut content = vec![Inline::Bold(vec![Inline::Text(format!(
             "Tabla {}. ",
@@ -2180,27 +2599,55 @@ fn table_els(out: &mut Out, ctx: &Ctx, t: &doc::TableBlock) {
                 col: 1,
             },
         };
-        paragraph_els(out, ctx, &mut no_notes, &para, false, ctx.caption_font);
+        let caption_occurrence = occurrences.caption.unwrap_or_default();
+        let caption_style = p.design.resolve_style(StyleContext {
+            component: "table-caption",
+            label: None,
+            heading_level: None,
+            within: ctx.style_within.as_deref(),
+            occurrence: caption_occurrence.index,
+            is_last: caption_occurrence.is_last(),
+        });
+        let mut caption_params = p.clone();
+        apply_resolved_pdf_style(&mut caption_params, &caption_style);
+        let caption_ctx = context_with_params(ctx, &caption_params);
+        paragraph_els(
+            out,
+            &caption_ctx,
+            &mut no_notes,
+            &para,
+            false,
+            ctx.caption_font,
+        );
     }
     out.vspace(3.0);
     out.rule(0.0, col_w, 1.2, p.pal.accent);
 
-    let emit_row = |cells: &[String], bold: bool, out: &mut Out, _no_notes: &mut Vec<FootNote>| {
-        let font = if bold { bold_font } else { regular };
+    let emit_row = |cells: &[String],
+                    bold: bool,
+                    font: Font,
+                    text_size: f64,
+                    row_color: Option<Color>,
+                    row_align: Option<Align>,
+                    row_justify: bool,
+                    out: &mut Out,
+                    _no_notes: &mut Vec<FootNote>| {
+        let row_line_h = text_size + 3.0;
+        let row_space_w = fonts::text_w(" ", text_size, font);
         let wrapped: Vec<Vec<LineLay>> = cells
             .iter()
             .enumerate()
             .map(|(c, cell)| {
                 let mut sink = WordSink::new();
-                sink.add_text(cell, font, size);
+                sink.add_text(cell, font, text_size);
                 sink.close();
                 break_lines(
                     ctx,
                     &sink.words,
                     (w[c] - 2.0 * pad).max(8.0),
-                    line_h,
-                    false,
-                    space_w,
+                    row_line_h,
+                    row_justify,
+                    row_space_w,
                 )
             })
             .collect();
@@ -2216,7 +2663,13 @@ fn table_els(out: &mut Out, ctx: &Ctx, t: &doc::TableBlock) {
                         .map(|(sx, s)| *sx + seg_w(ctx, s))
                         .fold(0.0f64, f64::max);
                     let slack = (w[c] - 2.0 * pad - cw).max(0.0);
-                    let lp = match t.align.get(c).copied().unwrap_or(Align::Left) {
+                    let source_align = t.align.get(c).copied();
+                    let cell_align = if source_align == Some(Align::Decimal) {
+                        Align::Decimal
+                    } else {
+                        row_align.or(source_align).unwrap_or(Align::Left)
+                    };
+                    let lp = match cell_align {
                         Align::Left => 0.0,
                         Align::Right => slack,
                         Align::Center => slack / 2.0,
@@ -2224,7 +2677,7 @@ fn table_els(out: &mut Out, ctx: &Ctx, t: &doc::TableBlock) {
                             if !bold {
                                 numeric_parts(&cells[c])
                                     .map(|(whole, _)| {
-                                        (decimal_left[c] - fonts::text_w(whole, size, regular))
+                                        (decimal_left[c] - fonts::text_w(whole, text_size, font))
                                             .max(0.0)
                                     })
                                     .unwrap_or(slack / 2.0)
@@ -2241,21 +2694,58 @@ fn table_els(out: &mut Out, ctx: &Ctx, t: &doc::TableBlock) {
             }
             out.push(El::Line {
                 spans,
-                h: line_h,
-                size,
+                h: row_line_h,
+                size: text_size,
                 gap: if li + 1 == nlines { 2.0 } else { 0.0 },
-                color: if bold { Some(p.pal.accent) } else { None },
+                color: row_color,
                 drop: None,
                 tag: if bold { Tag::TH } else { Tag::TD },
             });
         }
     };
     out.push(El::TableHeaderStart);
-    emit_row(&header_txt, true, out, &mut no_notes);
+    emit_row(
+        &header_txt,
+        true,
+        head_font,
+        head_size,
+        Some(head_color),
+        head_align,
+        head_justify,
+        out,
+        &mut no_notes,
+    );
     out.rule(0.0, col_w, 0.5, p.pal.rule);
     out.push(El::TableBodyStart);
-    for r in &rows_txt {
-        emit_row(r, false, out, &mut no_notes);
+    for (index, row) in rows_txt.iter().enumerate() {
+        let row_style = &row_styles[index];
+        let row_font = resolved_number(row_style, "weight")
+            .map(|weight| if weight >= 600.0 { bold_font } else { regular })
+            .unwrap_or(regular);
+        let row_size = resolved_number(row_style, "size_pt").unwrap_or(size);
+        let row_color = row_style
+            .properties
+            .get("color")
+            .and_then(value_color)
+            .or_else(|| (p.design.version == 2).then_some(p.pal.ink));
+        let (row_align, row_justify) = pdf_cell_alignment(
+            row_style
+                .properties
+                .get("align")
+                .and_then(pdf_text_align)
+                .or(p.alignment),
+        );
+        emit_row(
+            row,
+            false,
+            row_font,
+            row_size,
+            row_color,
+            row_align,
+            row_justify,
+            out,
+            &mut no_notes,
+        );
     }
     out.rule(0.0, col_w, 1.0, p.pal.accent);
     out.push(El::TableEnd);
@@ -2282,10 +2772,36 @@ fn figure_els(
     f: &doc::FigureBlock,
     images: &mut Vec<img::Image>,
     base_dir: Option<&Path>,
+    caption_occurrence: StyleOccurrence,
 ) {
     let p = ctx.p;
     let col_w = p.geo.col_w();
-    let cap_size = if p.body_size >= 11.0 { 9.2 } else { 8.4 };
+    let figure_style = p.design.resolve_style(StyleContext {
+        component: "figure",
+        label: f.label.as_deref(),
+        heading_level: None,
+        within: ctx.style_within.as_deref(),
+        occurrence: ctx.style_occurrence,
+        is_last: ctx.style_is_last,
+    });
+    let caption_style = p.design.resolve_style(StyleContext {
+        component: "figure-caption",
+        label: f.label.as_deref(),
+        heading_level: None,
+        within: ctx.style_within.as_deref(),
+        occurrence: caption_occurrence.index,
+        is_last: caption_occurrence.is_last(),
+    });
+    let mut figure_text_style = figure_style.clone();
+    figure_text_style
+        .properties
+        .extend(caption_style.properties);
+    let cap_size = resolved_number(&figure_text_style, "size_pt")
+        .unwrap_or(if p.body_size >= 11.0 { 9.2 } else { 8.4 });
+    let caption_color = figure_text_style
+        .properties
+        .get("color")
+        .and_then(value_color);
     let mut img_h = 0.0f64;
     let mut img_w = 0.0f64;
     let mut idx: Option<usize> = None;
@@ -2295,19 +2811,27 @@ fn figure_els(
             None => std::path::PathBuf::from(src),
         };
         if let Some(im) = img::load(&path, &hex_of(p.pal.accent)) {
-            let target_w = col_w * f.width;
+            let target_w = resolved_number(&figure_style, "width_pt")
+                .unwrap_or(col_w * f.width)
+                .clamp(1.0, col_w);
             img_h = target_w * im.h as f64 / im.w as f64;
             img_w = target_w;
             images.push(im);
             idx = Some(images.len() - 1);
         }
     }
-    out.vspace(5.0);
+    out.vspace(resolved_number(&figure_text_style, "space_before_pt").unwrap_or(5.0));
     match idx {
         Some(i) => {
             out.push(El::Img {
                 idx: i,
-                x: ((col_w - img_w) / 2.0).max(0.0),
+                x: match figure_style.properties.get("align") {
+                    Some(Value::String(align)) if matches!(align.as_str(), "left" | "start") => 0.0,
+                    Some(Value::String(align)) if matches!(align.as_str(), "right" | "end") => {
+                        (col_w - img_w).max(0.0)
+                    }
+                    _ => ((col_w - img_w) / 2.0).max(0.0),
+                },
                 w: img_w,
                 h: img_h,
                 gap: 3.0,
@@ -2328,7 +2852,16 @@ fn figure_els(
                         false,
                         fonts::text_w(" ", cap_size, font),
                     );
-                    push_lines(out, lines, cap_size, 6.0, 2.0, Some(p.pal.soft), None, 0.0);
+                    push_lines(
+                        out,
+                        lines,
+                        cap_size,
+                        6.0,
+                        2.0,
+                        caption_color.or(Some(p.pal.soft)),
+                        None,
+                        0.0,
+                    );
                 }
             }
         }
@@ -2342,7 +2875,15 @@ fn figure_els(
     };
     if !cap_inls.is_empty() {
         let label = format!("{} {}.", p.fig_label, num);
-        let caption_font = ctx.caption_font.unwrap_or(p.body_font);
+        let caption_font = resolved_number(&figure_text_style, "weight")
+            .map(|weight| {
+                if weight >= 600.0 {
+                    p.body_font.family_bold()
+                } else {
+                    p.body_font.family_regular()
+                }
+            })
+            .unwrap_or_else(|| ctx.caption_font.unwrap_or(p.body_font));
         let bfont = ctx
             .caption_font
             .unwrap_or_else(|| p.body_font.family_bold());
@@ -2384,8 +2925,13 @@ fn figure_els(
                 spans: l.spans,
                 h: l.h,
                 size: cap_size,
-                gap: if i + 1 == n { p.para_gap + 5.0 } else { 0.0 },
-                color: None,
+                gap: if i + 1 == n {
+                    resolved_number(&figure_text_style, "space_after_pt")
+                        .unwrap_or(p.para_gap + 5.0)
+                } else {
+                    0.0
+                },
+                color: caption_color,
                 drop: None,
                 tag: Tag::P,
             });
@@ -2402,7 +2948,7 @@ fn figure_els(
 // portada y cabeceras
 // ============================================================================
 
-fn cover_els(doc: &Document, ctx: &Ctx, numbering: &Numbering) -> Vec<El> {
+fn cover_els(doc: &Document, ctx: &Ctx, numbering: &Numbering, extra: Vec<El>) -> Vec<El> {
     let p = ctx.p;
     let cw = p.geo.content_w();
     let mut out = Out::new();
@@ -2450,23 +2996,73 @@ fn cover_els(doc: &Document, ctx: &Ctx, numbering: &Numbering) -> Vec<El> {
         .map(|t| doc::plain_text_in(t, ctx.values, ctx.labels))
         .unwrap_or_default();
     if !title.is_empty() {
-        let title_font = ctx.heading_font.unwrap_or(Font::TimesBold);
-        let mut size = 44.0f64;
+        let title_style = p.design.resolve_style(StyleContext {
+            component: "title",
+            label: None,
+            heading_level: None,
+            within: None,
+            occurrence: 1,
+            is_last: true,
+        });
+        let title_font = resolved_number(&title_style, "weight")
+            .map(|weight| {
+                if weight >= 600.0 {
+                    Font::TimesBold
+                } else {
+                    Font::Times
+                }
+            })
+            .unwrap_or_else(|| ctx.heading_font.unwrap_or(Font::TimesBold));
+        let mut size = resolved_number(&title_style, "size_pt").unwrap_or(44.0f64);
+        let title_color = title_style
+            .properties
+            .get("color")
+            .and_then(value_color)
+            .unwrap_or(p.pal.ink);
+        let title_leading = resolved_number(&title_style, "leading_ratio").unwrap_or(1.06);
+        let title_alignment = title_style.properties.get("align").and_then(pdf_text_align);
         loop {
             let mut s = WordSink::new();
             s.add_text(&title.to_uppercase(), title_font, size);
             s.close();
             let words = s.words.clone();
-            let lines = break_lines(
+            let mut lines = break_lines(
                 ctx,
                 &words,
                 cw,
-                size * 1.06,
+                size * title_leading,
                 false,
                 fonts::text_w(" ", size, title_font),
             );
             if lines.len() <= 3 || size < 24.0 {
-                push_lines(&mut out, lines, size, 0.0, 0.0, Some(p.pal.ink), None, 0.0);
+                if matches!(
+                    title_alignment,
+                    Some(PdfTextAlign::Center | PdfTextAlign::Right)
+                ) {
+                    let center = matches!(title_alignment, Some(PdfTextAlign::Center));
+                    for line in lines.iter_mut() {
+                        let width = line
+                            .spans
+                            .iter()
+                            .map(|(x, span)| *x + seg_w(ctx, span))
+                            .fold(0.0_f64, f64::max);
+                        let slack = (cw - width).max(0.0);
+                        let offset = if center { slack / 2.0 } else { slack };
+                        for (x, _) in &mut line.spans {
+                            *x += offset;
+                        }
+                    }
+                }
+                push_lines(
+                    &mut out,
+                    lines,
+                    size,
+                    0.0,
+                    0.0,
+                    Some(title_color),
+                    None,
+                    0.0,
+                );
                 break;
             }
             size *= 0.84;
@@ -2484,49 +3080,142 @@ fn cover_els(doc: &Document, ctx: &Ctx, numbering: &Numbering) -> Vec<El> {
         by.push(doc::plain_text_in(d, ctx.values, ctx.labels));
     }
     if !by.is_empty() {
+        let byline_style = p.design.resolve_style(StyleContext {
+            component: "byline",
+            label: None,
+            heading_level: None,
+            within: None,
+            occurrence: 1,
+            is_last: true,
+        });
         let t = by.join(" · ").to_uppercase();
+        let size = resolved_number(&byline_style, "size_pt").unwrap_or(9.6);
+        let font = if resolved_number(&byline_style, "weight").is_some_and(|weight| weight < 600.0)
+        {
+            Font::Helv
+        } else {
+            Font::HelvBold
+        };
+        let color = byline_style
+            .properties
+            .get("color")
+            .and_then(value_color)
+            .unwrap_or(p.pal.ink);
+        let alignment = byline_style
+            .properties
+            .get("align")
+            .and_then(pdf_text_align);
         let mut s = WordSink::new();
         s.add(
             Seg::Txt {
                 text: t.clone(),
-                font: Font::HelvBold,
-                size: 9.6,
+                font,
+                size,
             },
-            fonts::text_w(&t, 9.6, Font::HelvBold),
+            fonts::text_w(&t, size, font),
         );
         s.close();
-        let lines = break_lines(
+        let mut lines = break_lines(
             ctx,
             &s.words,
             cw,
-            14.0,
+            resolved_number(&byline_style, "leading_ratio").unwrap_or(14.0 / 9.6) * size,
             false,
-            fonts::text_w(" ", 9.6, Font::Helv),
+            fonts::text_w(" ", size, font),
         );
-        push_lines(&mut out, lines, 9.6, 0.0, 0.0, Some(p.pal.ink), None, 0.0);
+        if matches!(alignment, Some(PdfTextAlign::Center | PdfTextAlign::Right)) {
+            let center = matches!(alignment, Some(PdfTextAlign::Center));
+            for line in &mut lines {
+                let width = line
+                    .spans
+                    .iter()
+                    .map(|(x, segment)| *x + seg_w(ctx, segment))
+                    .fold(0.0f64, f64::max);
+                let slack = (cw - width).max(0.0);
+                let offset = if center { slack / 2.0 } else { slack };
+                for (x, _) in &mut line.spans {
+                    *x += offset;
+                }
+            }
+        }
+        push_lines(
+            &mut out,
+            lines,
+            size,
+            0.0,
+            resolved_number(&byline_style, "space_after_pt").unwrap_or(0.0),
+            Some(color),
+            None,
+            0.0,
+        );
     }
     out.vspace(22.0);
     // índice en dos columnas
     if p.toc && numbering.toc.len() >= 2 {
+        let toc_style = p.design.resolve_style(StyleContext {
+            component: "toc",
+            label: None,
+            heading_level: None,
+            within: None,
+            occurrence: 1,
+            is_last: true,
+        });
+        let toc_title_size = resolved_number(&toc_style, "size_pt").unwrap_or(8.2);
+        let toc_color = toc_style
+            .properties
+            .get("color")
+            .and_then(value_color)
+            .unwrap_or(p.pal.accent);
         let t = "EN ESTE NÚMERO";
+        let toc_title_font =
+            if resolved_number(&toc_style, "weight").is_some_and(|weight| weight < 600.0) {
+                Font::Helv
+            } else {
+                Font::HelvBold
+            };
         let mut s = WordSink::new();
         s.add(
             Seg::Txt {
                 text: t.to_string(),
-                font: Font::HelvBold,
-                size: 8.2,
+                font: toc_title_font,
+                size: toc_title_size,
             },
-            fonts::text_w(t, 8.2, Font::HelvBold),
+            fonts::text_w(t, toc_title_size, toc_title_font),
         );
         s.close();
-        let lines = break_lines(ctx, &s.words, cw, 12.0, false, 3.0);
+        let toc_leading = resolved_number(&toc_style, "leading_ratio").unwrap_or(12.0 / 8.2);
+        let mut lines = break_lines(
+            ctx,
+            &s.words,
+            cw,
+            toc_title_size * toc_leading,
+            false,
+            fonts::text_w(" ", toc_title_size, toc_title_font),
+        );
+        if let Some(align) = toc_style.properties.get("align").and_then(pdf_text_align) {
+            if matches!(align, PdfTextAlign::Center | PdfTextAlign::Right) {
+                let center = matches!(align, PdfTextAlign::Center);
+                for line in &mut lines {
+                    let used = line
+                        .spans
+                        .iter()
+                        .map(|(x, segment)| *x + seg_w(ctx, segment))
+                        .fold(0.0f64, f64::max);
+                    let slack = (cw - used).max(0.0);
+                    let offset = if center { slack / 2.0 } else { slack };
+                    for (x, _) in &mut line.spans {
+                        *x += offset;
+                    }
+                }
+            }
+        }
         push_lines(
             &mut out,
             lines,
-            8.2,
+            toc_title_size,
             0.0,
-            5.0,
-            Some(p.pal.accent),
+            resolved_number(&toc_style, "space_after_pt").unwrap_or(5.0),
+            Some(toc_color),
             None,
             0.0,
         );
@@ -2537,12 +3226,25 @@ fn cover_els(doc: &Document, ctx: &Ctx, numbering: &Numbering) -> Vec<El> {
         for (i, e) in toc.iter().enumerate() {
             let colx = if i < half { 0.0 } else { cw / 2.0 + 12.0 };
             let ttl = doc::plain_text_in(&e.title, ctx.values, ctx.labels);
-            let font = if e.level == 1 {
+            let default_font = if e.level == 1 {
                 Font::HelvBold
             } else {
                 Font::Helv
             };
-            let size = if e.level == 1 { 9.0 } else { 8.4 };
+            let font = resolved_number(&toc_style, "weight")
+                .map(|weight| {
+                    if weight >= 600.0 {
+                        Font::HelvBold
+                    } else {
+                        Font::Helv
+                    }
+                })
+                .unwrap_or(default_font);
+            let size = resolved_number(&toc_style, "size_pt").unwrap_or(if e.level == 1 {
+                9.0
+            } else {
+                8.4
+            });
             let entry = format!("{}  {}", e.number, ttl);
             out.push(El::Line {
                 spans: vec![(
@@ -2556,16 +3258,21 @@ fn cover_els(doc: &Document, ctx: &Ctx, numbering: &Numbering) -> Vec<El> {
                 h: size * 1.64,
                 size,
                 gap: 0.0,
-                color: if e.level == 1 {
-                    Some(p.pal.ink)
-                } else {
-                    Some(p.pal.soft)
-                },
+                color: Some(
+                    toc_style
+                        .properties
+                        .get("color")
+                        .and_then(value_color)
+                        .unwrap_or(if e.level == 1 { p.pal.ink } else { p.pal.soft }),
+                ),
                 drop: None,
                 tag: Tag::P,
             });
         }
     }
+    // El contenido elegido para portada se coloca en su zona editorial antes
+    // del relleno elástico; de otro modo, se desbordaría a una segunda página.
+    out.els.extend(extra);
     // relleno elástico: el pie de portada se ancla al borde inferior de la página
     let used = out.total_h();
     let avail = p.geo.mt + p.geo.mb; // se mide en unidades del flujo, ver emit()
@@ -3058,6 +3765,8 @@ fn paginate(
             col: 0,
             y: top_first,
         };
+        let mut spanning_columns = false;
+        let mut column_floor = BTreeMap::<usize, f64>::new();
         let page_top_of = |cur_page: usize| -> f64 {
             if cur_page == start_page {
                 top_first
@@ -3068,6 +3777,53 @@ fn paginate(
 
         for el in &flow.els {
             match el {
+                El::ColumnStart(column) => {
+                    let target = usize::from(*column).saturating_sub(1);
+                    match target.cmp(&cur.col) {
+                        std::cmp::Ordering::Less => {
+                            let mut pg = Page::new();
+                            pg.bg = flow.bg;
+                            pg.cover = flow.cover;
+                            pages.push(pg);
+                            cur.page = pages.len() - 1;
+                            cur.col = target;
+                            cur.y = page_top_of(cur.page);
+                        }
+                        std::cmp::Ordering::Greater => {
+                            cur.col = target;
+                            cur.y = column_floor
+                                .get(&cur.page)
+                                .copied()
+                                .unwrap_or_else(|| page_top_of(cur.page));
+                        }
+                        std::cmp::Ordering::Equal => {}
+                    }
+                    continue;
+                }
+                El::ColumnSpanStart => {
+                    // Si la corriente ya avanzó a otra columna, una caja que
+                    // cruza la retícula empieza en página nueva para no pisar
+                    // texto ya compuesto en la primera columna.
+                    if cur.col > 0 {
+                        let mut pg = Page::new();
+                        pg.bg = flow.bg;
+                        pg.cover = flow.cover;
+                        pages.push(pg);
+                        cur.page = pages.len() - 1;
+                        cur.col = 0;
+                        cur.y = geo.page_h - geo.mt;
+                    }
+                    spanning_columns = true;
+                    continue;
+                }
+                El::ColumnSpanEnd => {
+                    spanning_columns = false;
+                    // Las columnas restantes empiezan debajo de la caja común,
+                    // no en el borde superior donde la pisarían.
+                    column_floor.insert(cur.page, cur.y);
+                    cur.col = 0;
+                    continue;
+                }
                 El::TableHeaderStart => {
                     table_header.clear();
                     collecting_table_header = true;
@@ -3114,6 +3870,9 @@ fn paginate(
                 | El::TableHeaderStart
                 | El::TableBodyStart
                 | El::TableEnd
+                | El::ColumnStart(_)
+                | El::ColumnSpanStart
+                | El::ColumnSpanEnd
                 | El::Anchor { .. } => (0.0, 0.0),
             };
             let page_reserve = |p_idx: usize| reserve.get(&p_idx).copied().unwrap_or(0.0);
@@ -3123,9 +3882,12 @@ fn paginate(
             let previous_page = cur.page;
             if cur.y - h_total < bottom {
                 // ¿cabe en la columna siguiente?
-                if cur.col + 1 < geo.columns {
+                if !spanning_columns && cur.col + 1 < geo.columns {
                     cur.col += 1;
-                    cur.y = page_top_of(cur.page);
+                    cur.y = column_floor
+                        .get(&cur.page)
+                        .copied()
+                        .unwrap_or_else(|| page_top_of(cur.page));
                 } else {
                     // nueva página
                     let mut pg = Page::new();
@@ -3157,7 +3919,13 @@ fn paginate(
                 El::VSpace(v) => {
                     cur.y -= v;
                 }
-                El::PageBreak | El::TableHeaderStart | El::TableBodyStart | El::TableEnd => {}
+                El::PageBreak
+                | El::TableHeaderStart
+                | El::TableBodyStart
+                | El::TableEnd
+                | El::ColumnStart(_)
+                | El::ColumnSpanStart
+                | El::ColumnSpanEnd => {}
                 El::Rule { x, w, h, color, .. } => {
                     pages[cur.page].placed.push(Placed {
                         x: colx + x,
@@ -3479,6 +4247,104 @@ impl Stream {
         self.color(color);
         self.s(&format!("{:.2} {:.2} {:.2} {:.2} re f Q\n", x, y, w, h));
     }
+
+    fn stroke_color(&mut self, color: Color) {
+        self.s(&format!("{:.3} {:.3} {:.3} RG ", color.0, color.1, color.2));
+    }
+
+    fn region(&mut self, region: &PdfRegionPaint, page_height: f64, fallback: Color) {
+        let [x, top, width, height] = region.rect;
+        let bottom = page_height - top - height;
+        self.s("q ");
+        if let Some(fill) = region.fill {
+            self.color(fill);
+            self.s(&format!("{x:.2} {bottom:.2} {width:.2} {height:.2} re f "));
+        }
+        if region.stroke_width > 0.0 {
+            self.stroke_color(region.stroke.unwrap_or(fallback));
+            self.s(&format!("{:.2} w ", region.stroke_width));
+            match region.border_side.as_str() {
+                "top" => self.s(&format!(
+                    "{x:.2} {:.2} m {:.2} {:.2} l S ",
+                    page_height - top,
+                    x + width,
+                    page_height - top
+                )),
+                "right" => self.s(&format!(
+                    "{:.2} {bottom:.2} m {:.2} {:.2} l S ",
+                    x + width,
+                    x + width,
+                    page_height - top
+                )),
+                "bottom" => self.s(&format!(
+                    "{x:.2} {bottom:.2} m {:.2} {bottom:.2} l S ",
+                    x + width
+                )),
+                "left" => self.s(&format!(
+                    "{x:.2} {bottom:.2} m {x:.2} {:.2} l S ",
+                    page_height - top
+                )),
+                _ => self.s(&format!("{x:.2} {bottom:.2} {width:.2} {height:.2} re S ")),
+            }
+        }
+        self.s("Q\n");
+    }
+
+    fn ornament(&mut self, ornament: &PdfOrnament, page_height: f64) {
+        let [x, top, width, height] = ornament.rect;
+        let bottom = page_height - top - height;
+        let has_fill = ornament.fill.is_some();
+        let has_stroke = ornament.stroke.is_some();
+        self.s("q ");
+        if let Some(fill) = ornament.fill {
+            self.color(fill);
+        }
+        if let Some(stroke) = ornament.stroke {
+            self.stroke_color(stroke);
+            self.s(&format!("{:.2} w ", ornament.stroke_width));
+        }
+        match ornament.kind.as_str() {
+            "line" => {
+                self.s(&format!(
+                    "{x:.2} {:.2} m {:.2} {:.2} l S\n",
+                    page_height - top,
+                    x + width,
+                    page_height - top - height
+                ));
+            }
+            "rect" => {
+                self.s(&format!("{x:.2} {bottom:.2} {width:.2} {height:.2} re "));
+                self.s(match (has_fill, has_stroke) {
+                    (true, true) => "B\n",
+                    (true, false) => "f\n",
+                    (false, true) => "S\n",
+                    (false, false) => "n\n",
+                });
+            }
+            "circle" => {
+                let radius = width.min(height) / 2.0;
+                let cx = x + width / 2.0;
+                let cy = bottom + height / 2.0;
+                let k = radius * 0.552_284_749_8;
+                self.s(&format!(
+                    "{:.2} {:.2} m {:.2} {:.2} {:.2} {:.2} {:.2} {:.2} c {:.2} {:.2} {:.2} {:.2} {:.2} {:.2} c {:.2} {:.2} {:.2} {:.2} {:.2} {:.2} c {:.2} {:.2} {:.2} {:.2} {:.2} {:.2} c ",
+                    cx + radius, cy,
+                    cx + radius, cy + k, cx + k, cy + radius, cx, cy + radius,
+                    cx - k, cy + radius, cx - radius, cy + k, cx - radius, cy,
+                    cx - radius, cy - k, cx - k, cy - radius, cx, cy - radius,
+                    cx + k, cy - radius, cx + radius, cy - k, cx + radius, cy
+                ));
+                self.s(match (has_fill, has_stroke) {
+                    (true, true) => "B\n",
+                    (true, false) => "f\n",
+                    (false, true) => "S\n",
+                    (false, false) => "n\n",
+                });
+            }
+            _ => {}
+        }
+        self.s("Q\n");
+    }
 }
 
 fn replace_bytes(buffer: &mut Vec<u8>, needle: &[u8], replacement: &[u8]) -> bool {
@@ -3766,6 +4632,9 @@ fn render_core(
         mono_font: role_fonts
             .and_then(|roles| roles.mono.first())
             .map(|_| Font::TemplateMono),
+        style_within: None,
+        style_occurrence: 0,
+        style_is_last: false,
     };
     let mut notes: Vec<FootNote> = Vec::new();
     let mut images: Vec<img::Image> = Vec::new();
@@ -3775,17 +4644,41 @@ fn render_core(
     let mut flows: Vec<Flow> = Vec::new();
     if p.cover {
         let cgeo = cover_geo(&p);
+        let cover_style = p.design.resolve_style(StyleContext {
+            component: "cover",
+            label: None,
+            heading_level: None,
+            within: None,
+            occurrence: 1,
+            is_last: true,
+        });
+        let cover_background = cover_style
+            .properties
+            .get("background")
+            .and_then(value_color)
+            .unwrap_or((0.945, 0.925, 0.885));
+        let routed = body_els(doc, &ctx, &mut notes, &mut images, base_dir);
+        if let Some(region) = routed.unsupported_regions.first() {
+            return Err(format!(
+                "placement a region.{region} todavía no tiene un flujo de texto PDF"
+            ));
+        }
+        if let Some(placement) = routed.unsupported_placements.first() {
+            return Err(format!(
+                "placement {placement} aún no es compatible con el flujo PDF"
+            ));
+        }
+        let cover_content = cover_els(doc, &ctx, numbering, routed.cover);
         flows.push(Flow {
-            els: cover_els(doc, &ctx, numbering),
+            els: cover_content,
             geo: cgeo,
-            bg: Some((0.945, 0.925, 0.885)),
+            bg: Some(cover_background),
             new_page_before: true,
             top: None,
             cover: true,
         });
-        let body = body_els(doc, &ctx, &mut notes, &mut images, base_dir);
         flows.push(Flow {
-            els: body,
+            els: routed.body,
             geo: body_geo,
             bg: None,
             new_page_before: true,
@@ -3823,9 +4716,19 @@ fn render_core(
             top: None,
             cover: false,
         });
-        let body = body_els(doc, &ctx, &mut notes, &mut images, base_dir);
+        let routed = body_els(doc, &ctx, &mut notes, &mut images, base_dir);
+        if let Some(region) = routed.unsupported_regions.first() {
+            return Err(format!(
+                "placement a region.{region} todavía no tiene un flujo de texto PDF"
+            ));
+        }
+        if let Some(placement) = routed.unsupported_placements.first() {
+            return Err(format!(
+                "placement {placement} aún no es compatible con el flujo PDF"
+            ));
+        }
         flows.push(Flow {
-            els: body,
+            els: routed.body,
             geo: body_geo,
             bg: None,
             new_page_before: false,
@@ -3863,8 +4766,19 @@ fn render_core(
                 all = Vec::new();
             }
         }
+        let mut routed = body_els(doc, &ctx, &mut notes, &mut images, base_dir);
+        if let Some(region) = routed.unsupported_regions.first() {
+            return Err(format!(
+                "placement a region.{region} todavía no tiene un flujo de texto PDF"
+            ));
+        }
+        if let Some(placement) = routed.unsupported_placements.first() {
+            return Err(format!(
+                "placement {placement} aún no es compatible con el flujo PDF"
+            ));
+        }
         let mut body = all;
-        body.append(&mut body_els(doc, &ctx, &mut notes, &mut images, base_dir));
+        body.append(&mut routed.body);
         flows.push(Flow {
             els: body,
             geo: body_geo,
@@ -3951,38 +4865,158 @@ fn references_els(out: &mut Out, ctx: &Ctx, d: &Document, numbering: &Numbering)
     }
     let entries = doc::references_ordered(d, ctx.template, numbering);
     let hang = 16.0f64;
-    let space_w = fonts::text_w(" ", p.body_size, body_font);
-    for (i, (_key, text, num)) in entries.iter().enumerate() {
+    for (i, (key, text, num)) in entries.iter().enumerate() {
+        let entry_style = p.design.resolve_style(StyleContext {
+            component: "reference",
+            label: Some(key),
+            heading_level: None,
+            within: ctx.style_within.as_deref(),
+            occurrence: i as u32 + 1,
+            is_last: i + 1 == entries.len(),
+        });
+        let mut entry_params = p.clone();
+        apply_resolved_pdf_style(&mut entry_params, &entry_style);
+        let entry_ctx = context_with_params(ctx, &entry_params);
         let shown = match ctx.template {
             Template::Apa => text.clone(),
             _ => format!("[{}] {}", num, text),
         };
         let w = words_of(
-            ctx,
+            &entry_ctx,
             &[Inline::Text(shown)],
             body_font,
-            p.body_size,
+            entry_params.body_size,
             &mut Vec::new(),
         );
         if w.is_empty() {
             continue;
         }
-        let mut lines = break_lines_narrow(ctx, &w, col_w, p.lead, false, space_w, &[hang, hang]);
+        let space_w = fonts::text_w(" ", entry_params.body_size, body_font);
+        let mut lines = break_lines_narrow(
+            &entry_ctx,
+            &w,
+            col_w,
+            entry_params.lead,
+            entry_params.justify,
+            space_w,
+            &[hang, hang],
+        );
         // sangría francesa: primera línea al margen, resto a `hang`
         for l in lines.iter_mut().skip(1) {
             for (x, _) in l.spans.iter_mut() {
                 *x += hang;
             }
         }
-        let gap = if i + 1 == entries.len() {
-            6.0
-        } else if p.double_space {
-            0.0
-        } else {
-            5.0
-        };
-        push_lines(out, lines, p.body_size, 0.0, gap, None, None, 0.0);
+        let gap =
+            resolved_number(&entry_style, "space_after_pt").unwrap_or(if i + 1 == entries.len() {
+                6.0
+            } else if p.double_space {
+                0.0
+            } else {
+                5.0
+            });
+        push_lines(
+            out,
+            lines,
+            entry_params.body_size,
+            0.0,
+            gap,
+            entry_style
+                .properties
+                .get("color")
+                .and_then(value_color)
+                .or_else(|| (p.design.version == 2).then_some(entry_params.pal.ink)),
+            None,
+            0.0,
+        );
     }
+}
+
+fn pdf_block_identity(block: &Block) -> (&'static str, Option<&str>, Option<u8>) {
+    match block {
+        Block::Heading(h) => (
+            match h.level {
+                1 => "h1",
+                2 => "h2",
+                3 => "h3",
+                _ => "h4",
+            },
+            h.label.as_deref(),
+            Some(h.level),
+        ),
+        Block::Paragraph(p) => (
+            "paragraph",
+            p.theorem.as_ref().and_then(|mark| mark.label.as_deref()),
+            None,
+        ),
+        Block::Math(m) => ("math", m.label.as_deref(), None),
+        Block::Table(_) => ("table", None, None),
+        Block::Figure(f) => ("figure", f.label.as_deref(), None),
+        Block::List(_) => ("list", None, None),
+        Block::References(_) => ("reference", None, None),
+        Block::Quote(_) => ("quote", None, None),
+        Block::Note(_) => ("note", None, None),
+        Block::Code(_) | Block::Calc(_) => ("code", None, None),
+        Block::Assert(_) => ("note", None, None),
+    }
+}
+
+#[derive(Clone, Copy, Default)]
+struct StyleOccurrence {
+    index: u32,
+    total: u32,
+}
+
+impl StyleOccurrence {
+    fn is_last(self) -> bool {
+        self.index != 0 && self.index == self.total
+    }
+}
+
+#[derive(Clone, Copy, Default)]
+struct TableOccurrences {
+    head: StyleOccurrence,
+    caption: Option<StyleOccurrence>,
+    first_row: u32,
+    rows_total: u32,
+}
+
+fn apply_resolved_pdf_style(params: &mut P, style: &ResolvedStyle) {
+    if let Some(weight) = resolved_number(style, "weight") {
+        params.body_font = if weight >= 600.0 {
+            params.body_font.family_bold()
+        } else {
+            params.body_font.family_regular()
+        };
+    }
+    if let Some(size) = resolved_number(style, "size_pt") {
+        params.body_size = size;
+    }
+    if let Some(ratio) = resolved_number(style, "leading_ratio") {
+        params.lead = params.body_size * ratio;
+    }
+    if let Some(gap) = resolved_number(style, "space_after_pt") {
+        params.para_gap = gap;
+    }
+    if let Some(indent) = resolved_number(style, "indent_pt") {
+        params.indent_pt = Some(indent);
+        params.indent_first = indent > 0.0;
+    }
+    if let Some(align) = style.properties.get("align").and_then(pdf_text_align) {
+        params.justify = matches!(align, PdfTextAlign::Justify);
+        params.alignment = Some(align);
+    }
+    if let Some(color) = style.properties.get("color").and_then(value_color) {
+        params.pal.ink = color;
+    }
+}
+
+#[derive(Default)]
+struct BodyElements {
+    body: Vec<El>,
+    cover: Vec<El>,
+    unsupported_regions: BTreeSet<String>,
+    unsupported_placements: BTreeSet<String>,
 }
 
 fn body_els(
@@ -3991,11 +5025,169 @@ fn body_els(
     notes: &mut Vec<FootNote>,
     images: &mut Vec<img::Image>,
     base_dir: Option<&Path>,
-) -> Vec<El> {
+) -> BodyElements {
     let mut out = Out::new();
+    let mut cover_elements = Vec::<(i32, usize, Vec<El>)>::new();
+    let mut unsupported_regions = BTreeSet::new();
+    let mut unsupported_placements = BTreeSet::new();
     let mut cap_pending = false;
     let mut slide_heading_seen = false;
+    let mut totals = BTreeMap::<String, u32>::new();
     for block in &doc.blocks {
+        if matches!(block, Block::Calc(_) | Block::Assert(_)) {
+            continue;
+        }
+        let (component, _, _) = pdf_block_identity(block);
+        *totals.entry(component.to_owned()).or_default() += 1;
+    }
+    let mut seen = BTreeMap::<String, u32>::new();
+    let table_total = doc
+        .blocks
+        .iter()
+        .filter(|block| matches!(block, Block::Table(_)))
+        .count() as u32;
+    let table_caption_total = doc
+        .blocks
+        .iter()
+        .filter(|block| matches!(block, Block::Table(table) if table.caption.is_some()))
+        .count() as u32;
+    let table_row_total = doc
+        .blocks
+        .iter()
+        .map(|block| match block {
+            Block::Table(table) => table.rows.len() as u32,
+            _ => 0,
+        })
+        .sum::<u32>();
+    let figure_caption_total = doc
+        .blocks
+        .iter()
+        .filter(|block| matches!(block, Block::Figure(figure) if figure.caption.as_ref().or(figure.title.as_ref()).is_some_and(|text| !text.is_empty())))
+        .count() as u32;
+    let mut table_seen = 0u32;
+    let mut table_caption_seen = 0u32;
+    let mut table_rows_seen = 0u32;
+    let mut figure_caption_seen = 0u32;
+    let mut section_stack = Vec::<(u8, String)>::new();
+    for (block_index, block) in doc.blocks.iter().enumerate() {
+        let block_output_start = out.els.len();
+        let (component, _, _) = pdf_block_identity(block);
+        let is_visual_block = !matches!(block, Block::Calc(_) | Block::Assert(_));
+        let count = seen.entry(component.to_owned()).or_default();
+        if is_visual_block {
+            *count += 1;
+        }
+        let occurrence = *count;
+        let within = (!section_stack.is_empty()).then(|| {
+            section_stack
+                .iter()
+                .map(|(_, name)| name.as_str())
+                .collect::<Vec<_>>()
+                .join(" ")
+        });
+        let (_, label, heading_level) = pdf_block_identity(block);
+        let style_is_last =
+            is_visual_block && occurrence == totals.get(component).copied().unwrap_or(occurrence);
+        let mut table_occurrences = TableOccurrences::default();
+        let figure_caption_occurrence = if let Block::Table(table) = block {
+            table_seen += 1;
+            table_occurrences.head = StyleOccurrence {
+                index: table_seen,
+                total: table_total,
+            };
+            table_occurrences.first_row = table_rows_seen;
+            table_occurrences.rows_total = table_row_total;
+            table_rows_seen += table.rows.len() as u32;
+            if table.caption.is_some() {
+                table_caption_seen += 1;
+                table_occurrences.caption = Some(StyleOccurrence {
+                    index: table_caption_seen,
+                    total: table_caption_total,
+                });
+            }
+            None
+        } else if let Block::Figure(figure) = block {
+            let has_caption = figure
+                .caption
+                .as_ref()
+                .or(figure.title.as_ref())
+                .is_some_and(|text| !text.is_empty());
+            if has_caption {
+                figure_caption_seen += 1;
+                Some(StyleOccurrence {
+                    index: figure_caption_seen,
+                    total: figure_caption_total,
+                })
+            } else {
+                None
+            }
+        } else {
+            None
+        };
+        let block_style = ctx.p.design.resolve_style(StyleContext {
+            component,
+            label,
+            heading_level,
+            within: within.as_deref(),
+            occurrence,
+            is_last: style_is_last,
+        });
+        let target_region = block_style.region.as_deref();
+        let target_role = target_region.and_then(|region| {
+            match ctx.p.design.get(&format!("region.{region}.role")) {
+                Some(Value::String(role)) => Some(role.as_str()),
+                _ => None,
+            }
+        });
+        let is_cover_placement = target_role == Some("cover");
+        let unsupported_region = target_region
+            .filter(|_| !matches!(target_role, Some("cover" | "body")))
+            .map(str::to_owned);
+        let mut block_params = ctx.p.clone();
+        if is_cover_placement {
+            block_params.geo = cover_geo(ctx.p);
+        }
+        let block_column = block_style.column.unwrap_or(1);
+        let block_span = block_style.column_span.unwrap_or(1);
+        let spans_full_grid = !is_cover_placement
+            && block_span > 1
+            && usize::from(block_span) == block_params.geo.columns
+            && block_column == 1;
+        let selects_second_column = !is_cover_placement
+            && block_column == 2
+            && block_span == 1
+            && block_params.geo.columns == 2;
+        if (block_column > 1 || block_span > 1) && !spans_full_grid && !selects_second_column {
+            unsupported_placements.insert(format!(
+                "{component} (column={block_column}, column_span={block_span})"
+            ));
+        }
+        if block_style.order.is_some() && !is_cover_placement {
+            unsupported_placements.insert(format!("orden visual de {component} fuera de cover"));
+        }
+        if spans_full_grid {
+            // El bloque se mide a lo ancho de la retícula; paginate vuelve a
+            // activar el flujo de columnas al terminar el grupo de elementos.
+            block_params.geo.columns = 1;
+            block_params.geo.gutter = 0.0;
+        }
+        apply_resolved_pdf_style(&mut block_params, &block_style);
+        let block_ctx = Ctx {
+            values: ctx.values,
+            labels: ctx.labels,
+            p: &block_params,
+            mf: ctx.mf,
+            refs: ctx.refs.clone(),
+            numbering: ctx.numbering,
+            template: ctx.template,
+            heading_font: ctx.heading_font,
+            caption_font: ctx.caption_font,
+            mono_font: ctx.mono_font,
+            style_within: within,
+            style_occurrence: occurrence,
+            style_is_last,
+        };
+        let ctx = &block_ctx;
         match block {
             Block::Heading(h) => {
                 if h.level == 1 {
@@ -4024,7 +5216,6 @@ fn body_els(
                     decorated
                         .content
                         .insert(0, Inline::Bold(vec![Inline::Text(title)]));
-                    decorated.theorem = None;
                     paragraph_els(&mut out, ctx, notes, &decorated, drop, None);
                 } else {
                     paragraph_els(&mut out, ctx, notes, p, drop, None);
@@ -4037,11 +5228,19 @@ fn body_els(
             }
             Block::Math(m) => math_els(&mut out, ctx, m),
             Block::Table(t) => {
-                table_els(&mut out, ctx, t);
+                table_els(&mut out, ctx, t, table_occurrences);
                 cap_pending = false;
             }
             Block::Figure(f) => {
-                figure_els(&mut out, ctx, notes, f, images, base_dir);
+                figure_els(
+                    &mut out,
+                    ctx,
+                    notes,
+                    f,
+                    images,
+                    base_dir,
+                    figure_caption_occurrence.unwrap_or_default(),
+                );
                 cap_pending = false;
             }
             Block::References(_) => {
@@ -4070,6 +5269,43 @@ fn body_els(
             }
             Block::Calc(_) | Block::Assert(_) => {}
         }
+        if let Block::Heading(heading) = block {
+            while section_stack
+                .last()
+                .is_some_and(|(level, _)| *level >= heading.level)
+            {
+                section_stack.pop();
+            }
+            let section_name = heading
+                .label
+                .clone()
+                .unwrap_or_else(|| match heading.level {
+                    1 => "section".into(),
+                    2 => "subsection".into(),
+                    3 => "subsubsection".into(),
+                    _ => "heading".into(),
+                });
+            section_stack.push((heading.level, section_name));
+        }
+        if block_output_start < out.els.len() {
+            if is_cover_placement {
+                let elements = out.els.drain(block_output_start..).collect();
+                cover_elements.push((
+                    block_style.order.unwrap_or(block_index as i32),
+                    block_index,
+                    elements,
+                ));
+            } else if let Some(region) = unsupported_region {
+                unsupported_regions.insert(region);
+            }
+        }
+        if spans_full_grid && !is_cover_placement && block_output_start < out.els.len() {
+            out.els.insert(block_output_start, El::ColumnSpanStart);
+            out.push(El::ColumnSpanEnd);
+        } else if selects_second_column && block_output_start < out.els.len() {
+            out.els
+                .insert(block_output_start, El::ColumnStart(block_column));
+        }
     }
     // fuera de la zona visual de las diapositivas se omite la nota editorial.
     if ctx.template != Template::Slides {
@@ -4096,7 +5332,17 @@ fn body_els(
             0.0,
         );
     }
-    out.els
+    cover_elements.sort_by_key(|(order, source_index, _)| (*order, *source_index));
+    let cover = cover_elements
+        .into_iter()
+        .flat_map(|(_, _, elements)| elements)
+        .collect();
+    BodyElements {
+        body: out.els,
+        cover,
+        unsupported_regions,
+        unsupported_placements,
+    }
 }
 
 // ============================================================================
@@ -4139,17 +5385,22 @@ pub fn typography_report(
         heading_font: None,
         caption_font: None,
         mono_font: None,
+        style_within: None,
+        style_occurrence: 0,
+        style_is_last: false,
         mf,
     };
     let mut notes: Vec<FootNote> = Vec::new();
     let mut images: Vec<img::Image> = Vec::new();
     let body_geo = p.geo;
+    let routed = body_els(doc, &ctx, &mut notes, &mut images, None);
     let pages: Vec<Page> = if p.cover {
         let cgeo = cover_geo(&p);
+        let cover_content = cover_els(doc, &ctx, numbering, routed.cover);
         paginate(
             &[
                 Flow {
-                    els: cover_els(doc, &ctx, numbering),
+                    els: cover_content,
                     geo: cgeo,
                     bg: None,
                     new_page_before: true,
@@ -4157,7 +5408,7 @@ pub fn typography_report(
                     cover: true,
                 },
                 Flow {
-                    els: body_els(doc, &ctx, &mut notes, &mut images, None),
+                    els: routed.body,
                     geo: body_geo,
                     bg: None,
                     new_page_before: true,
@@ -4170,10 +5421,9 @@ pub fn typography_report(
             &mut BTreeMap::new(),
         )
     } else {
-        let body = body_els(doc, &ctx, &mut notes, &mut images, None);
         paginate(
             &[Flow {
-                els: body,
+                els: routed.body,
                 geo: body_geo,
                 bg: None,
                 new_page_before: true,
@@ -4227,6 +5477,118 @@ pub fn typography_report(
 // ============================================================================
 
 #[allow(clippy::too_many_arguments)]
+#[derive(Clone)]
+struct PdfRegionPaint {
+    role: String,
+    rect: [f64; 4],
+    fill: Option<Color>,
+    stroke: Option<Color>,
+    stroke_width: f64,
+    border_side: String,
+}
+
+fn pdf_region_paints(design: &DesignModel) -> Vec<PdfRegionPaint> {
+    let ids = design
+        .iter()
+        .filter_map(|(key, _)| {
+            key.strip_prefix("region.")?
+                .split_once('.')
+                .map(|(id, _)| id.to_owned())
+        })
+        .collect::<std::collections::BTreeSet<_>>();
+    ids.into_iter()
+        .filter_map(|id| {
+            let role = match design.get(&format!("region.{id}.role")) {
+                Some(Value::String(role)) => role.clone(),
+                _ => return None,
+            };
+            let rect = match design.get(&format!("region.{id}.rect_pt")) {
+                Some(Value::NumberList(rect)) if rect.len() == 4 => {
+                    [rect[0], rect[1], rect[2], rect[3]]
+                }
+                _ => return None,
+            };
+            let fill = design
+                .get(&format!("region.{id}.background"))
+                .and_then(value_color);
+            let stroke = design
+                .get(&format!("region.{id}.border_color"))
+                .and_then(value_color);
+            let stroke_width =
+                design_number(design, &format!("region.{id}.border_width_pt")).unwrap_or(0.0);
+            let border_side = match design.get(&format!("region.{id}.border_side")) {
+                Some(Value::String(side)) => side.clone(),
+                _ => "all".into(),
+            };
+            Some(PdfRegionPaint {
+                role,
+                rect,
+                fill,
+                stroke,
+                stroke_width,
+                border_side,
+            })
+        })
+        .collect()
+}
+
+#[derive(Clone)]
+struct PdfOrnament {
+    kind: String,
+    rect: [f64; 4],
+    fill: Option<Color>,
+    stroke: Option<Color>,
+    stroke_width: f64,
+    layer: String,
+}
+
+fn pdf_ornaments(design: &DesignModel) -> Vec<PdfOrnament> {
+    let names = design
+        .iter()
+        .filter_map(|(key, _)| {
+            key.strip_prefix("ornament.")?
+                .split_once('.')
+                .map(|(name, _)| name.to_owned())
+        })
+        .collect::<std::collections::BTreeSet<_>>();
+    names
+        .into_iter()
+        .filter_map(|name| {
+            let kind = match design.get(&format!("ornament.{name}.kind")) {
+                Some(Value::String(kind)) => kind.clone(),
+                _ => return None,
+            };
+            let rect = match design.get(&format!("ornament.{name}.rect_pt")) {
+                Some(Value::NumberList(rect)) if rect.len() == 4 => {
+                    [rect[0], rect[1], rect[2], rect[3]]
+                }
+                _ => return None,
+            };
+            let fill = design
+                .get(&format!("ornament.{name}.fill"))
+                .and_then(value_color);
+            let stroke = design
+                .get(&format!("ornament.{name}.stroke"))
+                .and_then(value_color);
+            let stroke_width =
+                design_number(design, &format!("ornament.{name}.stroke_width_pt")).unwrap_or(1.0);
+            let layer = match design.get(&format!("ornament.{name}.layer")) {
+                Some(Value::String(layer)) => layer.clone(),
+                _ => "foreground".into(),
+            };
+            Some(PdfOrnament {
+                kind,
+                rect,
+                fill,
+                stroke,
+                stroke_width,
+                layer,
+            })
+        })
+        .collect()
+}
+
+#[allow(clippy::too_many_arguments)] // Emisión coordina recursos independientes del documento y de página.
 fn emit(
     doc: &Document,
     p: &P,
@@ -4241,6 +5603,8 @@ fn emit(
     role_fonts: Option<&RoleFonts>,
 ) -> Result<Vec<u8>, String> {
     let n_pages = pages.len();
+    let ornaments = pdf_ornaments(&p.design);
+    let region_paints = pdf_region_paints(&p.design);
     let unicode_fonts = font_chain.or_else(|| ttf.map(std::slice::from_ref));
     let unicode_mode = unicode_fonts.is_some();
     let role_unicode_mode = !unicode_mode && role_fonts.is_some_and(RoleFonts::has_fallbacks);
@@ -4296,6 +5660,22 @@ fn emit(
             st.rect(0.0, 0.0, p.geo.page_w, p.geo.page_h, bg);
         } else if let Some(bg) = page.bg {
             st.rect(0.0, 0.0, p.geo.page_w, p.geo.page_h, bg);
+        }
+        for region in region_paints
+            .iter()
+            .filter(|region| match region.role.as_str() {
+                "cover" => page.cover,
+                "body" | "header" | "footer" => !page.cover,
+                _ => false,
+            })
+        {
+            st.region(region, p.geo.page_h, p.pal.ink);
+        }
+        for ornament in ornaments
+            .iter()
+            .filter(|ornament| ornament.layer == "background")
+        {
+            st.ornament(ornament, p.geo.page_h);
         }
         // Cabecera posicionada por su región declarada, si existe.
         let header_box = p
@@ -4533,6 +5913,12 @@ fn emit(
                 })
                 .unwrap_or(((p.geo.page_w - fw) / 2.0, p.geo.mb / 2.0));
             st.text(Font::Helv, 8.0, p.pal.soft, fx, fy, &folio);
+        }
+        for ornament in ornaments
+            .iter()
+            .filter(|ornament| ornament.layer == "foreground")
+        {
+            st.ornament(ornament, p.geo.page_h);
         }
         used_chars.extend(st.used.iter().copied());
         unsupported_base_chars.extend(st.unsupported_base_chars.iter().copied());
@@ -5464,6 +6850,123 @@ fn draw_math(
 mod tests {
     use super::*;
 
+    #[test]
+    fn durt_v2_estilos_de_region_se_emiten_en_el_pdf() {
+        let source = r##"durt_version = 2
+region.body.rect_pt = [40, 50, 500, 700]
+region.body.role = "body"
+region.body.background = "#F4F1E8"
+region.body.border_color = "#E85D3F"
+region.body.border_width_pt = 2
+region.body.border_side = "left"
+"##;
+        let style = durero_template::parse("region.durt", source)
+            .unwrap()
+            .validate()
+            .unwrap()
+            .style_overrides();
+        let mut document = doc::parse("title Región\n\nTexto de prueba.\n").unwrap();
+        let numbering = doc::number_document(&mut document);
+        let pdf = render_with_style(
+            &document,
+            &BTreeMap::new(),
+            &numbering,
+            None,
+            None,
+            false,
+            None,
+            None,
+            &style,
+        );
+        let decoded = decode_pdf_streams(&pdf);
+        let content = String::from_utf8_lossy(&decoded);
+        assert!(
+            content.contains("40.00 91.89 500.00 700.00 re f"),
+            "{content}"
+        );
+        assert!(
+            content.contains("40.00 91.89 m 40.00 791.89 l S"),
+            "{content}"
+        );
+        assert!(content.contains("0.910 0.365 0.247 RG"), "{content}");
+    }
+
+    fn decode_pdf_streams(pdf: &[u8]) -> Vec<u8> {
+        let mut decoded = Vec::new();
+        let mut remaining = pdf;
+        while let Some(start) = remaining
+            .windows(7)
+            .position(|window| window == b"stream\n")
+        {
+            let body = &remaining[start + 7..];
+            let Some(end) = body.windows(10).position(|window| window == b"\nendstream") else {
+                break;
+            };
+            if let Ok(content) = zlib::decompress(&body[..end]) {
+                decoded.extend_from_slice(&content);
+                decoded.push(b'\n');
+            }
+            remaining = &body[end + 10..];
+        }
+        decoded
+    }
+
+    #[test]
+    fn durt_v2_adornos_se_emiten_en_los_streams_pdf() {
+        let source = r##"durt_version = 2
+ornament.paper.kind = "rect"
+ornament.paper.rect_pt = [10, 10, 40, 20]
+ornament.paper.fill = "#F4F1E8"
+ornament.paper.layer = "background"
+ornament.rule.kind = "line"
+ornament.rule.rect_pt = [30, 40, 80, 0]
+ornament.rule.stroke = "#E85D3F"
+ornament.rule.stroke_width_pt = 2
+ornament.rule.layer = "foreground"
+ornament.dot.kind = "circle"
+ornament.dot.rect_pt = [50, 50, 20, 20]
+ornament.dot.fill = "#132238"
+"##;
+        let style = durero_template::parse("ornaments.durt", source)
+            .unwrap()
+            .validate()
+            .unwrap()
+            .style_overrides();
+        let mut document = doc::parse("title Adornos\n\nContenido de prueba.\n").unwrap();
+        let numbering = doc::number_document(&mut document);
+        let pdf = render_with_style(
+            &document,
+            &BTreeMap::new(),
+            &numbering,
+            None,
+            None,
+            false,
+            None,
+            None,
+            &style,
+        );
+        let mut decoded = Vec::new();
+        let mut remaining = pdf.as_slice();
+        while let Some(start) = remaining
+            .windows(7)
+            .position(|window| window == b"stream\n")
+        {
+            let body = &remaining[start + 7..];
+            let Some(end) = body.windows(10).position(|window| window == b"\nendstream") else {
+                break;
+            };
+            if let Ok(content) = zlib::decompress(&body[..end]) {
+                decoded.extend_from_slice(&content);
+                decoded.push(b'\n');
+            }
+            remaining = &body[end + 10..];
+        }
+        let content = String::from_utf8_lossy(&decoded);
+        assert!(content.contains("40.00 20.00 re f"), "{content}");
+        assert!(content.contains("110.00 801.89 l S"), "{content}");
+        assert!(content.contains(" c f"), "{content}");
+    }
+
     fn ctx<'a>(
         p: &'a P,
         labels: &'a BTreeMap<String, String>,
@@ -5481,6 +6984,9 @@ mod tests {
             heading_font: None,
             caption_font: None,
             mono_font: None,
+            style_within: None,
+            style_occurrence: 0,
+            style_is_last: false,
         }
     }
 
@@ -5511,6 +7017,65 @@ mod tests {
 
     /// TIP-11: ninguna línea final queda con una sola palabra si la anterior
     /// tiene tres o más y la palabra cabe en la última línea.
+    #[test]
+    fn v2_proyecta_tipografia_y_tokens_al_compositor_pdf() {
+        let source = r##"durt_version = 2
+extends = "article"
+token.color.ink = "#132238"
+token.space.unit_pt = 4
+style.body.size_pt = 10.5
+style.body.leading_ratio = 1.4
+style.body.color = "$token.color.ink"
+style.h1.size_pt = 32
+style.h1.color = "$token.color.ink"
+style.list.size_pt = 12
+style.list.leading_ratio = 1.5
+style.list.indent_pt = 9
+style.list.align = "justify"
+style.list.color = "$token.color.ink"
+"##;
+        let template = durero_template::parse("pdf-style.durt", source)
+            .unwrap()
+            .validate()
+            .unwrap();
+        let style = template.style_overrides();
+        let mut p = resolved_params(Template::Article, false, None, None, &style);
+        assert_eq!(p.body_size, 10.5);
+        assert!((p.lead - 14.7).abs() < 0.001);
+        assert_eq!(p.h1, 32.0);
+        assert_eq!(
+            p.pal.ink,
+            pdf_color(Rgb {
+                red: 0x13,
+                green: 0x22,
+                blue: 0x38
+            })
+        );
+        assert_eq!(p.pal.accent, p.pal.ink);
+
+        let list_style = style.design.resolve_style(StyleContext {
+            component: "list",
+            label: None,
+            heading_level: None,
+            within: None,
+            occurrence: 1,
+            is_last: false,
+        });
+        apply_resolved_pdf_style(&mut p, &list_style);
+        assert_eq!(p.body_size, 12.0);
+        assert_eq!(p.lead, 18.0);
+        assert_eq!(p.indent_pt, Some(9.0));
+        assert!(p.justify);
+        assert_eq!(
+            p.pal.ink,
+            pdf_color(Rgb {
+                red: 0x13,
+                green: 0x22,
+                blue: 0x38
+            })
+        );
+    }
+
     #[test]
     fn plantilla_aplica_geometria_paleta_y_prioridad_de_flags_en_pdf() {
         let style = StyleOverrides {
@@ -5575,6 +7140,221 @@ mod tests {
     }
 
     #[test]
+    fn placement_de_componentes_lleva_contenido_semantico_a_la_portada() {
+        let source = r##"durt_version = 2
+extends = "article"
+region.cover.rect_pt = [40, 40, 500, 720]
+region.cover.role = "cover"
+region.body.rect_pt = [46, 50, 503, 742]
+region.body.role = "body"
+region.body.columns = 2
+selector.cover-lead.component = "paragraph"
+selector.cover-lead.occurrence = "first"
+selector.cover-lead.region = "cover"
+selector.cover-lead.order = 20
+selector.cover-quote.component = "quote"
+selector.cover-quote.occurrence = "first"
+selector.cover-quote.region = "cover"
+selector.cover-quote.order = 10
+selector.full-figure.component = "figure"
+selector.full-figure.column_span = 2
+"##;
+        let style = durero_template::parse("placement-cover.durt", source)
+            .unwrap()
+            .validate()
+            .unwrap()
+            .style_overrides();
+        let mut document = doc::parse(
+            r#"title Portada editorial
+
+Una entradilla que debe vivir en portada.
+
+quote
+Una cita destacada para la portada.
+end
+
+section Contenido
+
+El cuerpo continúa en su región.
+
+figure
+caption Figura que debe cruzar las dos columnas.
+end
+"#,
+        )
+        .unwrap();
+        let numbering = doc::number_document(&mut document);
+        let p = resolved_params(document.template, false, None, None, &style);
+        let values = BTreeMap::new();
+        let ctx = ctx(&p, &numbering.labels, &numbering, &values);
+        let mut notes = Vec::new();
+        let mut images = Vec::new();
+        let routed = body_els(&document, &ctx, &mut notes, &mut images, None);
+        let text = |elements: &[El]| {
+            let mut out = String::new();
+            for element in elements {
+                if let El::Line { spans, .. } = element {
+                    for (_, segment) in spans {
+                        match segment {
+                            Seg::Txt { text, .. }
+                            | Seg::Link { text, .. }
+                            | Seg::Ref { text, .. } => {
+                                out.push_str(text);
+                                out.push(' ');
+                            }
+                            Seg::Math { .. } | Seg::Note { .. } => {}
+                        }
+                    }
+                }
+            }
+            out
+        };
+        let cover_text = text(&routed.cover);
+        let body_text = text(&routed.body);
+        assert!(
+            cover_text.contains("entradilla que debe vivir en portada"),
+            "cover={cover_text:?} body={body_text:?}"
+        );
+        assert!(cover_text.contains("cita destacada para la portada"));
+        assert!(
+            cover_text.find("cita destacada para la portada").unwrap()
+                < cover_text
+                    .find("entradilla que debe vivir en portada")
+                    .unwrap()
+        );
+        assert!(!body_text.contains("entradilla que debe vivir en portada"));
+        assert!(!body_text.contains("cita destacada para la portada"));
+        assert!(body_text.contains("cuerpo continúa en su región"));
+        assert!(routed.unsupported_regions.is_empty());
+        assert!(routed.unsupported_placements.is_empty());
+        assert!(routed
+            .body
+            .iter()
+            .any(|element| matches!(element, El::ColumnSpanStart)));
+        assert!(routed
+            .body
+            .iter()
+            .any(|element| matches!(element, El::ColumnSpanEnd)));
+    }
+
+    #[test]
+    fn bloque_que_cruza_columnas_reserva_el_mismo_hueco_en_ambas() {
+        let line = |text: String| El::Line {
+            spans: vec![(
+                0.0,
+                Seg::Txt {
+                    text,
+                    font: Font::Helv,
+                    size: 10.0,
+                },
+            )],
+            h: 14.0,
+            size: 10.0,
+            gap: 0.0,
+            color: None,
+            drop: None,
+            tag: Tag::P,
+        };
+        let mut els = vec![
+            El::ColumnSpanStart,
+            line("panorámico".into()),
+            El::ColumnSpanEnd,
+        ];
+        els.extend((0..30).map(|index| line(format!("contenido {index}"))));
+        let pages = paginate(
+            &[Flow {
+                els,
+                geo: Geo {
+                    page_w: 300.0,
+                    page_h: 300.0,
+                    columns: 2,
+                    gutter: 10.0,
+                    ml: 20.0,
+                    mr: 20.0,
+                    mt: 20.0,
+                    mb: 20.0,
+                },
+                bg: None,
+                new_page_before: true,
+                top: None,
+                cover: false,
+            }],
+            &BTreeMap::new(),
+            &mut BTreeMap::new(),
+            &mut BTreeMap::new(),
+        );
+        let span_y = pages[0]
+            .placed
+            .iter()
+            .find_map(|placed| {
+                match &placed.kind {
+                PK::Line { spans, .. }
+                    if spans.iter().any(|(_, segment)| {
+                        matches!(segment, Seg::Txt { text, .. } if text == "panorámico")
+                    }) =>
+                {
+                    Some(placed.y)
+                }
+                _ => None,
+            }
+            })
+            .unwrap();
+        let second_column_y = pages[0]
+            .placed
+            .iter()
+            .filter(|placed| placed.x >= 150.0)
+            .map(|placed| placed.y)
+            .collect::<Vec<_>>();
+        assert!(!second_column_y.is_empty());
+        assert!(second_column_y.iter().all(|y| *y < span_y));
+    }
+
+    #[test]
+    fn placement_column_2_ubica_el_bloque_en_la_segunda_columna() {
+        let line = |text: &str| El::Line {
+            spans: vec![(
+                0.0,
+                Seg::Txt {
+                    text: text.into(),
+                    font: Font::Helv,
+                    size: 10.0,
+                },
+            )],
+            h: 14.0,
+            size: 10.0,
+            gap: 0.0,
+            color: None,
+            drop: None,
+            tag: Tag::P,
+        };
+        let pages = paginate(
+            &[Flow {
+                els: vec![line("izquierda"), El::ColumnStart(2), line("derecha")],
+                geo: Geo {
+                    page_w: 300.0,
+                    page_h: 300.0,
+                    columns: 2,
+                    gutter: 10.0,
+                    ml: 20.0,
+                    mr: 20.0,
+                    mt: 20.0,
+                    mb: 20.0,
+                },
+                bg: None,
+                new_page_before: true,
+                top: None,
+                cover: false,
+            }],
+            &BTreeMap::new(),
+            &mut BTreeMap::new(),
+            &mut BTreeMap::new(),
+        );
+        assert_eq!(pages[0].placed.len(), 2);
+        assert_eq!(pages[0].placed[0].x, 20.0);
+        assert_eq!(pages[0].placed[1].x, 155.0);
+    }
+
+    #[test]
     fn pdf_usa_region_body_columnas_y_gutter_tipados() {
         let mut style = StyleOverrides::default();
         style.layout.body_columns = Some(3);
@@ -5631,6 +7411,25 @@ mod tests {
     }
 
     #[test]
+    fn rechaza_adornos_fuera_de_pagina_efectiva_por_flag() {
+        let source = r##"durt_version = 2
+page.width_pt = 612
+page.height_pt = 792
+ornament.mark.kind = "rect"
+ornament.mark.rect_pt = [500, 700, 100, 80]
+ornament.mark.fill = "#123456"
+"##;
+        let style = durero_template::parse("effective-ornament.durt", source)
+            .unwrap()
+            .validate()
+            .unwrap()
+            .style_overrides();
+        let error = validate_style_layout(Template::Article, Some((419.53, 595.28)), None, &style)
+            .unwrap_err();
+        assert!(error.contains("ornament.mark.rect_pt"), "{error}");
+    }
+
+    #[test]
     fn pdf_resuelve_regiones_de_maestro_y_salto_de_seccion() {
         let mut style = StyleOverrides::default();
         style.layout.flow = Some(LayoutFlow::SectionBreak);
@@ -5684,10 +7483,13 @@ mod tests {
             heading_font: None,
             caption_font: None,
             mono_font: None,
+            style_within: None,
+            style_occurrence: 0,
+            style_is_last: false,
         };
         let mut notes = Vec::new();
         let mut images = Vec::new();
-        let elements = body_els(&document, &ctx, &mut notes, &mut images, None);
+        let elements = body_els(&document, &ctx, &mut notes, &mut images, None).body;
         assert_eq!(
             elements
                 .iter()

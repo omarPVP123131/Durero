@@ -1,0 +1,214 @@
+\documentclass[10pt,a4paper]{article}
+
+\usepackage[a4paper,margin=19mm,headheight=15pt,headsep=9mm,footskip=12mm]{geometry}
+\usepackage{fontspec}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{booktabs,tabularx,array}
+\usepackage{multicol}
+\usepackage{microtype}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage[most]{tcolorbox}
+\usepackage{caption}
+\usepackage{hyperref}
+\usepackage{enumitem}
+
+\setmainfont{DejaVu Serif}
+\setsansfont{DejaVu Sans}
+\setmonofont{DejaVu Sans Mono}
+
+\definecolor{PortixInk}{HTML}{14253D}
+\definecolor{PortixPaper}{HTML}{F4F1E8}
+\definecolor{PortixCoral}{HTML}{E85D3F}
+\definecolor{PortixTeal}{HTML}{237A78}
+\definecolor{PortixMuted}{HTML}{64748B}
+\definecolor{PortixRule}{HTML}{C7D0D8}
+\definecolor{PortixWhite}{HTML}{FFFEFA}
+\pagecolor{PortixPaper}
+\color{PortixInk}
+
+\hypersetup{colorlinks=true,linkcolor=PortixTeal,urlcolor=PortixCoral}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt plus 1pt}
+\setlength{\columnsep}{7mm}
+\renewcommand{\arraystretch}{1.22}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\sffamily\bfseries\footnotesize PORTIX OS\hspace{5pt}{\color{PortixCoral}\textbullet}\hspace{5pt}\color{PortixMuted}DOSSIER DE EVIDENCIA}
+\fancyhead[R]{\sffamily\footnotesize 16 DIC 2026}
+\fancyfoot[L]{\sffamily\scriptsize\color{PortixMuted}ÁBADA · SNAPSHOT 7aa0f75}
+\fancyfoot[R]{\sffamily\bfseries\footnotesize\color{PortixTeal}\thepage}
+\renewcommand{\headrulewidth}{0.7pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{PortixCoral}\leaders\hrule height \headrulewidth\hfill}}
+\renewcommand{\footrulewidth}{0.4pt}
+\renewcommand{\footrule}{\hbox to\headwidth{\color{PortixRule}\leaders\hrule height \footrulewidth\hfill}}
+
+\titleformat{\section}{\sffamily\bfseries\Large\color{PortixInk}}{\color{PortixCoral}\thesection\hspace{7pt}}{0pt}{}
+\titlespacing*{\section}{0pt}{13pt}{5pt}
+\captionsetup{font={small,sf},labelfont={bf,color=PortixCoral},textfont={color=PortixMuted},skip=5pt}
+
+\newtcolorbox{quoteportix}{
+  enhanced,breakable,colback=PortixWhite,colframe=PortixCoral,
+  boxrule=0pt,borderline west={2.5pt}{0pt}{PortixCoral},
+  sharp corners,left=11pt,right=11pt,top=9pt,bottom=9pt,
+  before skip=8pt,after skip=10pt
+}
+\newtcolorbox{metricbox}[1]{
+  enhanced,colback=PortixWhite,colframe=PortixRule,boxrule=0.4pt,
+  sharp corners,left=9pt,right=9pt,top=8pt,bottom=8pt,
+  title={\sffamily\bfseries\footnotesize\color{PortixMuted}#1},
+  coltitle=PortixMuted,fonttitle=\sffamily
+}
+\newcommand{\eyebrow}[1]{{\sffamily\bfseries\scriptsize\color{PortixTeal}\MakeUppercase{#1}}}
+\newcommand{\metric}[2]{{\sffamily\bfseries\color{PortixInk}\fontsize{22}{24}\selectfont #1}\par{\sffamily\scriptsize\color{PortixMuted}#2}}
+\newcommand{\smallcaps}[1]{{\sffamily\bfseries\small\color{PortixTeal}#1}}
+
+\begin{document}
+\thispagestyle{empty}
+\vspace*{5mm}
+{\color{PortixCoral}\rule{28mm}{3pt}}\hfill{\sffamily\bfseries\small\color{PortixMuted}INFORME \textnumero\ 01\quad /\quad 2026}\par
+\vspace{17mm}
+{\eyebrow{Ingeniería · seguridad · evidencia}}\par
+\vspace{5mm}
+{\sffamily\bfseries\fontsize{34}{37}\selectfont\color{PortixInk}Portix OS —\par la promesa y la evidencia}\par
+\vspace{5mm}
+{\sffamily\large\color{PortixTeal}Un retrato medido de un sistema operativo escrito desde cero en Rust \texttt{no\_std}.}\par
+\vspace{4mm}
+{\sffamily\small\color{PortixMuted}Omar Palomares Velasco\quad ·\quad 16 de diciembre de 2026\quad ·\quad árbol \texttt{7aa0f75}}\par
+\vspace{12mm}
+\begin{quoteportix}
+{\sffamily\bfseries\large\color{PortixInk}«Que ningún programa, con o sin privilegios, pueda detener el núcleo ni tocar memoria que no sea suya».}\par
+\vspace{3pt}
+{\sffamily\footnotesize\color{PortixMuted}La meta está escrita. Este número mide, con contratos ejecutados, cuánto falta.}
+\end{quoteportix}
+\vspace{6mm}
+\begin{minipage}[t]{0.31\textwidth}
+\begin{metricbox}{UNSAFE DOCUMENTADO}\metric{6.03\%}{60 de 995 bloques}
+\end{metricbox}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.31\textwidth}
+\begin{metricbox}{PLAN DE SEGURIDAD}\metric{13.64\%}{3 de 22 tickets}
+\end{metricbox}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.31\textwidth}
+\begin{metricbox}{SUITE}\metric{3175}{de 3175 comprobaciones · 0 fallos}
+\end{metricbox}
+\end{minipage}
+\vfill
+\begin{minipage}[t]{0.54\textwidth}
+\eyebrow{Nota de lectura}\par
+\vspace{2mm}
+{\small Este dossier refleja exclusivamente el árbol \texttt{7aa0f75}, medido el 16 de diciembre de 2026. Las cifras no son una garantía del kernel ni describen un build posterior.}
+\end{minipage}\hfill
+\begin{minipage}[b]{0.38\textwidth}\raggedleft
+{\sffamily\bfseries\small\color{PortixCoral}SIN HUMO.\par CON EVIDENCIA.}
+\end{minipage}
+\newpage
+
+\section{La promesa}
+\begin{multicols}{2}
+Portix OS promete lo que casi ningún sistema de aficionado se atreve a prometer: \emph{que ningún programa, con o sin privilegios, pueda detener el núcleo ni tocar memoria que no sea suya}. El propio README advierte que hoy todavía no se cumple.
+
+\begin{quoteportix}
+\smallcaps{Qué mide este número}\par
+Cuánto \texttt{unsafe} hay en el núcleo y cuánto está documentado; cuánto del plan de seguridad está hecho; y qué dice la suite de pruebas. Las cifras salen de un bloque de cálculo y pasan por contratos: si una suma no cuadra, el informe no se imprime.
+\end{quoteportix}
+
+\section{La deuda de \texttt{unsafe}}
+El núcleo contiene \textbf{995 bloques \texttt{unsafe}} y solo \textbf{60} llevan un comentario \texttt{// SAFETY:} que justifique la invariante: \textcolor{PortixCoral}{\textbf{6.03\%}}. Por cada bloque documentado quedan algo más de quince sin documentar.
+
+\vspace{3pt}
+\eyebrow{Inventario por módulo}\par
+\vspace{2pt}
+{\small
+\begin{tabularx}{\columnwidth}{@{}>{\raggedright\arraybackslash}Xr@{}}
+\toprule
+\textbf{Módulo del núcleo} & \textbf{Bloques}\\
+\midrule
+\texttt{kernel/src/process} & 227\\
+\texttt{kernel/src/syscall} & 204\\
+\texttt{kernel/src/drivers} & 184\\
+\texttt{kernel/src/arch} & 111\\
+\texttt{kernel/src/mem} & 106\\
+\texttt{kernel/src/console} & 38\\
+Archivos sueltos & 38\\
+\texttt{kernel/src/lkm} & 23\\
+\texttt{kernel/src/graphics} & 21\\
+\texttt{kernel/src/net} & 18\\
+\texttt{kernel/src/time} & 14\\
+\texttt{kernel/src/system} & 7\\
+\texttt{kernel/src/ui} & 2\\
+\texttt{kernel/src/fs} & 2\\
+\midrule
+\textbf{Total verificado} & \textbf{995}\\
+\bottomrule
+\end{tabularx}}
+
+\vspace{4pt}
+Las catorce filas suman exactamente 995: lo garantiza el contrato \texttt{inventario\_cuadra}, no una cuenta a ojo. La mediana por módulo es 23; la densidad es de 11.90 bloques por cada mil líneas de núcleo.
+
+\columnbreak
+\begin{center}
+\includegraphics[width=\columnwidth]{images/unsafe-por-modulo.png}
+\captionof{figure}{Bloques \texttt{unsafe} por módulo: 14 filas, 995 en total.}
+\end{center}
+
+\section{El avance de seguridad}
+La seguridad se juega en tres etapas —A, B y C— repartidas entre tres RFC. De los 22 tickets, 3 están hechos, 4 listos y 15 en espera: \textcolor{PortixTeal}{\textbf{13.64\%}} del camino.
+
+\begin{metricbox}{EL DATO, SIN MAQUILLAJE}
+\metric{3 / 22}{tickets de seguridad completados}
+\end{metricbox}
+
+\section{La suite, en verde}
+La red de seguridad del proyecto es su suite: \textbf{3175 de 3175 comprobaciones}, cero fallos. El ABI de Linux va por 193 de 375 llamadas traducidas; 182 devuelven \texttt{ENOSYS} de forma honesta.
+
+\begin{center}
+\includegraphics[width=0.94\columnwidth]{images/suite.png}
+\captionof{figure}{Comprobaciones de la suite: 3175 pasan; 0 fallan.}
+\end{center}
+\end{multicols}
+
+\newpage
+\section{Veredicto}
+El retrato es coherente: un proyecto que trata su propia seguridad como problema de ingeniería —con inventario, ticket y prueba— y que mide la deuda en vez de esconderla. Lo que aún no hay es el cumplimiento de la promesa: 6.03\% de \texttt{unsafe} documentado y 13.64\% del plan de seguridad hecho.
+
+\begin{quoteportix}
+\sffamily\bfseries\color{PortixTeal}La disciplina es real. La promesa sigue siendo una meta.
+\end{quoteportix}
+
+\begin{multicols}{2}
+\section{Lo que la plantilla no puede dibujar}
+Este dossier lleva la paleta, la geometría de página, la caja de dos columnas, los roles tipográficos y las regiones de cabecera, cuerpo y pie en una plantilla \texttt{.durt} local. Las citas, notas y bloques de código usan semántica del documento; las figuras son activos raster ya preparados. Es una composición editorial reproducible, no un lienzo libre.
+
+\begin{quoteportix}
+\smallcaps{Límite de diseño observado}\par
+\texttt{.durt} admite overrides tipados; no admite CSS ni HTML arbitrarios, ni define un perfil editorial nuevo. La retícula y el comportamiento de los bloques siguen dependiendo del perfil integrado \texttt{magazine} y del compositor de Durero. Para una dirección de arte más singular hacen falta nuevas capacidades del renderizador o una etapa externa de diseño.
+\end{quoteportix}
+
+La prueba también deja una frontera práctica: la misma fuente compone PDF y HTML, pero sus salidas no tienen por qué compartir idéntica composición. Las dos figuras de este ejemplo llegan como PNG, no como gráficos vectoriales editables. Una plantilla puede ordenar mejor la página; no convierte esos activos en arte vectorial ni reemplaza la revisión visual de ambos formatos.
+
+\columnbreak
+\section{Corte de evidencia}
+\begin{metricbox}{SNAPSHOT MEDIDO}\metric{7aa0f75}{16 de diciembre de 2026}
+\end{metricbox}
+
+\vspace{6pt}
+{\small Las cifras describen exclusivamente ese árbol; no son una garantía del kernel ni describen un build posterior. Se midieron el inventario del núcleo y los tickets del plan de seguridad sobre el mismo snapshot.}
+
+\vspace{5pt}
+\begin{metricbox}{ALCANCE DE LA SUITE}
+{\sffamily\bfseries\large\color{PortixInk}3175 / 3175}\par
+{\sffamily\small\color{PortixMuted}comprobaciones aprobadas; 0 fallos}
+\end{metricbox}
+
+\vspace{5pt}
+{\small La suite verde demuestra ese conjunto de comprobaciones. No demuestra por sí sola aislamiento, seguridad en hardware físico ni ausencia universal de fallos.}
+\end{multicols}
+
+\vfill
+{\footnotesize\color{PortixMuted}Fuente: inventario de \texttt{kernel/src}, plan \texttt{docs/plan/TICKETS.md} y suite del snapshot \texttt{7aa0f75}. Documento exploratorio para comparar composición editorial; no cambia la arquitectura aprobada del renderizador.}
+
+\end{document}
