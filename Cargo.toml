@@ -14,6 +14,11 @@ edition = "2021"
 license = "MIT OR Apache-2.0"
 authors = ["Omar Palomares Velasco <@omarPVP123131>"]
 
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
+
 [workspace.dependencies]
 # La única dependencia externa del workspace: el facade de Ábada (rc.1),
 # por path. Cero crates.io.
