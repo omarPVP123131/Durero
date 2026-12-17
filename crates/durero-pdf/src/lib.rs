@@ -1166,6 +1166,12 @@ fn table_els(out: &mut Out, ctx: &Ctx, t: &doc::TableBlock) {
 
     let line_h = size + 3.0;
     let space_w = fonts::text_w(" ", size, regular);
+    if let Some(caption) = &t.caption {
+        let mut content = vec![Inline::Bold(vec![Inline::Text(format!("Tabla {}. ", t.number.as_deref().unwrap_or("?")))])];
+        content.extend(caption.clone());
+        let para = doc::Paragraph { content, theorem: None, span: doc::Span { line: t.span.line, col: 1 } };
+        paragraph_els(out, ctx, &mut no_notes, &para, false);
+    }
     out.vspace(3.0);
     out.rule(0.0, col_w, 1.2, p.pal.accent);
 
@@ -1217,6 +1223,12 @@ fn table_els(out: &mut Out, ctx: &Ctx, t: &doc::TableBlock) {
         emit_row(r, false, out, &mut no_notes);
     }
     out.rule(0.0, col_w, 1.0, p.pal.accent);
+    if let Some(source) = &t.source {
+        let mut content = vec![Inline::Italic(vec![Inline::Text("Fuente: ".into())])];
+        content.extend(source.clone());
+        let para = doc::Paragraph { content, theorem: None, span: doc::Span { line: t.span.line, col: 1 } };
+        paragraph_els(out, ctx, &mut no_notes, &para, false);
+    }
     out.vspace(6.0);
 }
 

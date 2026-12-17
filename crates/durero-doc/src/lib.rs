@@ -235,6 +235,9 @@ pub enum Align {
 
 #[derive(Clone, Debug)]
 pub struct TableBlock {
+    pub caption: Option<Vec<Inline>>,
+    pub source: Option<Vec<Inline>>,
+    pub number: Option<String>,
     pub header: Vec<Vec<Inline>>,
     pub align: Vec<Align>,
     pub rows: Vec<Vec<Vec<Inline>>>,
@@ -876,6 +879,21 @@ fn parse_table(lines: &[&str], at: usize) -> Result<(TableBlock, usize), ParseEr
         }
         j += 1;
     }
+    let mut caption = None;
+    let mut source = None;
+    while !raw_rows.is_empty() {
+        let (line, raw) = raw_rows[0];
+        let t = raw.trim();
+        if let Some(value) = t.strip_prefix("caption ") {
+            if caption.is_some() { return Err(ParseError::new("caption duplicado en table", line, 1)); }
+            caption = Some(parse_inline_simple(value.trim(), line)?);
+            raw_rows.remove(0);
+        } else if let Some(value) = t.strip_prefix("source ") {
+            if source.is_some() { return Err(ParseError::new("source duplicado en table", line, 1)); }
+            source = Some(parse_inline_simple(value.trim(), line)?);
+            raw_rows.remove(0);
+        } else { break; }
+    }
     if raw_rows.len() < 2 {
         return Err(ParseError::new(
             "la tabla necesita la fila de encabezado y la de alineación (`:---`)",
@@ -937,7 +955,7 @@ fn parse_table(lines: &[&str], at: usize) -> Result<(TableBlock, usize), ParseEr
     }
 
     Ok((
-        TableBlock { header, align, rows, span: Span { line: start_line, col: 1 } },
+        TableBlock { caption, source, number: None, header, align, rows, span: Span { line: start_line, col: 1 } },
         j + 1,
     ))
 }
@@ -1575,6 +1593,7 @@ pub fn number_document(doc: &mut Document) -> Numbering {
     let mut current_section = 0u32;
     let mut theorem_counters = [0u32; 3];
     let mut fig = 0u32;
+    let mut table_no = 0u32;
     let mut numbering = Numbering::default();
 
     for block in &mut doc.blocks {
@@ -1624,6 +1643,10 @@ pub fn number_document(doc: &mut Document) -> Numbering {
                     m.number = Some(number);
                 }
             }
+            Block::Table(t) => {
+                table_no += 1;
+                t.number = Some(table_no.to_string());
+            }
             Block::Figure(f) => {
                 fig += 1;
                 let number = fig.to_string();
@@ -1662,6 +1685,8 @@ pub fn number_document(doc: &mut Document) -> Numbering {
                 }
             }
             Block::Table(t) => {
+                if let Some(c) = &t.caption { walk_cites(c, &mut numbering.cite_order, &mut numbering.cite_num); }
+                if let Some(c) = &t.source { walk_cites(c, &mut numbering.cite_order, &mut numbering.cite_num); }
                 for c in &t.header {
                     walk_cites(c, &mut numbering.cite_order, &mut numbering.cite_num);
                 }
@@ -1729,6 +1754,8 @@ pub fn check_citations(doc: &Document) -> Option<ParseError> {
                 }
             }
             Block::Table(t) => {
+                if let Some(c) = &t.caption { visit(c, &mut missing); }
+                if let Some(c) = &t.source { visit(c, &mut missing); }
                 for c in &t.header {
                     visit(c, &mut missing);
                 }
@@ -1823,6 +1850,8 @@ pub fn check_refs(doc: &Document, numbering: &Numbering) -> Option<ParseError> {
             Block::Heading(h) => visit(&h.content, &mut missing),
             Block::Paragraph(p) => visit(&p.content, &mut missing),
             Block::Table(t) => {
+                if let Some(c) = &t.caption { visit(c, &mut missing); }
+                if let Some(c) = &t.source { visit(c, &mut missing); }
                 for c in &t.header {
                     visit(c, &mut missing);
                 }
@@ -1925,6 +1954,17 @@ mod tests {
         assert_eq!(n.labels.get("lem:a").map(String::as_str), Some("Lema 1.1."));
         assert_eq!(n.labels.get("def:a").map(String::as_str), Some("Definición 1.1."));
         assert_eq!(n.labels.get("thm:b").map(String::as_str), Some("Teorema 2.1."));
+    }
+
+    #[test]
+    fn tabla_caption_source_se_parsean_y_numeran_independiente_de_figuras() {
+        let src = "title T\n\nfigure\ncaption F\nend\n\ntable\ncaption Ventas\nsource Datos propios\nA | B\n:-- | --:\n1 | 2\nend\n";
+        let mut d = parse(src).unwrap();
+        number_document(&mut d);
+        let t = d.blocks.iter().find_map(|b| if let Block::Table(t) = b { Some(t) } else { None }).unwrap();
+        assert_eq!(t.number.as_deref(), Some("1"));
+        assert_eq!(plain_text_in(t.caption.as_ref().unwrap(), &BTreeMap::new(), &BTreeMap::new()), "Ventas");
+        assert_eq!(plain_text_in(t.source.as_ref().unwrap(), &BTreeMap::new(), &BTreeMap::new()), "Datos propios");
     }
 
     #[test]

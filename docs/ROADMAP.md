@@ -23,7 +23,7 @@
 | Tipografía y composición | TIP | 36 | 15 | 0002, 0003 |
 | Plantillas y sistemas de diseño | PLA | 24 | 12 | — |
 | Matemática | MAT | 20 | 10 | — |
-| Tablas y datos | TAB | 18 | 4 | — |
+| Tablas y datos | TAB | 18 | 5 | — |
 | Figuras e imágenes | FIG | 16 | 5 | 0001 |
 | Citas y bibliografía | BIB | 16 | 5 | 0004 |
 | PDF profesional y accesibilidad | PDF | 22 | 12 | 0007 |
@@ -34,7 +34,7 @@
 | QA (fuzz, benchmarks, cobertura) | QA | 16 | 4 | — |
 | Documentación | DOC | 14 | 5 | — |
 | Gobernanza y versionado | GOB | 12 | 5 | — |
-| **Total** | | **340** | **139** | |
+| **Total** | | **340** | **140** | |
 
 ---
 
@@ -234,7 +234,7 @@
 | TAB-02 | Water-fill de anchos de columna | hecho |
 | TAB-03 | Filetes por plantilla | hecho |
 | TAB-04 | Interpolación de cifras y `{ref}` en celdas | hecho |
-| TAB-05 | `Tabla N.` con caption y pie (`source`) | pendiente |
+| TAB-05 | `Tabla N.` con caption y pie (`source`) | hecho (Sprint 5, fase 58; RFC-0010) |
 | TAB-06 | Tabla a doble columna (`span`) | pendiente |
 | TAB-07 | Cabecera repetida al partir tabla entre páginas | pendiente |
 | TAB-08 | `table` con filas de totales/franjas (`footer`) | pendiente |

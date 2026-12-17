@@ -985,7 +985,11 @@ fn render_html(
                 body.push_str(&format!("</{tag}>\n"));
             }
             doc::Block::Table(t) => {
-                body.push_str("<table>\n<thead>\n<tr>");
+                body.push_str("<table>\n");
+                if let Some(caption) = &t.caption {
+                    body.push_str(&format!("<caption><strong>Tabla {}.</strong> {}</caption>\n", t.number.as_deref().unwrap_or("?"), inline_html(caption, &cx)));
+                }
+                body.push_str("<thead>\n<tr>");
                 for (c, cell) in t.header.iter().enumerate() {
                     let al = match t.align.get(c).copied().unwrap_or(doc::Align::Left) {
                         doc::Align::Left => "",
@@ -1008,6 +1012,7 @@ fn render_html(
                     body.push_str("</tr>\n");
                 }
                 body.push_str("</tbody>\n</table>\n");
+                if let Some(source) = &t.source { body.push_str(&format!("<p class=\"table-source\">Fuente: {}</p>\n", inline_html(source, &cx))); }
             }
             doc::Block::Figure(f) => {
                 let num = f.number.clone().unwrap_or_default();
@@ -1311,6 +1316,8 @@ a.ref { text-decoration: none; border-bottom: 1px dotted #1a4d8f; }
 .frac > span:last-child { padding: 0 .25em; }
 .sqrt { white-space: nowrap; }
 .theorem { border-left: 3px solid #8aa0bb; padding: .45em .8em; background: #f5f7fa; }
+table caption { caption-side: top; text-align: left; font-weight: 400; margin-bottom: .35em; }
+.table-source { font-size: .86em; color: #626b76; margin-top: .3em; }
 .theorem strong { color: #174f91; }
 figure { margin: 1.6rem 0; text-align: center; }
 figure img { max-width: 100%; height: auto; }

@@ -297,7 +297,11 @@ pub fn build(
                 cur_body.push_str(&format!("</{tag}>\n"));
             }
             Block::Table(t) => {
-                cur_body.push_str("<table>\n<thead>\n<tr>");
+                cur_body.push_str("<table>\n");
+                if let Some(caption) = &t.caption {
+                    cur_body.push_str(&format!("<caption><strong>Tabla {}.</strong> {}</caption>\n", t.number.as_deref().unwrap_or("?"), inline_html(caption, &cx)));
+                }
+                cur_body.push_str("<thead>\n<tr>");
                 for (c, cell) in t.header.iter().enumerate() {
                     let al = match t.align.get(c).copied().unwrap_or(doc::Align::Left) {
                         doc::Align::Left => "",
@@ -320,6 +324,7 @@ pub fn build(
                     cur_body.push_str("</tr>\n");
                 }
                 cur_body.push_str("</tbody>\n</table>\n");
+                if let Some(source) = &t.source { cur_body.push_str(&format!("<p class=\"table-source\">Fuente: {}</p>\n", inline_html(source, &cx))); }
             }
             Block::Figure(f) => {
                 let num = f.number.clone().unwrap_or_default();

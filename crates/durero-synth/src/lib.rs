@@ -165,6 +165,8 @@ fn collect_inlines(doc: &Document) -> Vec<(String, u32)> {
             Block::Heading(h) => collect_inline(&h.content, &mut interps),
             Block::Paragraph(p) => collect_inline(&p.content, &mut interps),
             Block::Table(t) => {
+                if let Some(c) = &t.caption { collect_inline(c, &mut interps); }
+                if let Some(c) = &t.source { collect_inline(c, &mut interps); }
                 for cell in &t.header {
                     collect_inline(cell, &mut interps);
                 }

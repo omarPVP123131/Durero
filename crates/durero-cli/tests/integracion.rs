@@ -1496,3 +1496,22 @@ fn teoremas_y_definiciones_numerados() {
     assert!(html.contains("id=\"lem:suma\""));
     assert!(std::fs::read(d.join("teoremas.pdf")).unwrap().starts_with(b"%PDF-1.4"));
 }
+
+#[test]
+fn tabla_caption_y_source() {
+    let d = tmpdir("table-caption");
+    let f = d.join("tabla.dur");
+    let src = "title Tabla con nota\n\nfigure\ncaption Gráfico previo\nend\n\ntable\ncaption Ventas por categoría\nsource Elaboración propia, datos verificados\nConcepto | Monto\n:------- | ----:\nCafé | 1250\nend\n";
+    std::fs::write(&f, src).unwrap();
+    let out = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    let html = std::fs::read_to_string(d.join("tabla.html")).unwrap();
+    assert!(html.contains("<caption><strong>Tabla 1.</strong> Ventas por categoría</caption>"));
+    assert!(html.contains("class=\"table-source\">Fuente: Elaboración propia, datos verificados</p>"));
+    assert!(html.contains("Figura 1"), "la numeración de figuras continúa independiente");
+    let pdf = std::fs::read(d.join("tabla.pdf")).unwrap();
+    assert!(pdf.starts_with(b"%PDF-1.4"));
+    let epub = bin().arg(&f).arg("--epub").arg("--out").arg(&d).output().unwrap();
+    assert!(epub.status.success(), "{}", String::from_utf8_lossy(&epub.stderr));
+    assert!(std::fs::read_dir(&d).unwrap().any(|e| e.unwrap().path().extension().and_then(|x| x.to_str()) == Some("epub")));
+}

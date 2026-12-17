@@ -295,6 +295,10 @@ label eq:compuesto
   incrustación); en HTML, con marcado semántico (`<sup>`, `<sub>`, fracciones en CSS).
 
 ### 6.1 `table` — tabla
+`caption Texto` y `source Atribución` pueden aparecer dentro de `table … end`, antes
+de la fila de encabezado. Cada tabla se numera independientemente de las figuras
+ como `Tabla N.`; el source se compone como pie de fuente (RFC-0010).
+
 
 ```text
 table
