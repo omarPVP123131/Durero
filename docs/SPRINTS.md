@@ -252,7 +252,7 @@ como MSRV y toolchain reproducible; las versiones futuras se prueban en matriz.
 | 72 | **ING-08** | Formatear el workspace y exigir rustfmt en CI | `cargo fmt --check` pasa para los cinco crates Durero (sin formatear el checkout externo de Ábada) | formateo + test estático del workflow; **hecho** |
 | 73 | **ING-09** | Clippy estricto en CI | `cargo clippy --workspace --all-targets --locked -- -D warnings` pasa | gate CI + ejecución local limpia; **hecho** |
 | 74 | **ING-11** | Política de dependencias y licencias | `cargo +stable deny check` pasa: advisories, licencias, fuentes y versiones duplicadas | `deny.toml`, hashes de licencias de Ábada y gate CI (`cargo-deny` 0.22.3); **hecho** |
-| 75 | **ING-14** | Toolchain de Rust fijado | `rust-toolchain.toml` fija 1.85.1 y componentes requeridos | `rustc --version`/CI; pendiente |
+| 75 | **ING-14** | Toolchain de Rust fijado | `rust-toolchain.toml` fija 1.85.1 y componentes rustfmt/Clippy | `tools/check-toolchain.sh` + `cargo check --workspace --locked`; **hecho** |
 | 76 | **ING-15** | Matriz MSRV/estable | compilar y probar el workspace locked en Rust 1.85.1 y stable | matriz Actions + gate; pendiente |
 | 77 | **QA-04** | Corpus duradero de entradas `.dur` inválidas | fixtures cubren parser y validaciones semánticas; cada uno da diagnóstico/error, no panic | script determinista con resultados esperados; pendiente |
 | 78 | **QA-13** | Estrés de composición de 1,000 párrafos | documento sintético compila y se mide en release; umbral explícito y no frágil | script de benchmark repetible + test; pendiente |

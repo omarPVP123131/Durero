@@ -9,6 +9,7 @@ pub fn ci_has_steps(yaml: &str) -> bool {
         "check-all.sh",
         "check-release-size.sh",
         "check-deny.sh",
+        "check-toolchain.sh",
         "Abada-Lang.git",
         "check-coverage.sh",
         "check-docs.sh",
@@ -45,6 +46,8 @@ mod tests {
     const RELEASE_SIZE: &str = include_str!("../../../tools/check-release-size.sh");
     const DENY: &str = include_str!("../../../deny.toml");
     const DENY_CHECK: &str = include_str!("../../../tools/check-deny.sh");
+    const TOOLCHAIN: &str = include_str!("../../../rust-toolchain.toml");
+    const TOOLCHAIN_CHECK: &str = include_str!("../../../tools/check-toolchain.sh");
     const PDF_CHECK: &str = include_str!("../../../tools/check-pdf-integrity.sh");
     const BENCH: &str = include_str!("../../../tools/benchmarks.sh");
     const RELEASE_BENCH: &str = include_str!("../../../tools/bench-release.sh");
@@ -66,6 +69,10 @@ mod tests {
         assert!(DENY.contains("multiple-versions = \"deny\""));
         assert!(DENY.contains("unknown-registry = \"deny\""));
         assert!(DENY_CHECK.contains("cargo +stable deny check"));
+        assert!(TOOLCHAIN.contains("channel = \"1.85.1\""));
+        assert!(TOOLCHAIN.contains("\"clippy\", \"rustfmt\""));
+        assert!(TOOLCHAIN_CHECK.contains("expected=1.85.1"));
+        assert!(CI.contains("bash tools/check-toolchain.sh"));
         assert!(CI.contains("cargo fmt --package durero-doc"));
         assert!(CHECK_ALL.contains("cargo check --workspace --locked"));
         assert!(CHECK_ALL.contains("cargo test --workspace --locked"));

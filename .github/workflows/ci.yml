@@ -41,6 +41,9 @@ jobs:
       - name: Clippy estricto (ING-09)
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
+      - name: Verificar toolchain fijado (ING-14)
+        run: bash tools/check-toolchain.sh
+
       - name: Formato Rust (ING-08)
         run: cargo fmt --package durero-doc --package durero-synth --package durero-verify --package durero-pdf --package durero-cli -- --check
 
