@@ -1,0 +1,41 @@
+# ING-07 — CI de Durero: check + tests + arnés + determinismo en cada push/PR.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Clonar el repositorio
+        uses: actions/checkout@v4
+
+      - name: Instalar Rust estable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: caché de cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: cargo-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+
+      - name: cargo check (sin avisos)
+        run: cargo check --workspace
+
+      - name: cargo test (workspace)
+        run: cargo test --workspace
+
+      - name: Arnés de conformidad
+        run: ./arnes/arnes.sh
+
+      - name: Determinismo (QA-11)
+        run: bash tools/check-determinism.sh
+
+      - name: check-all
+        run: bash tools/check-all.sh

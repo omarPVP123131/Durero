@@ -9,6 +9,7 @@
 //! → verify (Ábada in-process, oráculo, contratos, re-mapeo E0xxx → .dur)
 //! → pdf/HTML (los números son los demostrados; nunca transcripción a mano).
 
+mod ci;
 mod epub;
 mod fmt;
 mod highlight;

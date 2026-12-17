@@ -1,0 +1,51 @@
+//! Validación mínima del workflow de CI (ING-07), sin dependencias de YAML.
+
+/// ¿El workflow nombra todos los pasos que exige la compuerta?
+#[allow(dead_code)]
+pub fn ci_has_steps(yaml: &str) -> bool {
+    let need = [
+        "cargo check --workspace",
+        "cargo test --workspace",
+        "arnes/arnes.sh",
+        "check-determinism.sh",
+        "check-all.sh",
+    ];
+    need.iter().all(|n| yaml.contains(n))
+}
+
+/// Pasos `- name:` declarados (para contar y mostrar).
+#[allow(dead_code)]
+pub fn ci_step_names(yaml: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    for line in yaml.lines() {
+        let t = line.trim();
+        if let Some(rest) = t.strip_prefix("- name:") {
+            out.push(rest.trim().to_string());
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const CI: &str = include_str!("../../../.github/workflows/ci.yml");
+
+    #[test]
+    fn ci_yaml_tiene_los_pasos() {
+        assert!(ci_has_steps(CI), "faltan pasos en ci.yml");
+        let names = ci_step_names(CI);
+        assert!(names.len() >= 6, "pasos: {:?}", names);
+        assert!(names.iter().any(|n| n.contains("cargo check")));
+        assert!(names.iter().any(|n| n.contains("cargo test")));
+        assert!(names.iter().any(|n| n.contains("Arnés")));
+        assert!(names.iter().any(|n| n.contains("Determinismo")));
+        assert!(CI.contains("on:"), "declara disparadores");
+        assert!(CI.contains("runs-on: ubuntu-latest"));
+        // el orden de las compuertas: check antes que test antes que check-all
+        let p = |s: &str| CI.find(s).unwrap_or(usize::MAX);
+        assert!(p("cargo check --workspace") < p("cargo test --workspace"));
+        assert!(p("cargo test --workspace") < p("check-all.sh"));
+    }
+}
