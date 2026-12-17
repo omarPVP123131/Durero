@@ -63,7 +63,7 @@ dependencies = [
 
 [[package]]
 name = "durero-cli"
-version = "0.0.5"
+version = "0.0.6"
 dependencies = [
  "durero-doc",
  "durero-pdf",
@@ -73,25 +73,25 @@ dependencies = [
 
 [[package]]
 name = "durero-doc"
-version = "0.0.5"
+version = "0.0.6"
 
 [[package]]
 name = "durero-pdf"
-version = "0.0.5"
+version = "0.0.6"
 dependencies = [
  "durero-doc",
 ]
 
 [[package]]
 name = "durero-synth"
-version = "0.0.5"
+version = "0.0.6"
 dependencies = [
  "durero-doc",
 ]
 
 [[package]]
 name = "durero-verify"
-version = "0.0.5"
+version = "0.0.6"
 dependencies = [
  "abada_checker",
  "durero-doc",

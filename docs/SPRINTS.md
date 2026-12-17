@@ -131,7 +131,7 @@ la 25 dejando la 24 en pie). Rama de trabajo: `main`.
 **29 conformes / 0 fallos**; `tools/check-determinism.sh` **30 archivos
 idénticos byte a byte**; `cargo check --workspace` 0 avisos; ejemplos 4/4.
 
-## Sprint 4 — «Herramientas» (12 fases) · en curso · 1 commit por fase
+## Sprint 4 — «Herramientas» (12 fases) · **CERRADO** · v0.0.6 · 1 commit por fase
 
 Todas independientes entre sí (la 37 `fmt` la reutilizan la 43 LSP-formato y la
 47 pre-commit, pero cada una es su commit y se revierte sola). Rama: `main`.
@@ -156,6 +156,14 @@ herramientas de verdad probables aquí.
 
 > Nota: cada fila es **un commit** con su prueba. El cierre de sprint (tag,
 > CHANGELOG, ROADMAP) va en commit aparte, como en los sprints 2 y 3.
+
+**Cierre Sprint 4** (v0.0.6): `cargo test --workspace` **87** pruebas en verde
+(unit 41: cli 14, doc 6, pdf 17, synth 2, verify 2; integración 46); arnés
+**29 conformes / 0 fallos**; `tools/check-determinism.sh` **30 archivos
+idénticos byte a byte**; `cargo check --workspace` 0 avisos; `check-all: OK`.
+Commits: `4bbca70` docs, `0c36cb0` 36, `9658684` 37, `bd8d76a` 38, `dbe31ef` 39,
+`d630065` 40, `667ffcb` 41, `7e33761` 42, `051ac47` 43, `46806a2` 44, `6e9834e` 45,
+`90c1ff3` 46, `4763429` 47.
 
 ## Sprint 5 — «Plantillas y matemática» (12 fases)
 

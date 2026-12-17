@@ -1,6 +1,6 @@
 # Durero — roadmap maestro
 
-> **Estado base**: v0.0.5+ (Sprints 1–3 cerrados; Sprint 4 por empezar) / lenguaje `.dur` v1.1 (v1.0 congelada + RFC-0004). RFC 0001, 0002, 0003, 0004, 0005, 0007 y 0008 implementadas.
+> **Estado base**: v0.0.6+ (Sprints 1–4 cerrados; Sprint 5 por empezar) / lenguaje `.dur` v1.1 (v1.0 congelada + RFC-0004). RFC 0001, 0002, 0003, 0004, 0005, 0007 y 0008 implementadas.
 > **Sprints y criterios de aceptación**: `docs/SPRINTS.md`.
 > **Objetivo**: de prototipo sólido a proyecto maduro y funcional — compilador de
 > documentos verificables con calidad de producción, tipografía de oficio y un
@@ -17,7 +17,7 @@
 
 | Área | Prefijo | Fases | Hechas | RFC |
 |---|---|---:|---:|---|
-| Ingeniería y calidad | ING | 24 | 9 | — |
+| Ingeniería y calidad | ING | 24 | 10 | — |
 | Lenguaje `.dur` | LEN | 30 | 12 | — |
 | Verificación y contratos | VER | 24 | 10 | — |
 | Tipografía y composición | TIP | 36 | 15 | 0002, 0003 |
@@ -29,12 +29,12 @@
 | PDF profesional y accesibilidad | PDF | 22 | 12 | 0007 |
 | Rendimiento | REN | 14 | 4 | 0001 |
 | Otros formatos de salida | OUT | 16 | 7 | 0005, 0008 |
-| Herramientas | HER | 24 | 6 | — |
+| Herramientas | HER | 24 | 12 | — |
 | Ecosistema y extensiones | ECO | 14 | 2 | — |
 | QA (fuzz, benchmarks, cobertura) | QA | 16 | 4 | — |
 | Documentación | DOC | 14 | 5 | — |
 | Gobernanza y versionado | GOB | 12 | 5 | — |
-| **Total** | | **340** | **117** | |
+| **Total** | | **340** | **129** | |
 
 ---
 
@@ -48,7 +48,7 @@
 | ING-04 | Arnés de conformidad `arnes/arnes.sh` (25 casos + 4 ejemplos) | hecho |
 | ING-05 | CHANGELOG desde v0.1 | hecho |
 | ING-06 | Tarball de release reproducible (`git archive`) | hecho |
-| ING-07 | CI en GitHub Actions: fmt + clippy + check + test + arnés | pendiente |
+| ING-07 | CI en GitHub Actions: fmt + clippy + check + test + arnés | hecho (Sprint 4; sin fmt/clippy en sandbox) |
 | ING-08 | `cargo fmt --check` en verde y formateo del árbol | pendiente |
 | ING-09 | `cargo clippy -- -D warnings` en verde | pendiente |
 | ING-10 | Pruebas unitarias dentro de cada crate (`#[cfg(test)]`) | hecho (Sprint 1, v0.0.3) |
@@ -364,24 +364,24 @@
 |---|---|---|
 | HER-01 | CLI `durero <doc.dur> --out <dir>` | hecho |
 | HER-02 | Códigos de salida y diagnósticos legibles | hecho |
-| HER-03 | `durero check` (solo verificar) | pendiente |
-| HER-04 | `durero fmt` (formateador) | pendiente |
-| HER-05 | `durero watch` (recompilación al guardar) | pendiente |
-| HER-06 | `durero init` (proyecto nuevo con plantilla) | pendiente |
+| HER-03 | `durero check` (solo verificar) | hecho (Sprint 4) |
+| HER-04 | `durero fmt` (formateador) | hecho (Sprint 4) |
+| HER-05 | `durero watch` (recompilación al guardar) | hecho (Sprint 4) |
+| HER-06 | `durero init` (proyecto nuevo con plantilla) | hecho (Sprint 4) |
 | HER-07 | `durero new figure` (generar gráfica de ejemplo) | pendiente |
 | HER-08 | `durero stats` (palabras, páginas, figuras, contratos) | hecho (Sprint 1, v0.0.3) |
 | HER-09 | `durero diff` (comparativa entre dos PDFs por texto extraído) | pendiente |
 | HER-10 | `durero pdfinfo` (páginas, fuentes, imágenes, tamaño) | hecho (Sprint 1, v0.0.3) |
 | HER-11 | `durero serve` (servidor local con recarga) | pendiente |
-| HER-12 | LSP: autocompletado de palabras clave | pendiente |
-| HER-13 | LSP: diagnóstico en línea | pendiente |
-| HER-14 | LSP: ir a la definición de etiqueta (`{ref:}`) | pendiente |
-| HER-15 | LSP: formato al guardar | pendiente |
+| HER-12 | LSP: autocompletado de palabras clave | hecho (Sprint 4) |
+| HER-13 | LSP: diagnóstico en línea | hecho (Sprint 4) |
+| HER-14 | LSP: ir a la definición de etiqueta (`{ref:}`) | hecho (Sprint 4) |
+| HER-15 | LSP: formato al guardar | hecho (Sprint 4) |
 | HER-16 | Extensión de VS Code (sintaxis + LSP) | pendiente |
-| HER-17 | Syntax highlighting TextMate (`.tmLanguage`) | pendiente |
-| HER-18 | Gramática Tree-sitter | pendiente |
+| HER-17 | Syntax highlighting TextMate (`.tmLanguage`) | hecho (Sprint 4) |
+| HER-18 | Gramática Tree-sitter | hecho (Sprint 4) |
 | HER-19 | Plugin de pandoc (lector `.dur` → AST) | pendiente |
-| HER-20 | Filtro de formato en `pre-commit` | pendiente |
+| HER-20 | Filtro de formato en `pre-commit` | hecho (Sprint 4) |
 | HER-21 | `durero run` sobre múltiples `.dur` y manifiesto (`book.toml`-like) | pendiente |
 | HER-22 | `--jobs N` para compilación en paralelo | pendiente |
 | HER-23 | Mensajes con colores y `--no-color` | hecho (Sprint 1, v0.0.3) |
@@ -478,6 +478,9 @@
 - **v0.0.5 — «documento que se lee»** ✅ (Sprint 3): PDF-04a/b (Flate), REN-07,
   PDF-09a/b (tagged), PDF-10 (PDF/A-2b), PDF-08 (XMP), TIP-33/34 (TrueType
   incrustada), PDF-12 (ToUnicode), OUT-06/06b (EPUB 3, RFC-0008).
-- **v0.0.6 — «herramientas»** (Sprint 4): HER-03..06 (check/fmt/watch/init),
-  HER-12..18 (LSP), ING-07..09 (CI, fmt, clippy), QA-03 (fuzz).
-- **v0.1.0 — «maduro»**: las 340 fases restantes con CI verde y cobertura ≥ 80 %.
+- **v0.0.6 — «herramientas»** ✅ (Sprint 4): HER-03/04/05/06 (check/fmt/watch/init),
+  HER-12..15 (LSP: completion, diagnósticos, definición, formato), HER-17/18
+  (TextMate y tree-sitter), HER-20 (pre-commit), ING-07 (CI).
+- **v0.0.7 — «plantillas y matemática»** (Sprint 5): PLA-07..09, PLA-13/15/16,
+  MAT-06/07/09/13, TAB-05/07/11.
+- **v0.1.0 — «maduro»**: las fases restantes con CI verde y cobertura ≥ 80 %.

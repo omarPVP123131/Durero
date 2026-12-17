@@ -3,6 +3,46 @@
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el
 versionado semántico de la **especificación del lenguaje** (no del binario).
 
+## [v0.0.6] — 2026-12-16 · Sprint 4 «Herramientas»
+
+Cierre del **Sprint 4** (12 fases independientes, filas 36–47 de `docs/SPRINTS.md`,
+un commit por fase):
+
+### Añadido
+
+- **`durero check <doc.dur>`** (HER-03): subcomando alias de `--check`; verifica y
+  no emite artefactos; sin archivo da error de uso.
+- **`durero fmt <doc.dur> [--check]`** (HER-04): formateador conservador e
+  idempotente — espacios finales, líneas en blanco colapsadas, espacio tras la
+  palabra clave, un salto final; `--check` sale 1 con `W0200` si cambiaría.
+- **`durero watch <doc.dur> [--out dir] [--interval ms] [--times N]`** (HER-05):
+  recompila al guardar por sondeo de mtime; con `--times` termina solo.
+- **`durero init [dir]`** (HER-06): proyecto nuevo con `main.dur` (plantilla
+  tipada que compila y verifica) y `README.md`; no sobrescribe.
+- **`durero lsp`** (HER-12..15): servidor LSP sobre stdio con JSON-RPC 2.0 a
+  mano — `initialize` (capabilities de completion, definition, formatting),
+  `textDocument/completion` (18 palabras clave), `publishDiagnostics` en
+  `didOpen`/`didChange` (D0900 severity 1, W0100 severity 2, línea 0-based),
+  `textDocument/definition` de `{ref:etiqueta}` → línea del `label`, y
+  `textDocument/formatting` con el texto de `durero fmt`.
+- **Syntax highlighting TextMate** (HER-17): `editors/vscode/` con
+  `durero.tmLanguage.json`, `package.json` y `language-configuration.json`;
+  gramática con las 14 keywords, encabezados, bloques y marcas en línea.
+- **Gramática Tree-sitter** (HER-18): `editors/tree-sitter-durero/grammar.js`
+  (46 reglas), `queries/highlights.scm` y `corpus/basic.txt`.
+- **CI en GitHub Actions** (ING-07): `.github/workflows/ci.yml` con check,
+  test, arnés, determinismo y `check-all`; caché de cargo.
+- **Hook de pre-commit** (HER-20): `tools/hooks/pre-commit` corre `durero
+  fmt --check` y `durero check` sobre los `.dur` en stage.
+
+### Cambiado
+
+- El paquete de pruebas tiene **87 en total** (41 unitarias + 46 de
+  integración; antes 66); arnés 29 conformes / 0 fallos; determinismo 30
+  archivos byte a byte.
+- Nota: `rustfmt`/`clippy` no están instalados en el entorno de trabajo, por
+  eso ING-08/ING-09 siguen fuera del sprint.
+
 ## [v0.0.5] — 2026-12-16 · Sprint 3 «Documento que se lee»
 
 Cierre del **Sprint 3** (12 fases independientes, filas 24–35 de `docs/SPRINTS.md`,
