@@ -17,6 +17,7 @@ pub fn ci_has_steps(yaml: &str) -> bool {
         "check-pdf-integrity.sh",
         "bench-release.sh",
         "check-quickstart.sh",
+        "check-diagnostics-doc.sh",
     ];
     need.iter().all(|n| yaml.contains(n))
 }
@@ -43,6 +44,8 @@ mod tests {
     const PDF_CHECK: &str = include_str!("../../../tools/check-pdf-integrity.sh");
     const BENCH: &str = include_str!("../../../tools/benchmarks.sh");
     const RELEASE_BENCH: &str = include_str!("../../../tools/bench-release.sh");
+    const DIAGNOSTICS: &str = include_str!("../../../docs/DIAGNOSTICS.md");
+    const DIAGNOSTICS_CHECK: &str = include_str!("../../../tools/check-diagnostics-doc.sh");
 
     #[test]
     fn ci_yaml_tiene_los_pasos() {
@@ -70,5 +73,9 @@ mod tests {
         assert!(RELEASE_BENCH.contains("wc -c"));
         assert!(RELEASE_BENCH.contains("tools/benchmarks.sh"));
         assert!(RELEASE_BENCH.contains("release-benchmark.md"));
+        assert!(DIAGNOSTICS.contains("`D0101`"));
+        assert!(DIAGNOSTICS.contains("`E9990`"));
+        assert!(DIAGNOSTICS_CHECK.contains("DiagCode"));
+        assert!(DIAGNOSTICS_CHECK.contains("E0702"));
     }
 }

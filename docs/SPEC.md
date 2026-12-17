@@ -431,6 +431,8 @@ assert total > subtotal
 | `D0210` | **contrato editorial violado → no se emite documento**; cita el contrato por su nombre si lo tiene (`assert nombre: condición`) |
 | `D0901` | **cita sin referencia** (RFC-0004): una `[@clave]` sin entrada `clave: …` en ningún bloque `references … end`; el diagnóstico da la línea exacta y recuerda la forma de la entrada |
 
+El catálogo completo, incluidos los códigos de Ábada y avisos del CLI, está en [`DIAGNOSTICS.md`](DIAGNOSTICS.md) y se verifica en CI.
+
 ---
 
 ## 10. Decisiones registradas (2026-12-15 · ampliadas 2026-12-16)

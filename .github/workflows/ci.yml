@@ -72,6 +72,9 @@ jobs:
       - name: Probar guía de inicio rápido (DOC-06)
         run: bash tools/check-quickstart.sh
 
+      - name: Verificar catálogo de diagnósticos (DOC-10)
+        run: bash tools/check-diagnostics-doc.sh
+
       - name: Guardar reporte de release y benchmarks
         uses: actions/upload-artifact@v4
         with:

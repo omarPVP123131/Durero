@@ -103,6 +103,8 @@ depende solo de `durero-doc`; `durero-verify` es el único que conoce Ábada.
 
 ## Diagnósticos
 
+La referencia completa de errores y avisos (`D0xxx`, `E0xxx`, `W0xxx`) está en [`docs/DIAGNOSTICS.md`](docs/DIAGNOSTICS.md); CI la coteja con los códigos fuente.
+
 | Código | Significado |
 |---|---|
 | `D0900` | error de sintaxis del `.dur` (plantilla, clave de `figure`, `end` suelto…) |
