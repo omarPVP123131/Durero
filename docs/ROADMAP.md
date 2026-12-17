@@ -22,7 +22,7 @@
 | Verificación y contratos | VER | 24 | 10 | — |
 | Tipografía y composición | TIP | 36 | 15 | 0002, 0003 |
 | Plantillas y sistemas de diseño | PLA | 24 | 12 | — |
-| Matemática | MAT | 20 | 7 | — |
+| Matemática | MAT | 20 | 8 | — |
 | Tablas y datos | TAB | 18 | 4 | — |
 | Figuras e imágenes | FIG | 16 | 5 | 0001 |
 | Citas y bibliografía | BIB | 16 | 5 | 0004 |
@@ -34,7 +34,7 @@
 | QA (fuzz, benchmarks, cobertura) | QA | 16 | 4 | — |
 | Documentación | DOC | 14 | 5 | — |
 | Gobernanza y versionado | GOB | 12 | 5 | — |
-| **Total** | | **340** | **136** | |
+| **Total** | | **340** | **137** | |
 
 ---
 
@@ -211,7 +211,7 @@
 | MAT-04 | Notación decimal `Decimal` con `\text{}` | hecho |
 | MAT-05 | Fuente Symbol + Helvetica/Times en `mathset` | hecho |
 | MAT-06 | `aligned` y matrices (`bmatrix`, `pmatrix`) | hecho (Sprint 5, fase 54) |
-| MAT-07 | Numeración por secciones `(2.1)` | pendiente |
+| MAT-07 | Numeración por secciones `(2.1)` | hecho (Sprint 5, fase 55) |
 | MAT-08 | Límites reales en `\sum`/`\int` (encima/debajo) | pendiente |
 | MAT-09 | `\left`/`\right` con delimitadores escalados | pendiente |
 | MAT-10 | `\text{}` con la fuente del cuerpo | pendiente |

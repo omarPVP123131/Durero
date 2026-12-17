@@ -1532,12 +1532,13 @@ pub fn anchor_for(label: &Option<String>, prefix: &str, number: &str) -> String 
     }
 }
 
-/// Numera encabezados (`3`, `3.1`, `3.1.2`) y ecuaciones con `label` (`(1)`,
-/// `(2)`…). Escribe `Heading::number` y `MathBlock::number`, deja las
+/// Numera encabezados (`3`, `3.1`, `3.1.2`) y ecuaciones con `label` (`(2.1)`,
+/// `(2.2)`…), reiniciando el contador al comenzar una sección de nivel 1. Escribe `Heading::number` y `MathBlock::number`, deja las
 /// etiquetas resueltas en `Numbering::labels` y devuelve el índice.
 pub fn number_document(doc: &mut Document) -> Numbering {
     let mut counters = [0u32; 3];
-    let mut eq = 0u32;
+    let mut eq_in_section = 0u32;
+    let mut current_section = 0u32;
     let mut fig = 0u32;
     let mut numbering = Numbering::default();
 
@@ -1564,12 +1565,16 @@ pub fn number_document(doc: &mut Document) -> Numbering {
                     title: h.content.clone(),
                     anchor: anchor_for(&h.label, "sec", &number),
                 });
+                if h.level == 1 {
+                    current_section = counters[0];
+                    eq_in_section = 0;
+                }
                 h.number = Some(number);
             }
             Block::Math(m) => {
                 if let Some(l) = &m.label {
-                    eq += 1;
-                    let number = format!("({})", eq);
+                    eq_in_section += 1;
+                    let number = format!("({}.{})", current_section, eq_in_section);
                     numbering.labels.insert(l.clone(), number.clone());
                     m.number = Some(number);
                 }
@@ -1864,6 +1869,16 @@ mod tests {
     // ---- Sprint 2: citas y bibliografía (RFC-0004) ----
 
     const CITA_DOC: &str = "title T\n\ncalc\nconst x : Decimal<3, 0> = 1;\nend\n\nsection Intro\nlabel sec:intro\n\nDice[@b] y[@a, p. 4] y otra vez[@b]. Ver {ref:sec:intro} y {x}.\n\nreferences\nb: Zeta, Z. Último. 2020.\na: Alfa, A. Primero. 2021.\nend\n";
+
+    #[test]
+    fn ecuaciones_se_numeran_y_reinician_por_seccion() {
+        let src = "title T\n\nsection Uno\n\nmath\nx=1\nend\nlabel eq:a\n\nsection Dos\n\nmath\ny=2\nend\nlabel eq:b\n\nmath\nz=3\nend\nlabel eq:c\n";
+        let mut d = parse(src).unwrap();
+        let n = number_document(&mut d);
+        assert_eq!(n.labels.get("eq:a").map(String::as_str), Some("(1.1)"));
+        assert_eq!(n.labels.get("eq:b").map(String::as_str), Some("(2.1)"));
+        assert_eq!(n.labels.get("eq:c").map(String::as_str), Some("(2.2)"));
+    }
 
     #[test]
     fn citas_se_numeran_por_aparicion_y_orden_apa_alfabetico() {

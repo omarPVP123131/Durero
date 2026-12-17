@@ -117,7 +117,7 @@ subsubsection Redondeo bancario
 Los encabezados se numeran solos: `1`, `1.1`, `1.1.1`, `2`, `2.1`… El número no se escribe
 en el fuente: lo asigna `durero` antes de componer. El documento lleva
 automáticamente un **índice** (si hay dos o más encabezados) que en HTML es navegable.
-Una ecuación `math` con `label` recibe número `(1)`, `(2)`… en el margen derecho.
+Una ecuación `math` con `label` recibe número por sección, `(2.1)`, `(2.2)`… en el margen derecho; el contador reinicia al empezar una sección de nivel 1. `{ref:eq:…}` muestra el mismo número.
 
 ### 2.2 `label` y referencias cruzadas
 

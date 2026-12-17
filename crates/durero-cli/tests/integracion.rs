@@ -140,7 +140,7 @@ fn math_numeracion_y_referencias_funcionan() {
     assert!(html.contains("<span class=\"n\">1</span>"), "numeración 1");
     assert!(html.contains("<span class=\"n\">2</span>"), "numeración 2");
     assert!(html.contains("href=\"#res\">2</a>"), "referencia a sección resuelta a 2");
-    assert!(html.contains("href=\"#eq:comp\">(1)</a>"), "referencia a ecuación resuelta a (1)");
+    assert!(html.contains("href=\"#eq:comp\">(2.1)</a>"), "referencia a ecuación resuelta a (2.1)");
     assert!(html.contains("class=\"eq\""), "bloque math presente");
     assert!(html.contains("<sup>"), "exponentes presentes");
     let pdf = std::fs::read(d.join("doc.pdf")).unwrap();
@@ -1441,4 +1441,20 @@ end
     assert!(!out.status.success());
     assert!(String::from_utf8_lossy(&out.stderr).contains("no rectangular"));
     assert!(!d.join("rota.pdf").exists());
+}
+
+#[test]
+fn ecuaciones_numeradas_por_seccion() {
+    let d = tmpdir("eq-section");
+    let f = d.join("eq.dur");
+    let src = "title Ecuaciones\n\nsection Primera\n\nmath\nx=1\nend\nlabel eq:uno\n\nsection Segunda\n\nmath\ny=2\nend\nlabel eq:dos\n\nmath\nz=3\nend\nlabel eq:tres\n\nVer {ref:eq:uno}, {ref:eq:dos} y {ref:eq:tres}.\n";
+    std::fs::write(&f, src).unwrap();
+    let out = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    let html = std::fs::read_to_string(d.join("eq.html")).unwrap();
+    for (label, number) in [("eq:uno", "(1.1)"), ("eq:dos", "(2.1)"), ("eq:tres", "(2.2)")] {
+        assert!(html.contains(&format!("href=\"#{}\">{}</a>", label, number)), "{} => {}", label, number);
+        assert!(html.contains(&format!("<span class=\"mn\">{}</span>", number)));
+    }
+    assert!(std::fs::read(d.join("eq.pdf")).unwrap().starts_with(b"%PDF-1.4"));
 }
