@@ -212,7 +212,7 @@ ruta declarada por el workspace.
 | 61 | **ING-16** | Cobertura de líneas con umbral ≥ 80 % | CI falla si Durero queda bajo el umbral; se excluye la dependencia Ábada y se guarda el reporte LCOV | `tools/check-coverage.sh` (`cargo llvm-cov --workspace --all-targets --ignore-filename-regex abada-src --fail-under-lines 80`) |
 | 62 | **ING-17** | Documentación Rust generada limpia | `cargo doc --workspace --no-deps` sin warnings y compuerta reproducible en CI | `tools/check-docs.sh` |
 | 63 | **ING-24** | Política SemVer explícita | reglas de cambio público documentadas para 0.0.x, 0.1.x y 1.x; binario y lenguaje quedan versionados por separado | `tools/check-versioning-policy.sh` |
-| 64 | **QA-05** | Fuzz determinista de PNG/JPEG truncados | bytes truncados/alterados nunca causan panic ni lecturas fuera de rango | tests de `durero-pdf` con corpus fijo y generador LCG |
+| 64 | **QA-05** | Fuzz determinista de PNG/JPEG truncados | bytes truncados/alterados nunca causan panic ni lecturas fuera de rango | unit `img::tests::fuzz_truncados_y_bytes_arbitrarios_no_panean` (prefijos + 2.048 casos LCG) |
 | 65 | **QA-12** | Corpus de regresión de 50 documentos | 50 `.dur` con expectativas de aceptación/rechazo ejecutables en la compuerta | `tools/check-corpus.sh` |
 | 66 | **QA-15** | Validación externa de PDFs | PDFs de todos los ejemplos pasan `qpdf --check` y `mutool info`; CI instala ambas herramientas | `tools/check-pdf-integrity.sh` |
 | 67 | **REN-04** | Banco de benchmarks sin dependencias nuevas | mediciones repetibles de parseo, verificación y composición con datos y versión | `tools/benchmarks.sh` |

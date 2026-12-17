@@ -160,6 +160,55 @@ pub fn load(path: &Path, svg_ink: &str) -> Option<Image> {
 
 /// Convierte cualquier formato que ImageMagick entienda a JPEG (camino de
 /// respaldo: PNG con alfa/paleta, SVG, webp, gif, bmp).
+#[cfg(test)]
+mod tests {
+    use super::{jpeg_info, png_passthrough};
+
+    #[test]
+    fn fuzz_truncados_y_bytes_arbitrarios_no_panean() {
+        // Incluye firmas reconocibles y longitudes de chunk/segmento extremos;
+        // se recorren todos los prefijos para cubrir los cortes en cada campo.
+        let seeds: &[&[u8]] = &[
+            b"\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x02\x00\x00\x00",
+            b"\xff\xd8\xff\xc0\x00\x11\x08\x00\x01\x00\x01\x03\x01\x11\x00\x02\x11\x01\x03\x11\x01",
+            b"\x89PNG\xff\xff\xff\xffIHDR",
+            b"\xff\xd8\xff\xc0\xff\xff",
+        ];
+        for seed in seeds {
+            for end in 0..=seed.len() {
+                let bytes = &seed[..end];
+                assert!(std::panic::catch_unwind(|| {
+                    let _ = png_passthrough(bytes);
+                    let _ = jpeg_info(bytes);
+                })
+                .is_ok(), "panic con prefijo de {end} byte(s)");
+            }
+        }
+
+        // LCG fijo: mantiene el corpus repetible en local y en CI.
+        let mut state = 0xD1B5_4A32_D192_ED03u64;
+        for case in 0..2048usize {
+            state = state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            let len = (state as usize) % 513;
+            let mut bytes = Vec::with_capacity(len);
+            for _ in 0..len {
+                state = state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+                bytes.push((state >> 32) as u8);
+            }
+            if case % 3 == 0 && len >= 2 {
+                bytes[0..2].copy_from_slice(&[0xFF, 0xD8]);
+            } else if case % 3 == 1 && len >= 8 {
+                bytes[0..8].copy_from_slice(b"\x89PNG\r\n\x1a\n");
+            }
+            assert!(std::panic::catch_unwind(|| {
+                let _ = png_passthrough(&bytes);
+                let _ = jpeg_info(&bytes);
+            })
+            .is_ok(), "panic en caso determinista {case}");
+        }
+    }
+}
+
 fn convert_with_magick(path: &Path, ext: &str, svg_ink: &str) -> Option<Image> {
     let tmp = std::env::temp_dir().join(format!(
         "durero-img-{}-{}.jpg",
