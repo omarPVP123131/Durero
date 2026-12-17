@@ -1,7 +1,8 @@
 # CHANGELOG — Durero
 
-El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el
-versionado semántico de la **especificación del lenguaje** (no del binario).
+El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
+El binario sigue SemVer desde `Cargo.toml`; la especificación del lenguaje `.dur`
+tiene versión independiente según [`docs/VERSIONING.md`](docs/VERSIONING.md).
 
 ## [v0.0.7] — 2026-12-15 · Sprint 5 «Plantillas y matemática»
 

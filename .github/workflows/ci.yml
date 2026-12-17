@@ -70,3 +70,6 @@ jobs:
 
       - name: Documentación Rust sin warnings (ING-17)
         run: bash tools/check-docs.sh
+
+      - name: Política SemVer coherente (ING-24)
+        run: bash tools/check-versioning-policy.sh

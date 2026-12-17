@@ -12,6 +12,7 @@ pub fn ci_has_steps(yaml: &str) -> bool {
         "Abada-Lang.git",
         "check-coverage.sh",
         "check-docs.sh",
+        "check-versioning-policy.sh",
     ];
     need.iter().all(|n| yaml.contains(n))
 }

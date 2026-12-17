@@ -1,0 +1,59 @@
+# Política de versiones de Durero
+
+Esta política distingue el **binario/paquetes** de la **especificación del
+lenguaje**. Ambos tienen versiones propias; una no se copia ni se deduce de la
+otra.
+
+## Versiones del proyecto (`Cargo.toml`)
+
+Se usa SemVer 2.0.0 en `workspace.package.version`. El número publicado en los
+tags y en el binario se toma de ese único valor.
+
+### Etapa `0.0.x` — prototipo (estado actual)
+
+- La interfaz pública todavía es experimental; puede haber cambios incompatibles
+  entre entregas, incluso entre parches.
+- Cada entrega incrementa el parche y describe cambios y migraciones en
+  `CHANGELOG.md`. Un cambio incompatible no se disfraza de corrección.
+- No se promete estabilidad de CLI, API de crates ni formatos generados.
+
+### Etapa `0.1.x` — beta con compatibilidad de parche
+
+- Las versiones `0.y.0` pueden introducir cambios incompatibles; deben incluir
+  motivo, migración y aviso de deprecación cuando sea viable.
+- Las versiones `0.y.z` solo corrigen defectos o vulnerabilidades sin cambiar
+  deliberadamente el comportamiento público compatible.
+- Las nuevas capacidades se documentan en changelog y en la documentación
+  correspondiente.
+
+### Etapa `1.0.0` en adelante — interfaz estable
+
+- Un cambio incompatible en la CLI, API pública o formatos prometidos requiere
+  un nuevo major (`2.0.0`, …) y guía de migración.
+- Un minor añade capacidades compatibles o depreca con aviso; un patch corrige
+  defectos de forma compatible.
+- Las versiones previas a una entrega estable usan sufijos SemVer (`-alpha.N`,
+  `-beta.N`, `-rc.N`); los metadatos de build no determinan precedencia.
+
+No se salta de etapa automáticamente: el paso `0.0.x → 0.1.0` requiere una
+revisión explícita de las interfaces, y `0.1.x → 1.0.0` requiere publicar el
+contrato de compatibilidad y cerrar los cambios incompatibles pendientes.
+
+## Versión del lenguaje `.dur`
+
+La versión de `docs/SPEC.md` describe gramática y comportamiento del lenguaje,
+independientemente del número del binario. Toda ampliación que cambie sintaxis,
+semántica o contrato de salida debe pasar por una RFC en `docs/RFC/`. La
+especificación vigente conserva la congelación de gramática v1.0 y registra sus
+extensiones compatibles (por ejemplo, referencias/citas en la revisión 1.1).
+Un cambio incompatible del lenguaje requiere una revisión explícita de la
+especificación, documentación de migración y cobertura en `grammar.ebnf` y
+pruebas de conformidad.
+
+## Antes de publicar
+
+1. Revisar `Cargo.toml`, `Cargo.lock`, changelog y compatibilidad con la fase de
+   versionado elegida.
+2. Ejecutar `bash tools/check-all.sh` y los gates de CI.
+3. Crear el tag `vX.Y.Z` solo después de que todos los gates pasen; no reutilizar
+   ni mover tags publicados.
