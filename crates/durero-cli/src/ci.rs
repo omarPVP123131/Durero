@@ -4,10 +4,6 @@
 #[allow(dead_code)]
 pub fn ci_has_steps(yaml: &str) -> bool {
     let need = [
-        "cargo check --workspace",
-        "cargo test --workspace",
-        "arnes/arnes.sh",
-        "check-determinism.sh",
         "check-all.sh",
         "Abada-Lang.git",
         "check-coverage.sh",
@@ -40,6 +36,7 @@ mod tests {
     use super::*;
 
     const CI: &str = include_str!("../../../.github/workflows/ci.yml");
+    const CHECK_ALL: &str = include_str!("../../../tools/check-all.sh");
     const COVERAGE: &str = include_str!("../../../tools/check-coverage.sh");
     const PDF_CHECK: &str = include_str!("../../../tools/check-pdf-integrity.sh");
     const BENCH: &str = include_str!("../../../tools/benchmarks.sh");
@@ -52,16 +49,15 @@ mod tests {
         assert!(ci_has_steps(CI), "faltan pasos en ci.yml");
         let names = ci_step_names(CI);
         assert!(names.len() >= 6, "pasos: {:?}", names);
-        assert!(names.iter().any(|n| n.contains("cargo check")));
-        assert!(names.iter().any(|n| n.contains("cargo test")));
-        assert!(names.iter().any(|n| n.contains("Arnés")));
-        assert!(names.iter().any(|n| n.contains("Determinismo")));
+        assert!(names.iter().any(|n| n.contains("Compuerta única")));
         assert!(CI.contains("on:"), "declara disparadores");
         assert!(CI.contains("runs-on: ubuntu-latest"));
-        // el orden de las compuertas: check antes que test antes que check-all
-        let p = |s: &str| CI.find(s).unwrap_or(usize::MAX);
-        assert!(p("cargo check --workspace") < p("cargo test --workspace"));
-        assert!(p("cargo test --workspace") < p("check-all.sh"));
+        assert!(CHECK_ALL.contains("cargo check --workspace --locked"));
+        assert!(CHECK_ALL.contains("cargo test --workspace --locked"));
+        assert!(CHECK_ALL.contains("arnes/arnes.sh"));
+        assert!(CHECK_ALL.contains("check-determinism.sh"));
+        let p = |s: &str| CHECK_ALL.find(s).unwrap_or(usize::MAX);
+        assert!(p("cargo check --workspace --locked") < p("cargo test --workspace --locked"));
         assert!(COVERAGE.contains("--ignore-filename-regex 'abada-src'"));
         assert!(COVERAGE.contains("--fail-under-lines 80"));
         assert!(CI.contains("sudo apt-get install --yes qpdf mupdf-tools"));

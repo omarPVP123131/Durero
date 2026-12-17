@@ -45,19 +45,7 @@ jobs:
             target
           key: cargo-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
 
-      - name: cargo check (sin avisos)
-        run: cargo check --workspace --locked
-
-      - name: cargo test (todos los crates y fases)
-        run: cargo test --workspace --locked
-
-      - name: Arnés de conformidad
-        run: ./arnes/arnes.sh
-
-      - name: Determinismo (QA-11)
-        run: bash tools/check-determinism.sh
-
-      - name: Compuerta completa de regresión
+      - name: Compuerta única de regresión (check, tests, arnés, ejemplos y determinismo)
         run: bash tools/check-all.sh
 
       - name: Corpus de 50 documentos (QA-12)

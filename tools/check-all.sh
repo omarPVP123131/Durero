@@ -7,9 +7,9 @@
 # «test result» en la salida.
 set -euo pipefail
 BIN=target/debug/durero
-echo "== cargo check --workspace"; cargo check --workspace 2>&1 | tail -1
-echo "== cargo test (todos los crates)"
-TEST_OUT=$(cargo test --workspace 2>&1) || { echo "$TEST_OUT" | grep -E "FAILED|panicked|error\[" | head -20; echo "check-all: FALLAN TESTS"; exit 1; }
+echo "== cargo check --workspace --locked"; cargo check --workspace --locked 2>&1 | tail -1
+echo "== cargo test (todos los crates, --locked)"
+TEST_OUT=$(cargo test --workspace --locked 2>&1) || { echo "$TEST_OUT" | grep -E "FAILED|panicked|error\[" | head -20; echo "check-all: FALLAN TESTS"; exit 1; }
 echo "$TEST_OUT" | grep -E "test result" | tail -8
 echo "== arnés"; ./arnes/arnes.sh | tail -1
 echo "== ejemplos"; for f in ejemplos/*.dur; do ./$BIN "$f" --out /tmp/check-all >/dev/null 2>&1 && echo "  ok $f" || { echo "  FALLA $f"; exit 1; }; done
