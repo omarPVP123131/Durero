@@ -1176,3 +1176,33 @@ fn lsp_definicion_de_etiqueta() {
     assert!(seg.contains("\"line\":3"), "definition debe ir a la línea del label: {seg}");
     assert!(seg.contains("file:///d.dur"), "{seg}");
 }
+
+#[test]
+fn lsp_formato_al_guardar() {
+    use std::io::{Read, Write};
+    let mut child = bin()
+        .arg("lsp")
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .unwrap();
+    {
+        let mut si = child.stdin.take().unwrap();
+        si.write_all(lsp_msg(r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"processId":null,"rootUri":null,"capabilities":{}}}"#).as_bytes()).unwrap();
+        let open = r#"{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"file:///f.dur","languageId":"durero","version":1,"text":"title   T  \n\n\n\nsection  Uno \n"}}}"#;
+        si.write_all(lsp_msg(open).as_bytes()).unwrap();
+        let fmt = r#"{"jsonrpc":"2.0","id":4,"method":"textDocument/formatting","params":{"textDocument":{"uri":"file:///f.dur"},"options":{"tabSize":4,"insertSpaces":true}}}"#;
+        si.write_all(lsp_msg(fmt).as_bytes()).unwrap();
+        si.write_all(lsp_msg(r#"{"jsonrpc":"2.0","method":"exit","params":null}"#).as_bytes()).unwrap();
+    }
+    let mut out = String::new();
+    child.stdout.take().unwrap().read_to_string(&mut out).unwrap();
+    let _ = child.wait();
+    let i = out.find("\"id\":4").expect("respuesta de formatting");
+    let seg = &out[i..];
+    assert!(seg.contains("\"newText\":"), "{seg}");
+    // el newText es el texto de `durero fmt`: title T\n\nsection Uno\n (escapado en JSON)
+    assert!(seg.contains("title T\\n\\nsection Uno\\n"), "{seg}");
+    assert!(seg.contains("\"line\":0,\"character\":0"), "{seg}");
+}

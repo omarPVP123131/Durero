@@ -274,6 +274,31 @@ pub fn reply_definition(id: &str, body: &str, st: &State) -> String {
     }
 }
 
+/// `textDocument/formatting`: devuelve un único TextEdit que reemplaza todo el
+/// documento por su versión de `durero fmt` (si no hay cambios, lista vacía).
+pub fn reply_formatting(id: &str, body: &str, st: &State) -> String {
+    let uri = json_str(body, "uri").unwrap_or_default();
+    let empty = format!("{{\"jsonrpc\":\"2.0\",\"id\":{},\"result\":[]}}", id);
+    let text = match st.docs.get(&uri) {
+        Some(t) => t,
+        None => return empty,
+    };
+    let (formatted, n) = crate::fmt::format(text);
+    if n == 0 || formatted == *text {
+        return empty;
+    }
+    let lines: Vec<&str> = text.lines().collect();
+    let last_line = lines.len().saturating_sub(1) as i64;
+    let last_char = lines.last().map(|l| l.chars().count()).unwrap_or(0) as i64;
+    format!(
+        "{{\"jsonrpc\":\"2.0\",\"id\":{},\"result\":[{{\"range\":{{\"start\":{{\"line\":0,\"character\":0}},\"end\":{{\"line\":{},\"character\":{}}}}},\"newText\":{}}}]}}",
+        id,
+        last_line,
+        last_char,
+        json_escape(&formatted)
+    )
+}
+
 /// Atiende un mensaje: devuelve las respuestas/notificaciones a escribir.
 /// Puede ser vacío (notificación sin efecto) o varias (p. ej. diagnósticos).
 pub fn handle(body: &str, st: &mut State) -> Vec<String> {
@@ -305,6 +330,7 @@ pub fn handle(body: &str, st: &mut State) -> Vec<String> {
         "initialize" => reply_initialize(&id),
         "textDocument/completion" => reply_completion(&id),
         "textDocument/definition" => reply_definition(&id, body, st),
+        "textDocument/formatting" => reply_formatting(&id, body, st),
         "shutdown" => format!("{{\"jsonrpc\":\"2.0\",\"id\":{},\"result\":null}}", id),
         _ => format!(
             "{{\"jsonrpc\":\"2.0\",\"id\":{},\"error\":{{\"code\":-32601,\"message\":\"método no implementado\"}}}}",
@@ -403,6 +429,31 @@ mod tests {
         let def3 = r#"{"jsonrpc":"2.0","id":7,"method":"textDocument/definition","params":{"textDocument":{"uri":"file:///b.dur"},"position":{"line":6,"character":8}}}"#;
         assert!(handle(def3, &mut st2).remove(0).contains("\"result\":null"));
         let _ = def2;
+    }
+
+    #[test]
+    fn formato_devuelve_el_texto_de_fmt() {
+        let mut st = State::default();
+        let text = "title   T  \n\n\n\nsection  Uno \n";
+        let open = format!(
+            "{{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/didOpen\",\"params\":{{\"textDocument\":{{\"uri\":\"file:///f.dur\",\"languageId\":\"durero\",\"version\":1,\"text\":{}}}}}}}",
+            json_escape(text)
+        );
+        handle(&open, &mut st);
+        let fmt = r#"{"jsonrpc":"2.0","id":4,"method":"textDocument/formatting","params":{"textDocument":{"uri":"file:///f.dur"},"options":{"tabSize":4,"insertSpaces":true}}}"#;
+        let r = handle(fmt, &mut st).remove(0);
+        assert!(r.contains("\"id\":4"));
+        let (want, _) = crate::fmt::format(text);
+        assert!(r.contains(&json_escape(&want)), "el newText es fmt(texto): {}", r);
+        // documento ya formateado → sin edits
+        let clean = "title T\n\nHola.\n";
+        let open2 = format!(
+            "{{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/didOpen\",\"params\":{{\"textDocument\":{{\"uri\":\"file:///g.dur\",\"languageId\":\"durero\",\"version\":1,\"text\":{}}}}}}}",
+            json_escape(clean)
+        );
+        handle(&open2, &mut st);
+        let fmt2 = r#"{"jsonrpc":"2.0","id":5,"method":"textDocument/formatting","params":{"textDocument":{"uri":"file:///g.dur"},"options":{"tabSize":4,"insertSpaces":true}}}"#;
+        assert!(handle(fmt2, &mut st).remove(0).contains("\"result\":[]"));
     }
 
     #[test]
