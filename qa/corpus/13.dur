@@ -1,0 +1,11 @@
+title Corpus 13: regresión de Durero
+author Equipo de pruebas
+date 2026-12-17
+template ieee
+
+math
+x = \frac{13}{2} + \sqrt{4}
+end
+label eq:corpus-13
+
+La ecuación {ref:eq:corpus-13} pertenece al documento 13.

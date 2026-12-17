@@ -1,0 +1,13 @@
+title Corpus 10: regresión de Durero
+author Equipo de pruebas
+date 2026-12-17
+template magazine
+
+section Inicio
+label sec:corpus-10
+
+El corpus guarda referencias cruzadas deterministas para el caso 10.
+
+section Destino
+
+La primera sección se consulta aquí: {ref:sec:corpus-10}.

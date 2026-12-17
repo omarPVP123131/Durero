@@ -13,6 +13,7 @@ pub fn ci_has_steps(yaml: &str) -> bool {
         "check-coverage.sh",
         "check-docs.sh",
         "check-versioning-policy.sh",
+        "check-corpus.sh",
     ];
     need.iter().all(|n| yaml.contains(n))
 }

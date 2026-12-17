@@ -1,0 +1,11 @@
+title Corpus 05: regresión de Durero
+author Equipo de pruebas
+date 2026-12-17
+template magazine
+
+math
+x = \frac{5}{2} + \sqrt{4}
+end
+label eq:corpus-05
+
+La ecuación {ref:eq:corpus-05} pertenece al documento 05.

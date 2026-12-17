@@ -1,0 +1,13 @@
+title Corpus 18: regresión de Durero
+author Equipo de pruebas
+date 2026-12-17
+template ieee
+
+section Inicio
+label sec:corpus-18
+
+El corpus guarda referencias cruzadas deterministas para el caso 18.
+
+section Destino
+
+La primera sección se consulta aquí: {ref:sec:corpus-18}.

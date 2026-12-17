@@ -1,0 +1,11 @@
+title Corpus 21: regresión de Durero
+author Equipo de pruebas
+date 2026-12-17
+template article
+
+math
+x = \frac{21}{2} + \sqrt{4}
+end
+label eq:corpus-21
+
+La ecuación {ref:eq:corpus-21} pertenece al documento 21.

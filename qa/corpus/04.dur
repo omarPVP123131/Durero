@@ -1,0 +1,11 @@
+title Corpus 04: regresión de Durero
+author Equipo de pruebas
+date 2026-12-17
+template book
+
+table
+Concepto | Valor
+:-------- | -----:
+Primero | 4
+Segundo | 5
+end

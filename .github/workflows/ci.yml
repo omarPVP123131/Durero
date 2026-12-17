@@ -55,6 +55,9 @@ jobs:
       - name: Compuerta completa de regresión
         run: bash tools/check-all.sh
 
+      - name: Corpus de 50 documentos (QA-12)
+        run: bash tools/check-corpus.sh
+
       - name: Cobertura de líneas ≥ 80 % (ING-16)
         run: |
           cargo install cargo-llvm-cov --locked --version 0.6.21

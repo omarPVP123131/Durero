@@ -1,0 +1,11 @@
+title Corpus 20: regresión de Durero
+author Equipo de pruebas
+date 2026-12-17
+template magazine
+
+table
+Concepto | Valor
+:-------- | -----:
+Primero | 20
+Segundo | 21
+end

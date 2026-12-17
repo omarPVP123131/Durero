@@ -1,0 +1,13 @@
+title Corpus 02: regresión de Durero
+author Equipo de pruebas
+date 2026-12-17
+template apa
+
+section Inicio
+label sec:corpus-02
+
+El corpus guarda referencias cruzadas deterministas para el caso 02.
+
+section Destino
+
+La primera sección se consulta aquí: {ref:sec:corpus-02}.
