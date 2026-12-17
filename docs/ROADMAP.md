@@ -52,7 +52,7 @@
 | ING-08 | `cargo fmt --check` en verde y formateo del árbol | hecho (Sprint 7, validado en CI) |
 | ING-09 | `cargo clippy -- -D warnings` en verde | hecho (Sprint 7, workspace y todos los targets) |
 | ING-10 | Pruebas unitarias dentro de cada crate (`#[cfg(test)]`) | hecho (Sprint 1, v0.0.3) |
-| ING-11 | `cargo deny` / auditoría de licencias y avisos de seguridad | pendiente |
+| ING-11 | `cargo deny` / auditoría de licencias y avisos de seguridad | hecho (Sprint 7, advisories/licencias/fuentes; aclaración Ábada con hashes) |
 | ING-12 | Perfil de release con LTO y `strip`; binario < 5 MB | hecho (Sprint 6, 2.62 MB) |
 | ING-13 | Publicación de releases: script que etiqueta, archiva y sube | pendiente |
 | ING-14 | `rust-toolchain.toml` fijando la versión de Rust | pendiente |
