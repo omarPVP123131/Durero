@@ -1280,3 +1280,25 @@ fn template_slides_emite_pdf_16_9_y_una_pagina_por_seccion() {
     assert!(raw.contains("/MediaBox [0 0 960.00 540.00]"), "MediaBox PDF 16:9: {}", raw.matches("/Type /Page ").count());
     assert!(raw.matches("/Type /Page ").count() >= 2, "cada sección debe iniciar otra página");
 }
+
+#[test]
+fn poster_tamanos_a0_a1() {
+    let d = tmpdir("poster");
+    for (template, class, media, page_css) in [
+        ("poster", "template-poster-a0", "/MediaBox [0 0 2383.94 3370.39]", "841mm 1189mm"),
+        ("poster-a0", "template-poster-a0", "/MediaBox [0 0 2383.94 3370.39]", "841mm 1189mm"),
+        ("poster-a1", "template-poster-a1", "/MediaBox [0 0 1683.78 2383.94]", "594mm 841mm"),
+    ] {
+        let f = d.join(format!("{}.dur", template));
+        let src = format!("title Póster\ntemplate {}\n\nsection Introducción\n\nResultado verificado.\n", template);
+        std::fs::write(&f, src).unwrap();
+        let out = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
+        assert!(out.status.success(), "{}: {}", template, String::from_utf8_lossy(&out.stderr));
+        let html = std::fs::read_to_string(d.join(format!("{}.html", template))).unwrap();
+        assert!(html.contains(&format!("class=\"{}\"", class)));
+        assert!(html.contains(page_css), "@page correcto para {}", template);
+        let pdf = std::fs::read(d.join(format!("{}.pdf", template))).unwrap();
+        let pdf = String::from_utf8_lossy(&pdf);
+        assert!(pdf.contains(media), "MediaBox esperado para {}", template);
+    }
+}

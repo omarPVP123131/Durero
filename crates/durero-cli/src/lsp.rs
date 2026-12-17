@@ -15,7 +15,7 @@ pub fn completion_items() -> Vec<(&'static str, &'static str)> {
         ("title", "título del documento"),
         ("author", "autoría"),
         ("date", "fecha del documento (AAAA-MM-DD)"),
-        ("template", "plantilla editorial: article | magazine | apa | ieee | book | slides"),
+        ("template", "plantilla editorial: article | magazine | apa | ieee | book | slides | poster-a0 | poster-a1"),
         ("section", "encabezado de nivel 1"),
         ("subsection", "encabezado de nivel 2"),
         ("subsubsection", "encabezado de nivel 3"),

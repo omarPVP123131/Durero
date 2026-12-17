@@ -176,7 +176,7 @@ antes de tocarla.
 | # | Fase | Qué hace | Criterio de aceptación | Prueba |
 |---|---|---|---|---|
 | 48 | **PLA-07** | `template slides`: plantilla de presentación panorámica | PDF con MediaBox 960×540 (16:9), tipografía grande y una sección nivel 1 por página; HTML con `template-slides` y `@page` 16:9 | integración `template_slides_emite_pdf_16_9_y_una_pagina_por_seccion` |
-| 49 | **PLA-08** | `template poster`: lienzo A0/A1 | `poster` acepta variante A0/A1; dimensiones PDF exactas en puntos y HTML con tamaño de impresión | integración `poster_tamanos_a0_a1` |
+| 49 | **PLA-08** | `template poster`/`poster-a0`/`poster-a1`: lienzo de póster A0/A1 | A0 841×1189 mm y A1 594×841 mm exactos en PDF (MediaBox) y HTML (`@page`); A0 es el alias por defecto de `poster` | integración `poster_tamanos_a0_a1` |
 | 50 | **PLA-09** | `template letter`/`memo` | ambas plantillas aceptan parseo, título/byline y estilos de carta legibles; PDF no altera contenido ni verificación | integración `letter_y_memo_renderizan` |
 | 51 | **PLA-13** | tema visual seleccionable por plantilla (`theme`) | temas claros/oscuros cambian CSS/paleta, sin cambiar texto verificado; tema inválido da diagnóstico | unit de resolución de tema + integración HTML |
 | 52 | **PLA-15** | geometrías A5/B5 y `--page-size` | PDF `/MediaBox` coincide con tamaño solicitado y HTML `@page`; A4 por defecto sin cambios | integración `page_size_a5_b5_y_a4_default` |

@@ -53,6 +53,10 @@ pub enum Template {
     Book,
     /// presentación: diapositivas panorámicas 16:9
     Slides,
+    /// póster científico, tamaño A0
+    PosterA0,
+    /// póster científico, tamaño A1
+    PosterA1,
 }
 
 impl Template {
@@ -64,6 +68,8 @@ impl Template {
             "ieee" => Template::Ieee,
             "book" | "libro" => Template::Book,
             "slides" => Template::Slides,
+            "poster" | "poster-a0" => Template::PosterA0,
+            "poster-a1" => Template::PosterA1,
             _ => return None,
         })
     }
@@ -75,6 +81,8 @@ impl Template {
             Template::Ieee => "ieee",
             Template::Book => "book",
             Template::Slides => "slides",
+            Template::PosterA0 => "poster-a0",
+            Template::PosterA1 => "poster-a1",
         }
     }
 }

@@ -40,7 +40,7 @@ fn main() {
              · - item  ·  1. item  ·  table … end   listas y tablas\n\
              · figure … end   flotante con caption/source/alt/width y rótulo «Figura N.»\n\
              · [^texto]   nota al pie (se numera y cae en su página)\n\
-             · template article|magazine|apa|ieee|book|slides   plantilla editorial\n\
+             · template article|magazine|apa|ieee|book|slides|poster-a0|poster-a1   plantilla editorial\n\
              La especificación: docs/SPEC.md · la gramática: grammar.ebnf")
         );
         std::process::exit(if args.is_empty() { 1 } else { 0 });
@@ -1117,6 +1117,24 @@ body.template-ieee p { text-align: justify; text-indent: 1.2em; margin: 0 0 .35e
 body.template-ieee .toc { display: none; }
 body.template-ieee figure { margin: .8rem 0; }
 body.template-ieee figcaption { font-size: 8pt; }
+"#,
+        doc::Template::PosterA0 => r#"
+@page { size: 841mm 1189mm; margin: 0; }
+body.template-poster-a0 { background: #f3f6fa; color: #142033; }
+body.template-poster-a0 main { box-sizing: border-box; width: 100%; min-height: 100vh; padding: 5vh 6vw; font: 2.2rem/1.4 Arial, Helvetica, sans-serif; }
+body.template-poster-a0 h1.doc { color: #174f91; font-size: 5rem; line-height: 1.08; border-bottom: 8px solid #2676c9; padding-bottom: .25em; }
+body.template-poster-a0 h2 { color: #174f91; font-size: 3.4rem; border-bottom: 2px solid #bdd1e8; }
+body.template-poster-a0 h3 { color: #2676c9; font-size: 2.6rem; }
+body.template-poster-a0 footer { display: none; }
+"#,
+        doc::Template::PosterA1 => r#"
+@page { size: 594mm 841mm; margin: 0; }
+body.template-poster-a1 { background: #f3f6fa; color: #142033; }
+body.template-poster-a1 main { box-sizing: border-box; width: 100%; min-height: 100vh; padding: 5vh 6vw; font: 1.65rem/1.4 Arial, Helvetica, sans-serif; }
+body.template-poster-a1 h1.doc { color: #174f91; font-size: 3.8rem; line-height: 1.08; border-bottom: 6px solid #2676c9; padding-bottom: .25em; }
+body.template-poster-a1 h2 { color: #174f91; font-size: 2.7rem; border-bottom: 2px solid #bdd1e8; }
+body.template-poster-a1 h3 { color: #2676c9; font-size: 2rem; }
+body.template-poster-a1 footer { display: none; }
 "#,
         doc::Template::Slides => r#"
 @page { size: 13.333in 7.5in; margin: 0; }
