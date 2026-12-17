@@ -1,0 +1,18 @@
+==================
+Documento mínimo
+==================
+
+title Un documento
+
+section Uno
+label sec:uno
+
+El total es {total} y la ref es {ref:sec:uno}.
+
+---
+
+(source_file
+  (item (info_line (kw_title) (inline_text)))
+  (item (heading_line (kw_section) (inline_text)))
+  (item (label_line (kw_label) (label_name)))
+  (item (paragraph (prose_line))))

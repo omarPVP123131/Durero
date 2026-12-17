@@ -96,6 +96,28 @@ mod tests {
     }
 
     #[test]
+    fn gramatica_tree_sitter_es_valida() {
+        const TS: &str = include_str!("../../../editors/tree-sitter-durero/grammar.js");
+        const Q: &str = include_str!("../../../editors/tree-sitter-durero/queries/highlights.scm");
+        assert!(TS.contains("name: 'durero'"));
+        for r in ["source_file", "comment_line", "heading_line", "label_line", "calc_block", "table_block", "figure_block", "references_block", "info_line", "paragraph", "interp", "ref", "cite", "footnote"] {
+            assert!(TS.contains(&format!("{}:", r)), "falta la regla {} en grammar.js", r);
+        }
+        for kw in ["kw_title", "kw_author", "kw_date", "kw_template", "kw_section", "kw_subsection", "kw_subsubsection", "kw_label", "kw_calc", "kw_assert", "kw_math", "kw_table", "kw_figure", "kw_references", "kw_end"] {
+            assert!(TS.contains(kw), "falta {} en grammar.js", kw);
+            assert!(Q.contains(kw), "falta {} en highlights.scm", kw);
+        }
+        // si hay node en el PATH, comprobar además la sintaxis de grammar.js
+        if let Ok(out) = std::process::Command::new("node")
+            .arg("--check")
+            .arg(concat!(env!("CARGO_MANIFEST_DIR"), "/../../editors/tree-sitter-durero/grammar.js"))
+            .output()
+        {
+            assert!(out.status.success(), "node --check falla: {}", String::from_utf8_lossy(&out.stderr));
+        }
+    }
+
+    #[test]
     fn package_json_apunta_a_la_gramatica() {
         assert!(balanced(PACKAGE));
         assert!(PACKAGE.contains("\"id\": \"durero\""));
