@@ -1400,3 +1400,45 @@ fn margin_cli_aplica_y_rechaza() {
         assert!(!bad.status.success(), "margen inválido {} debe rechazarse", bad_value);
     }
 }
+
+#[test]
+fn aligned_y_matrices_renderizan() {
+    let d = tmpdir("math-grid");
+    let f = d.join("matrices.dur");
+    let src = r#"title Sistemas lineales
+
+section Sistema
+
+math
+\begin{aligned}
+x & = 1 \\
+y & = 2
+\end{aligned}
+end
+
+math
+\begin{bmatrix}1 & 2 \\ 3 & 4\end{bmatrix}
+end
+
+math
+\begin{pmatrix}a & b \\ c & d\end{pmatrix}
+end
+"#;
+    std::fs::write(&f, src).unwrap();
+    let out = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    let html = std::fs::read_to_string(d.join("matrices.html")).unwrap();
+    assert_eq!(html.matches("<span class=\"math-grid\">").count(), 3);
+    assert!(html.contains("math-matrix") && html.contains("math-left"));
+    assert!(html.contains("<td>"));
+    let pdf = std::fs::read(d.join("matrices.pdf")).unwrap();
+    assert!(pdf.starts_with(b"%PDF-1.4"));
+
+    // La matriz no rectangular se diagnostica en parseo, antes de emitir.
+    let bad = d.join("rota.dur");
+    std::fs::write(&bad, "title Rota\n\nmath\n\\begin{bmatrix}1 & 2 \\\\ 3\\end{bmatrix}\nend\n").unwrap();
+    let out = bin().arg(&bad).arg("--out").arg(&d).output().unwrap();
+    assert!(!out.status.success());
+    assert!(String::from_utf8_lossy(&out.stderr).contains("no rectangular"));
+    assert!(!d.join("rota.pdf").exists());
+}

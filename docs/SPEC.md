@@ -277,6 +277,10 @@ label eq:compuesto
   `\sqrt{x}`, `\sum_{i=1}^{n}`, `\prod`, `\int`, letras griegas por su nombre
   (`\alpha` `\beta` … `\Omega`, `\Sigma`), símbolos (`\cdot \times \pm \le \ge \ne \to \infty \partial`),
   `\text{…}` y espacios `\,` `\;` `\quad` `\qquad`.
+- `\begin{aligned} x & = 1 \\ y & = 2 \end{aligned}` alinea sistemas en `&`;
+  `\begin{bmatrix} a & b \\ c & d \end{bmatrix}` y `pmatrix` componen matrices
+  rectangulares con corchetes o paréntesis. Las celdas admiten el subconjunto math normal;
+  filas desiguales se rechazan como `D0900`.
 - **Matemática en línea** dentro de la prosa: `$…$` (`$r = 0.16$`).
 - **Las ecuaciones componen; nunca calculan.** Cualquier número que sea un resultado es
   un hueco `{…}`: `math` admite interpolaciones igual que la prosa y se verifican igual.

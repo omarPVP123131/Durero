@@ -109,6 +109,51 @@ pub fn layout(
             }
             MathBox { glyphs, bars, width: x, height, depth }
         }
+        MathNode::Grid { env, rows } => {
+            let boxes: Vec<Vec<MathBox>> = rows.iter().map(|row| row.iter().map(|n| lay(n, size)).collect()).collect();
+            let ncols = boxes[0].len();
+            let mut widths = vec![0.0f64; ncols];
+            let mut row_heights = Vec::new();
+            for row in &boxes {
+                let mut rh = size * 0.8;
+                for (i, cell) in row.iter().enumerate() {
+                    widths[i] = widths[i].max(cell.width);
+                    rh = rh.max(cell.height + cell.depth);
+                }
+                row_heights.push(rh);
+            }
+            let row_gap = size * 0.42;
+            let col_gap = size * 0.72;
+            let total_h: f64 = row_heights.iter().sum::<f64>() + row_gap * rows.len().saturating_sub(1) as f64;
+            let matrix = env == "bmatrix" || env == "pmatrix";
+            let delim_w = if matrix { size * 0.62 } else { 0.0 };
+            let left_pad = if matrix { delim_w + size * 0.25 } else { 0.0 };
+            let mut xstarts = Vec::new();
+            let mut x = left_pad;
+            for w in &widths { xstarts.push(x); x += *w + col_gap; }
+            let content_w = if ncols == 0 { 0.0 } else { widths.iter().sum::<f64>() + col_gap * ncols.saturating_sub(1) as f64 };
+            let mut glyphs = Vec::new();
+            let mut bars = Vec::new();
+            let mut top = total_h / 2.0;
+            for (ri, row) in boxes.iter().enumerate() {
+                let rh = row_heights[ri];
+                let baseline = top - rh / 2.0;
+                for (ci, cell) in row.iter().enumerate() {
+                    let dx = if env == "aligned" && ci == 0 { widths[ci] - cell.width } else { (widths[ci] - cell.width) / 2.0 };
+                    for g in &cell.glyphs { glyphs.push(Glyph { x: g.x + xstarts[ci] + dx, y: g.y + baseline, ..g.clone() }); }
+                    for b in &cell.bars { bars.push(Bar { x: b.x + xstarts[ci] + dx, y: b.y + baseline, w: b.w }); }
+                }
+                top -= rh + row_gap;
+            }
+            let width = left_pad + content_w + if matrix { delim_w + size * 0.25 } else { 0.0 };
+            if matrix {
+                let dsize = (total_h * 1.18).max(size * 1.5);
+                let (l, r) = if env == "bmatrix" { ("[", "]") } else { ("(", ")") };
+                glyphs.push(Glyph { x: 0.0, y: 0.0, text: l.into(), size: dsize, font: mf.reg });
+                glyphs.push(Glyph { x: width - delim_w, y: 0.0, text: r.into(), size: dsize, font: mf.reg });
+            }
+            MathBox { glyphs, bars, width, height: total_h / 2.0, depth: total_h / 2.0 }
+        }
         MathNode::Ident(s) => {
             let mut glyphs = Vec::new();
             let mut x = 0.0f64;

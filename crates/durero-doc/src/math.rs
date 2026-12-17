@@ -41,6 +41,8 @@ pub enum MathNode {
     Interp { name: String },
     /// espacio en `em` (negativo para retroceder)
     Space(f64),
+    /// matriz o sistema alineado: filas por celdas, env = bmatrix/pmatrix/aligned
+    Grid { env: String, rows: Vec<Vec<MathNode>> },
 }
 
 /// Letras griegas admitidas: nombre → carácter.
@@ -89,6 +91,33 @@ fn is_ident(s: &str) -> bool {
 // ============================================================================
 
 pub fn parse(src: &str) -> Result<MathNode, String> {
+    let trimmed = src.trim();
+    for env in ["bmatrix", "pmatrix", "aligned"] {
+        let open = format!(r"\begin{{{}}}", env);
+        let close = format!(r"\end{{{}}}", env);
+        if let Some(inner) = trimmed.strip_prefix(&open).and_then(|s| s.strip_suffix(&close)) {
+            let mut rows: Vec<Vec<MathNode>> = Vec::new();
+            for row in inner.split(r"\\") {
+                let cells: Result<Vec<MathNode>, String> = row.split('&').map(|cell| {
+                    let cell = cell.trim();
+                    if cell.is_empty() { return Err("celda vacía en matriz/aligned".into()); }
+                    parse(cell)
+                }).collect();
+                rows.push(cells?);
+            }
+            if rows.is_empty() || rows[0].is_empty() {
+                return Err("matriz/aligned vacío".into());
+            }
+            let cols = rows[0].len();
+            if rows.iter().any(|r| r.len() != cols) {
+                return Err("matriz/aligned no rectangular: todas las filas deben tener el mismo número de celdas".into());
+            }
+            if env == "aligned" && cols < 2 {
+                return Err("aligned requiere al menos dos columnas separadas por `&`".into());
+            }
+            return Ok(MathNode::Grid { env: env.to_string(), rows });
+        }
+    }
     let mut p = P { chars: src.chars().collect(), i: 0 };
     let node = p.seq(false)?;
     p.skip_ws();
@@ -402,11 +431,12 @@ pub fn to_plain(node: &MathNode, values: &BTreeMap<String, String>) -> String {
         }
         MathNode::Interp { name } => values.get(name).cloned().unwrap_or_else(|| "?".to_string()),
         MathNode::Space(em) => {
-            if *em > 0.0 {
-                " ".to_string()
-            } else {
-                String::new()
-            }
+            if *em > 0.0 { " ".to_string() } else { String::new() }
+        }
+        MathNode::Grid { env, rows } => {
+            let sep = if env == "aligned" { "\n" } else { "; " };
+            let body = rows.iter().map(|row| row.iter().map(|c| to_plain(c, values)).collect::<Vec<_>>().join(" & ")).collect::<Vec<_>>().join(sep);
+            match env.as_str() { "bmatrix" => format!("[{}]", body), "pmatrix" => format!("({})", body), _ => body }
         }
     }
 }
@@ -438,6 +468,9 @@ pub fn collect_interps(node: &MathNode, out: &mut Vec<String>) {
                 collect_interps(x, out);
             }
         }
+        MathNode::Grid { rows, .. } => {
+            for row in rows { for cell in row { collect_interps(cell, out); } }
+        }
         MathNode::BigOp { sup, sub, .. } => {
             if let Some(x) = sup {
                 collect_interps(x, out);
@@ -447,5 +480,19 @@ pub fn collect_interps(node: &MathNode, out: &mut Vec<String>) {
             }
         }
         _ => {}
+    }
+}
+
+#[cfg(test)]
+mod grid_tests {
+    use super::*;
+    #[test]
+    fn aligned_y_matrices_parse_celdas_rectangulares() {
+        let m = parse(r"\begin{bmatrix}1 & 2 \\ 3 & 4\end{bmatrix}").unwrap();
+        assert!(matches!(m, MathNode::Grid { ref env, ref rows } if env == "bmatrix" && rows.len() == 2 && rows[0].len() == 2));
+        let a = parse(r"\begin{aligned}x &= 1 \\ y &= 2\end{aligned}").unwrap();
+        assert!(matches!(a, MathNode::Grid { ref env, ref rows } if env == "aligned" && rows.len() == 2));
+        assert!(parse(r"\begin{pmatrix}1 & 2 \\ 3\end{pmatrix}").unwrap_err().contains("no rectangular"));
+        assert!(parse(r"\begin{aligned}x=1\end{aligned}").unwrap_err().contains("dos columnas"));
     }
 }

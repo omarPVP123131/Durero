@@ -632,7 +632,7 @@ fn parse_math(lines: &[&str], at: usize) -> Result<(MathBlock, usize), ParseErro
         body.push(lines[j].trim());
         j += 1;
     }
-    let joined = body.join(" ");
+    let joined = body.join("\n");
     if joined.trim().is_empty() {
         return Err(ParseError::new("bloque `math` vacío", start_line, 1));
     }

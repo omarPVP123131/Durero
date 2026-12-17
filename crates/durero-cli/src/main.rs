@@ -861,11 +861,26 @@ pub(crate) fn math_html(node: &doc::math::MathNode, cx: &Ctx) -> String {
             format!("<span class=\"v\">{}</span>", html_escape(&raw))
         }
         M::Space(em) => {
-            if *em > 0.0 {
-                "&thinsp;".to_string()
-            } else {
-                String::new()
+            if *em > 0.0 { "&thinsp;".to_string() } else { String::new() }
+        }
+        M::Grid { env, rows } => {
+            let mut html = String::from("<span class=\"math-grid\">");
+            if env == "bmatrix" { html.push_str("<span class=\"math-delim\">[</span>"); }
+            if env == "pmatrix" { html.push_str("<span class=\"math-delim\">(</span>"); }
+            html.push_str("<table class=\"math-matrix\"><tbody>");
+            for row in rows {
+                html.push_str("<tr>");
+                for (i, cell) in row.iter().enumerate() {
+                    let class = if env == "aligned" && i == 0 { " class=\"math-left\"" } else { "" };
+                    html.push_str(&format!("<td{}>{}</td>", class, rec(cell)));
+                }
+                html.push_str("</tr>");
             }
+            html.push_str("</tbody></table>");
+            if env == "bmatrix" { html.push_str("<span class=\"math-delim\">]</span>"); }
+            if env == "pmatrix" { html.push_str("<span class=\"math-delim\">)</span>"); }
+            html.push_str("</span>");
+            html
         }
     }
 }
@@ -1275,6 +1290,11 @@ a { color: #1a4d8f; }
 .hn { font-variant-numeric: tabular-nums; color: #555; margin-right: .2em; }
 a.ref { text-decoration: none; border-bottom: 1px dotted #1a4d8f; }
 .eq { display: flex; align-items: center; justify-content: center; gap: 1rem; margin: 1.4rem 0; position: relative; }
+.math-grid { display: inline-flex; align-items: center; vertical-align: middle; }
+.math-matrix { display: inline-table; border-collapse: collapse; border: 0; margin: 0 .2em; }
+.math-matrix tr, .math-matrix td { border: 0; padding: .08em .35em; }
+.math-matrix .math-left { text-align: right; }
+.math-delim { font-size: 1.35em; }
 .eq .eqbody { flex: 1; text-align: center; font-size: 1.15rem; }
 .eq .mn { position: absolute; right: 0; color: #555; font-family: ui-sans-serif, system-ui, sans-serif; font-size: .85rem; }
 .m { font-family: Georgia, 'Times New Roman', serif; }
