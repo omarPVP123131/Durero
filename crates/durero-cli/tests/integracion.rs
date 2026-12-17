@@ -201,7 +201,7 @@ fn plantilla_magazine_pone_clase_y_portada() {
     let out = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
     assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
     let html = std::fs::read_to_string(d.join("doc.html")).unwrap();
-    assert!(html.contains("body class=\"template-magazine\""), "clase de plantilla en el HTML");
+    assert!(html.contains("body class=\"template-magazine theme-light\""), "clases de plantilla y tema por defecto en el HTML");
     let pdf = std::fs::read(d.join("doc.pdf")).unwrap();
     assert!(pdf.windows(9).any(|w| w == b"/Times-Ro"), "la portada usa Times");
 }
@@ -1272,7 +1272,7 @@ fn template_slides_emite_pdf_16_9_y_una_pagina_por_seccion() {
     let out = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
     assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
     let html = std::fs::read_to_string(d.join("presentacion.html")).unwrap();
-    assert!(html.contains("class=\"template-slides\""));
+    assert!(html.contains("class=\"template-slides theme-light\""));
     assert!(html.contains("13.333in 7.5in"), "HTML fija página panorámica 16:9");
     assert!(html.contains("page-break-before: always"), "las secciones empiezan diapositiva");
     let pdf = std::fs::read(d.join("presentacion.pdf")).unwrap();
@@ -1295,7 +1295,7 @@ fn poster_tamanos_a0_a1() {
         let out = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
         assert!(out.status.success(), "{}: {}", template, String::from_utf8_lossy(&out.stderr));
         let html = std::fs::read_to_string(d.join(format!("{}.html", template))).unwrap();
-        assert!(html.contains(&format!("class=\"{}\"", class)));
+        assert!(html.contains(&format!("class=\"{} theme-light\"", class)));
         assert!(html.contains(page_css), "@page correcto para {}", template);
         let pdf = std::fs::read(d.join(format!("{}.pdf", template))).unwrap();
         let pdf = String::from_utf8_lossy(&pdf);
@@ -1316,7 +1316,7 @@ fn letter_y_memo_renderizan() {
         let out = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
         assert!(out.status.success(), "{}: {}", template, String::from_utf8_lossy(&out.stderr));
         let html = std::fs::read_to_string(d.join(format!("{}.html", template))).unwrap();
-        assert!(html.contains(&format!("class=\"{}\"", accent)));
+        assert!(html.contains(&format!("class=\"{} theme-light\"", accent)));
         assert!(html.contains("@page { size: A4;"));
         assert!(html.contains(font_marker));
         assert!(html.contains("Texto de la comunicación verificada."));

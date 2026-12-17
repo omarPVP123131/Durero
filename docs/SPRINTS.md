@@ -165,7 +165,7 @@ Commits: `4bbca70` docs, `0c36cb0` 36, `9658684` 37, `bd8d76a` 38, `dbe31ef` 39,
 `d630065` 40, `667ffcb` 41, `7e33761` 42, `051ac47` 43, `46806a2` 44, `6e9834e` 45,
 `90c1ff3` 46, `4763429` 47.
 
-## Sprint 5 — «Plantillas y matemática» (12 fases) · en curso · 1 commit por fase
+## Sprint 5 — «Plantillas y matemática» (12 fases) · completado · 1 commit por fase
 
 Alcance: `PLA-07..09`, `PLA-13`, `PLA-15/16`, `MAT-06/07/09/13`, `TAB-05/07/11`.
 **Independencia:** ninguna fase exige otra fase del sprint; cada criterio es
@@ -188,9 +188,17 @@ antes de tocarla.
 | 58 | **TAB-05** | `caption` y `source` en `table` (RFC-0010) | salida semántica `<caption>Tabla N.</caption>` + fuente; contador de tablas independiente de figuras; PDF/HTML/EPUB | unit tabla metadatos + integración `tabla_caption_y_source` |
 | 59 | **TAB-07 + TAB-11** | repetir `thead` en PDF/HTML y alineación decimal con `---.---` (RFC-0011) | tabla de 100 filas supera 2 páginas; el texto de cabecera aparece en cada página PDF; separadores decimales comparten eje en PDF/HTML | integración `tabla_larga_repite_cabecera_y_alinea_decimales` |
 
-> Cada fase se cierra con **un commit aislado**. Cierre Sprint 5 (tag `v0.0.7`,
-> CHANGELOG, ROADMAP, tarball y publicación) en commit aparte; el commit de una
-> fase no se mezcla con tareas de otra.
+**Cierre técnico Sprint 5:** `cargo check --workspace` correcto; `cargo test
+--workspace` **104 pruebas en verde** (CLI 14 unit + 58 integración, doc 11, PDF
+17, synth 2, verify 2); arnés **29 conformes / 0 fallos**; determinismo
+**30 artefactos idénticos byte a byte**. La integración con PNG se ejecutó con
+ImageMagick fuera de `PATH`. Commits por fase: 48 `b9c2a17`, 49 `7735a6f`, 50
+`2d10e27`, 51 `3a11835`, 52 `6dae652`, 53 `d79dcb3`, 54 `9e3f86b`, 55
+`a584a2b`, 56 `6a05dbf`, 57 `ebe258c`, 58 `fcfe6bd`, 59 `23579ce`.
+
+> Cada fase se cerró con **un commit aislado**. El cierre de Sprint 5 queda en
+> commit aparte (CHANGELOG, ROADMAP, versión `v0.0.7`, tag y tarball), sin mezclar
+> trabajo de fases; las publicaciones remotas se hacen desde ese cierre.
 
 ## Sprint 6 — «Madurez» (12 fases)
 

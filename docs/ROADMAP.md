@@ -1,6 +1,6 @@
 # Durero — roadmap maestro
 
-> **Estado base**: v0.0.6+ (Sprints 1–4 cerrados; Sprint 5 por empezar) / lenguaje `.dur` v1.1 (v1.0 congelada + RFC-0004). RFC 0001, 0002, 0003, 0004, 0005, 0007 y 0008 implementadas.
+> **Estado base**: v0.0.7 (Sprints 1–5 cerrados) / lenguaje `.dur` v1.1 (v1.0 congelada + RFC-0004). RFC 0001–0005, 0007–0011 implementadas.
 > **Sprints y criterios de aceptación**: `docs/SPRINTS.md`.
 > **Objetivo**: de prototipo sólido a proyecto maduro y funcional — compilador de
 > documentos verificables con calidad de producción, tipografía de oficio y un
@@ -21,9 +21,9 @@
 | Lenguaje `.dur` | LEN | 30 | 12 | — |
 | Verificación y contratos | VER | 24 | 10 | — |
 | Tipografía y composición | TIP | 36 | 15 | 0002, 0003 |
-| Plantillas y sistemas de diseño | PLA | 24 | 12 | — |
-| Matemática | MAT | 20 | 10 | — |
-| Tablas y datos | TAB | 18 | 7 | — |
+| Plantillas y sistemas de diseño | PLA | 24 | 18 | — |
+| Matemática | MAT | 20 | 14 | 0009 |
+| Tablas y datos | TAB | 18 | 10 | 0010, 0011 |
 | Figuras e imágenes | FIG | 16 | 5 | 0001 |
 | Citas y bibliografía | BIB | 16 | 5 | 0004 |
 | PDF profesional y accesibilidad | PDF | 22 | 12 | 0007 |
@@ -34,7 +34,7 @@
 | QA (fuzz, benchmarks, cobertura) | QA | 16 | 4 | — |
 | Documentación | DOC | 14 | 5 | — |
 | Gobernanza y versionado | GOB | 12 | 5 | — |
-| **Total** | | **340** | **142** | |
+| **Total** | | **340** | **155** | |
 
 ---
 

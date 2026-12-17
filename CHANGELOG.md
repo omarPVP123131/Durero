@@ -3,6 +3,30 @@
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el
 versionado semántico de la **especificación del lenguaje** (no del binario).
 
+## [v0.0.7] — 2026-12-15 · Sprint 5 «Plantillas y matemática»
+
+Cierre del **Sprint 5** (12 fases, un commit independiente por fase; filas 48–59
+de `docs/SPRINTS.md`).
+
+### Añadido
+
+- Plantillas `slides` 16:9, `poster` A0/A1, `letter` y `memo`; temas `light` y
+  `dark`, tamaños A4/A5/B5 y márgenes configurables de 1–200 pt.
+- Matemática: `aligned`, `bmatrix`, `pmatrix`, ecuaciones numeradas por sección,
+  delimitadores `\left`/`\right` escalados, y bloques de teorema, lema y
+  definición con referencias.
+- Tablas: `caption`/`source`, cabecera repetida en tablas multipágina y
+  alineación decimal con `---.---`; RFC-0009, RFC-0010 y RFC-0011.
+
+### Validación
+
+- `cargo check --workspace` y `cargo test --workspace`: correctos; 104 pruebas
+  pasan (14 CLI unitarias, 58 integración, 11 documento, 17 PDF, 2 síntesis,
+  2 verificación).
+- Arnés: 29 conformes, 0 fallos. Determinismo byte a byte: 30 artefactos,
+  0 diferencias.
+- Ejemplo con imágenes compilado y emitido con ImageMagick fuera de `PATH`.
+
 ## [v0.0.6] — 2026-12-16 · Sprint 4 «Herramientas»
 
 Cierre del **Sprint 4** (12 fases independientes, filas 36–47 de `docs/SPRINTS.md`,
