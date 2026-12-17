@@ -265,7 +265,12 @@ pub fn build(
                 ));
             }
             Block::Paragraph(p) => {
-                cur_body.push_str(&format!("<p>{}</p>\n", inline_html(&p.content, &cx)));
+                if let Some(mark) = &p.theorem {
+                    let id = mark.label.as_ref().map(|l| format!(" id=\"{}\"", html_escape(l))).unwrap_or_default();
+                    cur_body.push_str(&format!("<p class=\"theorem\"{}><strong>{} {}.</strong> {}</p>\n", id, mark.kind.spanish(), html_escape(mark.number.as_deref().unwrap_or("?")), inline_html(&p.content, &cx)));
+                } else {
+                    cur_body.push_str(&format!("<p>{}</p>\n", inline_html(&p.content, &cx)));
+                }
             }
             Block::Math(m) => {
                 let num = match &m.number {

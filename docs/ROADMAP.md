@@ -22,7 +22,7 @@
 | Verificación y contratos | VER | 24 | 10 | — |
 | Tipografía y composición | TIP | 36 | 15 | 0002, 0003 |
 | Plantillas y sistemas de diseño | PLA | 24 | 12 | — |
-| Matemática | MAT | 20 | 9 | — |
+| Matemática | MAT | 20 | 10 | — |
 | Tablas y datos | TAB | 18 | 4 | — |
 | Figuras e imágenes | FIG | 16 | 5 | 0001 |
 | Citas y bibliografía | BIB | 16 | 5 | 0004 |
@@ -34,7 +34,7 @@
 | QA (fuzz, benchmarks, cobertura) | QA | 16 | 4 | — |
 | Documentación | DOC | 14 | 5 | — |
 | Gobernanza y versionado | GOB | 12 | 5 | — |
-| **Total** | | **340** | **138** | |
+| **Total** | | **340** | **139** | |
 
 ---
 
@@ -217,7 +217,7 @@
 | MAT-10 | `\text{}` con la fuente del cuerpo | pendiente |
 | MAT-11 | Negritas matemáticas (`\mathbf`) y vectores | pendiente |
 | MAT-12 | Espaciado fino (`\,`, `\quad`, `\hspace`) | pendiente |
-| MAT-13 | Teoremas/lemas/definiciones numerados | pendiente |
+| MAT-13 | Teoremas/lemas/definiciones numerados | hecho (Sprint 5, fase 57; RFC-0009) |
 | MAT-14 | Referencias a ecuaciones en el texto ya resueltas (`(1)`) | hecho |
 | MAT-15 | Gráficas de funciones desde Ábada (SVG nativo) | pendiente |
 | MAT-16 | Matrices numéricas interpoladas desde `calc` | pendiente |

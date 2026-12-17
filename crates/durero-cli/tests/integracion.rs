@@ -1479,3 +1479,20 @@ fn left_right_escalados_y_diagnosticados() {
         assert!(!d.join(format!("{}.pdf", name)).exists());
     }
 }
+
+#[test]
+fn teoremas_y_definiciones_numerados() {
+    let d = tmpdir("theorems");
+    let f = d.join("teoremas.dur");
+    let src = "title Fundamentos\n\nsection Bases\n\n[theorem] Todo número par es divisible por dos.\nlabel thm:par\n\n[lemma] La suma de pares es par.\nlabel lem:suma\n\n[definition] Un primo tiene exactamente dos divisores positivos.\nlabel def:primo\n\nsection Consecuencias\n\n[theorem] La suma de dos múltiplos de dos también es múltiplo de dos.\nlabel thm:sumapar\n\nUsamos {ref:thm:par}, {ref:lem:suma}, {ref:def:primo} y {ref:thm:sumapar}.\n";
+    std::fs::write(&f, src).unwrap();
+    let out = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    let html = std::fs::read_to_string(d.join("teoremas.html")).unwrap();
+    for text in ["Teorema 1.1.", "Lema 1.1.", "Definición 1.1.", "Teorema 2.1."] {
+        assert!(html.contains(text), "falta numeración {text}");
+    }
+    assert!(html.contains("href=\"#thm:par\">Teorema 1.1.</a>"));
+    assert!(html.contains("id=\"lem:suma\""));
+    assert!(std::fs::read(d.join("teoremas.pdf")).unwrap().starts_with(b"%PDF-1.4"));
+}

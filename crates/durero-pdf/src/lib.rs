@@ -2118,10 +2118,16 @@ fn body_els(
             }
             Block::Paragraph(p) => {
                 let drop = cap_pending && ctx.p.drop_cap;
-                if drop {
-                    out.vspace(-0.0 + 4.0);
+                if drop { out.vspace(4.0); }
+                if let Some(mark) = &p.theorem {
+                    let mut decorated = p.clone();
+                    let title = format!("{} {}. ", mark.kind.spanish(), mark.number.as_deref().unwrap_or("?"));
+                    decorated.content.insert(0, Inline::Bold(vec![Inline::Text(title)]));
+                    decorated.theorem = None;
+                    paragraph_els(&mut out, ctx, notes, &decorated, drop);
+                } else {
+                    paragraph_els(&mut out, ctx, notes, p, drop);
                 }
-                paragraph_els(&mut out, ctx, notes, p, drop);
                 cap_pending = false;
             }
             Block::List(l) => {

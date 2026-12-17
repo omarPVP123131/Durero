@@ -287,6 +287,9 @@ label eq:compuesto
 - **Matemática en línea** dentro de la prosa: `$…$` (`$r = 0.16$`).
 - **Las ecuaciones componen; nunca calculan.** Cualquier número que sea un resultado es
   un hueco `{…}`: `math` admite interpolaciones igual que la prosa y se verifican igual.
+- Párrafos iniciados con `[theorem]`, `[lemma]` o `[definition]` son rótulos tipográficos
+  numerados independientemente por sección; una línea `label` posterior permite `{ref:…}`.
+  No son palabras clave reservadas, no cambian la tabla congelada de 14 keywords (RFC-0009).
 - Un comando desconocido (`\foo`) o una fórmula mal cerrada es `D0900`.
 - En PDF se compone con las fuentes base (Helvetica/Helvetica-Oblique y Symbol, sin
   incrustación); en HTML, con marcado semántico (`<sup>`, `<sub>`, fracciones en CSS).

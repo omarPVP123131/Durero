@@ -145,9 +145,27 @@ pub struct Heading {
     pub span: Span,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TheoremKind { Theorem, Lemma, Definition }
+impl TheoremKind {
+    pub fn spanish(self) -> &'static str {
+        match self { Self::Theorem => "Teorema", Self::Lemma => "Lema", Self::Definition => "Definición" }
+    }
+    fn index(self) -> usize { match self { Self::Theorem => 0, Self::Lemma => 1, Self::Definition => 2 } }
+}
+
+#[derive(Clone, Debug)]
+pub struct TheoremMark {
+    pub kind: TheoremKind,
+    pub label: Option<String>,
+    pub number: Option<String>,
+}
+
 #[derive(Clone, Debug)]
 pub struct Paragraph {
     pub content: Vec<Inline>,
+    /// Marcador opcional `[theorem]`, `[lemma]` o `[definition]` al inicio.
+    pub theorem: Option<TheoremMark>,
     pub span: Span,
 }
 
@@ -482,6 +500,13 @@ pub fn parse(src: &str) -> Result<Document, ParseError> {
                                 ));
                             }
                             h.label = Some(rest.to_string());
+                        }
+                        Some(Block::Paragraph(p)) if p.theorem.is_some() => {
+                            let mark = p.theorem.as_mut().unwrap();
+                            if mark.label.is_some() {
+                                return Err(ParseError::new("el teorema ya tiene etiqueta", line_no, 1));
+                            }
+                            mark.label = Some(rest.to_string());
                         }
                         Some(Block::Math(m)) => {
                             if m.label.is_some() {
@@ -1099,9 +1124,18 @@ fn flush_paragraph(para: &mut Vec<(String, u32)>, blocks: &mut Vec<Block>) -> Re
             char_line.push(*line);
         }
     }
-    let chars: Vec<char> = text.chars().collect();
-    let content = parse_inline(&chars, &char_line, line0)?;
-    blocks.push(Block::Paragraph(Paragraph { content, span: Span { line: line0, col: 1 } }));
+    let theorem_prefixes = [
+        ("[theorem]", TheoremKind::Theorem),
+        ("[lemma]", TheoremKind::Lemma),
+        ("[definition]", TheoremKind::Definition),
+    ];
+    let (theorem, skip_chars) = theorem_prefixes.iter().find_map(|(prefix, kind)| {
+        text.strip_prefix(prefix).filter(|tail| tail.starts_with(char::is_whitespace)).map(|_| (Some(TheoremMark { kind: *kind, label: None, number: None }), prefix.chars().count() + 1))
+    }).unwrap_or((None, 0));
+    let chars: Vec<char> = text.chars().skip(skip_chars).collect();
+    let lines = &char_line[skip_chars.min(char_line.len())..];
+    let content = parse_inline(&chars, lines, line0)?;
+    blocks.push(Block::Paragraph(Paragraph { content, theorem, span: Span { line: line0, col: 1 } }));
     Ok(())
 }
 
@@ -1539,6 +1573,7 @@ pub fn number_document(doc: &mut Document) -> Numbering {
     let mut counters = [0u32; 3];
     let mut eq_in_section = 0u32;
     let mut current_section = 0u32;
+    let mut theorem_counters = [0u32; 3];
     let mut fig = 0u32;
     let mut numbering = Numbering::default();
 
@@ -1568,8 +1603,18 @@ pub fn number_document(doc: &mut Document) -> Numbering {
                 if h.level == 1 {
                     current_section = counters[0];
                     eq_in_section = 0;
+                    theorem_counters = [0; 3];
                 }
                 h.number = Some(number);
+            }
+            Block::Paragraph(p) => {
+                if let Some(mark) = &mut p.theorem {
+                    let idx = mark.kind.index();
+                    theorem_counters[idx] += 1;
+                    let number = format!("{}.{}", current_section, theorem_counters[idx]);
+                    if let Some(label) = &mark.label { numbering.labels.insert(label.clone(), format!("{} {}.", mark.kind.spanish(), number)); }
+                    mark.number = Some(number);
+                }
             }
             Block::Math(m) => {
                 if let Some(l) = &m.label {
@@ -1746,6 +1791,7 @@ pub fn duplicate_labels(doc: &Document) -> Option<ParseError> {
             Block::Heading(h) => visit(&h.label, h.span.line, &mut first),
             Block::Math(m) => visit(&m.label, m.span.line, &mut first),
             Block::Figure(f) => visit(&f.label, f.span.line, &mut first),
+            Block::Paragraph(p) => if let Some(t) = &p.theorem { visit(&t.label, p.span.line, &mut first); },
             _ => {}
         }
     }
@@ -1869,6 +1915,17 @@ mod tests {
     // ---- Sprint 2: citas y bibliografía (RFC-0004) ----
 
     const CITA_DOC: &str = "title T\n\ncalc\nconst x : Decimal<3, 0> = 1;\nend\n\nsection Intro\nlabel sec:intro\n\nDice[@b] y[@a, p. 4] y otra vez[@b]. Ver {ref:sec:intro} y {x}.\n\nreferences\nb: Zeta, Z. Último. 2020.\na: Alfa, A. Primero. 2021.\nend\n";
+
+    #[test]
+    fn teoremas_lemmas_definiciones_se_numeran_por_seccion() {
+        let src = "title T\n\nsection Uno\n\n[theorem] Afirmación.\nlabel thm:a\n\n[lemma] Lema.\nlabel lem:a\n\n[definition] Definición.\nlabel def:a\n\nsection Dos\n\n[theorem] Otra afirmación.\nlabel thm:b\n";
+        let mut d = parse(src).unwrap();
+        let n = number_document(&mut d);
+        assert_eq!(n.labels.get("thm:a").map(String::as_str), Some("Teorema 1.1."));
+        assert_eq!(n.labels.get("lem:a").map(String::as_str), Some("Lema 1.1."));
+        assert_eq!(n.labels.get("def:a").map(String::as_str), Some("Definición 1.1."));
+        assert_eq!(n.labels.get("thm:b").map(String::as_str), Some("Teorema 2.1."));
+    }
 
     #[test]
     fn ecuaciones_se_numeran_y_reinician_por_seccion() {

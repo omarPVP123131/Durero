@@ -952,7 +952,13 @@ fn render_html(
                 ));
             }
             doc::Block::Paragraph(p) => {
-                body.push_str(&format!("<p>{}</p>\n", inline_html(&p.content, &cx)));
+                if let Some(mark) = &p.theorem {
+                    let id = mark.label.as_ref().map(|l| format!(" id=\"{}\"", html_escape(l))).unwrap_or_default();
+                    let number = mark.number.as_deref().unwrap_or("?");
+                    body.push_str(&format!("<p class=\"theorem theorem-{}\"{}><strong>{} {}.</strong> {}</p>\n", match mark.kind { doc::TheoremKind::Theorem => "theorem", doc::TheoremKind::Lemma => "lemma", doc::TheoremKind::Definition => "definition" }, id, mark.kind.spanish(), html_escape(number), inline_html(&p.content, &cx)));
+                } else {
+                    body.push_str(&format!("<p>{}</p>\n", inline_html(&p.content, &cx)));
+                }
             }
             doc::Block::Math(m) => {
                 let num = match &m.number {
@@ -1304,6 +1310,8 @@ a.ref { text-decoration: none; border-bottom: 1px dotted #1a4d8f; }
 .frac > span:first-child { border-bottom: .07em solid currentColor; padding: 0 .25em; }
 .frac > span:last-child { padding: 0 .25em; }
 .sqrt { white-space: nowrap; }
+.theorem { border-left: 3px solid #8aa0bb; padding: .45em .8em; background: #f5f7fa; }
+.theorem strong { color: #174f91; }
 figure { margin: 1.6rem 0; text-align: center; }
 figure img { max-width: 100%; height: auto; }
 figcaption { font-size: .88rem; color: #444; text-align: left; margin-top: .5rem; }
