@@ -3,7 +3,7 @@
 set -eu
 
 cd "$(dirname "$0")/.."
-cargo build --release -p durero-cli
+cargo build --release --locked -p durero-cli
 
 binary=target/release/durero
 if [ ! -f "$binary" ]; then

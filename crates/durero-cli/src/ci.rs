@@ -5,6 +5,7 @@
 pub fn ci_has_steps(yaml: &str) -> bool {
     let need = [
         "check-all.sh",
+        "check-release-size.sh",
         "Abada-Lang.git",
         "check-coverage.sh",
         "check-docs.sh",
@@ -38,6 +39,7 @@ mod tests {
     const CI: &str = include_str!("../../../.github/workflows/ci.yml");
     const CHECK_ALL: &str = include_str!("../../../tools/check-all.sh");
     const COVERAGE: &str = include_str!("../../../tools/check-coverage.sh");
+    const RELEASE_SIZE: &str = include_str!("../../../tools/check-release-size.sh");
     const PDF_CHECK: &str = include_str!("../../../tools/check-pdf-integrity.sh");
     const BENCH: &str = include_str!("../../../tools/benchmarks.sh");
     const RELEASE_BENCH: &str = include_str!("../../../tools/bench-release.sh");
@@ -60,6 +62,7 @@ mod tests {
         assert!(p("cargo check --workspace --locked") < p("cargo test --workspace --locked"));
         assert!(COVERAGE.contains("--ignore-filename-regex 'abada-src'"));
         assert!(COVERAGE.contains("--fail-under-lines 80"));
+        assert!(RELEASE_SIZE.contains("limit=5000000"));
         assert!(CI.contains("sudo apt-get install --yes qpdf mupdf-tools"));
         assert!(PDF_CHECK.contains("qpdf --check"));
         assert!(PDF_CHECK.contains("mutool info"));
