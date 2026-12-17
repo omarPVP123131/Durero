@@ -907,6 +907,7 @@ fn break_lines_narrow(
         LineLay { spans, h: lead }
     }
 
+    #[allow(clippy::too_many_arguments)] // accumulator state is intentionally explicit
     fn flush(
         ctx: &Ctx,
         cur: &mut Vec<Word>,
@@ -1388,12 +1389,7 @@ fn heading_els(out: &mut Out, ctx: &Ctx, h: &doc::Heading) {
     let mut sink = WordSink::new();
     // los encabezados van en plano (sin notas al pie)
     let mut no_notes = Vec::new();
-    let inls = if p.ieee && h.level == 1 && p.numbered {
-        h.content.clone()
-    } else {
-        h.content.clone()
-    };
-    walk_inlines(ctx, &inls, font, size, &mut sink, &mut no_notes);
+    walk_inlines(ctx, &h.content, font, size, &mut sink, &mut no_notes);
     sink.close();
     let mut words = sink.words;
     if p.numbered || title != doc::plain_text_in(&h.content, ctx.values, ctx.labels) {
@@ -2645,7 +2641,6 @@ fn paginate(
                 // ¿cabe en la columna siguiente?
                 if cur.col + 1 < geo.columns {
                     cur.col += 1;
-                    cur.page = cur.page; // misma página
                     cur.y = page_top_of(cur.page);
                 } else {
                     // nueva página
@@ -2895,6 +2890,7 @@ pub fn render_with_theme(
 }
 
 /// Render con tema y tamaño de página explícito en puntos PDF.
+#[allow(clippy::too_many_arguments)] // public compatibility API kept stable
 pub fn render_with_layout(
     doc: &Document,
     values: &BTreeMap<String, String>,
@@ -3105,8 +3101,6 @@ pub fn render_with_layout(
     )
 }
 
-/// Bloques del cuerpo → elementos (sin cabecera).
-
 /// RFC-0004: bloque `references … end` → lista de referencias compuesta en el
 /// estilo de la plantilla (APA: alfabética por clave, `(Autor, año)`; IEEE y
 /// article: por orden de cita, numeradas).
@@ -3311,8 +3305,7 @@ pub fn typography_report(
     let mut notes: Vec<FootNote> = Vec::new();
     let mut images: Vec<img::Image> = Vec::new();
     let body_geo = p.geo;
-    let pages: Vec<Page>;
-    if p.cover {
+    let pages: Vec<Page> = if p.cover {
         let cgeo = Geo {
             page_w: p.geo.page_w,
             page_h: p.geo.page_h,
@@ -3323,7 +3316,7 @@ pub fn typography_report(
             mt: p.geo.mt,
             mb: p.geo.mb,
         };
-        pages = paginate(
+        paginate(
             &[
                 Flow {
                     els: cover_els(doc, &ctx, numbering),
@@ -3345,10 +3338,10 @@ pub fn typography_report(
             &BTreeMap::new(),
             &mut BTreeMap::new(),
             &mut BTreeMap::new(),
-        );
+        )
     } else {
         let body = body_els(doc, &ctx, &mut notes, &mut images, None);
-        pages = paginate(
+        paginate(
             &[Flow {
                 els: body,
                 geo: body_geo,
@@ -3360,8 +3353,8 @@ pub fn typography_report(
             &BTreeMap::new(),
             &mut BTreeMap::new(),
             &mut BTreeMap::new(),
-        );
-    }
+        )
+    };
     let mut rep = TypographyReport {
         pages: pages.len(),
         ..Default::default()
@@ -4193,12 +4186,11 @@ fn emit(
     out
 }
 
-/// PDF-10: perfil ICC mínimo de sRGB (cabecera 128 B + 3 tags: desc, wtpt,
-/// cprt). No es el perfil completo de 3 KB, pero declara espacio RGB de 3
-/// componentes y satisface la exigencia de OutputIntent de PDF/A-2b.
-// (La constante anterior es un marcador de tamaño; el perfil real se compone
-//  en `srgb_icc()` para que la cabecera y la tabla de tags cuadren.)
-
+// PDF-10: perfil ICC mínimo de sRGB (cabecera 128 B + 3 tags: desc, wtpt,
+// cprt). No es el perfil completo de 3 KB, pero declara espacio RGB de 3
+// componentes y satisface la exigencia de OutputIntent de PDF/A-2b.
+// La constante anterior es un marcador de tamaño; el perfil real se compone
+// en `srgb_icc()` para que la cabecera y la tabla de tags cuadren.
 /// Perfil ICC mínimo, generado (cabecera + tabla de 3 tags + datos).
 fn srgb_icc() -> Vec<u8> {
     let mut p: Vec<u8> = vec![0u8; 128];

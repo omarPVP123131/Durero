@@ -44,7 +44,7 @@ fn zip_stored(entries: &[Entry]) -> Vec<u8> {
     for e in entries {
         let off = out.len() as u32;
         let crc = crc32(&e.data);
-        let n = e.name.as_bytes().len() as u16;
+        let n = e.name.len() as u16;
         let len = e.data.len() as u32;
         // local file header
         out.extend_from_slice(&0x0403_4b50u32.to_le_bytes());
@@ -358,8 +358,8 @@ pub fn build(
                             doc::Align::Decimal => " class=\"d\"",
                         };
                         let content = if t.align.get(c) == Some(&doc::Align::Decimal) {
-                            let raw = doc::plain_text_in(cell, &cx.values, &cx.labels);
-                            let (left, right) = super::decimal_widths(t, c, &cx.values, &cx.labels);
+                            let raw = doc::plain_text_in(cell, cx.values, cx.labels);
+                            let (left, right) = super::decimal_widths(t, c, cx.values, cx.labels);
                             super::html_decimal_cell(&raw, left, right)
                         } else {
                             inline_html(cell, &cx)

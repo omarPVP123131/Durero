@@ -211,7 +211,7 @@ mod tests {
         assert!(puntos("via").is_empty());
         // dígrafos jamás
         for c in puntos("caballo") {
-            assert!(!(c >= 5 && c <= 5), "no se parte entre las dos eles");
+            assert_ne!(c, 5, "no se parte entre las dos eles");
         }
         // nunca queda una letra suelta a un lado
         for p in [

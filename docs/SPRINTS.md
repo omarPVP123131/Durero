@@ -250,7 +250,7 @@ como MSRV y toolchain reproducible; las versiones futuras se prueban en matriz.
 | # | Fase | Qué hace | Criterio de aceptación | Prueba / estado |
 |---|---|---|---|---|
 | 72 | **ING-08** | Formatear el workspace y exigir rustfmt en CI | `cargo fmt --check` pasa para los cinco crates Durero (sin formatear el checkout externo de Ábada) | formateo + test estático del workflow; **hecho** |
-| 73 | **ING-09** | Clippy estricto en CI | `cargo clippy --workspace --all-targets --locked -- -D warnings` pasa | gate CI; pendiente |
+| 73 | **ING-09** | Clippy estricto en CI | `cargo clippy --workspace --all-targets --locked -- -D warnings` pasa | gate CI + ejecución local limpia; **hecho** |
 | 74 | **ING-11** | Política de dependencias y licencias | `cargo deny check` audita advisories, licencias, fuentes y duplicados | `deny.toml` + gate CI; pendiente |
 | 75 | **ING-14** | Toolchain de Rust fijado | `rust-toolchain.toml` fija 1.85.1 y componentes requeridos | `rustc --version`/CI; pendiente |
 | 76 | **ING-15** | Matriz MSRV/estable | compilar y probar el workspace locked en Rust 1.85.1 y stable | matriz Actions + gate; pendiente |

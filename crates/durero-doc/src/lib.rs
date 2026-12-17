@@ -404,9 +404,7 @@ pub fn keyword_warnings(src: &str) -> Vec<(u32, String, String)> {
         }
         let first = t.split_whitespace().next().unwrap_or("");
         if KEYWORDS.contains(&first) {
-            if matches!(first, "calc" | "math" | "table" | "figure") && !t.contains(' ') {
-                in_block = true;
-            } else if matches!(first, "calc" | "math" | "table" | "figure") {
+            if matches!(first, "calc" | "math" | "table" | "figure") {
                 in_block = true;
             }
             continue;
@@ -1156,7 +1154,7 @@ fn collect_items<'a>(
             None if line.starts_with(' ')
                 && !line.trim().is_empty()
                 && !raw_items.is_empty()
-                && !split_keyword(line).is_some() =>
+                && split_keyword(line).is_none() =>
             {
                 if let Some((last, _)) = raw_items.last_mut() {
                     last.push(' ');
@@ -1512,8 +1510,8 @@ fn parse_inline(
         if c == '[' && chars.get(i + 1) == Some(&'^') {
             let mut depth = 0usize;
             let mut close_at: Option<usize> = None;
-            for k in i + 2..chars.len() {
-                match chars[k] {
+            for (k, ch) in chars.iter().enumerate().skip(i + 2) {
+                match ch {
                     '[' => depth += 1,
                     ']' => {
                         if depth == 0 {

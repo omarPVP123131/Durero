@@ -223,8 +223,8 @@ pub fn ref_label_at(text: &str, ln: i64, ch: i64) -> Option<String> {
                 j += 1;
             }
             if j < chars.len() && chars[j] == '}' {
-                if inner.starts_with("ref:") {
-                    let name = inner[4..].trim().to_string();
+                if let Some(rest) = inner.strip_prefix("ref:") {
+                    let name = rest.trim().to_string();
                     let start = i as i64;
                     let end = j as i64;
                     if ch >= start && ch <= end + 1 {

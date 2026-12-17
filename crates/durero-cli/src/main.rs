@@ -1128,6 +1128,7 @@ pub(crate) fn html_decimal_cell(raw: &str, left: usize, right: usize) -> String 
     format!("<span class=\"decimal-cell\"><span class=\"dec-int\" style=\"width:{}ch\">{}</span>{}<span class=\"dec-frac\" style=\"width:{}ch\">{}</span></span>", left, html_escape(whole), dot, right, html_escape(frac))
 }
 
+#[allow(clippy::too_many_arguments)] // rendering options retained as explicit parameters
 fn render_html(
     docm: &doc::Document,
     values: &BTreeMap<String, String>,
@@ -1278,8 +1279,8 @@ fn render_html(
                             doc::Align::Decimal => " class=\"d\"",
                         };
                         let content = if t.align.get(c) == Some(&doc::Align::Decimal) {
-                            let raw = doc::plain_text_in(cell, &cx.values, &cx.labels);
-                            let (left, right) = decimal_widths(t, c, &cx.values, &cx.labels);
+                            let raw = doc::plain_text_in(cell, cx.values, cx.labels);
+                            let (left, right) = decimal_widths(t, c, cx.values, cx.labels);
                             html_decimal_cell(&raw, left, right)
                         } else {
                             inline_html(cell, &cx)

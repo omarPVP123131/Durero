@@ -1571,7 +1571,7 @@ pub fn char_w(c: char, font: Font) -> f64 {
         table[(c as usize) - 32] as f64
     } else {
         let b = accent_base(c) as usize;
-        if b >= 32 && b <= 126 {
+        if (32..=126).contains(&b) {
             table[b - 32] as f64
         } else {
             500.0

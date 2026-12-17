@@ -119,17 +119,13 @@ pub fn jpeg_info(bytes: &[u8]) -> Option<(u32, u32, u8)> {
 }
 
 fn magick() -> Option<&'static str> {
-    for tool in ["magick", "convert"] {
-        if Command::new(tool)
+    ["magick", "convert"].into_iter().find(|tool| {
+        Command::new(tool)
             .arg("-version")
             .output()
             .map(|o| o.status.success())
             .unwrap_or(false)
-        {
-            return Some(tool);
-        }
-    }
-    None
+    })
 }
 
 fn run_magick(args: &[&str]) -> bool {
@@ -242,6 +238,7 @@ mod tests {
     }
 }
 
+#[allow(clippy::items_after_test_module)] // kept with its related decoder tests
 fn convert_with_magick(path: &Path, ext: &str, svg_ink: &str) -> Option<Image> {
     let tmp = std::env::temp_dir().join(format!(
         "durero-img-{}-{}.jpg",

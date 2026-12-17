@@ -29,7 +29,10 @@ jobs:
       - name: Instalar Rust estable, rustfmt y llvm-tools
         uses: dtolnay/rust-toolchain@stable
         with:
-          components: rustfmt, llvm-tools-preview
+          components: clippy, rustfmt, llvm-tools-preview
+
+      - name: Clippy estricto (ING-09)
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
       - name: Formato Rust (ING-08)
         run: cargo fmt --package durero-doc --package durero-synth --package durero-verify --package durero-pdf --package durero-cli -- --check

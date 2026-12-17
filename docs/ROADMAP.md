@@ -50,7 +50,7 @@
 | ING-06 | Tarball de release reproducible (`git archive`) | hecho |
 | ING-07 | CI en GitHub Actions: fmt + clippy + check + test + arnés | hecho (Sprint 4; sin fmt/clippy en sandbox) |
 | ING-08 | `cargo fmt --check` en verde y formateo del árbol | hecho (Sprint 7, validado en CI) |
-| ING-09 | `cargo clippy -- -D warnings` en verde | pendiente |
+| ING-09 | `cargo clippy -- -D warnings` en verde | hecho (Sprint 7, workspace y todos los targets) |
 | ING-10 | Pruebas unitarias dentro de cada crate (`#[cfg(test)]`) | hecho (Sprint 1, v0.0.3) |
 | ING-11 | `cargo deny` / auditoría de licencias y avisos de seguridad | pendiente |
 | ING-12 | Perfil de release con LTO y `strip`; binario < 5 MB | hecho (Sprint 6, 2.62 MB) |

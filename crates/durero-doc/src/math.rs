@@ -427,10 +427,9 @@ impl P {
         } else if c.is_ascii_digit() {
             let start = self.i;
             while let Some(ch) = self.peek() {
-                if ch.is_ascii_digit() {
-                    self.i += 1;
-                } else if ch == '.'
-                    && matches!(self.chars.get(self.i + 1), Some(n) if n.is_ascii_digit())
+                if ch.is_ascii_digit()
+                    || (ch == '.'
+                        && matches!(self.chars.get(self.i + 1), Some(n) if n.is_ascii_digit()))
                 {
                     self.i += 1;
                 } else {

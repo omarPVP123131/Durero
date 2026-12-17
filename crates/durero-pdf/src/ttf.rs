@@ -245,7 +245,7 @@ impl Ttf {
     /// Datos de contorno (`glyf`) de un glifo, o `None` si es una referencia
     /// vacía (glifo sin contorno, como el espacio).
     pub fn glyph_data(&self, gid: u16) -> Option<&[u8]> {
-        let (lo, ll) = self.tables[b"loca"];
+        let (_, ll) = self.tables[b"loca"];
         let (go, _) = self.tables[b"glyf"];
         let (a, b) = self.glyph_range(gid)?;
         if a == b || 2 * gid as usize + 2 >= ll {
@@ -258,10 +258,6 @@ impl Ttf {
         } else {
             None
         }
-        .map(|sl| {
-            let _ = lo;
-            sl
-        })
     }
 
     /// Rango [a, b) del glifo en `glyf`, en bytes.
@@ -356,7 +352,7 @@ mod tests {
         // el glifo 'A' tiene contorno (glyf no vacío) y el espacio no
         let gid_a = f.glyph_id('A').unwrap();
         assert!(
-            f.glyph_data(gid_a).map(|d| d.len() > 0).unwrap_or(false),
+            f.glyph_data(gid_a).map(|d| !d.is_empty()).unwrap_or(false),
             "contorno de A"
         );
         let gid_sp = f.glyph_id(' ').unwrap();
