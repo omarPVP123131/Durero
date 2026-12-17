@@ -51,6 +51,8 @@ pub enum Template {
     Ieee,
     /// libro: serif, una columna, margen generoso, capitulares
     Book,
+    /// presentación: diapositivas panorámicas 16:9
+    Slides,
 }
 
 impl Template {
@@ -61,6 +63,7 @@ impl Template {
             "apa" => Template::Apa,
             "ieee" => Template::Ieee,
             "book" | "libro" => Template::Book,
+            "slides" => Template::Slides,
             _ => return None,
         })
     }
@@ -71,6 +74,7 @@ impl Template {
             Template::Apa => "apa",
             Template::Ieee => "ieee",
             Template::Book => "book",
+            Template::Slides => "slides",
         }
     }
 }

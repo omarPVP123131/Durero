@@ -38,6 +38,8 @@ type Color = (f64, f64, f64);
 
 #[derive(Clone, Copy)]
 struct Geo {
+    page_w: f64,
+    page_h: f64,
     columns: usize,
     gutter: f64,
     ml: f64,
@@ -48,7 +50,7 @@ struct Geo {
 
 impl Geo {
     fn content_w(&self) -> f64 {
-        PAGE_W - self.ml - self.mr
+        self.page_w - self.ml - self.mr
     }
     fn col_w(&self) -> f64 {
         if self.columns > 1 {
@@ -100,7 +102,7 @@ struct P {
 fn params(t: Template) -> P {
     match t {
         Template::Article => P {
-            geo: Geo { columns: 1, gutter: 0.0, ml: 72.0, mr: 72.0, mt: 84.0, mb: 78.0 },
+            geo: Geo { page_w: PAGE_W, page_h: PAGE_H, columns: 1, gutter: 0.0, ml: 72.0, mr: 72.0, mt: 84.0, mb: 78.0 },
             body_font: Font::Helv,
             body_size: 11.0,
             lead: 16.0,
@@ -120,7 +122,7 @@ fn params(t: Template) -> P {
             apa: false, ieee: false, drop_color: None,
         },
         Template::Magazine => P {
-            geo: Geo { columns: 2, gutter: 22.0, ml: 54.0, mr: 54.0, mt: 62.0, mb: 68.0 },
+            geo: Geo { page_w: PAGE_W, page_h: PAGE_H, columns: 2, gutter: 22.0, ml: 54.0, mr: 54.0, mt: 62.0, mb: 68.0 },
             body_font: Font::Times,
             body_size: 10.5,
             lead: 14.2,
@@ -140,7 +142,7 @@ fn params(t: Template) -> P {
             apa: false, ieee: false, drop_color: Some((0.69, 0.13, 0.13)),
         },
         Template::Apa => P {
-            geo: Geo { columns: 1, gutter: 0.0, ml: 72.0, mr: 72.0, mt: 72.0, mb: 72.0 },
+            geo: Geo { page_w: PAGE_W, page_h: PAGE_H, columns: 1, gutter: 0.0, ml: 72.0, mr: 72.0, mt: 72.0, mb: 72.0 },
             body_font: Font::Times,
             body_size: 12.0,
             lead: 27.6, // doble espacio
@@ -160,7 +162,7 @@ fn params(t: Template) -> P {
             apa: true, ieee: false, drop_color: None,
         },
         Template::Ieee => P {
-            geo: Geo { columns: 2, gutter: 18.0, ml: 44.0, mr: 44.0, mt: 54.0, mb: 56.0 },
+            geo: Geo { page_w: PAGE_W, page_h: PAGE_H, columns: 2, gutter: 18.0, ml: 44.0, mr: 44.0, mt: 54.0, mb: 56.0 },
             body_font: Font::Times,
             body_size: 10.0,
             lead: 11.6,
@@ -180,7 +182,7 @@ fn params(t: Template) -> P {
             apa: false, ieee: true, drop_color: None,
         },
         Template::Book => P {
-            geo: Geo { columns: 1, gutter: 0.0, ml: 92.0, mr: 92.0, mt: 86.0, mb: 82.0 },
+            geo: Geo { page_w: PAGE_W, page_h: PAGE_H, columns: 1, gutter: 0.0, ml: 92.0, mr: 92.0, mt: 86.0, mb: 82.0 },
             body_font: Font::Times,
             body_size: 11.2,
             lead: 16.4,
@@ -197,6 +199,21 @@ fn params(t: Template) -> P {
             h1_rule: true, h1_upper: false, cover: false, drop_cap: true,
             fig_label: "Figura", toc: true, numbered: true,
             double_space: false, ref_hang: false, head_rule: true,
+            apa: false, ieee: false, drop_color: None,
+        },
+        Template::Slides => P {
+            geo: Geo { page_w: 960.0, page_h: 540.0, columns: 1, gutter: 0.0, ml: 64.0, mr: 64.0, mt: 54.0, mb: 52.0 },
+            body_font: Font::Helv,
+            body_size: 24.0,
+            lead: 34.0,
+            para_gap: 16.0,
+            justify: false,
+            indent_first: false,
+            pal: Pal { ink: (0.08, 0.12, 0.19), accent: (0.12, 0.35, 0.64), soft: (0.34, 0.40, 0.48), rule: (0.72, 0.79, 0.87) },
+            h1: 38.0, h2: 28.0, h3: 22.0,
+            h1_rule: true, h1_upper: false, cover: false, drop_cap: false,
+            fig_label: "Figura", toc: false, numbered: false,
+            double_space: false, ref_hang: false, head_rule: false,
             apa: false, ieee: false, drop_color: None,
         },
     }
@@ -664,6 +681,8 @@ enum El {
     Img { idx: usize, x: f64, w: f64, h: f64, gap: f64 },
     Rule { x: f64, w: f64, h: f64, color: Color, gap: f64 },
     VSpace(f64),
+    /// salto explícito de página (usado por la plantilla slides)
+    PageBreak,
     /// ancla invisible (etiqueta de sección/ecuación/figura) para `{ref}` y bookmarks
     Anchor { key: String },
 }
@@ -716,7 +735,7 @@ impl Out {
                 El::Img { h, gap, .. } => h + gap,
                 El::Rule { h, gap, .. } => h + gap,
                 El::VSpace(v) => *v,
-                El::Anchor { .. } => 0.0,
+                El::PageBreak | El::Anchor { .. } => 0.0,
             })
             .sum()
     }
@@ -1318,7 +1337,7 @@ fn cover_els(doc: &Document, ctx: &Ctx, numbering: &Numbering) -> Vec<El> {
     let used = out.total_h();
     let avail = p.geo.mt + p.geo.mb; // se mide en unidades del flujo, ver emit()
     let _ = avail;
-    let fill = (PAGE_H - p.geo.mt - p.geo.mb - used - 46.0).max(12.0);
+    let fill = (p.geo.page_h - p.geo.mt - p.geo.mb - used - 46.0).max(12.0);
     out.vspace(fill);
     out.rule(0.0, cw, 0.3, p.pal.rule);
     out.vspace(6.0);
@@ -1596,18 +1615,31 @@ fn paginate(
             pages.push(pg);
         }
         let geo = flow.geo;
-        let top_first = flow.top.unwrap_or(PAGE_H - geo.mt);
+        let top_first = flow.top.unwrap_or(geo.page_h - geo.mt);
         let start_page = pages.len() - 1;
         let mut cur = Cursor { page: start_page, col: 0, y: top_first };
         let page_top_of = |cur_page: usize| -> f64 {
             if cur_page == start_page {
                 top_first
             } else {
-                PAGE_H - geo.mt
+                geo.page_h - geo.mt
             }
         };
 
         for el in &flow.els {
+            if matches!(el, El::PageBreak) {
+                let at_top = cur.y == page_top_of(cur.page);
+                if !at_top {
+                    let mut pg = Page::new();
+                    pg.bg = flow.bg;
+                    pg.cover = flow.cover;
+                    pages.push(pg);
+                    cur.page = pages.len() - 1;
+                    cur.col = 0;
+                    cur.y = geo.page_h - geo.mt;
+                }
+                continue;
+            }
             // altura necesaria
             let (need, gap) = match el {
                 El::Line { h, gap, .. } => (*h, *gap),
@@ -1615,7 +1647,7 @@ fn paginate(
                 El::Img { h, gap, .. } => (*h, *gap),
                 El::Rule { h, gap, .. } => (*h, *gap),
                 El::VSpace(v) => (*v, 0.0),
-                El::Anchor { .. } => (0.0, 0.0),
+                El::PageBreak | El::Anchor { .. } => (0.0, 0.0),
             };
             let page_reserve = |p_idx: usize| reserve.get(&p_idx).copied().unwrap_or(0.0);
             let bottom = geo.mb + page_reserve(cur.page);
@@ -1635,7 +1667,7 @@ fn paginate(
                     pages.push(pg);
                     cur.page = pages.len() - 1;
                     cur.col = 0;
-                    cur.y = PAGE_H - geo.mt;
+                    cur.y = geo.page_h - geo.mt;
                 }
             }
             let colx = geo.col_x(cur.col);
@@ -1648,6 +1680,7 @@ fn paginate(
                 El::VSpace(v) => {
                     cur.y -= v;
                 }
+                El::PageBreak => {}
                 El::Rule { x, w, h, color, .. } => {
                     pages[cur.page].placed.push(Placed {
                         x: colx + x,
@@ -1823,7 +1856,7 @@ pub fn render_with(
     let body_geo = p.geo;
     let mut flows: Vec<Flow> = Vec::new();
     if p.cover {
-        let cgeo = Geo { columns: 1, gutter: 0.0, ml: p.geo.ml, mr: p.geo.mr, mt: p.geo.mt, mb: p.geo.mb };
+        let cgeo = Geo { page_w: p.geo.page_w, page_h: p.geo.page_h, columns: 1, gutter: 0.0, ml: p.geo.ml, mr: p.geo.mr, mt: p.geo.mt, mb: p.geo.mb };
         flows.push(Flow {
             els: cover_els(doc, &ctx, numbering),
             geo: cgeo,
@@ -1835,7 +1868,7 @@ pub fn render_with(
         let body = body_els(doc, &ctx, &mut notes, &mut images, base_dir);
         flows.push(Flow { els: body, geo: body_geo, bg: None, new_page_before: true, top: None, cover: false });
     } else if p.ieee {
-        let fgeo = Geo { columns: 1, gutter: 0.0, ml: p.geo.ml, mr: p.geo.mr, mt: p.geo.mt, mb: p.geo.mb };
+        let fgeo = Geo { page_w: p.geo.page_w, page_h: p.geo.page_h, columns: 1, gutter: 0.0, ml: p.geo.ml, mr: p.geo.mr, mt: p.geo.mt, mb: p.geo.mb };
         let head = ieee_head_els(doc, &ctx);
         // altura de la cabecera para saber dónde empieza el cuerpo
         let head_h: f64 = head
@@ -1847,7 +1880,7 @@ pub fn render_with(
                 _ => 0.0,
             })
             .sum();
-        let top_body = PAGE_H - p.geo.mt - head_h;
+        let top_body = p.geo.page_h - p.geo.mt - head_h;
         flows.push(Flow { els: head, geo: fgeo, bg: None, new_page_before: true, top: None, cover: false });
         let body = body_els(doc, &ctx, &mut notes, &mut images, base_dir);
         flows.push(Flow { els: body, geo: body_geo, bg: None, new_page_before: false, top: Some(top_body), cover: false });
@@ -1964,9 +1997,14 @@ fn body_els(
 ) -> Vec<El> {
     let mut out = Out::new();
     let mut cap_pending = false;
+    let mut slide_heading_seen = false;
     for block in &doc.blocks {
         match block {
             Block::Heading(h) => {
+                if ctx.template == Template::Slides && h.level == 1 {
+                    if slide_heading_seen { out.push(El::PageBreak); }
+                    slide_heading_seen = true;
+                }
                 heading_els(&mut out, ctx, h);
                 cap_pending = h.level == 1;
             }
@@ -1998,13 +2036,15 @@ fn body_els(
             Block::Calc(_) | Block::Assert(_) => {}
         }
     }
-    // nota de verificación al final del documento
-    out.vspace(10.0);
-    let note = format!("Documento verificado por Durero {} sobre Ábada rc.1: los valores se calcularon y verificaron antes de componerse; ninguno se transcribió a mano.", env!("CARGO_PKG_VERSION"));
-    let font = ctx.p.body_font.family_italic();
-    let words = words_of(ctx, &[Inline::Text(note.to_string())], font, 8.2, notes);
-    let lines = break_lines(ctx, &words, ctx.p.geo.col_w(), 11.0, false, fonts::text_w(" ", 8.2, font));
-    push_lines(&mut out, lines, 8.2, 0.0, 0.0, Some(ctx.p.pal.soft), None, 0.0);
+    // fuera de la zona visual de las diapositivas se omite la nota editorial.
+    if ctx.template != Template::Slides {
+        out.vspace(10.0);
+        let note = format!("Documento verificado por Durero {} sobre Ábada rc.1: los valores se calcularon y verificaron antes de componerse; ninguno se transcribió a mano.", env!("CARGO_PKG_VERSION"));
+        let font = ctx.p.body_font.family_italic();
+        let words = words_of(ctx, &[Inline::Text(note.to_string())], font, 8.2, notes);
+        let lines = break_lines(ctx, &words, ctx.p.geo.col_w(), 11.0, false, fonts::text_w(" ", 8.2, font));
+        push_lines(&mut out, lines, 8.2, 0.0, 0.0, Some(ctx.p.pal.soft), None, 0.0);
+    }
     out.els
 }
 
@@ -2049,7 +2089,7 @@ pub fn typography_report(
     let body_geo = p.geo;
     let pages: Vec<Page>;
     if p.cover {
-        let cgeo = Geo { columns: 1, gutter: 0.0, ml: p.geo.ml, mr: p.geo.mr, mt: p.geo.mt, mb: p.geo.mb };
+        let cgeo = Geo { page_w: p.geo.page_w, page_h: p.geo.page_h, columns: 1, gutter: 0.0, ml: p.geo.ml, mr: p.geo.mr, mt: p.geo.mt, mb: p.geo.mb };
         pages = paginate(
             &[
                 Flow { els: cover_els(doc, &ctx, numbering), geo: cgeo, bg: None, new_page_before: true, top: None, cover: true },
@@ -2162,19 +2202,19 @@ fn emit(
         let mut annots: Vec<LinkSpec> = Vec::new();
         // fondo
         if let Some(bg) = page.bg {
-            st.rect(0.0, 0.0, PAGE_W, PAGE_H, bg);
+            st.rect(0.0, 0.0, p.geo.page_w, p.geo.page_h, bg);
         }
         // cabecera de página (filete de libro / cornisas de revista)
         if show_head_rule && !page.cover {
-            st.rect(p.geo.ml, PAGE_H - p.geo.mt + 18.0, p.geo.content_w(), 0.5, p.pal.rule);
+            st.rect(p.geo.ml, p.geo.page_h - p.geo.mt + 18.0, p.geo.content_w(), 0.5, p.pal.rule);
         }
         if show_running && !page.cover {
             let head = title_txt.to_uppercase();
-            st.text(Font::Helv, 7.2, p.pal.soft, p.geo.ml, PAGE_H - p.geo.mt + 22.0, &head);
+            st.text(Font::Helv, 7.2, p.pal.soft, p.geo.ml, p.geo.page_h - p.geo.mt + 22.0, &head);
             let rr = format!("{}", pi); // número de página a la derecha
             let w = fonts::text_w(&rr, 7.2, Font::HelvBold);
-            st.text(Font::HelvBold, 7.2, p.pal.accent, PAGE_W - p.geo.mr - w, PAGE_H - p.geo.mt + 22.0, &rr);
-            st.rect(p.geo.ml, PAGE_H - p.geo.mt + 18.0, p.geo.content_w(), 0.4, p.pal.rule);
+            st.text(Font::HelvBold, 7.2, p.pal.accent, p.geo.page_w - p.geo.mr - w, p.geo.page_h - p.geo.mt + 22.0, &rr);
+            st.rect(p.geo.ml, p.geo.page_h - p.geo.mt + 18.0, p.geo.content_w(), 0.4, p.pal.rule);
         }
         // cuerpo colocado
         for pl in &page.placed {
@@ -2279,7 +2319,7 @@ fn emit(
         if !page.cover && !show_running {
             let folio = format!("{} / {}", pi + 1, n_pages);
             let fw = fonts::text_w(&folio, 8.0, Font::Helv);
-            let fx = (PAGE_W - fw) / 2.0;
+            let fx = (p.geo.page_w - fw) / 2.0;
             st.text(Font::Helv, 8.0, p.pal.soft, fx, p.geo.mb / 2.0, &folio);
         }
         used_chars.extend(st.used.iter().copied());
@@ -2470,7 +2510,7 @@ fn emit(
         objs.push(
             format!(
                 "<</Type /Page /Parent 2 0 R /MediaBox [0 0 {:.2} {:.2}] /Resources << {} >>{} /StructParents {} /Contents {} 0 R>>",
-                PAGE_W, PAGE_H, res, annots_str, pi, content_ids[pi]
+                p.geo.page_w, p.geo.page_h, res, annots_str, pi, content_ids[pi]
             )
             .into_bytes(),
         );
@@ -2498,7 +2538,7 @@ fn emit(
                 ),
                 Dest::Page(pg) => {
                     let pid = page_ids[(*pg).min(n_pages.saturating_sub(1))];
-                    format!("/Dest [{} 0 R /XYZ 0 {:.2} null]", pid, PAGE_H - p.geo.mt)
+                    format!("/Dest [{} 0 R /XYZ 0 {:.2} null]", pid, p.geo.page_h - p.geo.mt)
                 }
             };
             let obj = format!(
@@ -2529,9 +2569,9 @@ fn emit(
             let dest = match anchors.get(&e.anchor) {
                 Some(ap) => {
                     let pid = page_ids[ap.page.min(n_pages.saturating_sub(1))];
-                    format!("[{} 0 R /XYZ {:.2} {:.2} null]", pid, p.geo.col_x(ap.col), (ap.y + 10.0).min(PAGE_H))
+                    format!("[{} 0 R /XYZ {:.2} {:.2} null]", pid, p.geo.col_x(ap.col), (ap.y + 10.0).min(p.geo.page_h))
                 }
-                None => format!("[{} 0 R /XYZ 0 {:.2} null]", page_ids[0], PAGE_H - p.geo.mt),
+                None => format!("[{} 0 R /XYZ 0 {:.2} null]", page_ids[0], p.geo.page_h - p.geo.mt),
             };
             let mut dict = format!(
                 "<</Title ({}) /Parent {} 0 R /Dest {}",

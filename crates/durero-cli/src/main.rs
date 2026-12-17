@@ -40,7 +40,7 @@ fn main() {
              · - item  ·  1. item  ·  table … end   listas y tablas\n\
              · figure … end   flotante con caption/source/alt/width y rótulo «Figura N.»\n\
              · [^texto]   nota al pie (se numera y cae en su página)\n\
-             · template article|magazine|apa|ieee|book   plantilla editorial\n\
+             · template article|magazine|apa|ieee|book|slides   plantilla editorial\n\
              La especificación: docs/SPEC.md · la gramática: grammar.ebnf")
         );
         std::process::exit(if args.is_empty() { 1 } else { 0 });
@@ -1117,6 +1117,22 @@ body.template-ieee p { text-align: justify; text-indent: 1.2em; margin: 0 0 .35e
 body.template-ieee .toc { display: none; }
 body.template-ieee figure { margin: .8rem 0; }
 body.template-ieee figcaption { font-size: 8pt; }
+"#,
+        doc::Template::Slides => r#"
+@page { size: 13.333in 7.5in; margin: 0; }
+body.template-slides { background: #f4f7fb; color: #142033; }
+body.template-slides main { box-sizing: border-box; width: 100%; min-height: 100vh; padding: 7vh 7vw; font-family: Arial, Helvetica, sans-serif; font-size: 1.55rem; line-height: 1.35; }
+body.template-slides h1.doc { color: #174f91; font-size: clamp(2.8rem, 7vw, 5.5rem); line-height: 1.04; border-bottom: 5px solid #2676c9; padding-bottom: .28em; margin: 0 0 .35em; }
+body.template-slides .byline { color: #52647a; font-size: 1.25rem; margin: 0 0 2.2em; }
+body.template-slides h2 { color: #174f91; font-size: 2.6rem; border-bottom: 2px solid #bdd1e8; padding-bottom: .22em; margin: 0 0 .55em; break-before: page; page-break-before: always; }
+body.template-slides h2:first-of-type { break-before: auto; page-break-before: auto; }
+body.template-slides h3 { color: #2676c9; font-size: 1.8rem; }
+body.template-slides p { max-width: 48em; margin: .4em 0 .8em; }
+body.template-slides ul, body.template-slides ol { padding-left: 1.2em; }
+body.template-slides li { margin: .25em 0; }
+body.template-slides figure { text-align: center; }
+body.template-slides img { max-height: 45vh; object-fit: contain; }
+body.template-slides footer { display: none; }
 "#,
         doc::Template::Book => r#"
 body.template-book { background: #fbf9f4; }

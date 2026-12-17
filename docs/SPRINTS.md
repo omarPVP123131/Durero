@@ -165,12 +165,32 @@ Commits: `4bbca70` docs, `0c36cb0` 36, `9658684` 37, `bd8d76a` 38, `dbe31ef` 39,
 `d630065` 40, `667ffcb` 41, `7e33761` 42, `051ac47` 43, `46806a2` 44, `6e9834e` 45,
 `90c1ff3` 46, `4763429` 47.
 
-## Sprint 5 — «Plantillas y matemática» (12 fases)
+## Sprint 5 — «Plantillas y matemática» (12 fases) · en curso · 1 commit por fase
 
-`PLA-07` slides · `PLA-08` poster · `PLA-09` letter · `PLA-13` temas ·
-`PLA-15/16` geometría y márgenes · `MAT-06` matrices/aligned · `MAT-07`
-numeración por secciones · `MAT-09` `\left/\right` · `MAT-13` teoremas ·
-`TAB-05` caption de tabla · `TAB-07` cabecera repetida · `TAB-11` punto decimal.
+Alcance: `PLA-07..09`, `PLA-13`, `PLA-15/16`, `MAT-06/07/09/13`, `TAB-05/07/11`.
+**Independencia:** ninguna fase exige otra fase del sprint; cada criterio es
+comprobable en su propio commit. Las ampliaciones `.dur` conservan la gramática
+v1.0 congelada y se expresan en bloques/atributos ya permitidos o requieren RFC
+antes de tocarla.
+
+| # | Fase | Qué hace | Criterio de aceptación | Prueba |
+|---|---|---|---|---|
+| 48 | **PLA-07** | `template slides`: plantilla de presentación panorámica | PDF con MediaBox 960×540 (16:9), tipografía grande y una sección nivel 1 por página; HTML con `template-slides` y `@page` 16:9 | integración `template_slides_emite_pdf_16_9_y_una_pagina_por_seccion` |
+| 49 | **PLA-08** | `template poster`: lienzo A0/A1 | `poster` acepta variante A0/A1; dimensiones PDF exactas en puntos y HTML con tamaño de impresión | integración `poster_tamanos_a0_a1` |
+| 50 | **PLA-09** | `template letter`/`memo` | ambas plantillas aceptan parseo, título/byline y estilos de carta legibles; PDF no altera contenido ni verificación | integración `letter_y_memo_renderizan` |
+| 51 | **PLA-13** | tema visual seleccionable por plantilla (`theme`) | temas claros/oscuros cambian CSS/paleta, sin cambiar texto verificado; tema inválido da diagnóstico | unit de resolución de tema + integración HTML |
+| 52 | **PLA-15** | geometrías A5/B5 y `--page-size` | PDF `/MediaBox` coincide con tamaño solicitado y HTML `@page`; A4 por defecto sin cambios | integración `page_size_a5_b5_y_a4_default` |
+| 53 | **PLA-16** | márgenes configurables con `--margin` | valor válido aplicado simétricamente a PDF/HTML; valor inválido sale 1 con mensaje de uso; márgenes por defecto preservados | integración `margin_cli_aplica_y_rechaza` |
+| 54 | **MAT-06** | `aligned`, `bmatrix`, `pmatrix` | parser/síntesis preservan filas, alinean `&`, delimitadores y celdas; PDF y HTML muestran disposición coherente | unit math + integración `aligned_y_matrices_renderizan` |
+| 55 | **MAT-07** | numeración de ecuaciones por sección `(2.1)` | contador reinicia al cambiar sección; `{ref}` resuelve al mismo número mostrado | integración `ecuaciones_numeradas_por_seccion` |
+| 56 | **MAT-09** | delimitadores matemáticos escalados `\left/\right` | delimitadores de apertura/cierre rodean la altura del contenido; faltante/mal emparejado es diagnóstico, no panic | unit layout + integración `left_right_escalados_y_diagnosticados` |
+| 57 | **MAT-13** | teoremas, lemas y definiciones numerados | entornos aceptados, numeración monotónica y rótulo/ref coherentes; texto entra en HTML/PDF | integración `teoremas_y_definiciones_numerados` |
+| 58 | **TAB-05** | caption y fuente (`source`) de tabla | salida contiene `Tabla N.` + caption y fuente; numeración independiente de figuras | integración `tabla_caption_y_source` |
+| 59 | **TAB-07 + TAB-11** | repetir encabezado de tabla partida y alinear números por decimal | tabla multipágina repite `thead`; números se alinean por separador decimal sin alterar su texto | integración `tabla_larga_repite_cabecera_y_alinea_decimales` |
+
+> Cada fase se cierra con **un commit aislado**. Cierre Sprint 5 (tag `v0.0.7`,
+> CHANGELOG, ROADMAP, tarball y publicación) en commit aparte; el commit de una
+> fase no se mezcla con tareas de otra.
 
 ## Sprint 6 — «Madurez» (12 fases)
 

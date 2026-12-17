@@ -1262,3 +1262,21 @@ fn pre_commit_falla_si_no_formateado() {
     assert!(!out3.status.success(), "un .dur que no verifica debe fallar el hook");
     assert!(String::from_utf8_lossy(&out3.stderr).contains("no verifica"));
 }
+
+#[test]
+fn template_slides_emite_pdf_16_9_y_una_pagina_por_seccion() {
+    let d = tmpdir("slides");
+    let f = d.join("presentacion.dur");
+    let src = "title Presentación\nauthor Equipo\ntemplate slides\n\nsection Contexto\n\nPrimera diapositiva con texto grande.\n\nsection Resultados\n\nSegunda diapositiva con texto grande.\n";
+    std::fs::write(&f, src).unwrap();
+    let out = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
+    assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
+    let html = std::fs::read_to_string(d.join("presentacion.html")).unwrap();
+    assert!(html.contains("class=\"template-slides\""));
+    assert!(html.contains("13.333in 7.5in"), "HTML fija página panorámica 16:9");
+    assert!(html.contains("page-break-before: always"), "las secciones empiezan diapositiva");
+    let pdf = std::fs::read(d.join("presentacion.pdf")).unwrap();
+    let raw = String::from_utf8_lossy(&pdf);
+    assert!(raw.contains("/MediaBox [0 0 960.00 540.00]"), "MediaBox PDF 16:9: {}", raw.matches("/Type /Page ").count());
+    assert!(raw.matches("/Type /Page ").count() >= 2, "cada sección debe iniciar otra página");
+}
