@@ -1,4 +1,4 @@
-# Durero 0.0.7 — documentos verificados
+# Durero 0.0.8 — documentos verificados
 
 > El documento es un programa que se verifica antes de emitirse.
 > Si sus números no cuadran, no hay PDF.

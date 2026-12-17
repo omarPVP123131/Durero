@@ -4,6 +4,34 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 El binario sigue SemVer desde `Cargo.toml`; la especificación del lenguaje `.dur`
 tiene versión independiente según [`docs/VERSIONING.md`](docs/VERSIONING.md).
 
+## [v0.0.8] — 2026-12-17 · Sprint 6 «Madurez»
+
+### Añadido
+
+- Perfil release con LTO y `strip`; `durero` mide **2,623,920 bytes** en
+  `x86_64-unknown-linux-gnu`. El benchmark release informa tamaño, toolchain,
+  commit y mediana/mínimo/máximo por fase.
+- Fuzz determinista de decodificadores PNG/JPEG truncados (2,048 entradas LCG)
+  y corpus de regresión de **50 documentos**.
+- Referencia D/E/W comprobada contra los códigos Durero y Ábada fijado en
+  `v1.0.0-rc.1`; quickstart ejecutado desde `durero init` hasta PDF + HTML.
+- Política SemVer del binario separada de la versión de SPEC.
+- CI para los gates de todo el historial: compuerta completa, cobertura,
+  documentación Rust, 50 documentos, integridad PDF (`qpdf`/MuPDF), benchmarks,
+  quickstart, diagnósticos y política de versiones.
+
+### Validación local
+
+- `cargo test --workspace --locked`: **105 pruebas** en verde (14 CLI unitarias,
+  58 de integración, 11 documento, 18 PDF, 2 synth, 2 verify).
+- `bash tools/check-all.sh`: **OK**; arnés 29/29; determinismo 30 archivos; corpus
+  50 documentos. Cobertura LCOV: **87.50 %** (8,040/9,189 líneas, 20 fuentes).
+- `cargo doc` sin warnings; binario release 2,623,920 bytes (< 5 MB); benchmarks
+  release de cinco rondas.
+- Nota de entorno: aquí no están instalados `qpdf`/`mutool`, por lo que esa
+  comprobación queda configurada en CI pero requiere un runner con esos paquetes.
+  La ejecución remota del workflow también espera la autorización SSH del repo.
+
 ## [v0.0.7] — 2026-12-15 · Sprint 5 «Plantillas y matemática»
 
 Cierre del **Sprint 5** (12 fases, un commit independiente por fase; filas 48–59

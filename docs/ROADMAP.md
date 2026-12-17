@@ -1,6 +1,6 @@
 # Durero — roadmap maestro
 
-> **Estado base**: v0.0.7 (Sprints 1–5 cerrados) / lenguaje `.dur` v1.1 (v1.0 congelada + RFC-0004). RFC 0001–0005, 0007–0011 implementadas.
+> **Estado base**: v0.0.8 en validación (12 fases de Sprint 6 implementadas; CI remoto/tag pendientes) / lenguaje `.dur` v1.1 (v1.0 congelada + RFC-0004). RFC 0001–0005, 0007–0011 implementadas.
 > **Sprints y criterios de aceptación**: `docs/SPRINTS.md`.
 > **Objetivo**: de prototipo sólido a proyecto maduro y funcional — compilador de
 > documentos verificables con calidad de producción, tipografía de oficio y un
@@ -17,7 +17,7 @@
 
 | Área | Prefijo | Fases | Hechas | RFC |
 |---|---|---:|---:|---|
-| Ingeniería y calidad | ING | 24 | 10 | — |
+| Ingeniería y calidad | ING | 24 | 13 | — |
 | Lenguaje `.dur` | LEN | 30 | 12 | — |
 | Verificación y contratos | VER | 24 | 10 | — |
 | Tipografía y composición | TIP | 36 | 15 | 0002, 0003 |
@@ -27,14 +27,14 @@
 | Figuras e imágenes | FIG | 16 | 5 | 0001 |
 | Citas y bibliografía | BIB | 16 | 5 | 0004 |
 | PDF profesional y accesibilidad | PDF | 22 | 12 | 0007 |
-| Rendimiento | REN | 14 | 4 | 0001 |
+| Rendimiento | REN | 14 | 6 | 0001 |
 | Otros formatos de salida | OUT | 16 | 7 | 0005, 0008 |
 | Herramientas | HER | 24 | 12 | — |
 | Ecosistema y extensiones | ECO | 14 | 2 | — |
-| QA (fuzz, benchmarks, cobertura) | QA | 16 | 4 | — |
-| Documentación | DOC | 14 | 5 | — |
-| Gobernanza y versionado | GOB | 12 | 5 | — |
-| **Total** | | **340** | **155** | |
+| QA (fuzz, benchmarks, cobertura) | QA | 16 | 6 | — |
+| Documentación | DOC | 14 | 7 | — |
+| Gobernanza y versionado | GOB | 12 | 6 | — |
+| **Total** | | **340** | **165** | |
 
 ---
 
@@ -53,19 +53,19 @@
 | ING-09 | `cargo clippy -- -D warnings` en verde | pendiente |
 | ING-10 | Pruebas unitarias dentro de cada crate (`#[cfg(test)]`) | hecho (Sprint 1, v0.0.3) |
 | ING-11 | `cargo deny` / auditoría de licencias y avisos de seguridad | pendiente |
-| ING-12 | Perfil de release con LTO y `strip`; binario < 5 MB | pendiente |
+| ING-12 | Perfil de release con LTO y `strip`; binario < 5 MB | hecho (Sprint 6, 2.62 MB) |
 | ING-13 | Publicación de releases: script que etiqueta, archiva y sube | pendiente |
 | ING-14 | `rust-toolchain.toml` fijando la versión de Rust | pendiente |
 | ING-15 | Matriz de versiones de Rust soportadas (MSRV) | pendiente |
-| ING-16 | Cobertura de líneas con `llvm-cov` ≥ 80 % | pendiente |
-| ING-17 | `cargo doc` limpio y publicado (docs.rs o similar) | pendiente |
+| ING-16 | Cobertura de líneas con `llvm-cov` ≥ 80 % | hecho (Sprint 6, 87.50 %) |
+| ING-17 | `cargo doc` limpio y publicado (docs.rs o similar) | parcial: cargo doc limpio Sprint 6; publicar docs.rs pendiente |
 | ING-18 | Tiempo de compilación en frío < 2 min (medir y trocear) | pendiente |
 | ING-19 | Script `tools/check-all.sh` = check+test+arnés+ejemplos | hecho (Sprint 1, v0.0.3) |
 | ING-20 | Pre-commit hook local (o `tools/hooks/`) | pendiente |
 | ING-21 | Versión única leída de `Cargo.toml` y expuesta en `--version` | hecho (Sprint 1, v0.0.3) |
 | ING-22 | Eliminar `target/` del flujo de trabajo; builds en `CARGO_TARGET_DIR` | pendiente |
 | ING-23 | Registro de decisiones de arquitectura (`docs/adr/`) | pendiente |
-| ING-24 | Política de compatibilidad semántica (SemVer documentado) | pendiente |
+| ING-24 | Política de compatibilidad semántica (SemVer documentado) | hecho (Sprint 6, `docs/VERSIONING.md`) |
 
 ## M1 · Lenguaje `.dur` (LEN) — 30 fases
 
@@ -325,8 +325,8 @@
 | REN-01 | Medición base (debug): 8–11 ms doc común, 232 ms revista con PNG | hecho |
 | REN-02 | Medición JPG directo: 10–13 ms (cuello = ImageMagick) | hecho |
 | REN-03 | PNG nativo elimina `magick` del camino caliente (232 ms → 11 ms) | hecho (RFC-0001, v0.0.2) |
-| REN-04 | Banco de benchmarks (`cargo bench` o arnés cronometrado) | pendiente |
-| REN-05 | Medición en `--release` con LTO | pendiente |
+| REN-04 | Banco de benchmarks (`cargo bench` o arnés cronometrado) | hecho (Sprint 6, 5 rondas por ejemplo) |
+| REN-05 | Medición en `--release` con LTO | hecho (Sprint 6, reporte como artefacto CI) |
 | REN-06 | Perfilado: presupuesto por fase y cotas máximas | pendiente |
 | REN-07 | Compresión Flate de streams reduce tamaño PDF | hecho (Sprint 3; revista 144121→102291 B, −29 %) |
 | REN-08 | Caché de imagen → reutilizar XObject entre figuras iguales | pendiente |
@@ -414,17 +414,17 @@
 | QA-02 | Tests de integración 14 | hecho |
 | QA-03 | Fuzz del parser con LCG propio (determinista) | hecho (Sprint 1, v0.0.3) |
 | QA-04 | Corpus de `.dur` malformados | pendiente |
-| QA-05 | Fuzz de `img` (PNG/JPEG truncados) | pendiente |
+| QA-05 | Fuzz de `img` (PNG/JPEG truncados) | hecho (Sprint 6, LCG determinista) |
 | QA-06 | Comprobación en cada commit: arnés + tests | pendiente |
 | QA-07 | `cargo test` en parallel y `--nocapture` | pendiente |
 | QA-08 | Benchmarks de `break_lines` y `table_els` | pendiente |
 | QA-09 | Pruebas diferenciales PDF (bytes) contra expectativas | pendiente |
 | QA-10 | Golden files de HTML por plantilla | pendiente |
 | QA-11 | Prueba de determinismo en CI (dos builds → `cmp`) | hecho (v0.0.4; `tools/check-determinism.sh`) |
-| QA-12 | Corpus de 50 documentos variados para regresión | pendiente |
+| QA-12 | Corpus de 50 documentos variados para regresión | hecho (Sprint 6) |
 | QA-13 | Pruebas de rendimiento con 1000 párrafos | pendiente |
 | QA-14 | Medir cobertura de ramas en `break_lines`/`paginate` | pendiente |
-| QA-15 | Verificación con `qpdf --check` y `mutool info` en CI | pendiente |
+| QA-15 | Verificación con `qpdf --check` y `mutool info` en CI | CI configurado; ejecución en runner con `qpdf`/`mupdf-tools` pendiente |
 | QA-16 | Comparación visual PNG (diff de imagen) por página | pendiente |
 
 ## M15 · Documentación (DOC) — 14 fases
@@ -436,11 +436,11 @@
 | DOC-03 | `README.md` v1.0 | hecho |
 | DOC-04 | `CHANGELOG.md` | hecho |
 | DOC-05 | Ejemplos `.dur` con figuras | hecho |
-| DOC-06 | Guía de inicio rápido (quickstart) | pendiente |
+| DOC-06 | Guía de inicio rápido (quickstart) | hecho (Sprint 6, probado de cero a PDF/HTML) |
 | DOC-07 | Manual del usuario por plantilla | pendiente |
 | DOC-08 | Recetario (cookbook) con 30 recetas | pendiente |
 | DOC-09 | Guía de estilos y convenciones del `.dur` | pendiente |
-| DOC-10 | Referencia de diagnósticos `D0xxx` y `E0xxx` | pendiente |
+| DOC-10 | Referencia de diagnósticos `D0xxx` y `E0xxx` | hecho (Sprint 6, cotejado contra fuentes) |
 | DOC-11 | Tutorial de figuras y tablas | pendiente |
 | DOC-12 | Guía de plantillas para diseñadores (geometría, colores) | pendiente |
 | DOC-13 | Guía de contribución (`CONTRIBUTING.md`) | pendiente |
@@ -455,7 +455,7 @@
 | GOB-03 | SPEC v1.0 congelada con §13 | hecho |
 | GOB-04 | Licencia doble MIT/Apache-2.0 | hecho |
 | GOB-05 | Proceso RFC documentado (`docs/RFC/README.md`) | hecho (v0.0.2) |
-| GOB-06 | Política de versiones: 0.0.x → 0.1 → 1.0 | pendiente |
+| GOB-06 | Política de versiones: 0.0.x → 0.1 → 1.0 | hecho (Sprint 6, gates de promoción) |
 | GOB-07 | Línea de congelación: v1.1 y qué puede cambiar | pendiente |
 | GOB-08 | Revisión de compatibilidad antes de cada minor | pendiente |
 | GOB-09 | Archivo histórico de specs por versión | pendiente |

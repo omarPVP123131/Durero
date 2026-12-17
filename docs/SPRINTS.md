@@ -200,7 +200,7 @@ ImageMagick fuera de `PATH`. Commits por fase: 48 `b9c2a17`, 49 `7735a6f`, 50
 > commit aparte (CHANGELOG, ROADMAP, versión `v0.0.7`, tag y tarball), sin mezclar
 > trabajo de fases; las publicaciones remotas se hacen desde ese cierre.
 
-## Sprint 6 — «Madurez» (12 fases) · en curso · 1 commit por fase
+## Sprint 6 — «Madurez» (12 fases) · 12/12 implementadas · v0.0.8
 
 Cada fase es independiente y lleva una prueba repetible. El runner de CI debe
 obtener la dependencia Ábada en `../abada-src` (tag `v1.0.0-rc.1`), que es la
@@ -221,10 +221,22 @@ ruta declarada por el workspace.
 | 70 | **DOC-10** | Tabla de diagnósticos `D0xxx`/`E0xxx` | catálogo Durero/Ábada cotejado contra fuentes fijadas; ningún código emitido queda sin entrada | `tools/check-diagnostics-doc.sh` |
 | 71 | **GOB-06** | Política de versiones `0.0.x → 0.1 → 1.0` | promociones con gates explícitos, revisión de compatibilidad y changelog; lenguaje/binario versionados por separado | `tools/check-versioning-policy.sh` |
 
-**Orden de commits:** cada fila se implementa y valida por separado; solo el
-cierre del sprint integra changelog, roadmap, tag y artefactos. El CI debe
-probar el workspace completo, arnés, ejemplos, determinismo, cobertura, docs y
-validación PDF desde un checkout limpio.
+**Orden de commits:** cada fila se implementa y valida por separado; el cierre
+integra changelog, roadmap, versión y estado de CI, sin mezclar código de fase.
+
+**Validación local Sprint 6:** `cargo test --workspace --locked` (**105/105**),
+`bash tools/check-all.sh` (**OK**), arnés **29/29**, determinismo **30/30**,
+corpus **50 documentos**, cobertura **87.50 %** (8,040/9,189 líneas), `cargo doc`
+sin warnings, release **2,623,920 B** y benchmarks de cinco rondas. El workflow
+instala `qpdf`/`mupdf-tools` y ejecuta todos los gates desde un checkout limpio.
+Limitación actual: el sandbox no tiene esas herramientas y la clave SSH aún no
+está autorizada en GitHub; por eso no se ha ejecutado el gate externo ni se ha
+publicado el tag. El CI remoto queda pendiente de autorización.
+
+Commits por fase: 60 `a6d1f90`, 61 `46a487f`, 62 `68f40ef`, 63 `5cc247f`, 64
+`980056e`, 65 `ccd2b88`, 66 `7b8db87`, 67 `2aaf5d0`, 68 `02ae4ec`, 69 `2c56f4f`,
+70 `2331171`, 71 `3084c5d`. CI/docs transversales: `3670833`, `7c7a371`,
+`8295d84`, `c7a115e` (el último activa el límite de tamaño en el workflow).
 
 ---
 
