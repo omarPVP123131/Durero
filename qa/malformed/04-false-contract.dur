@@ -1,0 +1,12 @@
+% espera: D0210
+title Corpus: contrato falso
+author Ana Prueba
+date 2026-12-16
+
+calc
+type Conteo = Decimal<9, 0> where 1 .. 999999999;
+const a : Conteo = 3;
+end
+assert a = 4
+
+Esto no debe emitirse.

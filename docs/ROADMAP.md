@@ -413,7 +413,7 @@
 | QA-01 | Arnés de conformidad 25 casos + 4 ejemplos (29 conformes) | hecho |
 | QA-02 | Tests de integración 14 | hecho |
 | QA-03 | Fuzz del parser con LCG propio (determinista) | hecho (Sprint 1, v0.0.3) |
-| QA-04 | Corpus de `.dur` malformados | pendiente |
+| QA-04 | Corpus de `.dur` malformados | hecho (Sprint 7, 14 fixtures con diagnóstico esperado y sin artefactos) |
 | QA-05 | Fuzz de `img` (PNG/JPEG truncados) | hecho (Sprint 6, LCG determinista) |
 | QA-06 | Comprobación en cada commit: arnés + tests | pendiente |
 | QA-07 | `cargo test` en parallel y `--nocapture` | pendiente |

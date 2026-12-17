@@ -1,0 +1,8 @@
+% espera: D0900
+title Corpus: comando matemático
+author Ana Prueba
+date 2026-12-16
+
+math
+x = \sin_regla{y}
+end

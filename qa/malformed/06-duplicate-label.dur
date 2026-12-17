@@ -1,0 +1,12 @@
+% espera: D0900 duplicada
+title Corpus: label duplicado
+author Ana Prueba
+date 2026-12-16
+
+section A
+label corpus:dup
+
+section B
+label corpus:dup
+
+Ver {ref:corpus:dup}.

@@ -1,0 +1,6 @@
+% espera: D0900
+title Corpus: referencia a etiqueta ausente
+author Ana Prueba
+date 2026-12-16
+
+Ver {ref:etiqueta_ausente}.

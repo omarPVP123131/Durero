@@ -1,0 +1,12 @@
+% espera: D0210 «corpus_nombre»
+title Corpus: contrato nombrado
+author Ana Prueba
+date 2026-12-16
+
+calc
+type Conteo = Decimal<9, 0> where 1 .. 999999999;
+const a : Conteo = 7;
+end
+assert corpus_nombre: a = 8
+
+Esto no debe emitirse.

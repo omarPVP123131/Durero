@@ -1,0 +1,8 @@
+% espera: D0901 cita
+title Corpus: cita huérfana
+author Ana Prueba
+date 2026-12-16
+
+section Texto
+
+Esto cita[@fuente_ausente] sin bibliografía.

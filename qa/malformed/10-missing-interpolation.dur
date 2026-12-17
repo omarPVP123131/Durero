@@ -1,0 +1,6 @@
+% espera: D0111
+title Corpus: interpolación ausente
+author Ana Prueba
+date 2026-12-16
+
+Hola {valor_ausente}.

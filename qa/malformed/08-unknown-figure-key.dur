@@ -1,0 +1,9 @@
+% espera: D0900
+title Corpus: clave de figura
+author Ana Prueba
+date 2026-12-16
+
+figure
+caption Algo
+opacity 0.7
+end

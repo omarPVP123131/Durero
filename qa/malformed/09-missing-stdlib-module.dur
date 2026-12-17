@@ -1,0 +1,10 @@
+% espera: E0100
+title Corpus: módulo estándar ausente
+author Ana Prueba
+date 2026-12-16
+
+calc
+import std.inventado.*;
+end
+
+Texto.
