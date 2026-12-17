@@ -1929,7 +1929,7 @@ pub fn render_with_theme(
     ttf_path: Option<&Path>,
     dark: bool,
 ) -> Vec<u8> {
-    render_with_layout(doc, values, numbering, base_dir, ttf_path, dark, None)
+    render_with_layout(doc, values, numbering, base_dir, ttf_path, dark, None, None)
 }
 
 /// Render con tema y tamaño de página explícito en puntos PDF.
@@ -1941,11 +1941,15 @@ pub fn render_with_layout(
     ttf_path: Option<&Path>,
     dark: bool,
     page_size: Option<(f64, f64)>,
+    margin: Option<f64>,
 ) -> Vec<u8> {
     let mut p = params(doc.template);
     if let Some((w, h)) = page_size {
         p.geo.page_w = w;
         p.geo.page_h = h;
+    }
+    if let Some(m) = margin {
+        p.geo.ml = m; p.geo.mr = m; p.geo.mt = m; p.geo.mb = m;
     }
     if dark {
         p.dark = true;

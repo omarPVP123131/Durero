@@ -1377,3 +1377,26 @@ fn page_size_a5_b5_y_a4_default() {
     assert!(!bad.status.success());
     assert!(String::from_utf8_lossy(&bad.stderr).contains("tamaño de página desconocido"));
 }
+
+#[test]
+fn margin_cli_aplica_y_rechaza() {
+    let d = tmpdir("margin");
+    let f = d.join("margen.dur");
+    std::fs::write(&f, "title Márgenes\n\nContenido de prueba del margen.\n").unwrap();
+    let default = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
+    assert!(default.status.success());
+    let pdf_default = std::fs::read(d.join("margen.pdf")).unwrap();
+    let html_default = std::fs::read_to_string(d.join("margen.html")).unwrap();
+    let custom = bin().arg(&f).arg("--out").arg(&d).arg("--margin").arg("48").output().unwrap();
+    assert!(custom.status.success(), "{}", String::from_utf8_lossy(&custom.stderr));
+    let pdf_custom = std::fs::read(d.join("margen.pdf")).unwrap();
+    let html_custom = std::fs::read_to_string(d.join("margen.html")).unwrap();
+    assert!(html_custom.contains("@page { margin: 48.00pt; }"));
+    assert!(!html_default.contains("@page { margin:"), "el margen por defecto se conserva");
+    assert!(String::from_utf8_lossy(&pdf_custom).contains("/MediaBox [0 0 595.28 841.89]"));
+    assert_ne!(pdf_default, pdf_custom, "el margen modifica la composición PDF");
+    for bad_value in ["0", "201", "nope"] {
+        let bad = bin().arg(&f).arg("--margin").arg(bad_value).output().unwrap();
+        assert!(!bad.status.success(), "margen inválido {} debe rechazarse", bad_value);
+    }
+}

@@ -481,6 +481,8 @@ sola palabra clave, con diez valores cerrados; no hay más opciones:
   defecto; otros valores son error de uso.
 - `--page-size A4|A5|B5` reemplaza el tamaño físico de página en PDF y `@page` en HTML;
   A4 es el tamaño por defecto. Dimensiones ISO exactas expresadas en puntos PDF.
+- `--margin <pt>` aplica márgenes uniformes en puntos a PDF y HTML; acepta 1–200 pt.
+  Sin el flag se conservan los márgenes específicos de la plantilla.
 - En HTML cada plantilla añade su hoja de estilos (`<body class="template-…">`); en PDF, la
   composición descrita (Times/Helvetica/Symbol, columnas, reglas y paleta).
 - Las fuentes son las 14 base del PDF (no se incrustan): Times regular/negrita/cursiva/
