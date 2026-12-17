@@ -15,7 +15,16 @@ if not re.fullmatch(r"0\.\d+\.\d+|[1-9]\d*\.\d+\.\d+", version):
     raise SystemExit(f"versioning: formato no SemVer: {version!r}")
 
 policy = Path("docs/VERSIONING.md").read_text(encoding="utf-8")
-required = ["0.0.x", "0.1.x", "1.0.0", "CHANGELOG.md", "docs/SPEC.md", "docs/RFC/"]
+required = [
+    "0.0.x → 0.1.0",
+    "0.1.x → 1.0.0",
+    "1.x → 2.0.0",
+    "tools/check-all.sh",
+    "validación PDF",
+    "CHANGELOG.md",
+    "docs/SPEC.md",
+    "docs/RFC/",
+]
 missing = [item for item in required if item not in policy]
 if missing:
     raise SystemExit(f"versioning: faltan reglas en docs/VERSIONING.md: {missing}")

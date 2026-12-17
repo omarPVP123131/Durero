@@ -219,7 +219,7 @@ ruta declarada por el workspace.
 | 68 | **REN-05** | Medir binario optimizado con LTO | reporte Markdown con tamaño binario, toolchain, commit y latencias de cinco rondas; CI lo publica como artefacto | `tools/bench-release.sh` → `target/release-benchmark.md` |
 | 69 | **DOC-06** | Quickstart probado de cero a salida | copia comandos documentados, crea proyecto, verifica y genera HTML/PDF no vacíos | `tools/check-quickstart.sh` |
 | 70 | **DOC-10** | Tabla de diagnósticos `D0xxx`/`E0xxx` | catálogo Durero/Ábada cotejado contra fuentes fijadas; ningún código emitido queda sin entrada | `tools/check-diagnostics-doc.sh` |
-| 71 | **GOB-06** | Política de versiones `0.0.x → 0.1 → 1.0` | política coherente con versiones de lenguaje y binario | revisión de `docs/VERSIONING.md` |
+| 71 | **GOB-06** | Política de versiones `0.0.x → 0.1 → 1.0` | promociones con gates explícitos, revisión de compatibilidad y changelog; lenguaje/binario versionados por separado | `tools/check-versioning-policy.sh` |
 
 **Orden de commits:** cada fila se implementa y valida por separado; solo el
 cierre del sprint integra changelog, roadmap, tag y artefactos. El CI debe

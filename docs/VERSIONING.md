@@ -35,9 +35,17 @@ tags y en el binario se toma de ese único valor.
 - Las versiones previas a una entrega estable usan sufijos SemVer (`-alpha.N`,
   `-beta.N`, `-rc.N`); los metadatos de build no determinan precedencia.
 
-No se salta de etapa automáticamente: el paso `0.0.x → 0.1.0` requiere una
-revisión explícita de las interfaces, y `0.1.x → 1.0.0` requiere publicar el
-contrato de compatibilidad y cerrar los cambios incompatibles pendientes.
+No se salta de etapa automáticamente. Cada transición exige revisión del
+mantenedor y evidencia guardada en CI:
+
+| Transición | Gate obligatorio |
+|---|---|
+| `0.0.x → 0.1.0` | Auditar CLI/API y formatos emitidos; documentar qué interfaces pasan a ser compatibles; publicar migraciones de cambios previos; correr `tools/check-all.sh`, cobertura, `cargo doc`, benchmarks y validación PDF. |
+| `0.1.x → 1.0.0` | Publicar la matriz de compatibilidad prometida; cerrar o documentar RFC incompatibles; fijar el contrato de la especificación `.dur`; pasar todos los gates del CI y revisar las notas de versión antes de crear el tag. |
+| `1.x → 2.0.0` | Identificar cada ruptura, proveer guía de migración y actualizar la matriz de compatibilidad antes de etiquetar. |
+
+Un gate rojo bloquea la promoción. El cambio de `Cargo.toml`, `CHANGELOG.md` y
+tag de versión se hace en el commit de cierre, nunca mezclado con una fase.
 
 ## Versión del lenguaje `.dur`
 
