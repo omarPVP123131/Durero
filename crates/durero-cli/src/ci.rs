@@ -9,6 +9,8 @@ pub fn ci_has_steps(yaml: &str) -> bool {
         "arnes/arnes.sh",
         "check-determinism.sh",
         "check-all.sh",
+        "Abada-Lang.git",
+        "check-coverage.sh",
     ];
     need.iter().all(|n| yaml.contains(n))
 }
@@ -31,6 +33,7 @@ mod tests {
     use super::*;
 
     const CI: &str = include_str!("../../../.github/workflows/ci.yml");
+    const COVERAGE: &str = include_str!("../../../tools/check-coverage.sh");
 
     #[test]
     fn ci_yaml_tiene_los_pasos() {
@@ -47,5 +50,7 @@ mod tests {
         let p = |s: &str| CI.find(s).unwrap_or(usize::MAX);
         assert!(p("cargo check --workspace") < p("cargo test --workspace"));
         assert!(p("cargo test --workspace") < p("check-all.sh"));
+        assert!(COVERAGE.contains("--ignore-filename-regex 'abada-src'"));
+        assert!(COVERAGE.contains("--fail-under-lines 80"));
     }
 }

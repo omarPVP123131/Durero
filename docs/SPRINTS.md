@@ -209,7 +209,7 @@ ruta declarada por el workspace.
 | # | Fase | Qué hace | Criterio de aceptación | Prueba |
 |---|---|---|---|---|
 | 60 | **ING-12** | Perfil release con LTO y `strip` | binario `durero` menor de 5 MB | `tools/check-release-size.sh` |
-| 61 | **ING-16** | Cobertura de líneas con umbral ≥ 80 % | CI falla si el workspace queda bajo el umbral; reporte legible y guardado como artefacto | `cargo llvm-cov --workspace --all-targets --fail-under-lines 80` |
+| 61 | **ING-16** | Cobertura de líneas con umbral ≥ 80 % | CI falla si Durero queda bajo el umbral; se excluye la dependencia Ábada y se guarda el reporte LCOV | `tools/check-coverage.sh` (`cargo llvm-cov --workspace --all-targets --ignore-filename-regex abada-src --fail-under-lines 80`) |
 | 62 | **ING-17** | Documentación Rust generada limpia | `cargo doc --workspace --no-deps` sin warnings | `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps` |
 | 63 | **ING-24** | Política SemVer explícita | reglas de cambio público documentadas con casos 0.x y 1.x | revisión de `docs/VERSIONING.md` |
 | 64 | **QA-05** | Fuzz determinista de PNG/JPEG truncados | bytes truncados/alterados nunca causan panic ni lecturas fuera de rango | tests de `durero-pdf` con corpus fijo y generador LCG |
