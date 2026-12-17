@@ -14,6 +14,7 @@ pub fn ci_has_steps(yaml: &str) -> bool {
         "check-docs.sh",
         "check-versioning-policy.sh",
         "check-corpus.sh",
+        "check-pdf-integrity.sh",
     ];
     need.iter().all(|n| yaml.contains(n))
 }
@@ -37,6 +38,7 @@ mod tests {
 
     const CI: &str = include_str!("../../../.github/workflows/ci.yml");
     const COVERAGE: &str = include_str!("../../../tools/check-coverage.sh");
+    const PDF_CHECK: &str = include_str!("../../../tools/check-pdf-integrity.sh");
 
     #[test]
     fn ci_yaml_tiene_los_pasos() {
@@ -55,5 +57,8 @@ mod tests {
         assert!(p("cargo test --workspace") < p("check-all.sh"));
         assert!(COVERAGE.contains("--ignore-filename-regex 'abada-src'"));
         assert!(COVERAGE.contains("--fail-under-lines 80"));
+        assert!(CI.contains("sudo apt-get install --yes qpdf mupdf-tools"));
+        assert!(PDF_CHECK.contains("qpdf --check"));
+        assert!(PDF_CHECK.contains("mutool info"));
     }
 }

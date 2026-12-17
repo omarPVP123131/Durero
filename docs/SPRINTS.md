@@ -214,7 +214,7 @@ ruta declarada por el workspace.
 | 63 | **ING-24** | Política SemVer explícita | reglas de cambio público documentadas para 0.0.x, 0.1.x y 1.x; binario y lenguaje quedan versionados por separado | `tools/check-versioning-policy.sh` |
 | 64 | **QA-05** | Fuzz determinista de PNG/JPEG truncados | bytes truncados/alterados nunca causan panic ni lecturas fuera de rango | unit `img::tests::fuzz_truncados_y_bytes_arbitrarios_no_panean` (prefijos + 2.048 casos LCG) |
 | 65 | **QA-12** | Corpus de regresión de 50 documentos | 25 casos existentes de conformidad + 25 `.dur` nuevos variados; CI verifica los 50 y espera las salidas previstas | `tools/check-corpus.sh` + `./arnes/arnes.sh` |
-| 66 | **QA-15** | Validación externa de PDFs | PDFs de todos los ejemplos pasan `qpdf --check` y `mutool info`; CI instala ambas herramientas | `tools/check-pdf-integrity.sh` |
+| 66 | **QA-15** | Validación externa de PDFs | PDFs de todos los ejemplos pasan `qpdf --check` y `mutool info`; CI instala `qpdf`/`mupdf-tools` | `tools/check-pdf-integrity.sh` |
 | 67 | **REN-04** | Banco de benchmarks sin dependencias nuevas | mediciones repetibles de parseo, verificación y composición con datos y versión | `tools/benchmarks.sh` |
 | 68 | **REN-05** | Medir binario optimizado con LTO | reporte release con bytes del binario y latencias, no afirmaciones sin medición | `tools/bench-release.sh` |
 | 69 | **DOC-06** | Quickstart probado de cero a salida | copiar los pasos crea proyecto, verifica y genera HTML/PDF | `tools/check-quickstart.sh` |
