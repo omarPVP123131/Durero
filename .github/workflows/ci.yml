@@ -66,14 +66,16 @@ jobs:
       - name: Integridad de PDFs con qpdf y MuPDF (QA-15)
         run: bash tools/check-pdf-integrity.sh
 
-      - name: Banco de benchmarks (REN-04)
-        run: bash tools/benchmarks.sh
+      - name: Medición de release LTO (REN-04/REN-05)
+        run: bash tools/bench-release.sh
 
-      - name: Guardar mediciones de benchmarks
+      - name: Guardar reporte de release y benchmarks
         uses: actions/upload-artifact@v4
         with:
-          name: durero-benchmarks
-          path: target/benchmarks.csv
+          name: durero-release-benchmarks
+          path: |
+            target/benchmarks.csv
+            target/release-benchmark.md
           if-no-files-found: error
 
       - name: Cobertura de líneas ≥ 80 % (ING-16)

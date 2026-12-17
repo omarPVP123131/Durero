@@ -15,7 +15,7 @@ pub fn ci_has_steps(yaml: &str) -> bool {
         "check-versioning-policy.sh",
         "check-corpus.sh",
         "check-pdf-integrity.sh",
-        "benchmarks.sh",
+        "bench-release.sh",
     ];
     need.iter().all(|n| yaml.contains(n))
 }
@@ -41,6 +41,7 @@ mod tests {
     const COVERAGE: &str = include_str!("../../../tools/check-coverage.sh");
     const PDF_CHECK: &str = include_str!("../../../tools/check-pdf-integrity.sh");
     const BENCH: &str = include_str!("../../../tools/benchmarks.sh");
+    const RELEASE_BENCH: &str = include_str!("../../../tools/bench-release.sh");
 
     #[test]
     fn ci_yaml_tiene_los_pasos() {
@@ -65,5 +66,8 @@ mod tests {
         assert!(BENCH.contains("BENCH_ROUNDS"));
         assert!(BENCH.contains("statistics.median"));
         assert!(BENCH.contains("target/benchmarks.csv"));
+        assert!(RELEASE_BENCH.contains("wc -c"));
+        assert!(RELEASE_BENCH.contains("tools/benchmarks.sh"));
+        assert!(RELEASE_BENCH.contains("release-benchmark.md"));
     }
 }
