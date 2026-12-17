@@ -13,13 +13,13 @@
 //! donde se citan.
 
 pub mod fonts;
-pub mod img;
 pub mod hyphen;
+pub mod img;
 pub mod mathset;
-pub mod zlib;
-pub mod ttf;
 pub mod subset;
 pub mod tounicode;
+pub mod ttf;
+pub mod zlib;
 
 use durero_doc::{self as doc, Align, Block, Document, Inline, Numbering, Template};
 use fonts::Font;
@@ -103,7 +103,16 @@ struct P {
 fn params(t: Template) -> P {
     match t {
         Template::Article => P {
-            geo: Geo { page_w: PAGE_W, page_h: PAGE_H, columns: 1, gutter: 0.0, ml: 72.0, mr: 72.0, mt: 84.0, mb: 78.0 },
+            geo: Geo {
+                page_w: PAGE_W,
+                page_h: PAGE_H,
+                columns: 1,
+                gutter: 0.0,
+                ml: 72.0,
+                mr: 72.0,
+                mt: 84.0,
+                mb: 78.0,
+            },
             body_font: Font::Helv,
             body_size: 11.0,
             lead: 16.0,
@@ -116,15 +125,35 @@ fn params(t: Template) -> P {
                 soft: (0.36, 0.40, 0.45),
                 rule: (0.72, 0.76, 0.80),
             },
-            h1: 17.0, h2: 13.5, h3: 11.5,
-            h1_rule: false, h1_upper: false, cover: false, drop_cap: false,
-            fig_label: "Figura", toc: true, numbered: true,
-            double_space: false, ref_hang: false, head_rule: false,
-            apa: false, ieee: false, drop_color: None,
+            h1: 17.0,
+            h2: 13.5,
+            h3: 11.5,
+            h1_rule: false,
+            h1_upper: false,
+            cover: false,
+            drop_cap: false,
+            fig_label: "Figura",
+            toc: true,
+            numbered: true,
+            double_space: false,
+            ref_hang: false,
+            head_rule: false,
+            apa: false,
+            ieee: false,
+            drop_color: None,
             dark: false,
         },
         Template::Magazine => P {
-            geo: Geo { page_w: PAGE_W, page_h: PAGE_H, columns: 2, gutter: 22.0, ml: 54.0, mr: 54.0, mt: 62.0, mb: 68.0 },
+            geo: Geo {
+                page_w: PAGE_W,
+                page_h: PAGE_H,
+                columns: 2,
+                gutter: 22.0,
+                ml: 54.0,
+                mr: 54.0,
+                mt: 62.0,
+                mb: 68.0,
+            },
             body_font: Font::Times,
             body_size: 10.5,
             lead: 14.2,
@@ -137,15 +166,35 @@ fn params(t: Template) -> P {
                 soft: (0.42, 0.38, 0.34),
                 rule: (0.80, 0.76, 0.70),
             },
-            h1: 19.0, h2: 12.8, h3: 10.8,
-            h1_rule: true, h1_upper: true, cover: true, drop_cap: true,
-            fig_label: "Figura", toc: true, numbered: true,
-            double_space: false, ref_hang: false, head_rule: false,
-            apa: false, ieee: false, drop_color: Some((0.69, 0.13, 0.13)),
+            h1: 19.0,
+            h2: 12.8,
+            h3: 10.8,
+            h1_rule: true,
+            h1_upper: true,
+            cover: true,
+            drop_cap: true,
+            fig_label: "Figura",
+            toc: true,
+            numbered: true,
+            double_space: false,
+            ref_hang: false,
+            head_rule: false,
+            apa: false,
+            ieee: false,
+            drop_color: Some((0.69, 0.13, 0.13)),
             dark: false,
         },
         Template::Apa => P {
-            geo: Geo { page_w: PAGE_W, page_h: PAGE_H, columns: 1, gutter: 0.0, ml: 72.0, mr: 72.0, mt: 72.0, mb: 72.0 },
+            geo: Geo {
+                page_w: PAGE_W,
+                page_h: PAGE_H,
+                columns: 1,
+                gutter: 0.0,
+                ml: 72.0,
+                mr: 72.0,
+                mt: 72.0,
+                mb: 72.0,
+            },
             body_font: Font::Times,
             body_size: 12.0,
             lead: 27.6, // doble espacio
@@ -158,15 +207,35 @@ fn params(t: Template) -> P {
                 soft: (0.25, 0.25, 0.25),
                 rule: (0.55, 0.55, 0.55),
             },
-            h1: 12.0, h2: 12.0, h3: 12.0,
-            h1_rule: false, h1_upper: false, cover: false, drop_cap: false,
-            fig_label: "Figura", toc: false, numbered: false,
-            double_space: true, ref_hang: true, head_rule: false,
-            apa: true, ieee: false, drop_color: None,
+            h1: 12.0,
+            h2: 12.0,
+            h3: 12.0,
+            h1_rule: false,
+            h1_upper: false,
+            cover: false,
+            drop_cap: false,
+            fig_label: "Figura",
+            toc: false,
+            numbered: false,
+            double_space: true,
+            ref_hang: true,
+            head_rule: false,
+            apa: true,
+            ieee: false,
+            drop_color: None,
             dark: false,
         },
         Template::Ieee => P {
-            geo: Geo { page_w: PAGE_W, page_h: PAGE_H, columns: 2, gutter: 18.0, ml: 44.0, mr: 44.0, mt: 54.0, mb: 56.0 },
+            geo: Geo {
+                page_w: PAGE_W,
+                page_h: PAGE_H,
+                columns: 2,
+                gutter: 18.0,
+                ml: 44.0,
+                mr: 44.0,
+                mt: 54.0,
+                mb: 56.0,
+            },
             body_font: Font::Times,
             body_size: 10.0,
             lead: 11.6,
@@ -179,15 +248,35 @@ fn params(t: Template) -> P {
                 soft: (0.30, 0.30, 0.30),
                 rule: (0.60, 0.60, 0.60),
             },
-            h1: 10.4, h2: 10.0, h3: 10.0,
-            h1_rule: false, h1_upper: false, cover: false, drop_cap: false,
-            fig_label: "Fig.", toc: false, numbered: false,
-            double_space: false, ref_hang: true, head_rule: false,
-            apa: false, ieee: true, drop_color: None,
+            h1: 10.4,
+            h2: 10.0,
+            h3: 10.0,
+            h1_rule: false,
+            h1_upper: false,
+            cover: false,
+            drop_cap: false,
+            fig_label: "Fig.",
+            toc: false,
+            numbered: false,
+            double_space: false,
+            ref_hang: true,
+            head_rule: false,
+            apa: false,
+            ieee: true,
+            drop_color: None,
             dark: false,
         },
         Template::Book => P {
-            geo: Geo { page_w: PAGE_W, page_h: PAGE_H, columns: 1, gutter: 0.0, ml: 92.0, mr: 92.0, mt: 86.0, mb: 82.0 },
+            geo: Geo {
+                page_w: PAGE_W,
+                page_h: PAGE_H,
+                columns: 1,
+                gutter: 0.0,
+                ml: 92.0,
+                mr: 92.0,
+                mt: 86.0,
+                mb: 82.0,
+            },
             body_font: Font::Times,
             body_size: 11.2,
             lead: 16.4,
@@ -200,91 +289,227 @@ fn params(t: Template) -> P {
                 soft: (0.36, 0.34, 0.32),
                 rule: (0.62, 0.60, 0.57),
             },
-            h1: 19.0, h2: 13.0, h3: 11.4,
-            h1_rule: true, h1_upper: false, cover: false, drop_cap: true,
-            fig_label: "Figura", toc: true, numbered: true,
-            double_space: false, ref_hang: false, head_rule: true,
-            apa: false, ieee: false, drop_color: None,
+            h1: 19.0,
+            h2: 13.0,
+            h3: 11.4,
+            h1_rule: true,
+            h1_upper: false,
+            cover: false,
+            drop_cap: true,
+            fig_label: "Figura",
+            toc: true,
+            numbered: true,
+            double_space: false,
+            ref_hang: false,
+            head_rule: true,
+            apa: false,
+            ieee: false,
+            drop_color: None,
             dark: false,
         },
         Template::Slides => P {
-            geo: Geo { page_w: 960.0, page_h: 540.0, columns: 1, gutter: 0.0, ml: 64.0, mr: 64.0, mt: 54.0, mb: 52.0 },
+            geo: Geo {
+                page_w: 960.0,
+                page_h: 540.0,
+                columns: 1,
+                gutter: 0.0,
+                ml: 64.0,
+                mr: 64.0,
+                mt: 54.0,
+                mb: 52.0,
+            },
             body_font: Font::Helv,
             body_size: 24.0,
             lead: 34.0,
             para_gap: 16.0,
             justify: false,
             indent_first: false,
-            pal: Pal { ink: (0.08, 0.12, 0.19), accent: (0.12, 0.35, 0.64), soft: (0.34, 0.40, 0.48), rule: (0.72, 0.79, 0.87) },
-            h1: 38.0, h2: 28.0, h3: 22.0,
-            h1_rule: true, h1_upper: false, cover: false, drop_cap: false,
-            fig_label: "Figura", toc: false, numbered: false,
-            double_space: false, ref_hang: false, head_rule: false,
-            apa: false, ieee: false, drop_color: None,
+            pal: Pal {
+                ink: (0.08, 0.12, 0.19),
+                accent: (0.12, 0.35, 0.64),
+                soft: (0.34, 0.40, 0.48),
+                rule: (0.72, 0.79, 0.87),
+            },
+            h1: 38.0,
+            h2: 28.0,
+            h3: 22.0,
+            h1_rule: true,
+            h1_upper: false,
+            cover: false,
+            drop_cap: false,
+            fig_label: "Figura",
+            toc: false,
+            numbered: false,
+            double_space: false,
+            ref_hang: false,
+            head_rule: false,
+            apa: false,
+            ieee: false,
+            drop_color: None,
             dark: false,
         },
         Template::PosterA0 => P {
-            geo: Geo { page_w: 2383.94, page_h: 3370.39, columns: 1, gutter: 0.0, ml: 140.0, mr: 140.0, mt: 150.0, mb: 130.0 },
+            geo: Geo {
+                page_w: 2383.94,
+                page_h: 3370.39,
+                columns: 1,
+                gutter: 0.0,
+                ml: 140.0,
+                mr: 140.0,
+                mt: 150.0,
+                mb: 130.0,
+            },
             body_font: Font::Helv,
             body_size: 30.0,
             lead: 42.0,
             para_gap: 24.0,
             justify: false,
             indent_first: false,
-            pal: Pal { ink: (0.08, 0.12, 0.19), accent: (0.12, 0.35, 0.64), soft: (0.34, 0.40, 0.48), rule: (0.72, 0.79, 0.87) },
-            h1: 64.0, h2: 48.0, h3: 36.0,
-            h1_rule: true, h1_upper: false, cover: false, drop_cap: false,
-            fig_label: "Figura", toc: false, numbered: false,
-            double_space: false, ref_hang: false, head_rule: false,
-            apa: false, ieee: false, drop_color: None,
+            pal: Pal {
+                ink: (0.08, 0.12, 0.19),
+                accent: (0.12, 0.35, 0.64),
+                soft: (0.34, 0.40, 0.48),
+                rule: (0.72, 0.79, 0.87),
+            },
+            h1: 64.0,
+            h2: 48.0,
+            h3: 36.0,
+            h1_rule: true,
+            h1_upper: false,
+            cover: false,
+            drop_cap: false,
+            fig_label: "Figura",
+            toc: false,
+            numbered: false,
+            double_space: false,
+            ref_hang: false,
+            head_rule: false,
+            apa: false,
+            ieee: false,
+            drop_color: None,
             dark: false,
         },
         Template::PosterA1 => P {
-            geo: Geo { page_w: 1683.78, page_h: 2383.94, columns: 1, gutter: 0.0, ml: 110.0, mr: 110.0, mt: 120.0, mb: 100.0 },
+            geo: Geo {
+                page_w: 1683.78,
+                page_h: 2383.94,
+                columns: 1,
+                gutter: 0.0,
+                ml: 110.0,
+                mr: 110.0,
+                mt: 120.0,
+                mb: 100.0,
+            },
             body_font: Font::Helv,
             body_size: 22.0,
             lead: 32.0,
             para_gap: 18.0,
             justify: false,
             indent_first: false,
-            pal: Pal { ink: (0.08, 0.12, 0.19), accent: (0.12, 0.35, 0.64), soft: (0.34, 0.40, 0.48), rule: (0.72, 0.79, 0.87) },
-            h1: 48.0, h2: 36.0, h3: 28.0,
-            h1_rule: true, h1_upper: false, cover: false, drop_cap: false,
-            fig_label: "Figura", toc: false, numbered: false,
-            double_space: false, ref_hang: false, head_rule: false,
-            apa: false, ieee: false, drop_color: None,
+            pal: Pal {
+                ink: (0.08, 0.12, 0.19),
+                accent: (0.12, 0.35, 0.64),
+                soft: (0.34, 0.40, 0.48),
+                rule: (0.72, 0.79, 0.87),
+            },
+            h1: 48.0,
+            h2: 36.0,
+            h3: 28.0,
+            h1_rule: true,
+            h1_upper: false,
+            cover: false,
+            drop_cap: false,
+            fig_label: "Figura",
+            toc: false,
+            numbered: false,
+            double_space: false,
+            ref_hang: false,
+            head_rule: false,
+            apa: false,
+            ieee: false,
+            drop_color: None,
             dark: false,
         },
         Template::Letter => P {
-            geo: Geo { page_w: PAGE_W, page_h: PAGE_H, columns: 1, gutter: 0.0, ml: 82.0, mr: 82.0, mt: 72.0, mb: 72.0 },
+            geo: Geo {
+                page_w: PAGE_W,
+                page_h: PAGE_H,
+                columns: 1,
+                gutter: 0.0,
+                ml: 82.0,
+                mr: 82.0,
+                mt: 72.0,
+                mb: 72.0,
+            },
             body_font: Font::Times,
             body_size: 11.5,
             lead: 16.5,
             para_gap: 10.0,
             justify: false,
             indent_first: false,
-            pal: Pal { ink: (0.12, 0.14, 0.17), accent: (0.12, 0.28, 0.45), soft: (0.34, 0.38, 0.43), rule: (0.68, 0.72, 0.76) },
-            h1: 20.0, h2: 13.0, h3: 11.5,
-            h1_rule: false, h1_upper: false, cover: false, drop_cap: false,
-            fig_label: "Figura", toc: false, numbered: false,
-            double_space: false, ref_hang: false, head_rule: true,
-            apa: false, ieee: false, drop_color: None,
+            pal: Pal {
+                ink: (0.12, 0.14, 0.17),
+                accent: (0.12, 0.28, 0.45),
+                soft: (0.34, 0.38, 0.43),
+                rule: (0.68, 0.72, 0.76),
+            },
+            h1: 20.0,
+            h2: 13.0,
+            h3: 11.5,
+            h1_rule: false,
+            h1_upper: false,
+            cover: false,
+            drop_cap: false,
+            fig_label: "Figura",
+            toc: false,
+            numbered: false,
+            double_space: false,
+            ref_hang: false,
+            head_rule: true,
+            apa: false,
+            ieee: false,
+            drop_color: None,
             dark: false,
         },
         Template::Memo => P {
-            geo: Geo { page_w: PAGE_W, page_h: PAGE_H, columns: 1, gutter: 0.0, ml: 66.0, mr: 66.0, mt: 64.0, mb: 64.0 },
+            geo: Geo {
+                page_w: PAGE_W,
+                page_h: PAGE_H,
+                columns: 1,
+                gutter: 0.0,
+                ml: 66.0,
+                mr: 66.0,
+                mt: 64.0,
+                mb: 64.0,
+            },
             body_font: Font::Helv,
             body_size: 10.8,
             lead: 15.5,
             para_gap: 8.0,
             justify: false,
             indent_first: false,
-            pal: Pal { ink: (0.10, 0.12, 0.16), accent: (0.52, 0.19, 0.12), soft: (0.34, 0.37, 0.42), rule: (0.74, 0.71, 0.68) },
-            h1: 21.0, h2: 13.0, h3: 11.0,
-            h1_rule: true, h1_upper: true, cover: false, drop_cap: false,
-            fig_label: "Figura", toc: false, numbered: false,
-            double_space: false, ref_hang: false, head_rule: false,
-            apa: false, ieee: false, drop_color: None,
+            pal: Pal {
+                ink: (0.10, 0.12, 0.16),
+                accent: (0.52, 0.19, 0.12),
+                soft: (0.34, 0.37, 0.42),
+                rule: (0.74, 0.71, 0.68),
+            },
+            h1: 21.0,
+            h2: 13.0,
+            h3: 11.0,
+            h1_rule: true,
+            h1_upper: true,
+            cover: false,
+            drop_cap: false,
+            fig_label: "Figura",
+            toc: false,
+            numbered: false,
+            double_space: false,
+            ref_hang: false,
+            head_rule: false,
+            apa: false,
+            ieee: false,
+            drop_color: None,
             dark: false,
         },
     }
@@ -316,13 +541,33 @@ struct Ctx<'a> {
 
 #[derive(Clone)]
 enum Seg {
-    Txt { text: String, font: Font, size: f64 },
-    Math { node: durero_doc::math::MathNode, size: f64 },
-    Note { n: u32, size: f64 },
+    Txt {
+        text: String,
+        font: Font,
+        size: f64,
+    },
+    Math {
+        node: durero_doc::math::MathNode,
+        size: f64,
+    },
+    Note {
+        n: u32,
+        size: f64,
+    },
     /// texto de un enlace externo `[texto](url)` → anotación `/URI` (RFC-0007)
-    Link { text: String, font: Font, size: f64, href: String },
+    Link {
+        text: String,
+        font: Font,
+        size: f64,
+        href: String,
+    },
     /// `{ref:etiqueta}` → anotación interna `/Dest` a la página de la ancla
-    Ref { text: String, font: Font, size: f64, label: String },
+    Ref {
+        text: String,
+        font: Font,
+        size: f64,
+        label: String,
+    },
 }
 
 #[derive(Clone)]
@@ -350,8 +595,12 @@ fn seg_w(ctx: &Ctx, seg: &Seg) -> f64 {
         Seg::Txt { text, font, size } => fonts::text_w(text, *size, *font),
         Seg::Math { node, size } => mathset::inline_width(node, ctx.values, *size, &ctx.mf),
         Seg::Note { n, size } => fonts::text_w(&format!("[{}]", n), *size, Font::Helv),
-        Seg::Link { text, font, size, .. } => fonts::text_w(text, *size, *font),
-        Seg::Ref { text, font, size, .. } => fonts::text_w(text, *size, *font),
+        Seg::Link {
+            text, font, size, ..
+        } => fonts::text_w(text, *size, *font),
+        Seg::Ref {
+            text, font, size, ..
+        } => fonts::text_w(text, *size, *font),
     }
 }
 
@@ -362,7 +611,10 @@ struct WordSink {
 
 impl WordSink {
     fn new() -> WordSink {
-        WordSink { words: Vec::new(), cur: None }
+        WordSink {
+            words: Vec::new(),
+            cur: None,
+        }
     }
     fn close(&mut self) {
         if let Some(w) = self.cur.take() {
@@ -372,7 +624,11 @@ impl WordSink {
         }
     }
     fn add(&mut self, seg: Seg, w: f64) {
-        let c = self.cur.get_or_insert(Word { segs: Vec::new(), w: 0.0, chars: None });
+        let c = self.cur.get_or_insert(Word {
+            segs: Vec::new(),
+            w: 0.0,
+            chars: None,
+        });
         c.segs.push(seg);
         c.w += w;
     }
@@ -389,12 +645,28 @@ impl WordSink {
             let w = fonts::text_w(part, size, font);
             // guionado: solo palabras de puras letras y suficientemente largas
             let chars = if hyphen::elegible(part) {
-                Some(part.chars().map(|c| Seg::Txt { text: c.to_string(), font, size }).collect())
+                Some(
+                    part.chars()
+                        .map(|c| Seg::Txt {
+                            text: c.to_string(),
+                            font,
+                            size,
+                        })
+                        .collect(),
+                )
             } else {
                 None
             };
-            let c = self.cur.get_or_insert(Word { segs: Vec::new(), w: 0.0, chars: None });
-            c.segs.push(Seg::Txt { text: part.to_string(), font, size });
+            let c = self.cur.get_or_insert(Word {
+                segs: Vec::new(),
+                w: 0.0,
+                chars: None,
+            });
+            c.segs.push(Seg::Txt {
+                text: part.to_string(),
+                font,
+                size,
+            });
             c.w += w;
             if let Some(cs) = chars {
                 c.chars = Some(cs);
@@ -410,23 +682,39 @@ fn flat_text(ctx: &Ctx, inls: &[Inline], out: &mut String) {
             Inline::Code(c) => out.push_str(c),
             Inline::Bold(v) | Inline::Italic(v) => flat_text(ctx, v, out),
             Inline::Link { text, .. } => flat_text(ctx, text, out),
-            Inline::Interp { name, thousands, .. } => {
+            Inline::Interp {
+                name, thousands, ..
+            } => {
                 let raw = ctx.values.get(name).map(|s| s.as_str()).unwrap_or("?");
                 out.push_str(&doc::present(raw, *thousands));
             }
             Inline::Ref { label, .. } => {
                 out.push_str(ctx.labels.get(label).map(|s| s.as_str()).unwrap_or(label));
             }
-            Inline::Math { node, .. } => out.push_str(&durero_doc::math::to_plain(node, ctx.values)),
+            Inline::Math { node, .. } => {
+                out.push_str(&durero_doc::math::to_plain(node, ctx.values))
+            }
             Inline::Footnote { content, .. } => flat_text(ctx, content, out),
             Inline::Cite { key, locator, .. } => {
-                out.push_str(&doc::cite_display(key, locator, ctx.template, ctx.numbering, &ctx.refs));
+                out.push_str(&doc::cite_display(
+                    key,
+                    locator,
+                    ctx.template,
+                    ctx.numbering,
+                    &ctx.refs,
+                ));
             }
         }
     }
 }
 
-fn words_of(ctx: &Ctx, inls: &[Inline], font: Font, size: f64, notes: &mut Vec<FootNote>) -> Vec<Word> {
+fn words_of(
+    ctx: &Ctx,
+    inls: &[Inline],
+    font: Font,
+    size: f64,
+    notes: &mut Vec<FootNote>,
+) -> Vec<Word> {
     let mut sink = WordSink::new();
     walk_inlines(ctx, inls, font, size, &mut sink, notes);
     sink.close();
@@ -447,7 +735,14 @@ fn walk_inlines(
             Inline::Code(c) => {
                 let cs = size * 0.92;
                 let w = fonts::text_w(c, cs, Font::Helv);
-                sink.add(Seg::Txt { text: c.clone(), font: Font::Helv, size: cs }, w);
+                sink.add(
+                    Seg::Txt {
+                        text: c.clone(),
+                        font: Font::Helv,
+                        size: cs,
+                    },
+                    w,
+                );
             }
             Inline::Bold(v) => walk_inlines(ctx, v, font.family_bold(), size, sink, notes),
             Inline::Italic(v) => walk_inlines(ctx, v, font.family_italic(), size, sink, notes),
@@ -464,7 +759,12 @@ fn walk_inlines(
                         .segs
                         .into_iter()
                         .map(|g| match g {
-                            Seg::Txt { text, font, size } => Seg::Link { text, font, size, href: href.clone() },
+                            Seg::Txt { text, font, size } => Seg::Link {
+                                text,
+                                font,
+                                size,
+                                href: href.clone(),
+                            },
                             other => other,
                         })
                         .collect();
@@ -477,7 +777,9 @@ fn walk_inlines(
                     }
                 }
             }
-            Inline::Interp { name, thousands, .. } => {
+            Inline::Interp {
+                name, thousands, ..
+            } => {
                 let raw = ctx.values.get(name).map(|s| s.as_str()).unwrap_or("?");
                 let shown = doc::present(raw, *thousands);
                 sink.add_text(&shown, font, size);
@@ -489,17 +791,34 @@ fn walk_inlines(
                     .cloned()
                     .unwrap_or_else(|| format!("\u{ab}{label}\u{bb}"));
                 let w = fonts::text_w(&shown, size, font);
-                sink.add(Seg::Ref { text: shown, font, size, label: label.clone() }, w);
+                sink.add(
+                    Seg::Ref {
+                        text: shown,
+                        font,
+                        size,
+                        label: label.clone(),
+                    },
+                    w,
+                );
             }
             Inline::Math { node, .. } => {
                 let w = mathset::inline_width(node, ctx.values, size, &ctx.mf);
-                sink.add(Seg::Math { node: node.clone(), size }, w);
+                sink.add(
+                    Seg::Math {
+                        node: node.clone(),
+                        size,
+                    },
+                    w,
+                );
             }
             Inline::Footnote { content, .. } => {
                 let n = notes.len() as u32 + 1;
                 let mut plain = String::new();
                 flat_text(ctx, content, &mut plain);
-                notes.push(FootNote { num: n, text: plain });
+                notes.push(FootNote {
+                    num: n,
+                    text: plain,
+                });
                 let ns = size * 0.72;
                 let w = fonts::text_w(&format!("[{}]", n), ns, Font::Helv);
                 sink.add(Seg::Note { n, size: ns }, w);
@@ -515,7 +834,14 @@ fn walk_inlines(
 /// Rompe un flujo en líneas del ancho dado. Con `justify`, reparte el sobrante
 /// entre los huecos (tope de 2 espacios por hueco, como un `\spaceskip` con
 /// tolerancia) — la última línea nunca se estira.
-fn break_lines(ctx: &Ctx, words: &[Word], max_w: f64, lead: f64, justify: bool, space_w: f64) -> Vec<LineLay> {
+fn break_lines(
+    ctx: &Ctx,
+    words: &[Word],
+    max_w: f64,
+    lead: f64,
+    justify: bool,
+    space_w: f64,
+) -> Vec<LineLay> {
     break_lines_narrow(ctx, words, max_w, lead, justify, space_w, &[])
 }
 
@@ -551,7 +877,15 @@ fn break_lines_narrow(
     let hyphenation = justify && max_w < 330.0;
 
     /// Da forma a una línea: posiciones x de cada tramo y justificación.
-    fn make_line(ctx: &Ctx, cur: &[Word], cur_w: f64, line_w: f64, justify: bool, space_w: f64, lead: f64) -> LineLay {
+    fn make_line(
+        ctx: &Ctx,
+        cur: &[Word],
+        cur_w: f64,
+        line_w: f64,
+        justify: bool,
+        space_w: f64,
+        lead: f64,
+    ) -> LineLay {
         let gaps = cur.len().saturating_sub(1);
         let extra = if justify && gaps > 0 {
             ((line_w - cur_w) / gaps as f64).clamp(0.0, space_w * 2.0)
@@ -622,17 +956,40 @@ fn break_lines_narrow(
         let p = best?;
         let head = &full[..p];
         let tail = &full[p..];
-        let dash = Seg::Txt { text: "-".to_string(), font, size };
+        let dash = Seg::Txt {
+            text: "-".to_string(),
+            font,
+            size,
+        };
         let mut hw_word = Word {
-            segs: head.chars().map(|c| Seg::Txt { text: c.to_string(), font, size }).collect(),
+            segs: head
+                .chars()
+                .map(|c| Seg::Txt {
+                    text: c.to_string(),
+                    font,
+                    size,
+                })
+                .collect(),
             w: fonts::text_w(head, size, font) + dash_w,
             chars: None,
         };
         hw_word.segs.push(dash);
         let tail_word = Word {
-            segs: vec![Seg::Txt { text: tail.to_string(), font, size }],
+            segs: vec![Seg::Txt {
+                text: tail.to_string(),
+                font,
+                size,
+            }],
             w: fonts::text_w(tail, size, font),
-            chars: Some(tail.chars().map(|c| Seg::Txt { text: c.to_string(), font, size }).collect()),
+            chars: Some(
+                tail.chars()
+                    .map(|c| Seg::Txt {
+                        text: c.to_string(),
+                        font,
+                        size,
+                    })
+                    .collect(),
+            ),
         };
         let _ = ctx;
         Some((hw_word, tail_word))
@@ -647,14 +1004,34 @@ fn break_lines_narrow(
                 if let Some((head, tail)) = try_hyphen(w, avail, ctx) {
                     cur_w += gap + head.w;
                     cur.push(head);
-                    flush(ctx, &mut cur, &mut cur_w, &mut out, &mut lines_words, lead, justify, space_w, line_w);
+                    flush(
+                        ctx,
+                        &mut cur,
+                        &mut cur_w,
+                        &mut out,
+                        &mut lines_words,
+                        lead,
+                        justify,
+                        space_w,
+                        line_w,
+                    );
                     let tw = tail.w;
                     cur.push(tail);
                     cur_w = tw;
                     continue;
                 }
             }
-            flush(ctx, &mut cur, &mut cur_w, &mut out, &mut lines_words, lead, justify, space_w, line_w);
+            flush(
+                ctx,
+                &mut cur,
+                &mut cur_w,
+                &mut out,
+                &mut lines_words,
+                lead,
+                justify,
+                space_w,
+                line_w,
+            );
             cur.push(w.clone());
             cur_w = w.w;
         } else {
@@ -664,7 +1041,17 @@ fn break_lines_narrow(
     }
     if !cur.is_empty() {
         let line_w = width_of(out.len());
-        flush(ctx, &mut cur, &mut cur_w, &mut out, &mut lines_words, lead, false, space_w, line_w);
+        flush(
+            ctx,
+            &mut cur,
+            &mut cur_w,
+            &mut out,
+            &mut lines_words,
+            lead,
+            false,
+            space_w,
+            line_w,
+        );
     }
 
     // TIP-11: control de la línea final huérfana (runt). Si la última línea se
@@ -680,21 +1067,40 @@ fn break_lines_narrow(
             let fits = if lines_words[last].is_empty() {
                 moved_w <= width_of(last)
             } else {
-                w_last_of(words_last_width(&lines_words[last])) + space_w + moved_w <= width_of(last)
+                w_last_of(words_last_width(&lines_words[last])) + space_w + moved_w
+                    <= width_of(last)
             };
             if fits {
                 if let Some(moved) = lines_words[last - 1].pop() {
                     lines_words[last].insert(0, moved);
                     let w_prev: f64 = {
                         let ws = &lines_words[last - 1];
-                        ws.iter().map(|w| w.w).sum::<f64>() + space_w * (ws.len().saturating_sub(1)) as f64
+                        ws.iter().map(|w| w.w).sum::<f64>()
+                            + space_w * (ws.len().saturating_sub(1)) as f64
                     };
                     let w_last: f64 = {
                         let ws = &lines_words[last];
-                        ws.iter().map(|w| w.w).sum::<f64>() + space_w * (ws.len().saturating_sub(1)) as f64
+                        ws.iter().map(|w| w.w).sum::<f64>()
+                            + space_w * (ws.len().saturating_sub(1)) as f64
                     };
-                    out[last - 1] = make_line(ctx, &lines_words[last - 1], w_prev, width_of(last - 1), justify, space_w, lead);
-                    out[last] = make_line(ctx, &lines_words[last], w_last, width_of(last), false, space_w, lead);
+                    out[last - 1] = make_line(
+                        ctx,
+                        &lines_words[last - 1],
+                        w_prev,
+                        width_of(last - 1),
+                        justify,
+                        space_w,
+                        lead,
+                    );
+                    out[last] = make_line(
+                        ctx,
+                        &lines_words[last],
+                        w_last,
+                        width_of(last),
+                        false,
+                        space_w,
+                        lead,
+                    );
                 }
             }
         }
@@ -751,10 +1157,33 @@ impl Tag {
 
 #[derive(Clone)]
 enum El {
-    Line { spans: Vec<(f64, Seg)>, h: f64, size: f64, gap: f64, color: Option<Color>, drop: Option<DropCap>, tag: Tag },
-    Math { m: MathEl, gap: f64 },
-    Img { idx: usize, x: f64, w: f64, h: f64, gap: f64 },
-    Rule { x: f64, w: f64, h: f64, color: Color, gap: f64 },
+    Line {
+        spans: Vec<(f64, Seg)>,
+        h: f64,
+        size: f64,
+        gap: f64,
+        color: Option<Color>,
+        drop: Option<DropCap>,
+        tag: Tag,
+    },
+    Math {
+        m: MathEl,
+        gap: f64,
+    },
+    Img {
+        idx: usize,
+        x: f64,
+        w: f64,
+        h: f64,
+        gap: f64,
+    },
+    Rule {
+        x: f64,
+        w: f64,
+        h: f64,
+        color: Color,
+        gap: f64,
+    },
     VSpace(f64),
     /// salto explícito de página (usado por la plantilla slides)
     PageBreak,
@@ -762,7 +1191,9 @@ enum El {
     TableBodyStart,
     TableEnd,
     /// ancla invisible (etiqueta de sección/ecuación/figura) para `{ref}` y bookmarks
-    Anchor { key: String },
+    Anchor {
+        key: String,
+    },
 }
 
 struct Flow {
@@ -799,10 +1230,18 @@ impl Out {
         }
     }
     fn rule(&mut self, x: f64, w: f64, h: f64, color: Color) {
-        self.els.push(El::Rule { x, w, h, color, gap: 0.0 });
+        self.els.push(El::Rule {
+            x,
+            w,
+            h,
+            color,
+            gap: 0.0,
+        });
     }
     fn anchor(&mut self, key: &str) {
-        self.els.push(El::Anchor { key: key.to_string() });
+        self.els.push(El::Anchor {
+            key: key.to_string(),
+        });
     }
     fn total_h(&self) -> f64 {
         self.els
@@ -813,7 +1252,11 @@ impl Out {
                 El::Img { h, gap, .. } => h + gap,
                 El::Rule { h, gap, .. } => h + gap,
                 El::VSpace(v) => *v,
-                El::PageBreak | El::TableHeaderStart | El::TableBodyStart | El::TableEnd | El::Anchor { .. } => 0.0,
+                El::PageBreak
+                | El::TableHeaderStart
+                | El::TableBodyStart
+                | El::TableEnd
+                | El::Anchor { .. } => 0.0,
             })
             .sum()
     }
@@ -826,7 +1269,9 @@ fn starts_with_refs(inls: &[Inline]) -> bool {
             if low.is_empty() {
                 continue;
             }
-            return low.starts_with("referencias") || low.starts_with("references") || low.starts_with("bibliografía");
+            return low.starts_with("referencias")
+                || low.starts_with("references")
+                || low.starts_with("bibliografía");
         }
         return false;
     }
@@ -845,7 +1290,17 @@ fn push_lines(
     drop: Option<DropCap>,
     first_line_x: f64,
 ) {
-    push_lines_tag(out, lines, size, x_off, gap_last, color, drop, first_line_x, Tag::P);
+    push_lines_tag(
+        out,
+        lines,
+        size,
+        x_off,
+        gap_last,
+        color,
+        drop,
+        first_line_x,
+        Tag::P,
+    );
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -948,13 +1403,27 @@ fn heading_els(out: &mut Out, ctx: &Ctx, h: &doc::Heading) {
         s2.close();
         words = s2.words;
     }
-    let mut lines = break_lines(ctx, &words, col_w, lead, false, fonts::text_w(" ", size, font));
+    let mut lines = break_lines(
+        ctx,
+        &words,
+        col_w,
+        lead,
+        false,
+        fonts::text_w(" ", size, font),
+    );
     if h.level == 1 && p.ieee {
         // IEEE: el título de sección va centrado y en versalitas
         let mut s2 = WordSink::new();
         s2.add_text(&title.to_uppercase(), font, size);
         s2.close();
-        lines = break_lines(ctx, &s2.words, col_w, lead, false, fonts::text_w(" ", size, font));
+        lines = break_lines(
+            ctx,
+            &s2.words,
+            col_w,
+            lead,
+            false,
+            fonts::text_w(" ", size, font),
+        );
     }
     if center {
         for l in lines.iter_mut() {
@@ -970,7 +1439,17 @@ fn heading_els(out: &mut Out, ctx: &Ctx, h: &doc::Heading) {
         }
     }
     let gap_last = if p.double_space { 0.0 } else { 3.5 };
-    push_lines_tag(out, lines, size, 0.0, gap_last, color, None, 0.0, Tag::H(h.level));
+    push_lines_tag(
+        out,
+        lines,
+        size,
+        0.0,
+        gap_last,
+        color,
+        None,
+        0.0,
+        Tag::H(h.level),
+    );
     if p.h1_rule && h.level == 1 {
         out.vspace(2.5);
         out.rule(0.0, col_w, 1.3, p.pal.accent);
@@ -981,11 +1460,19 @@ fn heading_els(out: &mut Out, ctx: &Ctx, h: &doc::Heading) {
         out.els.push(El::Anchor { key: l.clone() });
     }
     if let Some(n) = &h.number {
-        out.els.push(El::Anchor { key: format!("sec-{}", n.replace('.', "-")) });
+        out.els.push(El::Anchor {
+            key: format!("sec-{}", n.replace('.', "-")),
+        });
     }
 }
 
-fn paragraph_els(out: &mut Out, ctx: &Ctx, notes: &mut Vec<FootNote>, para: &doc::Paragraph, drop_cap: bool) {
+fn paragraph_els(
+    out: &mut Out,
+    ctx: &Ctx,
+    notes: &mut Vec<FootNote>,
+    para: &doc::Paragraph,
+    drop_cap: bool,
+) {
     let p = ctx.p;
     let col_w = p.geo.col_w();
     let is_refs = starts_with_refs(&para.content);
@@ -1046,7 +1533,11 @@ fn paragraph_els(out: &mut Out, ctx: &Ctx, notes: &mut Vec<FootNote>, para: &doc
             }
         }
     } else if p.indent_first && !is_refs {
-        first_x = if p.double_space { p.body_size * 3.0 } else { p.body_size * 1.35 };
+        first_x = if p.double_space {
+            p.body_size * 3.0
+        } else {
+            p.body_size * 1.35
+        };
     }
     if p.ref_hang && is_refs {
         // primera línea al margen, resto sangradas (sangría francesa)
@@ -1072,7 +1563,11 @@ fn list_els(out: &mut Out, ctx: &Ctx, notes: &mut Vec<FootNote>, l: &doc::ListBl
     let col_w = p.geo.col_w();
     let space_w = fonts::text_w(" ", p.body_size, p.body_font);
     for (k, item) in l.items.iter().enumerate() {
-        let marker = if l.ordered { format!("{}.", k + 1) } else { "•".to_string() };
+        let marker = if l.ordered {
+            format!("{}.", k + 1)
+        } else {
+            "•".to_string()
+        };
         let mfont = if l.ordered { p.body_font } else { Font::Helv };
         let mw = fonts::text_w(&marker, p.body_size, mfont) + 5.0;
         let words = words_of(ctx, item, p.body_font, p.body_size, notes);
@@ -1086,7 +1581,17 @@ fn list_els(out: &mut Out, ctx: &Ctx, notes: &mut Vec<FootNote>, l: &doc::ListBl
                 *x += mw;
             }
             if i == 0 {
-                line.spans.insert(0, (0.0, Seg::Txt { text: marker.clone(), font: mfont, size: p.body_size }));
+                line.spans.insert(
+                    0,
+                    (
+                        0.0,
+                        Seg::Txt {
+                            text: marker.clone(),
+                            font: mfont,
+                            size: p.body_size,
+                        },
+                    ),
+                );
             }
             out.push(El::Line {
                 spans: line.spans,
@@ -1125,7 +1630,13 @@ fn math_els(out: &mut Out, ctx: &Ctx, m: &doc::MathBlock) {
 
 fn numeric_parts(s: &str) -> Option<(&str, &str)> {
     let s = s.trim();
-    if !s.chars().any(|c| c.is_ascii_digit()) || !s.chars().all(|c| c.is_ascii_digit() || matches!(c, '.' | ',' | '-' | '+' | ' ')) { return None; }
+    if !s.chars().any(|c| c.is_ascii_digit())
+        || !s
+            .chars()
+            .all(|c| c.is_ascii_digit() || matches!(c, '.' | ',' | '-' | '+' | ' '))
+    {
+        return None;
+    }
     Some(s.split_once('.').unwrap_or((s, "")))
 }
 
@@ -1136,11 +1647,19 @@ fn table_els(out: &mut Out, ctx: &Ctx, t: &doc::TableBlock) {
     let ncol = t.header.len();
     let pad = 4.0;
     let mut no_notes = Vec::new();
-    let header_txt: Vec<String> = t.header.iter().map(|c| doc::plain_text_in(c, ctx.values, ctx.labels)).collect();
+    let header_txt: Vec<String> = t
+        .header
+        .iter()
+        .map(|c| doc::plain_text_in(c, ctx.values, ctx.labels))
+        .collect();
     let rows_txt: Vec<Vec<String>> = t
         .rows
         .iter()
-        .map(|r| r.iter().map(|c| doc::plain_text_in(c, ctx.values, ctx.labels)).collect())
+        .map(|r| {
+            r.iter()
+                .map(|c| doc::plain_text_in(c, ctx.values, ctx.labels))
+                .collect()
+        })
         .collect();
     let bold_font = p.body_font.family_bold();
     let regular = p.body_font;
@@ -1148,7 +1667,9 @@ fn table_els(out: &mut Out, ctx: &Ctx, t: &doc::TableBlock) {
     for row in &rows_txt {
         for (c, cell) in row.iter().enumerate().take(ncol) {
             if t.align.get(c) == Some(&Align::Decimal) {
-                if let Some((whole, _)) = numeric_parts(cell) { decimal_left[c] = decimal_left[c].max(fonts::text_w(whole, size, regular)); }
+                if let Some((whole, _)) = numeric_parts(cell) {
+                    decimal_left[c] = decimal_left[c].max(fonts::text_w(whole, size, regular));
+                }
             }
         }
     }
@@ -1171,7 +1692,11 @@ fn table_els(out: &mut Out, ctx: &Ctx, t: &doc::TableBlock) {
             break;
         }
         let share = remaining / flexible.len() as f64;
-        let fixed: Vec<usize> = flexible.iter().copied().filter(|&c| natural[c] <= share).collect();
+        let fixed: Vec<usize> = flexible
+            .iter()
+            .copied()
+            .filter(|&c| natural[c] <= share)
+            .collect();
         if fixed.is_empty() {
             for &c in &flexible {
                 w[c] = share + 2.0 * pad;
@@ -1188,9 +1713,19 @@ fn table_els(out: &mut Out, ctx: &Ctx, t: &doc::TableBlock) {
     let line_h = size + 3.0;
     let space_w = fonts::text_w(" ", size, regular);
     if let Some(caption) = &t.caption {
-        let mut content = vec![Inline::Bold(vec![Inline::Text(format!("Tabla {}. ", t.number.as_deref().unwrap_or("?")))])];
+        let mut content = vec![Inline::Bold(vec![Inline::Text(format!(
+            "Tabla {}. ",
+            t.number.as_deref().unwrap_or("?")
+        ))])];
         content.extend(caption.clone());
-        let para = doc::Paragraph { content, theorem: None, span: doc::Span { line: t.span.line, col: 1 } };
+        let para = doc::Paragraph {
+            content,
+            theorem: None,
+            span: doc::Span {
+                line: t.span.line,
+                col: 1,
+            },
+        };
         paragraph_els(out, ctx, &mut no_notes, &para, false);
     }
     out.vspace(3.0);
@@ -1205,7 +1740,14 @@ fn table_els(out: &mut Out, ctx: &Ctx, t: &doc::TableBlock) {
                 let mut sink = WordSink::new();
                 sink.add_text(cell, font, size);
                 sink.close();
-                break_lines(ctx, &sink.words, (w[c] - 2.0 * pad).max(8.0), line_h, false, space_w)
+                break_lines(
+                    ctx,
+                    &sink.words,
+                    (w[c] - 2.0 * pad).max(8.0),
+                    line_h,
+                    false,
+                    space_w,
+                )
             })
             .collect();
         let nlines = wrapped.iter().map(|v| v.len()).max().unwrap_or(1).max(1);
@@ -1214,13 +1756,28 @@ fn table_els(out: &mut Out, ctx: &Ctx, t: &doc::TableBlock) {
             let mut x = 0.0f64;
             for (c, cell_lines) in wrapped.iter().enumerate() {
                 if let Some(l) = cell_lines.get(li) {
-                    let cw: f64 = l.spans.iter().map(|(sx, s)| *sx + seg_w(ctx, s)).fold(0.0f64, f64::max);
+                    let cw: f64 = l
+                        .spans
+                        .iter()
+                        .map(|(sx, s)| *sx + seg_w(ctx, s))
+                        .fold(0.0f64, f64::max);
                     let slack = (w[c] - 2.0 * pad - cw).max(0.0);
                     let lp = match t.align.get(c).copied().unwrap_or(Align::Left) {
                         Align::Left => 0.0,
                         Align::Right => slack,
                         Align::Center => slack / 2.0,
-                        Align::Decimal => if !bold { numeric_parts(&cells[c]).map(|(whole, _)| (decimal_left[c] - fonts::text_w(whole, size, regular)).max(0.0)).unwrap_or(slack / 2.0) } else { slack / 2.0 },
+                        Align::Decimal => {
+                            if !bold {
+                                numeric_parts(&cells[c])
+                                    .map(|(whole, _)| {
+                                        (decimal_left[c] - fonts::text_w(whole, size, regular))
+                                            .max(0.0)
+                                    })
+                                    .unwrap_or(slack / 2.0)
+                            } else {
+                                slack / 2.0
+                            }
+                        }
                     };
                     for (sx, s) in &l.spans {
                         spans.push((x + pad + lp + sx, s.clone()));
@@ -1251,7 +1808,14 @@ fn table_els(out: &mut Out, ctx: &Ctx, t: &doc::TableBlock) {
     if let Some(source) = &t.source {
         let mut content = vec![Inline::Italic(vec![Inline::Text("Fuente: ".into())])];
         content.extend(source.clone());
-        let para = doc::Paragraph { content, theorem: None, span: doc::Span { line: t.span.line, col: 1 } };
+        let para = doc::Paragraph {
+            content,
+            theorem: None,
+            span: doc::Span {
+                line: t.span.line,
+                col: 1,
+            },
+        };
         paragraph_els(out, ctx, &mut no_notes, &para, false);
     }
     out.vspace(6.0);
@@ -1287,7 +1851,13 @@ fn figure_els(
     out.vspace(5.0);
     match idx {
         Some(i) => {
-            out.push(El::Img { idx: i, x: ((col_w - img_w) / 2.0).max(0.0), w: img_w, h: img_h, gap: 3.0 });
+            out.push(El::Img {
+                idx: i,
+                x: ((col_w - img_w) / 2.0).max(0.0),
+                w: img_w,
+                h: img_h,
+                gap: 3.0,
+            });
         }
         None => {
             // sin imagen: si la figura tiene título pero no rótulo, el título
@@ -1296,7 +1866,14 @@ fn figure_els(
                 if let Some(t) = &f.title {
                     let font = p.body_font.family_italic();
                     let words = words_of(ctx, t, font, cap_size, notes);
-                    let lines = break_lines(ctx, &words, col_w - 12.0, cap_size * 1.35, false, fonts::text_w(" ", cap_size, font));
+                    let lines = break_lines(
+                        ctx,
+                        &words,
+                        col_w - 12.0,
+                        cap_size * 1.35,
+                        false,
+                        fonts::text_w(" ", cap_size, font),
+                    );
                     push_lines(out, lines, cap_size, 6.0, 2.0, Some(p.pal.soft), None, 0.0);
                 }
             }
@@ -1316,12 +1893,27 @@ fn figure_els(
         let mut words: Vec<Word> = Vec::new();
         {
             let lw = fonts::text_w(&label, cap_size, bfont);
-            words.push(Word { segs: vec![Seg::Txt { text: label.clone(), font: bfont, size: cap_size }], w: lw, chars: None });
+            words.push(Word {
+                segs: vec![Seg::Txt {
+                    text: label.clone(),
+                    font: bfont,
+                    size: cap_size,
+                }],
+                w: lw,
+                chars: None,
+            });
         }
         let mut rest = words_of(ctx, &cap_inls, p.body_font, cap_size, notes);
         if let Some(first) = rest.first_mut() {
             let sw = fonts::text_w(" ", cap_size, p.body_font);
-            first.segs.insert(0, Seg::Txt { text: " ".to_string(), font: p.body_font, size: cap_size });
+            first.segs.insert(
+                0,
+                Seg::Txt {
+                    text: " ".to_string(),
+                    font: p.body_font,
+                    size: cap_size,
+                },
+            );
             first.w += sw;
         }
         words.append(&mut rest);
@@ -1362,10 +1954,33 @@ fn cover_els(doc: &Document, ctx: &Ctx, numbering: &Numbering) -> Vec<El> {
     {
         let mut s = WordSink::new();
         let t = "INFORME VERIFICADO";
-        s.add(Seg::Txt { text: t.to_string(), font: Font::HelvBold, size: 8.0 }, fonts::text_w(t, 8.0, Font::HelvBold));
+        s.add(
+            Seg::Txt {
+                text: t.to_string(),
+                font: Font::HelvBold,
+                size: 8.0,
+            },
+            fonts::text_w(t, 8.0, Font::HelvBold),
+        );
         s.close();
-        let lines = break_lines(ctx, &s.words, cw, 11.0, false, fonts::text_w(" ", 8.0, Font::Helv));
-        push_lines(&mut out, lines, 8.0, 0.0, 0.0, Some(p.pal.accent), None, 0.0);
+        let lines = break_lines(
+            ctx,
+            &s.words,
+            cw,
+            11.0,
+            false,
+            fonts::text_w(" ", 8.0, Font::Helv),
+        );
+        push_lines(
+            &mut out,
+            lines,
+            8.0,
+            0.0,
+            0.0,
+            Some(p.pal.accent),
+            None,
+            0.0,
+        );
     }
     out.vspace(8.0);
     out.rule(0.0, cw, 0.8, p.pal.ink);
@@ -1384,7 +1999,14 @@ fn cover_els(doc: &Document, ctx: &Ctx, numbering: &Numbering) -> Vec<El> {
             s.add_text(&title.to_uppercase(), Font::TimesBold, size);
             s.close();
             let words = s.words.clone();
-            let lines = break_lines(ctx, &words, cw, size * 1.06, false, fonts::text_w(" ", size, Font::TimesBold));
+            let lines = break_lines(
+                ctx,
+                &words,
+                cw,
+                size * 1.06,
+                false,
+                fonts::text_w(" ", size, Font::TimesBold),
+            );
             if lines.len() <= 3 || size < 24.0 {
                 push_lines(&mut out, lines, size, 0.0, 0.0, Some(p.pal.ink), None, 0.0);
                 break;
@@ -1406,9 +2028,23 @@ fn cover_els(doc: &Document, ctx: &Ctx, numbering: &Numbering) -> Vec<El> {
     if !by.is_empty() {
         let t = by.join(" · ").to_uppercase();
         let mut s = WordSink::new();
-        s.add(Seg::Txt { text: t.clone(), font: Font::HelvBold, size: 9.6 }, fonts::text_w(&t, 9.6, Font::HelvBold));
+        s.add(
+            Seg::Txt {
+                text: t.clone(),
+                font: Font::HelvBold,
+                size: 9.6,
+            },
+            fonts::text_w(&t, 9.6, Font::HelvBold),
+        );
         s.close();
-        let lines = break_lines(ctx, &s.words, cw, 14.0, false, fonts::text_w(" ", 9.6, Font::Helv));
+        let lines = break_lines(
+            ctx,
+            &s.words,
+            cw,
+            14.0,
+            false,
+            fonts::text_w(" ", 9.6, Font::Helv),
+        );
         push_lines(&mut out, lines, 9.6, 0.0, 0.0, Some(p.pal.ink), None, 0.0);
     }
     out.vspace(22.0);
@@ -1416,10 +2052,26 @@ fn cover_els(doc: &Document, ctx: &Ctx, numbering: &Numbering) -> Vec<El> {
     if p.toc && numbering.toc.len() >= 2 {
         let t = "EN ESTE NÚMERO";
         let mut s = WordSink::new();
-        s.add(Seg::Txt { text: t.to_string(), font: Font::HelvBold, size: 8.2 }, fonts::text_w(t, 8.2, Font::HelvBold));
+        s.add(
+            Seg::Txt {
+                text: t.to_string(),
+                font: Font::HelvBold,
+                size: 8.2,
+            },
+            fonts::text_w(t, 8.2, Font::HelvBold),
+        );
         s.close();
         let lines = break_lines(ctx, &s.words, cw, 12.0, false, 3.0);
-        push_lines(&mut out, lines, 8.2, 0.0, 5.0, Some(p.pal.accent), None, 0.0);
+        push_lines(
+            &mut out,
+            lines,
+            8.2,
+            0.0,
+            5.0,
+            Some(p.pal.accent),
+            None,
+            0.0,
+        );
         out.rule(0.0, cw, 0.4, p.pal.rule);
         out.vspace(6.0);
         let toc = &numbering.toc;
@@ -1427,15 +2079,30 @@ fn cover_els(doc: &Document, ctx: &Ctx, numbering: &Numbering) -> Vec<El> {
         for (i, e) in toc.iter().enumerate() {
             let colx = if i < half { 0.0 } else { cw / 2.0 + 12.0 };
             let ttl = doc::plain_text_in(&e.title, ctx.values, ctx.labels);
-            let font = if e.level == 1 { Font::HelvBold } else { Font::Helv };
+            let font = if e.level == 1 {
+                Font::HelvBold
+            } else {
+                Font::Helv
+            };
             let size = if e.level == 1 { 9.0 } else { 8.4 };
             let entry = format!("{}  {}", e.number, ttl);
             out.push(El::Line {
-                spans: vec![(colx, Seg::Txt { text: entry, font, size })],
+                spans: vec![(
+                    colx,
+                    Seg::Txt {
+                        text: entry,
+                        font,
+                        size,
+                    },
+                )],
                 h: size * 1.64,
                 size,
                 gap: 0.0,
-                color: if e.level == 1 { Some(p.pal.ink) } else { Some(p.pal.soft) },
+                color: if e.level == 1 {
+                    Some(p.pal.ink)
+                } else {
+                    Some(p.pal.soft)
+                },
                 drop: None,
                 tag: Tag::P,
             });
@@ -1452,9 +2119,23 @@ fn cover_els(doc: &Document, ctx: &Ctx, numbering: &Numbering) -> Vec<El> {
     {
         let note = format!("Verificado por Durero {} sobre Ábada rc.1 · cada cifra es un valor demostrado, no una transcripción", env!("CARGO_PKG_VERSION"));
         let mut s = WordSink::new();
-        s.add(Seg::Txt { text: note.clone(), font: Font::HelvItalic, size: 7.4 }, fonts::text_w(&note, 7.4, Font::HelvItalic));
+        s.add(
+            Seg::Txt {
+                text: note.clone(),
+                font: Font::HelvItalic,
+                size: 7.4,
+            },
+            fonts::text_w(&note, 7.4, Font::HelvItalic),
+        );
         s.close();
-        let lines = break_lines(ctx, &s.words, cw, 10.5, false, fonts::text_w(" ", 7.4, Font::Helv));
+        let lines = break_lines(
+            ctx,
+            &s.words,
+            cw,
+            10.5,
+            false,
+            fonts::text_w(" ", 7.4, Font::Helv),
+        );
         push_lines(&mut out, lines, 7.4, 0.0, 0.0, Some(p.pal.soft), None, 0.0);
     }
     out.els
@@ -1465,13 +2146,25 @@ fn article_head_els(doc: &Document, ctx: &Ctx, numbering: &Numbering) -> Vec<El>
     let p = ctx.p;
     let cw = p.geo.content_w();
     let mut out = Out::new();
-    let title = doc.meta.title.as_ref().map(|t| doc::plain_text_in(t, ctx.values, ctx.labels)).unwrap_or_default();
+    let title = doc
+        .meta
+        .title
+        .as_ref()
+        .map(|t| doc::plain_text_in(t, ctx.values, ctx.labels))
+        .unwrap_or_default();
     if !title.is_empty() {
         let size = 24.0;
         let mut s = WordSink::new();
         s.add_text(&title, Font::HelvBold, size);
         s.close();
-        let lines = break_lines(ctx, &s.words, cw, size * 1.16, false, fonts::text_w(" ", size, Font::HelvBold));
+        let lines = break_lines(
+            ctx,
+            &s.words,
+            cw,
+            size * 1.16,
+            false,
+            fonts::text_w(" ", size, Font::HelvBold),
+        );
         push_lines(&mut out, lines, size, 0.0, 6.0, None, None, 0.0);
     }
     let mut by = Vec::new();
@@ -1484,14 +2177,44 @@ fn article_head_els(doc: &Document, ctx: &Ctx, numbering: &Numbering) -> Vec<El>
     if !by.is_empty() {
         let mut s = WordSink::new();
         let t = by.join(" · ");
-        s.add(Seg::Txt { text: t.clone(), font: Font::Helv, size: 10.5 }, fonts::text_w(&t, 10.5, Font::Helv));
+        s.add(
+            Seg::Txt {
+                text: t.clone(),
+                font: Font::Helv,
+                size: 10.5,
+            },
+            fonts::text_w(&t, 10.5, Font::Helv),
+        );
         s.close();
-        let lines = break_lines(ctx, &s.words, cw, 13.5, false, fonts::text_w(" ", 10.5, Font::Helv));
-        push_lines(&mut out, lines, 10.5, 0.0, 14.0, Some(p.pal.soft), None, 0.0);
+        let lines = break_lines(
+            ctx,
+            &s.words,
+            cw,
+            13.5,
+            false,
+            fonts::text_w(" ", 10.5, Font::Helv),
+        );
+        push_lines(
+            &mut out,
+            lines,
+            10.5,
+            0.0,
+            14.0,
+            Some(p.pal.soft),
+            None,
+            0.0,
+        );
     }
     if p.toc && numbering.toc.len() >= 2 {
         let mut s = WordSink::new();
-        s.add(Seg::Txt { text: "Índice".to_string(), font: Font::HelvBold, size: 13.5 }, fonts::text_w("Índice", 13.5, Font::HelvBold));
+        s.add(
+            Seg::Txt {
+                text: "Índice".to_string(),
+                font: Font::HelvBold,
+                size: 13.5,
+            },
+            fonts::text_w("Índice", 13.5, Font::HelvBold),
+        );
         s.close();
         let lines = break_lines(ctx, &s.words, cw, 17.0, false, 3.0);
         push_lines(&mut out, lines, 13.5, 0.0, 4.0, None, None, 0.0);
@@ -1502,7 +2225,14 @@ fn article_head_els(doc: &Document, ctx: &Ctx, numbering: &Numbering) -> Vec<El>
             let w = fonts::text_w(&entry, 10.0, Font::Helv);
             let _ = w;
             out.push(El::Line {
-                spans: vec![(indent, Seg::Txt { text: entry, font: Font::Helv, size: 10.0 })],
+                spans: vec![(
+                    indent,
+                    Seg::Txt {
+                        text: entry,
+                        font: Font::Helv,
+                        size: 10.0,
+                    },
+                )],
                 h: 15.0,
                 size: 10.0,
                 gap: 0.0,
@@ -1529,7 +2259,11 @@ fn apa_head_els(doc: &Document, ctx: &Ctx) -> Vec<El> {
         let sw = fonts::text_w(" ", size, font);
         let mut lines = break_lines(ctx, &words, cw, lead, false, sw);
         for l in lines.iter_mut() {
-            let total: f64 = l.spans.iter().map(|(x, sg)| *x + seg_w(ctx, sg)).fold(0.0f64, f64::max);
+            let total: f64 = l
+                .spans
+                .iter()
+                .map(|(x, sg)| *x + seg_w(ctx, sg))
+                .fold(0.0f64, f64::max);
             let off = ((cw - total) / 2.0).max(0.0);
             for (x, _) in l.spans.iter_mut() {
                 *x += off;
@@ -1537,7 +2271,12 @@ fn apa_head_els(doc: &Document, ctx: &Ctx) -> Vec<El> {
         }
         push_lines(out, lines, size, 0.0, gap, None, None, 0.0);
     };
-    let title = doc.meta.title.as_ref().map(|t| doc::plain_text_in(t, ctx.values, ctx.labels)).unwrap_or_default();
+    let title = doc
+        .meta
+        .title
+        .as_ref()
+        .map(|t| doc::plain_text_in(t, ctx.values, ctx.labels))
+        .unwrap_or_default();
     if !title.is_empty() {
         center_text(&title, Font::TimesBold, p.body_size, p.lead, 0.0, &mut out);
     }
@@ -1564,7 +2303,11 @@ fn ieee_head_els(doc: &Document, ctx: &Ctx) -> Vec<El> {
         let sw = fonts::text_w(" ", size, font);
         let mut lines = break_lines(ctx, &s.words, cw, lead, false, sw);
         for l in lines.iter_mut() {
-            let total: f64 = l.spans.iter().map(|(x, sg)| *x + seg_w(ctx, sg)).fold(0.0f64, f64::max);
+            let total: f64 = l
+                .spans
+                .iter()
+                .map(|(x, sg)| *x + seg_w(ctx, sg))
+                .fold(0.0f64, f64::max);
             let off = ((cw - total) / 2.0).max(0.0);
             for (x, _) in l.spans.iter_mut() {
                 *x += off;
@@ -1572,7 +2315,12 @@ fn ieee_head_els(doc: &Document, ctx: &Ctx) -> Vec<El> {
         }
         push_lines(out, lines, size, 0.0, gap, None, None, 0.0);
     };
-    let title = doc.meta.title.as_ref().map(|t| doc::plain_text_in(t, ctx.values, ctx.labels)).unwrap_or_default();
+    let title = doc
+        .meta
+        .title
+        .as_ref()
+        .map(|t| doc::plain_text_in(t, ctx.values, ctx.labels))
+        .unwrap_or_default();
     if !title.is_empty() {
         center_text(&title, Font::TimesBold, 21.0, 25.0, 8.0, &mut out);
     }
@@ -1600,7 +2348,11 @@ fn book_head_els(doc: &Document, ctx: &Ctx) -> Vec<El> {
         let sw = fonts::text_w(" ", size, font);
         let mut lines = break_lines(ctx, &s.words, cw, lead, false, sw);
         for l in lines.iter_mut() {
-            let total: f64 = l.spans.iter().map(|(x, sg)| *x + seg_w(ctx, sg)).fold(0.0f64, f64::max);
+            let total: f64 = l
+                .spans
+                .iter()
+                .map(|(x, sg)| *x + seg_w(ctx, sg))
+                .fold(0.0f64, f64::max);
             let off = ((cw - total) / 2.0).max(0.0);
             for (x, _) in l.spans.iter_mut() {
                 *x += off;
@@ -1608,7 +2360,12 @@ fn book_head_els(doc: &Document, ctx: &Ctx) -> Vec<El> {
         }
         push_lines(out, lines, size, 0.0, gap, None, None, 0.0);
     };
-    let title = doc.meta.title.as_ref().map(|t| doc::plain_text_in(t, ctx.values, ctx.labels)).unwrap_or_default();
+    let title = doc
+        .meta
+        .title
+        .as_ref()
+        .map(|t| doc::plain_text_in(t, ctx.values, ctx.labels))
+        .unwrap_or_default();
     if !title.is_empty() {
         center_text(&title, Font::TimesBold, 23.0, 28.0, 12.0, &mut out);
     }
@@ -1634,7 +2391,14 @@ fn book_toc_els(_doc: &Document, ctx: &Ctx, numbering: &Numbering) -> Vec<El> {
         return out.els;
     }
     let mut s = WordSink::new();
-    s.add(Seg::Txt { text: "Índice".to_string(), font: Font::TimesBold, size: 15.0 }, fonts::text_w("Índice", 15.0, Font::TimesBold));
+    s.add(
+        Seg::Txt {
+            text: "Índice".to_string(),
+            font: Font::TimesBold,
+            size: 15.0,
+        },
+        fonts::text_w("Índice", 15.0, Font::TimesBold),
+    );
     s.close();
     let lines = break_lines(ctx, &s.words, cw, 19.0, false, 3.0);
     push_lines(&mut out, lines, 15.0, 0.0, 6.0, None, None, 0.0);
@@ -1644,17 +2408,28 @@ fn book_toc_els(_doc: &Document, ctx: &Ctx, numbering: &Numbering) -> Vec<El> {
         let indent = 16.0 * (e.level.saturating_sub(1) as f64);
         let ttl = doc::plain_text_in(&e.title, ctx.values, ctx.labels);
         let entry = format!("{}  {}", e.number, ttl);
-        let font = if e.level == 1 { Font::TimesBold } else { Font::Times };
+        let font = if e.level == 1 {
+            Font::TimesBold
+        } else {
+            Font::Times
+        };
         let size = 10.8;
         out.push(El::Line {
-            spans: vec![(indent, Seg::Txt { text: entry, font, size })],
+            spans: vec![(
+                indent,
+                Seg::Txt {
+                    text: entry,
+                    font,
+                    size,
+                },
+            )],
             h: 16.0,
             size,
             gap: 0.0,
             color: None,
             drop: None,
-                tag: Tag::P,
-            });
+            tag: Tag::P,
+        });
     }
     out.vspace(10.0);
     out.els
@@ -1666,10 +2441,24 @@ fn book_toc_els(_doc: &Document, ctx: &Ctx, numbering: &Numbering) -> Vec<El> {
 
 #[derive(Clone)]
 enum PK {
-    Line { spans: Vec<(f64, Seg)>, size: f64, color: Option<Color>, drop: Option<DropCap>, tag: Tag },
+    Line {
+        spans: Vec<(f64, Seg)>,
+        size: f64,
+        color: Option<Color>,
+        drop: Option<DropCap>,
+        tag: Tag,
+    },
     Math(MathEl),
-    Img { idx: usize, w: f64, h: f64 },
-    Rect { w: f64, h: f64, color: Color },
+    Img {
+        idx: usize,
+        w: f64,
+        h: f64,
+    },
+    Rect {
+        w: f64,
+        h: f64,
+        color: Color,
+    },
 }
 
 #[derive(Clone)]
@@ -1688,7 +2477,12 @@ struct Page {
 
 impl Page {
     fn new() -> Page {
-        Page { placed: Vec::new(), bg: None, cover: false, reserve: 0.0 }
+        Page {
+            placed: Vec::new(),
+            bg: None,
+            cover: false,
+            reserve: 0.0,
+        }
     }
 }
 
@@ -1711,13 +2505,45 @@ fn replay_table_header(header: &[El], pages: &mut [Page], cur: &mut Cursor, geo:
     for el in header {
         match el {
             El::VSpace(v) => cur.y -= v,
-            El::Rule { x, w, h, color, gap } => {
-                pages[cur.page].placed.push(Placed { x: colx + x, y: cur.y - h, kind: PK::Rect { w: *w, h: *h, color: *color } });
+            El::Rule {
+                x,
+                w,
+                h,
+                color,
+                gap,
+            } => {
+                pages[cur.page].placed.push(Placed {
+                    x: colx + x,
+                    y: cur.y - h,
+                    kind: PK::Rect {
+                        w: *w,
+                        h: *h,
+                        color: *color,
+                    },
+                });
                 cur.y -= h + gap;
             }
-            El::Line { spans, h, size, gap, color, drop, tag } => {
+            El::Line {
+                spans,
+                h,
+                size,
+                gap,
+                color,
+                drop,
+                tag,
+            } => {
                 let baseline = cur.y - size * 0.86;
-                pages[cur.page].placed.push(Placed { x: colx, y: baseline, kind: PK::Line { spans: spans.clone(), size: *size, color: *color, drop: drop.clone(), tag: *tag } });
+                pages[cur.page].placed.push(Placed {
+                    x: colx,
+                    y: baseline,
+                    kind: PK::Line {
+                        spans: spans.clone(),
+                        size: *size,
+                        color: *color,
+                        drop: drop.clone(),
+                        tag: *tag,
+                    },
+                });
                 cur.y -= h + gap;
             }
             _ => {}
@@ -1747,7 +2573,11 @@ fn paginate(
         let geo = flow.geo;
         let top_first = flow.top.unwrap_or(geo.page_h - geo.mt);
         let start_page = pages.len() - 1;
-        let mut cur = Cursor { page: start_page, col: 0, y: top_first };
+        let mut cur = Cursor {
+            page: start_page,
+            col: 0,
+            y: top_first,
+        };
         let page_top_of = |cur_page: usize| -> f64 {
             if cur_page == start_page {
                 top_first
@@ -1758,12 +2588,28 @@ fn paginate(
 
         for el in &flow.els {
             match el {
-                El::TableHeaderStart => { table_header.clear(); collecting_table_header = true; in_table_body = false; continue; }
-                El::TableBodyStart => { collecting_table_header = false; in_table_body = true; continue; }
-                El::TableEnd => { collecting_table_header = false; in_table_body = false; table_header.clear(); continue; }
+                El::TableHeaderStart => {
+                    table_header.clear();
+                    collecting_table_header = true;
+                    in_table_body = false;
+                    continue;
+                }
+                El::TableBodyStart => {
+                    collecting_table_header = false;
+                    in_table_body = true;
+                    continue;
+                }
+                El::TableEnd => {
+                    collecting_table_header = false;
+                    in_table_body = false;
+                    table_header.clear();
+                    continue;
+                }
                 _ => {}
             }
-            if collecting_table_header { table_header.push(el.clone()); }
+            if collecting_table_header {
+                table_header.push(el.clone());
+            }
             if matches!(el, El::PageBreak) {
                 let at_top = cur.y == page_top_of(cur.page);
                 if !at_top {
@@ -1784,7 +2630,11 @@ fn paginate(
                 El::Img { h, gap, .. } => (*h, *gap),
                 El::Rule { h, gap, .. } => (*h, *gap),
                 El::VSpace(v) => (*v, 0.0),
-                El::PageBreak | El::TableHeaderStart | El::TableBodyStart | El::TableEnd | El::Anchor { .. } => (0.0, 0.0),
+                El::PageBreak
+                | El::TableHeaderStart
+                | El::TableBodyStart
+                | El::TableEnd
+                | El::Anchor { .. } => (0.0, 0.0),
             };
             let page_reserve = |p_idx: usize| reserve.get(&p_idx).copied().unwrap_or(0.0);
             let bottom = geo.mb + page_reserve(cur.page);
@@ -1816,7 +2666,14 @@ fn paginate(
             match el {
                 El::Anchor { key } => {
                     // el ancla apunta a la posición actual (página + columna + y)
-                    anchors.insert(key.clone(), AnchorPos { page: cur.page, col: cur.col, y: cur.y });
+                    anchors.insert(
+                        key.clone(),
+                        AnchorPos {
+                            page: cur.page,
+                            col: cur.col,
+                            y: cur.y,
+                        },
+                    );
                 }
                 El::VSpace(v) => {
                     cur.y -= v;
@@ -1826,11 +2683,23 @@ fn paginate(
                     pages[cur.page].placed.push(Placed {
                         x: colx + x,
                         y: cur.y - h,
-                        kind: PK::Rect { w: *w, h: *h, color: *color },
+                        kind: PK::Rect {
+                            w: *w,
+                            h: *h,
+                            color: *color,
+                        },
                     });
                     cur.y -= h + gap;
                 }
-                El::Line { spans, h, size, gap, color, drop, tag } => {
+                El::Line {
+                    spans,
+                    h,
+                    size,
+                    gap,
+                    color,
+                    drop,
+                    tag,
+                } => {
                     // anotar notas de esta línea en la página
                     for (_, seg) in spans {
                         if let Seg::Note { n, .. } = seg {
@@ -1841,7 +2710,13 @@ fn paginate(
                     pages[cur.page].placed.push(Placed {
                         x: colx,
                         y: baseline,
-                        kind: PK::Line { spans: spans.clone(), size: *size, color: *color, drop: drop.clone(), tag: *tag },
+                        kind: PK::Line {
+                            spans: spans.clone(),
+                            size: *size,
+                            color: *color,
+                            drop: drop.clone(),
+                            tag: *tag,
+                        },
                     });
                     cur.y -= h + gap;
                 }
@@ -1858,7 +2733,11 @@ fn paginate(
                     pages[cur.page].placed.push(Placed {
                         x: colx + x,
                         y: cur.y,
-                        kind: PK::Img { idx: *idx, w: *w, h: *h },
+                        kind: PK::Img {
+                            idx: *idx,
+                            w: *w,
+                            h: *h,
+                        },
                     });
                     cur.y -= h + gap;
                 }
@@ -1884,7 +2763,11 @@ fn wrap_plain(text: &str, size: f64, font: Font, max_w: f64) -> Vec<String> {
     let mut lines: Vec<String> = Vec::new();
     let mut cur = String::new();
     for word in text.split_whitespace() {
-        let cand = if cur.is_empty() { word.to_string() } else { format!("{} {}", cur, word) };
+        let cand = if cur.is_empty() {
+            word.to_string()
+        } else {
+            format!("{} {}", cur, word)
+        };
         if fonts::text_w(&cand, size, font) <= max_w || cur.is_empty() {
             cur = cand;
         } else {
@@ -1922,7 +2805,10 @@ struct Stream {
 
 impl Stream {
     fn new() -> Stream {
-        Stream { buf: Vec::new(), used: std::collections::BTreeSet::new() }
+        Stream {
+            buf: Vec::new(),
+            used: std::collections::BTreeSet::new(),
+        }
     }
     fn s(&mut self, t: &str) {
         self.buf.extend_from_slice(t.as_bytes());
@@ -1936,7 +2822,13 @@ impl Stream {
         }
         self.s("BT ");
         self.color(color);
-        self.s(&format!("{} {:.2} Tf 1 0 0 1 {:.2} {:.2} Tm ", font.res(), size, x, y));
+        self.s(&format!(
+            "{} {:.2} Tf 1 0 0 1 {:.2} {:.2} Tm ",
+            font.res(),
+            size,
+            x,
+            y
+        ));
         if fonts::has_kern(text, font) {
             // kerning real: [(tramo) k (tramo)] TJ (RFC-0003)
             self.s("[");
@@ -2019,14 +2911,34 @@ pub fn render_with_layout(
         p.geo.page_h = h;
     }
     if let Some(m) = margin {
-        p.geo.ml = m; p.geo.mr = m; p.geo.mt = m; p.geo.mb = m;
+        p.geo.ml = m;
+        p.geo.mr = m;
+        p.geo.mt = m;
+        p.geo.mb = m;
     }
     if dark {
         p.dark = true;
-        p.pal = Pal { ink: (0.90, 0.93, 0.97), accent: (0.36, 0.67, 0.98), soft: (0.69, 0.75, 0.83), rule: (0.34, 0.42, 0.52) };
+        p.pal = Pal {
+            ink: (0.90, 0.93, 0.97),
+            accent: (0.36, 0.67, 0.98),
+            soft: (0.69, 0.75, 0.83),
+            rule: (0.34, 0.42, 0.52),
+        };
     }
-    let mf = if p.body_font.family_regular() == Font::Helv { MathFonts::sans() } else { MathFonts::serif() };
-    let ctx = Ctx { values, labels: &numbering.labels, p: &p, mf, refs: doc::reference_map(doc), numbering, template: doc.template };
+    let mf = if p.body_font.family_regular() == Font::Helv {
+        MathFonts::sans()
+    } else {
+        MathFonts::serif()
+    };
+    let ctx = Ctx {
+        values,
+        labels: &numbering.labels,
+        p: &p,
+        mf,
+        refs: doc::reference_map(doc),
+        numbering,
+        template: doc.template,
+    };
     let mut notes: Vec<FootNote> = Vec::new();
     let mut images: Vec<img::Image> = Vec::new();
 
@@ -2034,7 +2946,16 @@ pub fn render_with_layout(
     let body_geo = p.geo;
     let mut flows: Vec<Flow> = Vec::new();
     if p.cover {
-        let cgeo = Geo { page_w: p.geo.page_w, page_h: p.geo.page_h, columns: 1, gutter: 0.0, ml: p.geo.ml, mr: p.geo.mr, mt: p.geo.mt, mb: p.geo.mb };
+        let cgeo = Geo {
+            page_w: p.geo.page_w,
+            page_h: p.geo.page_h,
+            columns: 1,
+            gutter: 0.0,
+            ml: p.geo.ml,
+            mr: p.geo.mr,
+            mt: p.geo.mt,
+            mb: p.geo.mb,
+        };
         flows.push(Flow {
             els: cover_els(doc, &ctx, numbering),
             geo: cgeo,
@@ -2044,9 +2965,25 @@ pub fn render_with_layout(
             cover: true,
         });
         let body = body_els(doc, &ctx, &mut notes, &mut images, base_dir);
-        flows.push(Flow { els: body, geo: body_geo, bg: None, new_page_before: true, top: None, cover: false });
+        flows.push(Flow {
+            els: body,
+            geo: body_geo,
+            bg: None,
+            new_page_before: true,
+            top: None,
+            cover: false,
+        });
     } else if p.ieee {
-        let fgeo = Geo { page_w: p.geo.page_w, page_h: p.geo.page_h, columns: 1, gutter: 0.0, ml: p.geo.ml, mr: p.geo.mr, mt: p.geo.mt, mb: p.geo.mb };
+        let fgeo = Geo {
+            page_w: p.geo.page_w,
+            page_h: p.geo.page_h,
+            columns: 1,
+            gutter: 0.0,
+            ml: p.geo.ml,
+            mr: p.geo.mr,
+            mt: p.geo.mt,
+            mb: p.geo.mb,
+        };
         let head = ieee_head_els(doc, &ctx);
         // altura de la cabecera para saber dónde empieza el cuerpo
         let head_h: f64 = head
@@ -2059,9 +2996,23 @@ pub fn render_with_layout(
             })
             .sum();
         let top_body = p.geo.page_h - p.geo.mt - head_h;
-        flows.push(Flow { els: head, geo: fgeo, bg: None, new_page_before: true, top: None, cover: false });
+        flows.push(Flow {
+            els: head,
+            geo: fgeo,
+            bg: None,
+            new_page_before: true,
+            top: None,
+            cover: false,
+        });
         let body = body_els(doc, &ctx, &mut notes, &mut images, base_dir);
-        flows.push(Flow { els: body, geo: body_geo, bg: None, new_page_before: false, top: Some(top_body), cover: false });
+        flows.push(Flow {
+            els: body,
+            geo: body_geo,
+            bg: None,
+            new_page_before: false,
+            top: Some(top_body),
+            cover: false,
+        });
     } else {
         let (head, body_start_els) = match doc.template {
             Template::Apa => (apa_head_els(doc, &ctx), true),
@@ -2074,14 +3025,35 @@ pub fn render_with_layout(
             // en libro, el índice va en su propia página tras la portadilla
             let toc = book_toc_els(doc, &ctx, numbering);
             if !toc.is_empty() {
-                flows.push(Flow { els: all, geo: body_geo, bg: None, new_page_before: true, top: None, cover: false });
-                flows.push(Flow { els: toc, geo: body_geo, bg: None, new_page_before: true, top: None, cover: false });
+                flows.push(Flow {
+                    els: all,
+                    geo: body_geo,
+                    bg: None,
+                    new_page_before: true,
+                    top: None,
+                    cover: false,
+                });
+                flows.push(Flow {
+                    els: toc,
+                    geo: body_geo,
+                    bg: None,
+                    new_page_before: true,
+                    top: None,
+                    cover: false,
+                });
                 all = Vec::new();
             }
         }
         let mut body = all;
         body.append(&mut body_els(doc, &ctx, &mut notes, &mut images, base_dir));
-        flows.push(Flow { els: body, geo: body_geo, bg: None, new_page_before: true, top: None, cover: false });
+        flows.push(Flow {
+            els: body,
+            geo: body_geo,
+            bg: None,
+            new_page_before: true,
+            top: None,
+            cover: false,
+        });
     }
 
     // ---- paginar con reserva de notas (punto fijo, hasta 4 pasadas) --------
@@ -2093,7 +3065,11 @@ pub fn render_with_layout(
         pages = paginate(&flows, &reserve, &mut note_page, &mut anchors);
         let mut new_reserve: BTreeMap<usize, f64> = BTreeMap::new();
         for (pi, _) in pages.iter().enumerate() {
-            let mut nums: Vec<u32> = note_page.iter().filter(|(_, v)| **v == pi).map(|(k, _)| *k).collect();
+            let mut nums: Vec<u32> = note_page
+                .iter()
+                .filter(|(_, v)| **v == pi)
+                .map(|(k, _)| *k)
+                .collect();
             nums.sort_unstable();
             if !nums.is_empty() {
                 new_reserve.insert(pi, notes_block_height(&ctx, &nums, &notes));
@@ -2116,7 +3092,17 @@ pub fn render_with_layout(
     }
 
     let tt = ttf_path.and_then(|p| ttf::Ttf::open(p).ok());
-    emit(doc, &p, &ctx, &pages, &nums, &notes, &images, &anchors, tt.as_ref())
+    emit(
+        doc,
+        &p,
+        &ctx,
+        &pages,
+        &nums,
+        &notes,
+        &images,
+        &anchors,
+        tt.as_ref(),
+    )
 }
 
 /// Bloques del cuerpo → elementos (sin cabecera).
@@ -2135,8 +3121,21 @@ fn references_els(out: &mut Out, ctx: &Ctx, d: &Document, numbering: &Numbering)
     let tfont = body_font.family_bold();
     let tsize = if p.body_size >= 11.0 { 13.0 } else { 11.5 };
     out.vspace(8.0);
-    let words = words_of(ctx, &[Inline::Text(title.to_string())], tfont, tsize, &mut Vec::new());
-    let lines = break_lines(ctx, &words, col_w, tsize * 1.2, false, fonts::text_w(" ", tsize, tfont));
+    let words = words_of(
+        ctx,
+        &[Inline::Text(title.to_string())],
+        tfont,
+        tsize,
+        &mut Vec::new(),
+    );
+    let lines = break_lines(
+        ctx,
+        &words,
+        col_w,
+        tsize * 1.2,
+        false,
+        fonts::text_w(" ", tsize, tfont),
+    );
     push_lines(out, lines, tsize, 0.0, 4.0, None, None, 0.0);
     if matches!(ctx.template, Template::Ieee) {
         out.rule(0.0, col_w, 0.6, p.pal.rule);
@@ -2150,7 +3149,13 @@ fn references_els(out: &mut Out, ctx: &Ctx, d: &Document, numbering: &Numbering)
             Template::Apa => text.clone(),
             _ => format!("[{}] {}", num, text),
         };
-        let w = words_of(ctx, &[Inline::Text(shown)], body_font, p.body_size, &mut Vec::new());
+        let w = words_of(
+            ctx,
+            &[Inline::Text(shown)],
+            body_font,
+            p.body_size,
+            &mut Vec::new(),
+        );
         if w.is_empty() {
             continue;
         }
@@ -2161,7 +3166,13 @@ fn references_els(out: &mut Out, ctx: &Ctx, d: &Document, numbering: &Numbering)
                 *x += hang;
             }
         }
-        let gap = if i + 1 == entries.len() { 6.0 } else if p.double_space { 0.0 } else { 5.0 };
+        let gap = if i + 1 == entries.len() {
+            6.0
+        } else if p.double_space {
+            0.0
+        } else {
+            5.0
+        };
         push_lines(out, lines, p.body_size, 0.0, gap, None, None, 0.0);
     }
 }
@@ -2180,7 +3191,9 @@ fn body_els(
         match block {
             Block::Heading(h) => {
                 if ctx.template == Template::Slides && h.level == 1 {
-                    if slide_heading_seen { out.push(El::PageBreak); }
+                    if slide_heading_seen {
+                        out.push(El::PageBreak);
+                    }
                     slide_heading_seen = true;
                 }
                 heading_els(&mut out, ctx, h);
@@ -2188,11 +3201,19 @@ fn body_els(
             }
             Block::Paragraph(p) => {
                 let drop = cap_pending && ctx.p.drop_cap;
-                if drop { out.vspace(4.0); }
+                if drop {
+                    out.vspace(4.0);
+                }
                 if let Some(mark) = &p.theorem {
                     let mut decorated = p.clone();
-                    let title = format!("{} {}. ", mark.kind.spanish(), mark.number.as_deref().unwrap_or("?"));
-                    decorated.content.insert(0, Inline::Bold(vec![Inline::Text(title)]));
+                    let title = format!(
+                        "{} {}. ",
+                        mark.kind.spanish(),
+                        mark.number.as_deref().unwrap_or("?")
+                    );
+                    decorated
+                        .content
+                        .insert(0, Inline::Bold(vec![Inline::Text(title)]));
                     decorated.theorem = None;
                     paragraph_els(&mut out, ctx, notes, &decorated, drop);
                 } else {
@@ -2226,12 +3247,27 @@ fn body_els(
         let note = format!("Documento verificado por Durero {} sobre Ábada rc.1: los valores se calcularon y verificaron antes de componerse; ninguno se transcribió a mano.", env!("CARGO_PKG_VERSION"));
         let font = ctx.p.body_font.family_italic();
         let words = words_of(ctx, &[Inline::Text(note.to_string())], font, 8.2, notes);
-        let lines = break_lines(ctx, &words, ctx.p.geo.col_w(), 11.0, false, fonts::text_w(" ", 8.2, font));
-        push_lines(&mut out, lines, 8.2, 0.0, 0.0, Some(ctx.p.pal.soft), None, 0.0);
+        let lines = break_lines(
+            ctx,
+            &words,
+            ctx.p.geo.col_w(),
+            11.0,
+            false,
+            fonts::text_w(" ", 8.2, font),
+        );
+        push_lines(
+            &mut out,
+            lines,
+            8.2,
+            0.0,
+            0.0,
+            Some(ctx.p.pal.soft),
+            None,
+            0.0,
+        );
     }
     out.els
 }
-
 
 // ============================================================================
 // TIP-16: inspector tipográfico — salud de la composición
@@ -2258,7 +3294,11 @@ pub fn typography_report(
     numbering: &Numbering,
 ) -> TypographyReport {
     let p = params(doc.template);
-    let mf = if p.body_font.family_regular() == Font::Helv { MathFonts::sans() } else { MathFonts::serif() };
+    let mf = if p.body_font.family_regular() == Font::Helv {
+        MathFonts::sans()
+    } else {
+        MathFonts::serif()
+    };
     let ctx = Ctx {
         values,
         labels: &numbering.labels,
@@ -2273,11 +3313,34 @@ pub fn typography_report(
     let body_geo = p.geo;
     let pages: Vec<Page>;
     if p.cover {
-        let cgeo = Geo { page_w: p.geo.page_w, page_h: p.geo.page_h, columns: 1, gutter: 0.0, ml: p.geo.ml, mr: p.geo.mr, mt: p.geo.mt, mb: p.geo.mb };
+        let cgeo = Geo {
+            page_w: p.geo.page_w,
+            page_h: p.geo.page_h,
+            columns: 1,
+            gutter: 0.0,
+            ml: p.geo.ml,
+            mr: p.geo.mr,
+            mt: p.geo.mt,
+            mb: p.geo.mb,
+        };
         pages = paginate(
             &[
-                Flow { els: cover_els(doc, &ctx, numbering), geo: cgeo, bg: None, new_page_before: true, top: None, cover: true },
-                Flow { els: body_els(doc, &ctx, &mut notes, &mut images, None), geo: body_geo, bg: None, new_page_before: true, top: None, cover: false },
+                Flow {
+                    els: cover_els(doc, &ctx, numbering),
+                    geo: cgeo,
+                    bg: None,
+                    new_page_before: true,
+                    top: None,
+                    cover: true,
+                },
+                Flow {
+                    els: body_els(doc, &ctx, &mut notes, &mut images, None),
+                    geo: body_geo,
+                    bg: None,
+                    new_page_before: true,
+                    top: None,
+                    cover: false,
+                },
             ],
             &BTreeMap::new(),
             &mut BTreeMap::new(),
@@ -2286,13 +3349,23 @@ pub fn typography_report(
     } else {
         let body = body_els(doc, &ctx, &mut notes, &mut images, None);
         pages = paginate(
-            &[Flow { els: body, geo: body_geo, bg: None, new_page_before: true, top: None, cover: false }],
+            &[Flow {
+                els: body,
+                geo: body_geo,
+                bg: None,
+                new_page_before: true,
+                top: None,
+                cover: false,
+            }],
             &BTreeMap::new(),
             &mut BTreeMap::new(),
             &mut BTreeMap::new(),
         );
     }
-    let mut rep = TypographyReport { pages: pages.len(), ..Default::default() };
+    let mut rep = TypographyReport {
+        pages: pages.len(),
+        ..Default::default()
+    };
     for page in &pages {
         for pl in &page.placed {
             if let PK::Line { spans, size, .. } = &pl.kind {
@@ -2392,15 +3465,41 @@ fn emit(
         }
         // cabecera de página (filete de libro / cornisas de revista)
         if show_head_rule && !page.cover {
-            st.rect(p.geo.ml, p.geo.page_h - p.geo.mt + 18.0, p.geo.content_w(), 0.5, p.pal.rule);
+            st.rect(
+                p.geo.ml,
+                p.geo.page_h - p.geo.mt + 18.0,
+                p.geo.content_w(),
+                0.5,
+                p.pal.rule,
+            );
         }
         if show_running && !page.cover {
             let head = title_txt.to_uppercase();
-            st.text(Font::Helv, 7.2, p.pal.soft, p.geo.ml, p.geo.page_h - p.geo.mt + 22.0, &head);
+            st.text(
+                Font::Helv,
+                7.2,
+                p.pal.soft,
+                p.geo.ml,
+                p.geo.page_h - p.geo.mt + 22.0,
+                &head,
+            );
             let rr = format!("{}", pi); // número de página a la derecha
             let w = fonts::text_w(&rr, 7.2, Font::HelvBold);
-            st.text(Font::HelvBold, 7.2, p.pal.accent, p.geo.page_w - p.geo.mr - w, p.geo.page_h - p.geo.mt + 22.0, &rr);
-            st.rect(p.geo.ml, p.geo.page_h - p.geo.mt + 18.0, p.geo.content_w(), 0.4, p.pal.rule);
+            st.text(
+                Font::HelvBold,
+                7.2,
+                p.pal.accent,
+                p.geo.page_w - p.geo.mr - w,
+                p.geo.page_h - p.geo.mt + 22.0,
+                &rr,
+            );
+            st.rect(
+                p.geo.ml,
+                p.geo.page_h - p.geo.mt + 18.0,
+                p.geo.content_w(),
+                0.4,
+                p.pal.rule,
+            );
         }
         // cuerpo colocado
         for pl in &page.placed {
@@ -2408,7 +3507,13 @@ fn emit(
                 PK::Rect { w, h, color } => {
                     st.rect(pl.x, pl.y, *w, *h, *color);
                 }
-                PK::Line { spans, size, color, drop, tag } => {
+                PK::Line {
+                    spans,
+                    size,
+                    color,
+                    drop,
+                    tag,
+                } => {
                     let col = color.unwrap_or(p.pal.ink);
                     // PDF-09: cada línea va marcada con su etiqueta lógica (H1..H3, P)
                     let mcid = mcid_next[pi];
@@ -2421,7 +3526,11 @@ fn emit(
                     }
                     for (sx, seg) in spans {
                         match seg {
-                            Seg::Txt { text, font, size: ssz } => {
+                            Seg::Txt {
+                                text,
+                                font,
+                                size: ssz,
+                            } => {
                                 st.text(*font, *ssz, col, pl.x + sx, pl.y, text);
                             }
                             Seg::Math { node, size: ssz } => {
@@ -2430,23 +3539,50 @@ fn emit(
                             }
                             Seg::Note { n, size: ssz } => {
                                 let txt = format!("[{}]", n);
-                                st.text(Font::Helv, *ssz, p.pal.accent, pl.x + sx, pl.y + size * 0.36, &txt);
+                                st.text(
+                                    Font::Helv,
+                                    *ssz,
+                                    p.pal.accent,
+                                    pl.x + sx,
+                                    pl.y + size * 0.36,
+                                    &txt,
+                                );
                             }
-                            Seg::Link { text, font, size: ssz, href } => {
+                            Seg::Link {
+                                text,
+                                font,
+                                size: ssz,
+                                href,
+                            } => {
                                 // enlace externo: se dibuja en el color de acento y se anota /URI
                                 st.text(*font, *ssz, p.pal.accent, pl.x + sx, pl.y, text);
                                 let w = fonts::text_w(text, *ssz, *font);
                                 annots.push(LinkSpec {
-                                    rect: [pl.x + sx, pl.y - *ssz * 0.3, pl.x + sx + w, pl.y + *ssz * 0.95],
+                                    rect: [
+                                        pl.x + sx,
+                                        pl.y - *ssz * 0.3,
+                                        pl.x + sx + w,
+                                        pl.y + *ssz * 0.95,
+                                    ],
                                     dest: Dest::Uri(href.clone()),
                                 });
                             }
-                            Seg::Ref { text, font, size: ssz, label } => {
+                            Seg::Ref {
+                                text,
+                                font,
+                                size: ssz,
+                                label,
+                            } => {
                                 st.text(*font, *ssz, p.pal.accent, pl.x + sx, pl.y, text);
                                 let w = fonts::text_w(text, *ssz, *font);
                                 if let Some(ap) = anchors.get(label) {
                                     annots.push(LinkSpec {
-                                        rect: [pl.x + sx, pl.y - *ssz * 0.3, pl.x + sx + w, pl.y + *ssz * 0.95],
+                                        rect: [
+                                            pl.x + sx,
+                                            pl.y - *ssz * 0.3,
+                                            pl.x + sx + w,
+                                            pl.y + *ssz * 0.95,
+                                        ],
                                         dest: Dest::Page(ap.page),
                                     });
                                 }
@@ -2468,8 +3604,10 @@ fn emit(
                         let col_w = p.geo.col_w();
                         let nw = fonts::text_w(num, 10.0, p.body_font);
                         // número a la derecha de la columna donde cae la fórmula
-                        let col_idx = (((pl.x - p.geo.ml) / (col_w + p.geo.gutter)).floor()).max(0.0) as usize;
-                        let right = p.geo.col_x(col_idx.min(p.geo.columns.saturating_sub(1))) + col_w - nw;
+                        let col_idx = (((pl.x - p.geo.ml) / (col_w + p.geo.gutter)).floor())
+                            .max(0.0) as usize;
+                        let right =
+                            p.geo.col_x(col_idx.min(p.geo.columns.saturating_sub(1))) + col_w - nw;
                         st.text(p.body_font, 10.0, p.pal.ink, right, pl.y, num);
                     }
                 }
@@ -2480,7 +3618,14 @@ fn emit(
                     structs.push((Tag::Fig, pi, mcid));
                     st.s(&format!("/Figure <</MCID {}>> BDC\n", mcid));
                     st.s("q ");
-                    st.s(&format!("{:.2} 0 0 {:.2} {:.2} {:.2} cm /Im{} Do Q\n", w, h, pl.x, pl.y - h, idx + 1));
+                    st.s(&format!(
+                        "{:.2} 0 0 {:.2} {:.2} {:.2} cm /Im{} Do Q\n",
+                        w,
+                        h,
+                        pl.x,
+                        pl.y - h,
+                        idx + 1
+                    ));
                     st.s("EMC\n");
                 }
             }
@@ -2524,7 +3669,11 @@ fn emit(
         ttf.map(|t| subset::build(t, &used_chars, "LiberationSans"));
     // PDF-12: sin TTF, las 9 fuentes base llevan además 2 CMaps /ToUnicode
     // (12: WinAnsi→Unicode para F1..F8; 13: Symbol→Unicode para F9).
-    let n_font_objs = if sub_opt.is_some() { 5 } else { FONT_OBJS.len() + 2 };
+    let n_font_objs = if sub_opt.is_some() {
+        5
+    } else {
+        FONT_OBJS.len() + 2
+    };
     let first_img_obj = 3 + n_font_objs;
     let first_page_obj = first_img_obj + images.len();
     let mut next_id = first_page_obj + n_pages * 2;
@@ -2556,7 +3705,10 @@ fn emit(
     let mut objs: Vec<Vec<u8>> = Vec::new();
     let mut catalog = String::from("<</Type /Catalog /Pages 2 0 R");
     if !toc_entries.is_empty() {
-        catalog.push_str(&format!(" /Outlines {} 0 R /PageMode /UseOutlines", outline_root_id));
+        catalog.push_str(&format!(
+            " /Outlines {} 0 R /PageMode /UseOutlines",
+            outline_root_id
+        ));
     }
     // PDF-09a: documento etiquetado (lectores de pantalla con orden lógico)
     catalog.push_str(&format!(
@@ -2569,7 +3721,14 @@ fn emit(
     catalog.push_str(&format!(" /Metadata {} 0 R>>", xmp_id));
     objs.push(catalog.into_bytes());
     let kids: Vec<String> = page_ids.iter().map(|id| format!("{} 0 R", id)).collect();
-    objs.push(format!("<</Type /Pages /Kids [{}] /Count {}>>", kids.join(" "), n_pages).into_bytes());
+    objs.push(
+        format!(
+            "<</Type /Pages /Kids [{}] /Count {}>>",
+            kids.join(" "),
+            n_pages
+        )
+        .into_bytes(),
+    );
     if let Some(sub) = &sub_opt {
         // 3: F1..F8 → la misma fuente TrueType incrustada (WinAnsiEncoding)
         let widths: Vec<String> = sub.widths.iter().map(|w| w.to_string()).collect();
@@ -2609,8 +3768,11 @@ fn emit(
         let packed_cm = zlib::compress(cm.as_bytes());
         let mut tu = Vec::new();
         tu.extend_from_slice(
-            format!("/Filter /FlateDecode /Length {}>>\nstream\n", packed_cm.len())
-                .as_bytes(),
+            format!(
+                "/Filter /FlateDecode /Length {}>>\nstream\n",
+                packed_cm.len()
+            )
+            .as_bytes(),
         );
         // corregir el inicio del diccionario
         let mut tu2: Vec<u8> = b"<</Type /CMap /CMapName /Adobe-Identity-UCS ".to_vec();
@@ -2620,7 +3782,11 @@ fn emit(
         objs.push(tu2);
     } else {
         for (i, f) in FONT_OBJS.iter().enumerate() {
-            let tu = if i < 8 { " /ToUnicode 12 0 R" } else { " /ToUnicode 13 0 R" };
+            let tu = if i < 8 {
+                " /ToUnicode 12 0 R"
+            } else {
+                " /ToUnicode 13 0 R"
+            };
             match *f {
                 "/Symbol" => objs.push(
                     format!("<</Type /Font /Subtype /Type1 /BaseFont /Symbol{}>>", tu).into_bytes(),
@@ -2628,14 +3794,20 @@ fn emit(
                 spec => {
                     let (base, enc) = spec.split_once(' ').unwrap();
                     objs.push(
-                        format!("<</Type /Font /Subtype /Type1 /BaseFont {} /Encoding {}{}>>", base, enc, tu)
-                            .into_bytes(),
+                        format!(
+                            "<</Type /Font /Subtype /Type1 /BaseFont {} /Encoding {}{}>>",
+                            base, enc, tu
+                        )
+                        .into_bytes(),
                     );
                 }
             }
         }
         // 12 y 13: ToUnicode de WinAnsi y de Symbol (Flate, nuestro zlib)
-        for (name, cm) in [("Durero-WinAnsi-UCS", tounicode::winansi_cmap()), ("Durero-Symbol-UCS", tounicode::symbol_cmap())] {
+        for (name, cm) in [
+            ("Durero-WinAnsi-UCS", tounicode::winansi_cmap()),
+            ("Durero-Symbol-UCS", tounicode::symbol_cmap()),
+        ] {
             let packed = zlib::compress(cm.as_bytes());
             let mut o = Vec::new();
             o.extend_from_slice(
@@ -2653,7 +3825,11 @@ fn emit(
     }
     // imágenes: JPEG tal cual (/DCTDecode) o PNG tal cual (/FlateDecode + Predictor 15)
     for im in images {
-        let cs = if im.comps == 1 { "/DeviceGray" } else { "/DeviceRGB" };
+        let cs = if im.comps == 1 {
+            "/DeviceGray"
+        } else {
+            "/DeviceRGB"
+        };
         let filter = match im.kind {
             img::Kind::Jpeg => "/Filter /DCTDecode".to_string(),
             img::Kind::Png => format!(
@@ -2682,10 +3858,14 @@ fn emit(
             String::from("/Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R /F4 6 0 R /F5 7 0 R /F6 8 0 R /F7 9 0 R /F8 10 0 R /F9 11 0 R >>")
         };
         if !images.is_empty() {
-            let xs: Vec<String> = (0..images.len()).map(|i| format!("/Im{} {} 0 R", i + 1, first_img_obj + i)).collect();
+            let xs: Vec<String> = (0..images.len())
+                .map(|i| format!("/Im{} {} 0 R", i + 1, first_img_obj + i))
+                .collect();
             res.push_str(&format!(" /XObject << {} >>", xs.join(" ")));
         }
-        let annot_ids: Vec<usize> = (0..page_annots[pi].len()).map(|i| annot_base + i + annot_cursor - annot_base).collect();
+        let annot_ids: Vec<usize> = (0..page_annots[pi].len())
+            .map(|i| annot_base + i + annot_cursor - annot_base)
+            .collect();
         annot_cursor += page_annots[pi].len();
         let annots_str = if annot_ids.is_empty() {
             String::new()
@@ -2724,7 +3904,11 @@ fn emit(
                 ),
                 Dest::Page(pg) => {
                     let pid = page_ids[(*pg).min(n_pages.saturating_sub(1))];
-                    format!("/Dest [{} 0 R /XYZ 0 {:.2} null]", pid, p.geo.page_h - p.geo.mt)
+                    format!(
+                        "/Dest [{} 0 R /XYZ 0 {:.2} null]",
+                        pid,
+                        p.geo.page_h - p.geo.mt
+                    )
                 }
             };
             let obj = format!(
@@ -2751,13 +3935,23 @@ fn emit(
             } else {
                 title
             };
-            let esc = String::from_utf8_lossy(&fonts::pdf_escape(&fonts::winansi_bytes(&shown))).to_string();
+            let esc = String::from_utf8_lossy(&fonts::pdf_escape(&fonts::winansi_bytes(&shown)))
+                .to_string();
             let dest = match anchors.get(&e.anchor) {
                 Some(ap) => {
                     let pid = page_ids[ap.page.min(n_pages.saturating_sub(1))];
-                    format!("[{} 0 R /XYZ {:.2} {:.2} null]", pid, p.geo.col_x(ap.col), (ap.y + 10.0).min(p.geo.page_h))
+                    format!(
+                        "[{} 0 R /XYZ {:.2} {:.2} null]",
+                        pid,
+                        p.geo.col_x(ap.col),
+                        (ap.y + 10.0).min(p.geo.page_h)
+                    )
                 }
-                None => format!("[{} 0 R /XYZ 0 {:.2} null]", page_ids[0], p.geo.page_h - p.geo.mt),
+                None => format!(
+                    "[{} 0 R /XYZ 0 {:.2} null]",
+                    page_ids[0],
+                    p.geo.page_h - p.geo.mt
+                ),
             };
             let mut dict = format!(
                 "<</Title ({}) /Parent {} 0 R /Dest {}",
@@ -2787,7 +3981,9 @@ fn emit(
             .into_bytes(),
         );
         // Document
-        let kids: Vec<String> = (0..structs.len()).map(|i| format!("{} 0 R", first_struct_elem + i)).collect();
+        let kids: Vec<String> = (0..structs.len())
+            .map(|i| format!("{} 0 R", first_struct_elem + i))
+            .collect();
         let doc_elem = if kids.is_empty() {
             format!(
                 "<</Type /StructElem /S /Document /P {} 0 R /K []>>",
@@ -2839,20 +4035,35 @@ fn emit(
         String::from_utf8_lossy(&fonts::pdf_escape(&fonts::winansi_bytes(t))).to_string()
     };
     let mut info = String::from("<</Producer (");
-    info.push_str(&info_esc(&format!("Durero {} (Ábada rc.1)", env!("CARGO_PKG_VERSION"))));
+    info.push_str(&info_esc(&format!(
+        "Durero {} (Ábada rc.1)",
+        env!("CARGO_PKG_VERSION")
+    )));
     info.push(')');
     if let Some(t) = &doc.meta.title {
-        info.push_str(&format!(" /Title ({})", info_esc(&doc::plain_text_in(t, ctx.values, ctx.labels))));
+        info.push_str(&format!(
+            " /Title ({})",
+            info_esc(&doc::plain_text_in(t, ctx.values, ctx.labels))
+        ));
     }
     if let Some(a) = &doc.meta.author {
-        info.push_str(&format!(" /Author ({})", info_esc(&doc::plain_text_in(a, ctx.values, ctx.labels))));
+        info.push_str(&format!(
+            " /Author ({})",
+            info_esc(&doc::plain_text_in(a, ctx.values, ctx.labels))
+        ));
     }
     if let Some(d) = &doc.meta.date {
         let dt = doc::plain_text_in(d, ctx.values, ctx.labels);
         // fecha del documento si es AAAA-MM-DD → D:AAAAMMDD000000Z (determinista)
         let parts: Vec<&str> = dt.split('-').collect();
-        if parts.len() == 3 && parts.iter().all(|x| x.len() == 2 || x.len() == 4) && parts[0].len() == 4 {
-            info.push_str(&format!(" /CreationDate (D:{}{}{}000000Z)", parts[0], parts[1], parts[2]));
+        if parts.len() == 3
+            && parts.iter().all(|x| x.len() == 2 || x.len() == 4)
+            && parts[0].len() == 4
+        {
+            info.push_str(&format!(
+                " /CreationDate (D:{}{}{}000000Z)",
+                parts[0], parts[1], parts[2]
+            ));
         }
     }
     info.push_str(">>");
@@ -2863,8 +4074,11 @@ fn emit(
         let icc_profile: Vec<u8> = srgb_icc();
         let mut icc = Vec::new();
         icc.extend_from_slice(
-            format!("<</N 3 /Alternate /DeviceRGB /Filter /FlateDecode /Length {}>>\nstream\n", zlib::compress(&icc_profile).len())
-                .as_bytes(),
+            format!(
+                "<</N 3 /Alternate /DeviceRGB /Filter /FlateDecode /Length {}>>\nstream\n",
+                zlib::compress(&icc_profile).len()
+            )
+            .as_bytes(),
         );
         icc.extend_from_slice(&zlib::compress(&icc_profile));
         icc.extend_from_slice(b"\nendstream");
@@ -2881,7 +4095,10 @@ fn emit(
     // PDF-08: /Metadata XMP (dc:title, dc:creator, xmp:CreateDate del .dur)
     {
         let esc = |t: &str| -> String {
-            t.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
+            t.replace('&', "&amp;")
+                .replace('<', "&lt;")
+                .replace('>', "&gt;")
+                .replace('"', "&quot;")
         };
         let title = doc
             .meta
@@ -2908,7 +4125,10 @@ fn emit(
             xmp.push_str(&format!("   <dc:title><rdf:Alt><rdf:li xml:lang=\"x-default\">{}</rdf:li></rdf:Alt></dc:title>\n", esc(&title)));
         }
         if !author.is_empty() {
-            xmp.push_str(&format!("   <dc:creator><rdf:Seq><rdf:li>{}</rdf:li></rdf:Seq></dc:creator>\n", esc(&author)));
+            xmp.push_str(&format!(
+                "   <dc:creator><rdf:Seq><rdf:li>{}</rdf:li></rdf:Seq></dc:creator>\n",
+                esc(&author)
+            ));
         }
         // fecha del documento (AAAA-MM-DD → AAAA-MM-DDT00:00:00Z), nunca del reloj
         let parts: Vec<&str> = date.split('-').collect();
@@ -3019,18 +4239,20 @@ fn srgb_icc() -> Vec<u8> {
 /// MD5 (RFC 1321) para el `/ID` del trailer — 60 líneas, sin dependencias.
 fn md5_hex(data: &[u8]) -> String {
     const S: [u32; 64] = [
-        7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20, 5, 9,
-        14, 20, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10,
-        15, 21, 6, 10, 15, 21,
+        7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 5, 9, 14, 20, 5, 9, 14, 20, 5,
+        9, 14, 20, 5, 9, 14, 20, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 6, 10,
+        15, 21, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21,
     ];
     const K: [u32; 64] = [
-        0xd76aa478, 0xe8c7b756, 0x242070db, 0xc1bdceee, 0xf57c0faf, 0x4787c62a, 0xa8304613, 0xfd469501, 0x698098d8,
-        0x8b44f7af, 0xffff5bb1, 0x895cd7be, 0x6b901122, 0xfd987193, 0xa679438e, 0x49b40821, 0xf61e2562, 0xc040b340,
-        0x265e5a51, 0xe9b6c7aa, 0xd62f105d, 0x02441453, 0xd8a1e681, 0xe7d3fbc8, 0x21e1cde6, 0xc33707d6, 0xf4d50d87,
-        0x455a14ed, 0xa9e3e905, 0xfcefa3f8, 0x676f02d9, 0x8d2a4c8a, 0xfffa3942, 0x8771f681, 0x6d9d6122, 0xfde5380c,
-        0xa4beea44, 0x4bdecfa9, 0xf6bb4b60, 0xbebfbc70, 0x289b7ec6, 0xeaa127fa, 0xd4ef3085, 0x04881d05, 0xd9d4d039,
-        0xe6db99e5, 0x1fa27cf8, 0xc4ac5665, 0xf4292244, 0x432aff97, 0xab9423a7, 0xfc93a039, 0x655b59c3, 0x8f0ccc92,
-        0xffeff47d, 0x85845dd1, 0x6fa87e4f, 0xfe2ce6e0, 0xa3014314, 0x4e0811a1, 0xf7537e82, 0xbd3af235, 0x2ad7d2bb,
+        0xd76aa478, 0xe8c7b756, 0x242070db, 0xc1bdceee, 0xf57c0faf, 0x4787c62a, 0xa8304613,
+        0xfd469501, 0x698098d8, 0x8b44f7af, 0xffff5bb1, 0x895cd7be, 0x6b901122, 0xfd987193,
+        0xa679438e, 0x49b40821, 0xf61e2562, 0xc040b340, 0x265e5a51, 0xe9b6c7aa, 0xd62f105d,
+        0x02441453, 0xd8a1e681, 0xe7d3fbc8, 0x21e1cde6, 0xc33707d6, 0xf4d50d87, 0x455a14ed,
+        0xa9e3e905, 0xfcefa3f8, 0x676f02d9, 0x8d2a4c8a, 0xfffa3942, 0x8771f681, 0x6d9d6122,
+        0xfde5380c, 0xa4beea44, 0x4bdecfa9, 0xf6bb4b60, 0xbebfbc70, 0x289b7ec6, 0xeaa127fa,
+        0xd4ef3085, 0x04881d05, 0xd9d4d039, 0xe6db99e5, 0x1fa27cf8, 0xc4ac5665, 0xf4292244,
+        0x432aff97, 0xab9423a7, 0xfc93a039, 0x655b59c3, 0x8f0ccc92, 0xffeff47d, 0x85845dd1,
+        0x6fa87e4f, 0xfe2ce6e0, 0xa3014314, 0x4e0811a1, 0xf7537e82, 0xbd3af235, 0x2ad7d2bb,
         0xeb86d391,
     ];
     let mut msg = data.to_vec();
@@ -3040,11 +4262,17 @@ fn md5_hex(data: &[u8]) -> String {
         msg.push(0);
     }
     msg.extend_from_slice(&bit_len.to_le_bytes());
-    let (mut a0, mut b0, mut c0, mut d0) = (0x67452301u32, 0xefcdab89u32, 0x98badcfeu32, 0x10325476u32);
+    let (mut a0, mut b0, mut c0, mut d0) =
+        (0x67452301u32, 0xefcdab89u32, 0x98badcfeu32, 0x10325476u32);
     for chunk in msg.chunks(64) {
         let mut m = [0u32; 16];
         for i in 0..16 {
-            m[i] = u32::from_le_bytes([chunk[i * 4], chunk[i * 4 + 1], chunk[i * 4 + 2], chunk[i * 4 + 3]]);
+            m[i] = u32::from_le_bytes([
+                chunk[i * 4],
+                chunk[i * 4 + 1],
+                chunk[i * 4 + 2],
+                chunk[i * 4 + 3],
+            ]);
         }
         let (mut a, mut b, mut c, mut d) = (a0, b0, c0, d0);
         for i in 0..64 {
@@ -3080,14 +4308,27 @@ fn font_of(_ctx: &Ctx) -> &'static Font {
     &Font::Helv
 }
 
-fn draw_math(st: &mut Stream, bx: &mathset::MathBox, _f: Font, x: f64, baseline: f64, color: Color) {
+fn draw_math(
+    st: &mut Stream,
+    bx: &mathset::MathBox,
+    _f: Font,
+    x: f64,
+    baseline: f64,
+    color: Color,
+) {
     for g in &bx.glyphs {
         if g.font == Font::Symbol {
             let bytes: Vec<u8> = g.text.chars().map(fonts::symbol_byte).collect();
             let esc = fonts::pdf_escape(&bytes);
             st.s("BT ");
             st.color(color);
-            st.s(&format!("{} {:.2} Tf 1 0 0 1 {:.2} {:.2} Tm (", g.font.res(), g.size, x + g.x, baseline + g.y));
+            st.s(&format!(
+                "{} {:.2} Tf 1 0 0 1 {:.2} {:.2} Tm (",
+                g.font.res(),
+                g.size,
+                x + g.x,
+                baseline + g.y
+            ));
             st.buf.extend_from_slice(&esc);
             st.s(") Tj ET\n");
         } else {
@@ -3103,15 +4344,32 @@ fn draw_math(st: &mut Stream, bx: &mathset::MathBox, _f: Font, x: f64, baseline:
 mod tests {
     use super::*;
 
-    fn ctx<'a>(p: &'a P, labels: &'a BTreeMap<String, String>, numbering: &'a Numbering, values: &'a BTreeMap<String, String>) -> Ctx<'a> {
-        Ctx { values, labels, p, mf: MathFonts::serif(), refs: BTreeMap::new(), numbering, template: Template::Article }
+    fn ctx<'a>(
+        p: &'a P,
+        labels: &'a BTreeMap<String, String>,
+        numbering: &'a Numbering,
+        values: &'a BTreeMap<String, String>,
+    ) -> Ctx<'a> {
+        Ctx {
+            values,
+            labels,
+            p,
+            mf: MathFonts::serif(),
+            refs: BTreeMap::new(),
+            numbering,
+            template: Template::Article,
+        }
     }
 
     fn word(t: &str) -> Word {
         let font = Font::Times;
         let size = 10.5;
         Word {
-            segs: vec![Seg::Txt { text: t.to_string(), font, size }],
+            segs: vec![Seg::Txt {
+                text: t.to_string(),
+                font,
+                size,
+            }],
             w: fonts::text_w(t, size, font),
             chars: None,
         }
@@ -3122,7 +4380,10 @@ mod tests {
     }
 
     fn palabras_de(l: &LineLay) -> usize {
-        l.spans.iter().filter(|(_, s)| matches!(s, Seg::Txt { .. })).count()
+        l.spans
+            .iter()
+            .filter(|(_, s)| matches!(s, Seg::Txt { .. }))
+            .count()
     }
 
     /// TIP-11: ninguna línea final queda con una sola palabra si la anterior
@@ -3143,7 +4404,11 @@ mod tests {
         let lines = break_lines(&c, &ws, max_w, 14.0, false, space);
         assert!(lines.len() >= 2, "debe haber al menos dos líneas");
         let last_n = palabras_de(lines.last().unwrap());
-        assert!(last_n >= 2, "la última línea no debe quedar con {} palabra(s)", last_n);
+        assert!(
+            last_n >= 2,
+            "la última línea no debe quedar con {} palabra(s)",
+            last_n
+        );
     }
 
     /// TIP-11 no altera la partición cuando la última línea ya está bien.

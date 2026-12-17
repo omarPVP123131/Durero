@@ -43,7 +43,11 @@ fn el_documento_verifica_y_emite_pdf_determinista() {
     std::fs::write(&f, DOC_OK).unwrap();
 
     let out = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
-    assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
+    assert!(
+        out.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
     let pdf1 = std::fs::read(d.join("doc.pdf")).unwrap();
     assert!(pdf1.starts_with(b"%PDF-1.4"));
 
@@ -65,7 +69,10 @@ fn contrato_editorial_violado_bloquea_la_salida() {
     assert!(!out.status.success());
     let err = String::from_utf8_lossy(&out.stderr);
     assert!(err.contains("D0210"), "se esperaba D0210, hay: {}", err);
-    assert!(!d.join("doc.pdf").exists(), "NO debe existir PDF cuando el contrato falla");
+    assert!(
+        !d.join("doc.pdf").exists(),
+        "NO debe existir PDF cuando el contrato falla"
+    );
 }
 
 #[test]
@@ -78,9 +85,17 @@ fn error_de_unidades_de_abada_rechaza_y_cita_el_dur() {
     assert!(!out.status.success());
     let err = String::from_utf8_lossy(&out.stderr);
     assert!(err.contains("D0101"), "se esperaba D0101: {}", err);
-    assert!(err.contains("E0301"), "se esperaba E0301 (unidades): {}", err);
+    assert!(
+        err.contains("E0301"),
+        "se esperaba E0301 (unidades): {}",
+        err
+    );
     // `return masa + long;` es la línea 12 del .dur
-    assert!(err.contains(":12:"), "el span debe citar la línea 12 del .dur: {}", err);
+    assert!(
+        err.contains(":12:"),
+        "el span debe citar la línea 12 del .dur: {}",
+        err
+    );
     assert!(!d.join("doc.pdf").exists());
 }
 
@@ -103,7 +118,11 @@ fn calc_sin_end_es_error_de_sintaxis_d0900() {
     let out = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
     assert!(!out.status.success());
     let err = String::from_utf8_lossy(&out.stderr);
-    assert!(err.contains("D0900") || err.to_lowercase().contains("calc"), "sintaxis: {}", err);
+    assert!(
+        err.contains("D0900") || err.to_lowercase().contains("calc"),
+        "sintaxis: {}",
+        err
+    );
 }
 
 const DOC_MATH: &str = r#"title Matemáticas
@@ -134,13 +153,23 @@ fn math_numeracion_y_referencias_funcionan() {
     );
     std::fs::write(&f, src).unwrap();
     let out = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
-    assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
+    assert!(
+        out.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
     let html = std::fs::read_to_string(d.join("doc.html")).unwrap();
     assert!(html.contains("Índice"), "debe haber índice");
     assert!(html.contains("<span class=\"n\">1</span>"), "numeración 1");
     assert!(html.contains("<span class=\"n\">2</span>"), "numeración 2");
-    assert!(html.contains("href=\"#res\">2</a>"), "referencia a sección resuelta a 2");
-    assert!(html.contains("href=\"#eq:comp\">(2.1)</a>"), "referencia a ecuación resuelta a (2.1)");
+    assert!(
+        html.contains("href=\"#res\">2</a>"),
+        "referencia a sección resuelta a 2"
+    );
+    assert!(
+        html.contains("href=\"#eq:comp\">(2.1)</a>"),
+        "referencia a ecuación resuelta a (2.1)"
+    );
     assert!(html.contains("class=\"eq\""), "bloque math presente");
     assert!(html.contains("<sup>"), "exponentes presentes");
     let pdf = std::fs::read(d.join("doc.pdf")).unwrap();
@@ -188,7 +217,11 @@ fn contrato_con_nombre_aparece_en_d0210() {
     assert!(!out.status.success());
     let err = String::from_utf8_lossy(&out.stderr);
     assert!(err.contains("D0210"), "{}", err);
-    assert!(err.contains("«suma_diez»"), "el contrato debe citarse por nombre: {}", err);
+    assert!(
+        err.contains("«suma_diez»"),
+        "el contrato debe citarse por nombre: {}",
+        err
+    );
     assert!(!d.join("doc.pdf").exists());
 }
 
@@ -199,11 +232,21 @@ fn plantilla_magazine_pone_clase_y_portada() {
     let src = "title Revista\n\ncalc\ntype C = Decimal<9, 0> where 1 .. 999999999;\nconst a : C = 1;\nend\nassert a_ok: a = 1\n\ntemplate magazine\n\nsection Uno\n\nEl valor es {a}.\n";
     std::fs::write(&f, src).unwrap();
     let out = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
-    assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
+    assert!(
+        out.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
     let html = std::fs::read_to_string(d.join("doc.html")).unwrap();
-    assert!(html.contains("body class=\"template-magazine theme-light\""), "clases de plantilla y tema por defecto en el HTML");
+    assert!(
+        html.contains("body class=\"template-magazine theme-light\""),
+        "clases de plantilla y tema por defecto en el HTML"
+    );
     let pdf = std::fs::read(d.join("doc.pdf")).unwrap();
-    assert!(pdf.windows(9).any(|w| w == b"/Times-Ro"), "la portada usa Times");
+    assert!(
+        pdf.windows(9).any(|w| w == b"/Times-Ro"),
+        "la portada usa Times"
+    );
 }
 
 #[test]
@@ -221,11 +264,22 @@ fn plantilla_desconocida_es_d0900() {
 fn nota_al_pie_se_numera_y_sale_en_html() {
     let d = tmpdir("fn");
     let f = d.join("doc.dur");
-    std::fs::write(&f, "title T\n\nUna frase[^Primera nota.] y otra[^Segunda nota.].\n").unwrap();
+    std::fs::write(
+        &f,
+        "title T\n\nUna frase[^Primera nota.] y otra[^Segunda nota.].\n",
+    )
+    .unwrap();
     let out = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
-    assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
+    assert!(
+        out.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
     let html = std::fs::read_to_string(d.join("doc.html")).unwrap();
-    assert!(html.contains("id=\"fn-1\"") && html.contains("id=\"fn-2\""), "dos notas numeradas");
+    assert!(
+        html.contains("id=\"fn-1\"") && html.contains("id=\"fn-2\""),
+        "dos notas numeradas"
+    );
     assert!(html.contains("Primera nota.") && html.contains("Segunda nota."));
 }
 
@@ -236,11 +290,19 @@ fn figure_se_numera_y_sale_en_html() {
     let src = "title T\n\nsection S\n\nfigure\ncaption Cifra de prueba\nwidth 0.5\nend\nlabel fig:uno\n\nEn {ref:fig:uno}.\n";
     std::fs::write(&f, src).unwrap();
     let out = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
-    assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
+    assert!(
+        out.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
     let html = std::fs::read_to_string(d.join("doc.html")).unwrap();
     assert!(html.contains("<figure>"), "bloque figure");
     assert!(html.contains("Figura 1"), "rótulo numerado");
-    assert!(html.contains("href=\"#fig:uno\">1</a>"), "referencia a la figura resuelta a 1: {}", html);
+    assert!(
+        html.contains("href=\"#fig:uno\">1</a>"),
+        "referencia a la figura resuelta a 1: {}",
+        html
+    );
 }
 
 #[test]
@@ -250,7 +312,11 @@ fn import_de_stdlib_dentro_de_calc_verifica() {
     let src = "title T\n\ncalc\nimport std.stat.*;\nexport function p50() -> Decimal<12, 6> is\nbegin\n    var v : Matrix<3, 1, Decimal<12, 6>> = [1.000000; 2.000000; 9.000000];\n    return percentil(v, 50);\nend p50;\nend\nassert mediana_es_dos: p50 = 2.000000\n\nLa mediana es {p50}.\n";
     std::fs::write(&f, src).unwrap();
     let out = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
-    assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
+    assert!(
+        out.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
     let html = std::fs::read_to_string(d.join("doc.html")).unwrap();
     assert!(html.contains("2.000000"), "el percentil viene de std.stat");
 }
@@ -281,11 +347,23 @@ fn png_se_incrusta_sin_imagemagick() {
     std::fs::write(d.join("fig.png"), &png).unwrap();
     let src = "title T\n\nfigure\ncaption Prueba\nsource fig.png\nwidth 0.5\nend\n";
     std::fs::write(d.join("doc.dur"), src).unwrap();
-    let out = bin().arg(d.join("doc.dur")).arg("--out").arg(&d).output().unwrap();
-    assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
+    let out = bin()
+        .arg(d.join("doc.dur"))
+        .arg("--out")
+        .arg(&d)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
     let pdf = std::fs::read(d.join("doc.pdf")).unwrap();
     let s = String::from_utf8_lossy(&pdf);
-    assert!(s.contains("/FlateDecode") && s.contains("/Predictor 15"), "PNG nativo en el PDF");
+    assert!(
+        s.contains("/FlateDecode") && s.contains("/Predictor 15"),
+        "PNG nativo en el PDF"
+    );
     assert!(!s.contains("/DCTDecode"), "no pasa por JPEG");
 }
 
@@ -294,12 +372,25 @@ fn guionado_y_kerning_en_columnas() {
     // RFC-0002/0003: la revista parte palabras en columna y emite TJ con kerning
     let d = tmpdir("hyphen");
     let mut src = String::from("title AVANCE DE PRUEBA\n\ntemplate ieee\n\nsection Sección\n\n");
-    src.push_str("La constitucionalidad extraordinaria del proyecto transporte informa a la comunidad.\n\n");
-    src.push_str("El informe de la revista vuelve sobre la seguridad del transporte público municipal.\n\n");
+    src.push_str(
+        "La constitucionalidad extraordinaria del proyecto transporte informa a la comunidad.\n\n",
+    );
+    src.push_str(
+        "El informe de la revista vuelve sobre la seguridad del transporte público municipal.\n\n",
+    );
     src.push_str("AVANCE AVANCE AVANCE AVANCE AVANCE AVANCE AVANCE AVANCE AVANCE AVANCE AVANCE.\n");
     std::fs::write(d.join("doc.dur"), &src).unwrap();
-    let out = bin().arg(d.join("doc.dur")).arg("--out").arg(&d).output().unwrap();
-    assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
+    let out = bin()
+        .arg(d.join("doc.dur"))
+        .arg("--out")
+        .arg(&d)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
     let pdf = std::fs::read(d.join("doc.pdf")).unwrap();
     // PDF-04: los contenidos van en Flate; se descomprimen con el zlib propio
     let s = contenido(&pdf);
@@ -332,9 +423,11 @@ fn find_from(hay: &[u8], needle: &[u8], from: usize) -> Option<usize> {
     if from >= hay.len() || needle.is_empty() {
         return None;
     }
-    hay[from..].windows(needle.len()).position(|w| w == needle).map(|p| p + from)
+    hay[from..]
+        .windows(needle.len())
+        .position(|w| w == needle)
+        .map(|p| p + from)
 }
-
 
 // ---- Sprint 2: citas, PDF navegable, informe tipográfico, --embed ----
 
@@ -363,46 +456,84 @@ fn pdf_navegable_enlaces_marcadores_e_info() {
     let f = d.join("doc.dur");
     std::fs::write(&f, DOC_CITAS).unwrap();
     let out = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
-    assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
+    assert!(
+        out.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
     let pdf = std::fs::read(d.join("doc.pdf")).unwrap();
     let s = String::from_utf8_lossy(&pdf);
     // PDF-14: enlace externo como anotación /URI
     assert!(s.contains("/Subtype /Link"), "anotación de enlace");
-    assert!(s.contains("/S /URI /URI (https://portix.example/docs)"), "URI externa");
+    assert!(
+        s.contains("/S /URI /URI (https://portix.example/docs)"),
+        "URI externa"
+    );
     // PDF-05: referencia cruzada interna como /Dest
     assert!(s.contains("/Dest ["), "destino interno");
     // PDF-06: marcadores
-    assert!(s.contains("/Outlines") && s.contains("/PageMode /UseOutlines"), "outlines");
-    assert!(s.contains("/First ") && s.contains("/Title (1  Introduccion)"), "marcador del capítulo: {}", s.len());
+    assert!(
+        s.contains("/Outlines") && s.contains("/PageMode /UseOutlines"),
+        "outlines"
+    );
+    assert!(
+        s.contains("/First ") && s.contains("/Title (1  Introduccion)"),
+        "marcador del capítulo: {}",
+        s.len()
+    );
     // PDF-07: /Info con metadatos y fecha del documento
     assert!(s.contains("/Producer (Durero "), "productor");
     assert!(s.contains("/Title (Citas y bibliografia)"), "título");
     assert!(s.contains("/Author (Ana Prueba)"), "autor");
     assert!(s.contains("/CreationDate (D:20261216000000Z)"), "fecha");
-    assert!(s.contains("/Info ") && s.contains("/Root "), "trailer con Info y Root");
+    assert!(
+        s.contains("/Info ") && s.contains("/Root "),
+        "trailer con Info y Root"
+    );
     // citas en texto: [1], [2, p. 12] y sección Referencias
     let html = std::fs::read_to_string(d.join("doc.html")).unwrap();
     assert!(html.contains("class=\"cite\""), "cita en HTML");
-    assert!(html.contains("id=\"ref-perez2024\""), "entrada de referencias con ancla");
-    assert!(html.contains("<section class=\"references\">"), "sección de referencias");
+    assert!(
+        html.contains("id=\"ref-perez2024\""),
+        "entrada de referencias con ancla"
+    );
+    assert!(
+        html.contains("<section class=\"references\">"),
+        "sección de referencias"
+    );
     // determinismo byte a byte
     let out = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
     assert!(out.status.success());
-    assert_eq!(pdf, std::fs::read(d.join("doc.pdf")).unwrap(), "PDF determinista");
+    assert_eq!(
+        pdf,
+        std::fs::read(d.join("doc.pdf")).unwrap(),
+        "PDF determinista"
+    );
 }
 
 #[test]
 fn cita_sin_referencia_es_d0901() {
     let d = tmpdir("bib09");
     let f = d.join("doc.dur");
-    std::fs::write(&f, "title T\n\nsection S\n\nEsto cita[@noexiste] sin bibliografía.\n").unwrap();
+    std::fs::write(
+        &f,
+        "title T\n\nsection S\n\nEsto cita[@noexiste] sin bibliografía.\n",
+    )
+    .unwrap();
     let out = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
     assert!(!out.status.success(), "debe fallar");
     let err = String::from_utf8_lossy(&out.stderr);
-    assert!(err.contains("D0901"), "código propio de cita sin referencia: {}", err);
+    assert!(
+        err.contains("D0901"),
+        "código propio de cita sin referencia: {}",
+        err
+    );
     assert!(err.contains("noexiste"), "{}", err);
     assert!(err.contains(":5:"), "línea exacta: {}", err);
-    assert!(!d.join("doc.pdf").exists() && !d.join("doc.html").exists(), "no emite nada");
+    assert!(
+        !d.join("doc.pdf").exists() && !d.join("doc.html").exists(),
+        "no emite nada"
+    );
 }
 
 #[test]
@@ -413,9 +544,20 @@ fn plantilla_apa_e_ieee_cambian_la_cita() {
         let src = format!("title T\ndate 2026-12-16\ntemplate {}\n\nsection S\n\nSegún[@perez2024] importa.\n\nreferences\nperez2024: Pérez, J. Seguridad verificable. Editorial Norte, 2024.\nend\n", tpl);
         std::fs::write(&f, &src).unwrap();
         let out = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
-        assert!(out.status.success(), "{} stderr: {}", tpl, String::from_utf8_lossy(&out.stderr));
+        assert!(
+            out.status.success(),
+            "{} stderr: {}",
+            tpl,
+            String::from_utf8_lossy(&out.stderr)
+        );
         let html = std::fs::read_to_string(d.join("doc.html")).unwrap();
-        assert!(html.contains(esperado), "{} debe mostrar {} — hay: {}", tpl, esperado, &html[..html.len().min(600)]);
+        assert!(
+            html.contains(esperado),
+            "{} debe mostrar {} — hay: {}",
+            tpl,
+            esperado,
+            &html[..html.len().min(600)]
+        );
     }
 }
 
@@ -424,15 +566,29 @@ fn informe_tipografico_no_cambia_el_pdf() {
     let d = tmpdir("typor");
     let f = d.join("doc.dur");
     std::fs::write(&f, DOC_CITAS).unwrap();
-    let out = bin().arg(&f).arg("--out").arg(&d).arg("--typography-report").output().unwrap();
+    let out = bin()
+        .arg(&f)
+        .arg("--out")
+        .arg(&d)
+        .arg("--typography-report")
+        .output()
+        .unwrap();
     assert!(out.status.success());
     let so = String::from_utf8_lossy(&out.stdout);
     assert!(so.contains("[typography]"), "sale el informe: {}", so);
-    assert!(so.contains("páginas") && so.contains("líneas de cuerpo"), "{}", so);
+    assert!(
+        so.contains("páginas") && so.contains("líneas de cuerpo"),
+        "{}",
+        so
+    );
     let pdf1 = std::fs::read(d.join("doc.pdf")).unwrap();
     let out = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
     assert!(out.status.success());
-    assert_eq!(pdf1, std::fs::read(d.join("doc.pdf")).unwrap(), "--typography-report no altera el PDF");
+    assert_eq!(
+        pdf1,
+        std::fs::read(d.join("doc.pdf")).unwrap(),
+        "--typography-report no altera el PDF"
+    );
 }
 
 #[test]
@@ -440,45 +596,82 @@ fn embed_convierte_figuras_en_data_uri() {
     let d = tmpdir("embed");
     // PNG 1x1 válido (sin ImageMagick: bytes a mano)
     let png: Vec<u8> = vec![
-        0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, b'I', b'H', b'D', b'R', 0, 0, 0, 1, 0, 0, 0, 1,
-        8, 6, 0, 0, 0, 0x1f, 0x15, 0xc4, 0x89, 0, 0, 0, 13, b'I', b'D', b'A', b'T', 0x78, 0x9c, 0x63, 0xf8, 0xcf,
-        0xc0, 0xf0, 0x1f, 0x00, 0x05, 0x00, 0x01, 0xff, 0x89, 0x99, 0x3d, 0x1d, 0, 0, 0, 0, 73, b'E', b'N', b'D',
-        0xae, 0x42, 0x60, 0x82,
+        0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, b'I', b'H', b'D', b'R', 0, 0,
+        0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0, 0x1f, 0x15, 0xc4, 0x89, 0, 0, 0, 13, b'I', b'D', b'A',
+        b'T', 0x78, 0x9c, 0x63, 0xf8, 0xcf, 0xc0, 0xf0, 0x1f, 0x00, 0x05, 0x00, 0x01, 0xff, 0x89,
+        0x99, 0x3d, 0x1d, 0, 0, 0, 0, 73, b'E', b'N', b'D', 0xae, 0x42, 0x60, 0x82,
     ];
     std::fs::create_dir_all(d.join("figs")).unwrap();
     std::fs::write(d.join("figs/p.png"), &png).unwrap();
-    let src = "title T\n\ndate 2026-12-16\n\nsection S\n\nfigure\nsource figs/p.png\nwidth 0.5\nend\n";
+    let src =
+        "title T\n\ndate 2026-12-16\n\nsection S\n\nfigure\nsource figs/p.png\nwidth 0.5\nend\n";
     let f = d.join("doc.dur");
     std::fs::write(&f, src).unwrap();
-    let out = bin().arg(&f).arg("--out").arg(&d).arg("--embed").output().unwrap();
-    assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
+    let out = bin()
+        .arg(&f)
+        .arg("--out")
+        .arg(&d)
+        .arg("--embed")
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
     let html = std::fs::read_to_string(d.join("doc.html")).unwrap();
-    assert!(html.contains("src=\"data:image/png;base64,"), "figura incrustada como data URI");
-    assert!(!html.contains("figs/p.png"), "sin ruta externa cuando se incrusta");
+    assert!(
+        html.contains("src=\"data:image/png;base64,"),
+        "figura incrustada como data URI"
+    );
+    assert!(
+        !html.contains("figs/p.png"),
+        "sin ruta externa cuando se incrusta"
+    );
     // sin --embed vuelve la ruta
     let out = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
     assert!(out.status.success());
     let html2 = std::fs::read_to_string(d.join("doc.html")).unwrap();
-    assert!(html2.contains("figs/p.png"), "sin --embed se referencia la ruta");
+    assert!(
+        html2.contains("figs/p.png"),
+        "sin --embed se referencia la ruta"
+    );
 }
-
 
 #[test]
 fn revista_portix_con_tres_citas_compila_en_apa_e_ieee() {
     // criterio de aceptación de RFC-0004
-    let base = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ejemplos/revista-portix.dur");
+    let base =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ejemplos/revista-portix.dur");
     let src = std::fs::read_to_string(&base).expect("leer revista-portix.dur");
-    assert!(src.contains("[@portix-readme]") && src.contains("[@rfc-0024]") && src.contains("[@plan-seguridad]"));
+    assert!(
+        src.contains("[@portix-readme]")
+            && src.contains("[@rfc-0024]")
+            && src.contains("[@plan-seguridad]")
+    );
     for tpl in ["apa", "ieee", "magazine"] {
         let d = tmpdir(&format!("revista-{}", tpl));
         let f = d.join("revista-portix.dur");
         let adapted = src.replace("template magazine", &format!("template {}", tpl));
         std::fs::write(&f, &adapted).unwrap();
         let out = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
-        assert!(out.status.success(), "{} stderr: {}", tpl, String::from_utf8_lossy(&out.stderr));
+        assert!(
+            out.status.success(),
+            "{} stderr: {}",
+            tpl,
+            String::from_utf8_lossy(&out.stderr)
+        );
         let html = std::fs::read_to_string(d.join("revista-portix.html")).unwrap();
-        assert!(html.contains("class=\"references\""), "{}: sección de referencias", tpl);
-        assert!(html.contains("ref-portix-readme"), "{}: ancla de la referencia", tpl);
+        assert!(
+            html.contains("class=\"references\""),
+            "{}: sección de referencias",
+            tpl
+        );
+        assert!(
+            html.contains("ref-portix-readme"),
+            "{}: ancla de la referencia",
+            tpl
+        );
         if tpl == "apa" {
             assert!(html.contains("(Portix OS, 2026)"), "APA autor-año");
         } else {
@@ -486,7 +679,6 @@ fn revista_portix_con_tres_citas_compila_en_apa_e_ieee() {
         }
     }
 }
-
 
 #[test]
 fn flate_comprime_los_contenidos() {
@@ -501,13 +693,25 @@ fn flate_comprime_los_contenidos() {
     }
     std::fs::write(&f, &src).unwrap();
     let out = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
-    assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
+    assert!(
+        out.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
     let pdf = std::fs::read(d.join("doc.pdf")).unwrap();
     let raw = String::from_utf8_lossy(&pdf);
     let n_content = raw.matches("/Filter /FlateDecode /Length").count();
-    assert!(n_content >= 1, "cada página comprime su contenido: {}", n_content);
+    assert!(
+        n_content >= 1,
+        "cada página comprime su contenido: {}",
+        n_content
+    );
     let text = contenido(&pdf);
-    assert!(text.contains("BT "), "el contenido descomprimido es un stream de página: {} bytes", text.len());
+    assert!(
+        text.contains("BT "),
+        "el contenido descomprimido es un stream de página: {} bytes",
+        text.len()
+    );
     assert!(text.contains("TJ"), "con kerning: hay TJ");
     assert!(!text.contains("endstream"), "sin basura del contenedor");
     // el PDF comprimido pesa bastante menos que sus contenidos en claro
@@ -518,7 +722,6 @@ fn flate_comprime_los_contenidos() {
         text.len()
     );
 }
-
 
 #[test]
 fn ren07_pdfinfo_informa_del_ahorro_de_flate() {
@@ -532,10 +735,17 @@ fn ren07_pdfinfo_informa_del_ahorro_de_flate() {
     std::fs::write(&f, &src).unwrap();
     let out = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
     assert!(out.status.success());
-    let info = bin().arg("pdfinfo").arg(d.join("doc.pdf")).output().unwrap();
+    let info = bin()
+        .arg("pdfinfo")
+        .arg(d.join("doc.pdf"))
+        .output()
+        .unwrap();
     assert!(info.status.success());
     let s = String::from_utf8_lossy(&info.stdout);
-    let line = s.lines().find(|l| l.starts_with("contenido:")).unwrap_or_else(|| panic!("sin línea de contenido: {s}"));
+    let line = s
+        .lines()
+        .find(|l| l.starts_with("contenido:"))
+        .unwrap_or_else(|| panic!("sin línea de contenido: {s}"));
     assert!(line.contains("Flate"), "{line}");
     assert!(line.contains('%'), "porcentaje de ahorro: {line}");
     // el ahorro debe ser real (negativo = comprimido pesa menos)
@@ -545,9 +755,11 @@ fn ren07_pdfinfo_informa_del_ahorro_de_flate() {
         .and_then(|x| x.split('%').next())
         .and_then(|x| x.trim().parse().ok())
         .unwrap_or(0.0);
-    assert!(pct < -30.0, "el texto repetido debe comprimir >30 %: {line}");
+    assert!(
+        pct < -30.0,
+        "el texto repetido debe comprimir >30 %: {line}"
+    );
 }
-
 
 #[test]
 fn pdf_etiquetado_declara_estructura() {
@@ -560,23 +772,37 @@ fn pdf_etiquetado_declara_estructura() {
     )
     .unwrap();
     let out = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
-    assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
+    assert!(
+        out.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
     let pdf = std::fs::read(d.join("doc.pdf")).unwrap();
     let raw = String::from_utf8_lossy(&pdf);
     assert!(raw.contains("/MarkInfo <</Marked true>>"), "MarkInfo");
     assert!(raw.contains("/StructTreeRoot"), "StructTreeRoot");
-    assert!(raw.contains("/Type /StructTreeRoot"), "objeto raíz del árbol");
+    assert!(
+        raw.contains("/Type /StructTreeRoot"),
+        "objeto raíz del árbol"
+    );
     assert!(raw.contains("/S /Document"), "elemento Document");
     assert!(raw.contains("/S /H1"), "encabezado H1 en el árbol");
     assert!(raw.contains("/S /H2"), "encabezado H2 en el árbol");
     let text = contenido(&pdf);
-    assert!(text.contains("/H1 <</MCID "), "BDC de H1 en el contenido: {:.160}", text);
+    assert!(
+        text.contains("/H1 <</MCID "),
+        "BDC de H1 en el contenido: {:.160}",
+        text
+    );
     assert!(text.contains("/H2 <</MCID "), "BDC de H2 en el contenido");
     assert!(text.contains("EMC"), "EMC cierra cada marcado");
     // cada BDC tiene su EMC
-    assert_eq!(text.matches(" BDC").count(), text.matches("EMC").count(), "BDC/EMC equilibrados");
+    assert_eq!(
+        text.matches(" BDC").count(),
+        text.matches("EMC").count(),
+        "BDC/EMC equilibrados"
+    );
 }
-
 
 #[test]
 fn pdf_etiquetado_parrafos_figuras_y_parent_tree() {
@@ -584,17 +810,21 @@ fn pdf_etiquetado_parrafos_figuras_y_parent_tree() {
     // y el ParentTree mapea página → MCID → StructElem
     let d = tmpdir("tagged2");
     let png: Vec<u8> = vec![
-        0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 13, b'I', b'H', b'D', b'R', 0, 0, 0, 1, 0, 0, 0, 1,
-        8, 6, 0, 0, 0, 0x1f, 0x15, 0xc4, 0x89, 0, 0, 0, 13, b'I', b'D', b'A', b'T', 0x78, 0x9c, 0x63, 0xf8, 0xcf,
-        0xc0, 0xf0, 0x1f, 0x00, 0x05, 0x00, 0x01, 0xff, 0x89, 0x99, 0x3d, 0x1d, 0, 0, 0, 0, 73, b'E', b'N', b'D',
-        0xae, 0x42, 0x60, 0x82,
+        0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 13, b'I', b'H', b'D', b'R', 0, 0,
+        0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0, 0x1f, 0x15, 0xc4, 0x89, 0, 0, 0, 13, b'I', b'D', b'A',
+        b'T', 0x78, 0x9c, 0x63, 0xf8, 0xcf, 0xc0, 0xf0, 0x1f, 0x00, 0x05, 0x00, 0x01, 0xff, 0x89,
+        0x99, 0x3d, 0x1d, 0, 0, 0, 0, 73, b'E', b'N', b'D', 0xae, 0x42, 0x60, 0x82,
     ];
     std::fs::write(d.join("p.png"), &png).unwrap();
     let src = "title Etiquetado\n\ndate 2026-12-16\n\nsection Uno\n\nProsa del apartado con su texto suficiente para una linea.\n\nfigure\nsource p.png\nwidth 0.4\ncaption Una figura\nend\n\nMas prosa despues de la figura.\n";
     let f = d.join("doc.dur");
     std::fs::write(&f, src).unwrap();
     let out = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
-    assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
+    assert!(
+        out.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
     let pdf = std::fs::read(d.join("doc.pdf")).unwrap();
     let raw = String::from_utf8_lossy(&pdf);
     assert!(raw.contains("/S /P"), "párrafos etiquetados");
@@ -602,38 +832,64 @@ fn pdf_etiquetado_parrafos_figuras_y_parent_tree() {
     assert!(raw.contains("/S /H1"), "encabezado H1");
     assert!(raw.contains("/ParentTree "), "referencia al ParentTree");
     assert!(raw.contains("/Type /StructTreeRoot /K"), "raíz");
-    assert!(raw.contains("/ParentTreeNextKey 1"), "una página → una clave");
-    assert!(raw.contains("/StructParents 0"), "la página declara su clave");
+    assert!(
+        raw.contains("/ParentTreeNextKey 1"),
+        "una página → una clave"
+    );
+    assert!(
+        raw.contains("/StructParents 0"),
+        "la página declara su clave"
+    );
     // el ParentTree tiene /Nums con la lista de elementos de la página 0
     let pt = raw.find("/Nums [").expect("Nums");
     let head = &raw[pt..];
-    assert!(head.starts_with("/Nums [0 ["), "Nums por página: {:.60}", head);
+    assert!(
+        head.starts_with("/Nums [0 ["),
+        "Nums por página: {:.60}",
+        head
+    );
     let text = contenido(&pdf);
     assert!(text.contains("/P <</MCID 0>> BDC"), "BDC de párrafo");
     assert!(text.contains("/Figure <</MCID"), "BDC de figura");
-    assert_eq!(text.matches(" BDC").count(), text.matches("EMC").count(), "BDC/EMC equilibrados");
+    assert_eq!(
+        text.matches(" BDC").count(),
+        text.matches("EMC").count(),
+        "BDC/EMC equilibrados"
+    );
     // la xref sigue consistente: cada objeto apuntado empieza por «N 0 obj»
     let xp = {
         let i = pdf.windows(9).rposition(|w| w == b"startxref").unwrap();
         let rest = &pdf[i + 9..];
-        let s = rest.iter().skip_while(|c| **c == b'\n').take_while(|c| c.is_ascii_digit()).copied().collect::<Vec<u8>>();
+        let s = rest
+            .iter()
+            .skip_while(|c| **c == b'\n')
+            .take_while(|c| c.is_ascii_digit())
+            .copied()
+            .collect::<Vec<u8>>();
         String::from_utf8_lossy(&s).parse::<usize>().unwrap()
     };
     let tail = &pdf[xp..];
     let tr = tail.windows(7).position(|w| w == b"trailer").unwrap();
-    for (k, line) in String::from_utf8_lossy(&tail[..tr]).lines().skip(2).enumerate() {
+    for (k, line) in String::from_utf8_lossy(&tail[..tr])
+        .lines()
+        .skip(2)
+        .enumerate()
+    {
         if line.len() < 17 {
             continue;
         }
         if let Ok(off) = line[..10].parse::<usize>() {
             if off > 0 {
                 let want = format!("{} 0 obj", k);
-                assert!(pdf[off..].starts_with(want.as_bytes()), "xref: objeto {} mal apuntado", k);
+                assert!(
+                    pdf[off..].starts_with(want.as_bytes()),
+                    "xref: objeto {} mal apuntado",
+                    k
+                );
             }
         }
     }
 }
-
 
 #[test]
 fn pdf_a_declara_output_intent_y_id() {
@@ -642,17 +898,37 @@ fn pdf_a_declara_output_intent_y_id() {
     let f = d.join("doc.dur");
     std::fs::write(&f, DOC_OK).unwrap();
     let out = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
-    assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
+    assert!(
+        out.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
     let pdf = std::fs::read(d.join("doc.pdf")).unwrap();
     let raw = String::from_utf8_lossy(&pdf);
-    assert!(raw.contains("/OutputIntents ["), "OutputIntents en el catálogo");
-    assert!(raw.contains("/Type /OutputIntent") && raw.contains("/S /GTS_PDFA1"), "intención PDF/A");
+    assert!(
+        raw.contains("/OutputIntents ["),
+        "OutputIntents en el catálogo"
+    );
+    assert!(
+        raw.contains("/Type /OutputIntent") && raw.contains("/S /GTS_PDFA1"),
+        "intención PDF/A"
+    );
     assert!(raw.contains("sRGB IEC61966-2.1"), "identificador sRGB");
-    assert!(raw.contains("/N 3 /Alternate /DeviceRGB"), "perfil ICC de 3 componentes");
+    assert!(
+        raw.contains("/N 3 /Alternate /DeviceRGB"),
+        "perfil ICC de 3 componentes"
+    );
     // el perfil descomprime y es un ICC de verdad (cabecera acsp)
     let needle = b"/N 3 /Alternate /DeviceRGB";
-    let p = pdf.windows(needle.len()).position(|w| w == needle).expect("perfil ICC");
-    let st = pdf[p..].windows(7).position(|w| w == b"stream\n").map(|x| p + x + 7).unwrap();
+    let p = pdf
+        .windows(needle.len())
+        .position(|w| w == needle)
+        .expect("perfil ICC");
+    let st = pdf[p..]
+        .windows(7)
+        .position(|w| w == b"stream\n")
+        .map(|x| p + x + 7)
+        .unwrap();
     let ln: usize = String::from_utf8_lossy(&pdf[p..p + 100])
         .split("/Length ")
         .nth(1)
@@ -664,32 +940,66 @@ fn pdf_a_declara_output_intent_y_id() {
         .parse()
         .unwrap();
     let icc = durero_pdf::zlib::decompress(&pdf[st..st + ln]).expect("ICC descomprime");
-    assert!(icc.len() > 128 && &icc[36..40] == b"acsp", "cabecera ICC: {} bytes", icc.len());
+    assert!(
+        icc.len() > 128 && &icc[36..40] == b"acsp",
+        "cabecera ICC: {} bytes",
+        icc.len()
+    );
     // /ID determinista: mismo PDF → mismo ID; y 32 hex por entrada
-    let ids: Vec<&str> = raw.split("/ID [<").nth(1).unwrap().split('>').take(1).collect();
+    let ids: Vec<&str> = raw
+        .split("/ID [<")
+        .nth(1)
+        .unwrap()
+        .split('>')
+        .take(1)
+        .collect();
     assert_eq!(ids[0].len(), 32, "ID de 32 hex: {}", ids[0]);
     let out = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
     assert!(out.status.success());
-    assert_eq!(pdf, std::fs::read(d.join("doc.pdf")).unwrap(), "determinista con /ID");
+    assert_eq!(
+        pdf,
+        std::fs::read(d.join("doc.pdf")).unwrap(),
+        "determinista con /ID"
+    );
 }
-
 
 #[test]
 fn pdf_xmp_determinista_desde_el_dur() {
     // PDF-08: /Metadata XMP con título, autor y fecha del documento (no del reloj)
     let d = tmpdir("xmp");
     let f = d.join("doc.dur");
-    std::fs::write(&f, "title Revista XMP\nauthor Ana Prueba\ndate 2026-12-16\n\nsection S\n\nHola mundo.\n").unwrap();
+    std::fs::write(
+        &f,
+        "title Revista XMP\nauthor Ana Prueba\ndate 2026-12-16\n\nsection S\n\nHola mundo.\n",
+    )
+    .unwrap();
     let out = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
-    assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
+    assert!(
+        out.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
     let pdf = std::fs::read(d.join("doc.pdf")).unwrap();
     let raw = String::from_utf8_lossy(&pdf);
-    assert!(raw.contains("/Metadata "), "referencia al XMP en el catálogo");
-    assert!(raw.contains("/Type /Metadata /Subtype /XML"), "objeto de metadatos XML");
+    assert!(
+        raw.contains("/Metadata "),
+        "referencia al XMP en el catálogo"
+    );
+    assert!(
+        raw.contains("/Type /Metadata /Subtype /XML"),
+        "objeto de metadatos XML"
+    );
     // el paquete XMP descomprime y lleva los campos
     let needle = b"/Type /Metadata /Subtype /XML";
-    let p = pdf.windows(needle.len()).position(|w| w == needle).expect("objeto XMP");
-    let st = pdf[p..].windows(7).position(|w| w == b"stream\n").map(|x| p + x + 7).unwrap();
+    let p = pdf
+        .windows(needle.len())
+        .position(|w| w == needle)
+        .expect("objeto XMP");
+    let st = pdf[p..]
+        .windows(7)
+        .position(|w| w == b"stream\n")
+        .map(|x| p + x + 7)
+        .unwrap();
     let ln: usize = String::from_utf8_lossy(&pdf[p..p + 140])
         .split("/Length ")
         .nth(1)
@@ -700,11 +1010,26 @@ fn pdf_xmp_determinista_desde_el_dur() {
         .trim()
         .parse()
         .unwrap();
-    let xmp = String::from_utf8(durero_pdf::zlib::decompress(&pdf[st..st + ln]).expect("XMP descomprime")).unwrap();
-    assert!(xmp.contains("<x:xmpmeta") && xmp.contains("rdf:RDF"), "paquete XMP bien formado");
-    assert!(xmp.contains("<dc:title>") && xmp.contains("Revista XMP"), "título en XMP");
-    assert!(xmp.contains("<dc:creator>") && xmp.contains("Ana Prueba"), "autor en XMP");
-    assert!(xmp.contains("<xmp:CreateDate>2026-12-16T00:00:00Z</xmp:CreateDate>"), "fecha del .dur");
+    let xmp = String::from_utf8(
+        durero_pdf::zlib::decompress(&pdf[st..st + ln]).expect("XMP descomprime"),
+    )
+    .unwrap();
+    assert!(
+        xmp.contains("<x:xmpmeta") && xmp.contains("rdf:RDF"),
+        "paquete XMP bien formado"
+    );
+    assert!(
+        xmp.contains("<dc:title>") && xmp.contains("Revista XMP"),
+        "título en XMP"
+    );
+    assert!(
+        xmp.contains("<dc:creator>") && xmp.contains("Ana Prueba"),
+        "autor en XMP"
+    );
+    assert!(
+        xmp.contains("<xmp:CreateDate>2026-12-16T00:00:00Z</xmp:CreateDate>"),
+        "fecha del .dur"
+    );
     assert!(xmp.contains("Durero "), "productor");
     // determinista (mismo PDF → mismo XMP)
     let out = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
@@ -717,7 +1042,10 @@ fn pdf_xmp_determinista_desde_el_dur() {
     assert!(out.status.success());
     let pdf2 = std::fs::read(d.join("sin.pdf")).unwrap();
     let x2_raw = String::from_utf8_lossy(&pdf2);
-    assert!(!x2_raw.contains("CreateDate"), "no inventa fecha sin `date` en el .dur");
+    assert!(
+        !x2_raw.contains("CreateDate"),
+        "no inventa fecha sin `date` en el .dur"
+    );
 }
 
 fn crc32(data: &[u8]) -> u32 {
@@ -725,7 +1053,11 @@ fn crc32(data: &[u8]) -> u32 {
     for &b in data {
         crc ^= b as u32;
         for _ in 0..8 {
-            crc = if crc & 1 != 0 { (crc >> 1) ^ 0xEDB8_8320 } else { crc >> 1 };
+            crc = if crc & 1 != 0 {
+                (crc >> 1) ^ 0xEDB8_8320
+            } else {
+                crc >> 1
+            };
         }
     }
     !crc
@@ -759,8 +1091,18 @@ fn check_no_emite_artefactos() {
     let d = tmpdir("check");
     let f = d.join("doc.dur");
     std::fs::write(&f, DOC_OK).unwrap();
-    let out = bin().arg(&f).arg("--check").arg("--out").arg(&d).output().unwrap();
-    assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
+    let out = bin()
+        .arg(&f)
+        .arg("--check")
+        .arg("--out")
+        .arg(&d)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
     assert!(!d.join("doc.pdf").exists(), "--check no debe emitir PDF");
     assert!(!d.join("doc.html").exists(), "--check no debe emitir HTML");
     let s = String::from_utf8_lossy(&out.stdout);
@@ -772,13 +1114,25 @@ fn stats_y_timings_y_version() {
     let d = tmpdir("stats");
     let f = d.join("doc.dur");
     std::fs::write(&f, DOC_OK).unwrap();
-    let out = bin().arg(&f).arg("--stats").arg("--timings").arg("--out").arg(&d).output().unwrap();
+    let out = bin()
+        .arg(&f)
+        .arg("--stats")
+        .arg("--timings")
+        .arg("--out")
+        .arg(&d)
+        .output()
+        .unwrap();
     assert!(out.status.success());
     let s = String::from_utf8_lossy(&out.stdout);
     assert!(s.contains("[stats]") && s.contains("palabras"), "{s}");
-    assert!(s.contains("[time] parse") && s.contains("[time] total"), "{s}");
+    assert!(
+        s.contains("[time] parse") && s.contains("[time] total"),
+        "{s}"
+    );
     let v = bin().arg("--version").output().unwrap();
-    assert!(String::from_utf8_lossy(&v.stdout).contains(concat!("durero ", env!("CARGO_PKG_VERSION"))));
+    assert!(
+        String::from_utf8_lossy(&v.stdout).contains(concat!("durero ", env!("CARGO_PKG_VERSION")))
+    );
 }
 
 #[test]
@@ -786,7 +1140,13 @@ fn aviso_w0100_de_palabra_mal_escrita_no_bloquea() {
     let d = tmpdir("warn");
     let f = d.join("doc.dur");
     std::fs::write(&f, "title T\n\nseccion Uno\n\nEl total es 5.\n").unwrap();
-    let out = bin().arg(&f).arg("--check").arg("--out").arg(&d).output().unwrap();
+    let out = bin()
+        .arg(&f)
+        .arg("--check")
+        .arg("--out")
+        .arg(&d)
+        .output()
+        .unwrap();
     assert!(out.status.success(), "un aviso no debe bloquear");
     let e = String::from_utf8_lossy(&out.stderr);
     assert!(e.contains("W0100") && e.contains("section"), "{e}");
@@ -811,7 +1171,11 @@ fn pdfinfo_cuenta_paginas_y_fuentes() {
     std::fs::write(&f, DOC_OK).unwrap();
     let out = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
     assert!(out.status.success());
-    let info = bin().arg("pdfinfo").arg(d.join("doc.pdf")).output().unwrap();
+    let info = bin()
+        .arg("pdfinfo")
+        .arg(d.join("doc.pdf"))
+        .output()
+        .unwrap();
     assert!(info.status.success());
     let s = String::from_utf8_lossy(&info.stdout);
     assert!(s.contains("páginas: 1"), "{s}");
@@ -829,31 +1193,59 @@ fn ttf_incrusta_subconjunto_con_tounicode() {
     let d = tmpdir("ttf");
     let f = d.join("doc.dur");
     std::fs::write(&f, DOC_OK).unwrap();
-    let out = bin().arg(&f).arg("--ttf").arg(LIB).arg("--out").arg(&d).output().unwrap();
-    assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
+    let out = bin()
+        .arg(&f)
+        .arg("--ttf")
+        .arg(LIB)
+        .arg("--out")
+        .arg(&d)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
     let pdf = std::fs::read(d.join("doc.pdf")).unwrap();
     let has = |needle: &[u8]| pdf.windows(needle.len()).any(|w| w == needle);
     assert!(has(b"/Subtype /TrueType"), "fuente TrueType declarada");
     assert!(has(b"/FontFile2 6 0 R"), "FontFile2 referenciado");
     assert!(has(b"/ToUnicode 7 0 R"), "ToUnicode referenciado");
     assert!(has(b"/Encoding /WinAnsiEncoding"), "WinAnsiEncoding");
-    assert!(has(b"+LiberationSans"), "nombre PostScript con prefijo de subset");
+    assert!(
+        has(b"+LiberationSans"),
+        "nombre PostScript con prefijo de subset"
+    );
     // el FontFile2 lleva un TTF real (magic 0x00010000) al descomprimirlo
     let head = b"<</Length1 ";
-    let p = pdf.windows(head.len()).position(|w| w == head).expect("dict del FontFile2");
+    let p = pdf
+        .windows(head.len())
+        .position(|w| w == head)
+        .expect("dict del FontFile2");
     let rest = &pdf[p + head.len()..];
-    let len1: usize = String::from_utf8_lossy(&rest[..rest.iter().position(|b| *b == b' ').unwrap()]).parse().unwrap();
+    let len1: usize =
+        String::from_utf8_lossy(&rest[..rest.iter().position(|b| *b == b' ').unwrap()])
+            .parse()
+            .unwrap();
     // /Length del propio diccionario FontFile2 y el stream que le sigue
     let dlen: usize = {
         let lpos = rest.windows(8).position(|w| w == b"/Length ").unwrap();
         let tail = &rest[lpos + 8..];
-        String::from_utf8_lossy(&tail[..tail.iter().position(|b| *b == b'>').unwrap()]).trim().parse().unwrap()
+        String::from_utf8_lossy(&tail[..tail.iter().position(|b| *b == b'>').unwrap()])
+            .trim()
+            .parse()
+            .unwrap()
     };
     let sp = p + pdf[p..].windows(7).position(|w| w == b"stream\n").unwrap() + 7;
-    let decoded = durero_pdf::zlib::decompress(&pdf[sp..sp + dlen]).map(|v| v[..len1.min(v.len())].to_vec());
+    let decoded =
+        durero_pdf::zlib::decompress(&pdf[sp..sp + dlen]).map(|v| v[..len1.min(v.len())].to_vec());
     let decoded = decoded.expect("FontFile2 en Flate");
     assert_eq!(&decoded[..4], &[0, 1, 0, 0], "cabecera TTF 0x00010000");
-    assert!(decoded.len() < 200_000, "el subconjunto pesa menos que la fuente entera: {}", decoded.len());
+    assert!(
+        decoded.len() < 200_000,
+        "el subconjunto pesa menos que la fuente entera: {}",
+        decoded.len()
+    );
     // sin --ttf no hay fuente incrustada (las 14 base, como antes)
     let d2 = tmpdir("ttf-sin");
     let f2 = d2.join("doc.dur");
@@ -861,7 +1253,10 @@ fn ttf_incrusta_subconjunto_con_tounicode() {
     let out2 = bin().arg(&f2).arg("--out").arg(&d2).output().unwrap();
     assert!(out2.status.success());
     let pdf2 = std::fs::read(d2.join("doc.pdf")).unwrap();
-    assert!(!pdf2.windows(10).any(|w| w == b"/FontFile2"), "sin --ttf no se incrusta");
+    assert!(
+        !pdf2.windows(10).any(|w| w == b"/FontFile2"),
+        "sin --ttf no se incrusta"
+    );
 }
 
 #[test]
@@ -869,23 +1264,47 @@ fn pdf_base_declara_tounicode_winansi_y_symbol() {
     let d = tmpdir("tounicode");
     let f = d.join("doc.dur");
     // texto con los signos que antes se copiaban mal: raya, comillas, euro, griega
-    std::fs::write(&f, "title T\n\nsection Uno\n\nEl rango —de 2026— cuesta 12 € y mide «poco».\n").unwrap();
+    std::fs::write(
+        &f,
+        "title T\n\nsection Uno\n\nEl rango —de 2026— cuesta 12 € y mide «poco».\n",
+    )
+    .unwrap();
     let out = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
-    assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
+    assert!(
+        out.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
     let pdf = std::fs::read(d.join("doc.pdf")).unwrap();
     // las 9 fuentes base referencian un /ToUnicode
     let text = String::from_utf8_lossy(&pdf);
-    assert_eq!(text.matches("/ToUnicode ").count(), 9, "cada fuente base con su ToUnicode");
+    assert_eq!(
+        text.matches("/ToUnicode ").count(),
+        9,
+        "cada fuente base con su ToUnicode"
+    );
     assert!(text.contains("/Type /CMap /CMapName /Durero-WinAnsi-UCS"));
     assert!(text.contains("/Type /CMap /CMapName /Durero-Symbol-UCS"));
     // pdfinfo --tounicode lista los dos mapas con los pares esperados
-    let info = bin().arg("pdfinfo").arg(d.join("doc.pdf")).arg("--tounicode").output().unwrap();
+    let info = bin()
+        .arg("pdfinfo")
+        .arg(d.join("doc.pdf"))
+        .arg("--tounicode")
+        .output()
+        .unwrap();
     let s = String::from_utf8_lossy(&info.stdout);
     assert!(s.contains("Durero-WinAnsi-UCS (218 pares)"), "{s}");
-    assert!(s.contains("97→U+2014") && s.contains("80→U+20AC") && s.contains("AB→U+00AB"), "{s}");
+    assert!(
+        s.contains("97→U+2014") && s.contains("80→U+20AC") && s.contains("AB→U+00AB"),
+        "{s}"
+    );
     assert!(s.contains("Durero-Symbol-UCS (46 pares)"), "{s}");
     // sin --tounicode no se lista
-    let info2 = bin().arg("pdfinfo").arg(d.join("doc.pdf")).output().unwrap();
+    let info2 = bin()
+        .arg("pdfinfo")
+        .arg(d.join("doc.pdf"))
+        .output()
+        .unwrap();
     assert!(!String::from_utf8_lossy(&info2.stdout).contains("tounicode:"));
 }
 
@@ -898,9 +1317,23 @@ fn epub_tres_archivos_minimos() {
         "title Libro de prueba\nauthor Ana Prueba\ndate 2026-12-15\ntemplate book\n\nsection Primera\n\nTexto uno.\n\nsection Segunda\n\nTexto dos.\n",
     )
     .unwrap();
-    let out = bin().arg(&f).arg("--epub").arg("--out").arg(&d).output().unwrap();
-    assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
-    assert!(String::from_utf8_lossy(&out.stdout).contains("EPUB emitido"), "{:?}", out.stdout);
+    let out = bin()
+        .arg(&f)
+        .arg("--epub")
+        .arg("--out")
+        .arg(&d)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(
+        String::from_utf8_lossy(&out.stdout).contains("EPUB emitido"),
+        "{:?}",
+        out.stdout
+    );
     let ep = d.join("libro-de-prueba.epub");
     assert!(ep.exists(), "el EPUB se llama por el título");
     let z = std::fs::read(&ep).unwrap();
@@ -921,16 +1354,29 @@ fn epub_tres_archivos_minimos() {
     assert!(has(b"<dc:title>Libro de prueba</dc:title>"));
     assert!(has(b"<dc:creator>Ana Prueba</dc:creator>"));
     assert!(has(b"application/oebps-package+xml"));
-    assert!(has(b"OEBPS/text/sec1.xhtml") && has(b"OEBPS/text/sec2.xhtml"), "un XHTML por sección");
+    assert!(
+        has(b"OEBPS/text/sec1.xhtml") && has(b"OEBPS/text/sec2.xhtml"),
+        "un XHTML por sección"
+    );
     // el ZIP declara sus entradas en el EOCD y cierra bien
     assert_eq!(&z[z.len() - 22..z.len() - 18], &[0x50, 0x4b, 0x05, 0x06]);
     let count = u16::from_le_bytes([z[z.len() - 12], z[z.len() - 11]]);
-    assert!(count as usize >= 7, "mimetype + container + opf + nav + title + sec1 + sec2 (y lo que añada OUT-06b): {}", count);
+    assert!(
+        count as usize >= 7,
+        "mimetype + container + opf + nav + title + sec1 + sec2 (y lo que añada OUT-06b): {}",
+        count
+    );
     // determinista: dos emisiones dan los mismos bytes
     let d2 = tmpdir("epub2");
     let f2 = d2.join("libro.dur");
     std::fs::copy(&f, &f2).unwrap();
-    let out2 = bin().arg(&f2).arg("--epub").arg("--out").arg(&d2).output().unwrap();
+    let out2 = bin()
+        .arg(&f2)
+        .arg("--epub")
+        .arg("--out")
+        .arg(&d2)
+        .output()
+        .unwrap();
     assert!(out2.status.success());
     let z2 = std::fs::read(d2.join("libro-de-prueba.epub")).unwrap();
     assert_eq!(z, z2, "EPUB determinista byte a byte");
@@ -950,21 +1396,44 @@ fn epub_incluye_figuras() {
         "title Libro con figuras\ndate 2026-12-15\ntemplate book\n\nsection Primera\nlabel p1\n\nTexto.\n\nsubsection Detalle\n\nMás texto.\n\nfigure\ncaption Una figura\nsource figs/suite.png\nalt Una gráfica\nwidth 0.8\nend\n\nsection Segunda\n\nCierre.\n",
     )
     .unwrap();
-    let out = bin().arg(&f).arg("--epub").arg("--out").arg(&d).output().unwrap();
-    assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
+    let out = bin()
+        .arg(&f)
+        .arg("--epub")
+        .arg("--out")
+        .arg(&d)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
     let z = std::fs::read(d.join("libro-con-figuras.epub")).unwrap();
     let has = |needle: &[u8]| z.windows(needle.len()).any(|w| w == needle);
     // la imagen viaja dentro en OEBPS/images y el XHTML la referencia
     assert!(has(b"OEBPS/images/suite.png"), "imagen empaquetada");
     assert!(has(b"src=\"images/suite.png\""), "el XHTML la referencia");
-    assert!(has(b"<item id=\"img1\" href=\"images/suite.png\" media-type=\"image/png\"/>"), "está en el manifiesto");
+    assert!(
+        has(b"<item id=\"img1\" href=\"images/suite.png\" media-type=\"image/png\"/>"),
+        "está en el manifiesto"
+    );
     // CSS de la plantilla y hoja enlazada
     assert!(has(b"OEBPS/style.css"), "style.css empaquetado");
-    assert!(has(b"<item id=\"css\" href=\"style.css\" media-type=\"text/css\"/>"));
-    assert!(has(b"<link rel=\"stylesheet\" type=\"text/css\" href=\"../style.css\"/>"));
+    assert!(has(
+        b"<item id=\"css\" href=\"style.css\" media-type=\"text/css\"/>"
+    ));
+    assert!(has(
+        b"<link rel=\"stylesheet\" type=\"text/css\" href=\"../style.css\"/>"
+    ));
     // nav con el índice real: la subsección apunta a su capítulo y ancla
-    assert!(has(b"<a href=\"text/sec1.xhtml#sec1\">1 Primera</a>"), "entrada de sección");
-    assert!(has(b"<a href=\"text/sec1.xhtml#sec-1-1\">1.1 Detalle</a>"), "entrada de subsección");
+    assert!(
+        has(b"<a href=\"text/sec1.xhtml#sec1\">1 Primera</a>"),
+        "entrada de sección"
+    );
+    assert!(
+        has(b"<a href=\"text/sec1.xhtml#sec-1-1\">1.1 Detalle</a>"),
+        "entrada de subsección"
+    );
     assert!(has(b"<a href=\"text/sec2.xhtml#sec2\">2 Segunda</a>"));
     // el ZIP sigue siendo válido y mimetype sigue primero y sin comprimir
     assert_eq!(&z[30..38], b"mimetype");
@@ -977,15 +1446,34 @@ fn subcomando_check_verifica_sin_emitir() {
     let d = tmpdir("subcheck");
     let f = d.join("doc.dur");
     std::fs::write(&f, DOC_OK).unwrap();
-    let out = bin().arg("check").arg(&f).arg("--out").arg(&d).output().unwrap();
-    assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
+    let out = bin()
+        .arg("check")
+        .arg(&f)
+        .arg("--out")
+        .arg(&d)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
     let s = String::from_utf8_lossy(&out.stdout);
     assert!(s.contains("comprobado") && s.contains("--check"), "{s}");
-    assert!(!d.join("doc.pdf").exists() && !d.join("doc.html").exists(), "check no emite artefactos");
+    assert!(
+        !d.join("doc.pdf").exists() && !d.join("doc.html").exists(),
+        "check no emite artefactos"
+    );
     // con error de sintaxis: sale 1 y no emite
     let bad = d.join("malo.dur");
     std::fs::write(&bad, "title T\n\ncalc\n1 +\nend\n").unwrap();
-    let out2 = bin().arg("check").arg(&bad).arg("--out").arg(&d).output().unwrap();
+    let out2 = bin()
+        .arg("check")
+        .arg(&bad)
+        .arg("--out")
+        .arg(&d)
+        .output()
+        .unwrap();
     assert!(!out2.status.success(), "un documento roto debe fallar");
     let e = String::from_utf8_lossy(&out2.stderr);
     assert!(e.contains("D0900") || e.contains("error"), "{e}");
@@ -1004,14 +1492,24 @@ fn fmt_normaliza_y_es_idempotente() {
     std::fs::write(&f, messy).unwrap();
     // --check: sale 1 si cambiaría
     let c1 = bin().arg("fmt").arg(&f).arg("--check").output().unwrap();
-    assert!(!c1.status.success(), "--check debe fallar en un documento sin formatear");
+    assert!(
+        !c1.status.success(),
+        "--check debe fallar en un documento sin formatear"
+    );
     assert!(String::from_utf8_lossy(&c1.stderr).contains("no está formateado"));
     // fmt: normaliza y sale 0
     let out = bin().arg("fmt").arg(&f).output().unwrap();
-    assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
+    assert!(
+        out.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
     assert!(String::from_utf8_lossy(&out.stdout).contains("formateado"));
     let a = std::fs::read_to_string(&f).unwrap();
-    assert_eq!(a, "title Un título\n\nsection Uno\n\nTexto con   espacios.\n");
+    assert_eq!(
+        a,
+        "title Un título\n\nsection Uno\n\nTexto con   espacios.\n"
+    );
     // idempotente: segundo fmt no cambia nada y --check sale 0
     let out2 = bin().arg("fmt").arg(&f).output().unwrap();
     assert!(out2.status.success());
@@ -1021,7 +1519,11 @@ fn fmt_normaliza_y_es_idempotente() {
     assert!(c2.status.success());
     // lo formateado sigue compilando
     let chk = bin().arg("check").arg(&f).output().unwrap();
-    assert!(chk.status.success(), "stderr: {}", String::from_utf8_lossy(&chk.stderr));
+    assert!(
+        chk.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&chk.stderr)
+    );
     // sin archivo: error de uso
     let noarg = bin().arg("fmt").output().unwrap();
     assert!(!noarg.status.success());
@@ -1065,10 +1567,18 @@ fn watch_recompila_al_cambiar() {
     assert!(status.success(), "watch sale 0 con --times cumplido");
     let mut out = String::new();
     use std::io::Read;
-    child.stdout.take().unwrap().read_to_string(&mut out).unwrap();
+    child
+        .stdout
+        .take()
+        .unwrap()
+        .read_to_string(&mut out)
+        .unwrap();
     assert!(out.contains("[watch] vigilando"), "{out}");
     assert_eq!(out.matches("[watch] recompilado").count(), 2, "{out}");
-    assert!(out.contains("PDF emitido"), "cada vuelta compone el PDF: {out}");
+    assert!(
+        out.contains("PDF emitido"),
+        "cada vuelta compone el PDF: {out}"
+    );
     assert!(d.join("doc.pdf").exists());
 }
 
@@ -1077,12 +1587,24 @@ fn init_crea_un_documento_que_compila() {
     let d = tmpdir("init");
     let proj = d.join("nuevo");
     let out = bin().arg("init").arg(&proj).output().unwrap();
-    assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
+    assert!(
+        out.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
     assert!(proj.join("main.dur").exists(), "crea main.dur");
     assert!(proj.join("README.md").exists(), "crea README.md");
     // el documento de partida compila
-    let chk = bin().arg("check").arg(proj.join("main.dur")).output().unwrap();
-    assert!(chk.status.success(), "stderr: {}", String::from_utf8_lossy(&chk.stderr));
+    let chk = bin()
+        .arg("check")
+        .arg(proj.join("main.dur"))
+        .output()
+        .unwrap();
+    assert!(
+        chk.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&chk.stderr)
+    );
     // no sobrescribe si ya existe
     let again = bin().arg("init").arg(&proj).output().unwrap();
     assert!(!again.status.success());
@@ -1106,19 +1628,40 @@ fn lsp_completion_devuelve_palabras_clave() {
     {
         let mut si = child.stdin.take().unwrap();
         si.write_all(lsp_msg(r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"processId":null,"rootUri":null,"capabilities":{}}}"#).as_bytes()).unwrap();
-        si.write_all(lsp_msg(r#"{"jsonrpc":"2.0","method":"initialized","params":{}}"#).as_bytes()).unwrap();
+        si.write_all(lsp_msg(r#"{"jsonrpc":"2.0","method":"initialized","params":{}}"#).as_bytes())
+            .unwrap();
         si.write_all(lsp_msg(r#"{"jsonrpc":"2.0","id":2,"method":"textDocument/completion","params":{"textDocument":{"uri":"file:///x.dur"},"position":{"line":0,"character":0}}}"#).as_bytes()).unwrap();
-        si.write_all(lsp_msg(r#"{"jsonrpc":"2.0","id":3,"method":"shutdown","params":null}"#).as_bytes()).unwrap();
-        si.write_all(lsp_msg(r#"{"jsonrpc":"2.0","method":"exit","params":null}"#).as_bytes()).unwrap();
+        si.write_all(
+            lsp_msg(r#"{"jsonrpc":"2.0","id":3,"method":"shutdown","params":null}"#).as_bytes(),
+        )
+        .unwrap();
+        si.write_all(lsp_msg(r#"{"jsonrpc":"2.0","method":"exit","params":null}"#).as_bytes())
+            .unwrap();
     }
     let mut out = String::new();
-    child.stdout.take().unwrap().read_to_string(&mut out).unwrap();
+    child
+        .stdout
+        .take()
+        .unwrap()
+        .read_to_string(&mut out)
+        .unwrap();
     let status = child.wait().unwrap();
     assert!(status.success(), "el servidor sale 0 con exit");
     assert!(out.contains("Content-Length:"), "responde en formato LSP");
-    assert!(out.contains("\"id\":1") && out.contains("completionProvider"), "{out}");
-    assert!(out.contains("\"id\":2") && out.contains("\"label\":\"section\"") && out.contains("\"label\":\"label\""), "{out}");
-    assert!(out.contains("\"id\":3") && out.contains("\"result\":null"), "shutdown responde null");
+    assert!(
+        out.contains("\"id\":1") && out.contains("completionProvider"),
+        "{out}"
+    );
+    assert!(
+        out.contains("\"id\":2")
+            && out.contains("\"label\":\"section\"")
+            && out.contains("\"label\":\"label\""),
+        "{out}"
+    );
+    assert!(
+        out.contains("\"id\":3") && out.contains("\"result\":null"),
+        "shutdown responde null"
+    );
 }
 
 #[test]
@@ -1135,15 +1678,24 @@ fn lsp_diagnostico_en_linea() {
         let mut si = child.stdin.take().unwrap();
         si.write_all(lsp_msg(r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"processId":null,"rootUri":null,"capabilities":{}}}"#).as_bytes()).unwrap();
         si.write_all(lsp_msg(r#"{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"file:///malo.dur","languageId":"durero","version":1,"text":"title T\n\nauthor\n"}}}"#).as_bytes()).unwrap();
-        si.write_all(lsp_msg(r#"{"jsonrpc":"2.0","method":"exit","params":null}"#).as_bytes()).unwrap();
+        si.write_all(lsp_msg(r#"{"jsonrpc":"2.0","method":"exit","params":null}"#).as_bytes())
+            .unwrap();
     }
     let mut out = String::new();
-    child.stdout.take().unwrap().read_to_string(&mut out).unwrap();
+    child
+        .stdout
+        .take()
+        .unwrap()
+        .read_to_string(&mut out)
+        .unwrap();
     let _ = child.wait();
     assert!(out.contains("textDocument/publishDiagnostics"), "{out}");
     assert!(out.contains("\"uri\":\"file:///malo.dur\""), "{out}");
     assert!(out.contains("\"severity\":1"), "{out}");
-    assert!(out.contains("\"line\":2"), "el error de `author` está en la línea 3 (0-based 2): {out}");
+    assert!(
+        out.contains("\"line\":2"),
+        "el error de `author` está en la línea 3 (0-based 2): {out}"
+    );
     assert!(out.contains("\"code\":\"D0900\""), "{out}");
 }
 
@@ -1164,16 +1716,25 @@ fn lsp_definicion_de_etiqueta() {
         si.write_all(lsp_msg(open).as_bytes()).unwrap();
         let def = r#"{"jsonrpc":"2.0","id":9,"method":"textDocument/definition","params":{"textDocument":{"uri":"file:///d.dur"},"position":{"line":5,"character":8}}}"#;
         si.write_all(lsp_msg(def).as_bytes()).unwrap();
-        si.write_all(lsp_msg(r#"{"jsonrpc":"2.0","method":"exit","params":null}"#).as_bytes()).unwrap();
+        si.write_all(lsp_msg(r#"{"jsonrpc":"2.0","method":"exit","params":null}"#).as_bytes())
+            .unwrap();
     }
     let mut out = String::new();
-    child.stdout.take().unwrap().read_to_string(&mut out).unwrap();
+    child
+        .stdout
+        .take()
+        .unwrap()
+        .read_to_string(&mut out)
+        .unwrap();
     let _ = child.wait();
     assert!(out.contains("\"id\":9"), "{out}");
     // el resultado de definition es la línea del label (0-based 3)
     let i = out.find("\"id\":9").unwrap();
     let seg = &out[i..];
-    assert!(seg.contains("\"line\":3"), "definition debe ir a la línea del label: {seg}");
+    assert!(
+        seg.contains("\"line\":3"),
+        "definition debe ir a la línea del label: {seg}"
+    );
     assert!(seg.contains("file:///d.dur"), "{seg}");
 }
 
@@ -1194,10 +1755,16 @@ fn lsp_formato_al_guardar() {
         si.write_all(lsp_msg(open).as_bytes()).unwrap();
         let fmt = r#"{"jsonrpc":"2.0","id":4,"method":"textDocument/formatting","params":{"textDocument":{"uri":"file:///f.dur"},"options":{"tabSize":4,"insertSpaces":true}}}"#;
         si.write_all(lsp_msg(fmt).as_bytes()).unwrap();
-        si.write_all(lsp_msg(r#"{"jsonrpc":"2.0","method":"exit","params":null}"#).as_bytes()).unwrap();
+        si.write_all(lsp_msg(r#"{"jsonrpc":"2.0","method":"exit","params":null}"#).as_bytes())
+            .unwrap();
     }
     let mut out = String::new();
-    child.stdout.take().unwrap().read_to_string(&mut out).unwrap();
+    child
+        .stdout
+        .take()
+        .unwrap()
+        .read_to_string(&mut out)
+        .unwrap();
     let _ = child.wait();
     let i = out.find("\"id\":4").expect("respuesta de formatting");
     let seg = &out[i..];
@@ -1217,7 +1784,12 @@ fn pre_commit_falla_si_no_formateado() {
             .args(args)
             .output()
             .unwrap();
-        assert!(st.status.success(), "git {:?}: {}", args, String::from_utf8_lossy(&st.stderr));
+        assert!(
+            st.status.success(),
+            "git {:?}: {}",
+            args,
+            String::from_utf8_lossy(&st.stderr)
+        );
     };
     git(&["init", "-q"]);
     git(&["config", "user.email", "t@t"]);
@@ -1238,7 +1810,10 @@ fn pre_commit_falla_si_no_formateado() {
         .env("DURERO_BIN", env!("CARGO_BIN_EXE_durero"))
         .output()
         .unwrap();
-    assert!(!out.status.success(), "el hook debe fallar con un .dur sin formatear");
+    assert!(
+        !out.status.success(),
+        "el hook debe fallar con un .dur sin formatear"
+    );
     assert!(String::from_utf8_lossy(&out.stderr).contains("no está formateado"));
     // formateado: el hook pasa
     let _ = bin().arg("fmt").arg(&f).output().unwrap();
@@ -1249,7 +1824,11 @@ fn pre_commit_falla_si_no_formateado() {
         .env("DURERO_BIN", env!("CARGO_BIN_EXE_durero"))
         .output()
         .unwrap();
-    assert!(out2.status.success(), "stderr: {}", String::from_utf8_lossy(&out2.stderr));
+    assert!(
+        out2.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&out2.stderr)
+    );
     // .dur que no verifica (autor sin texto): el hook falla aunque esté formateado
     std::fs::write(&f, "title T\n\nauthor\n").unwrap();
     git(&["add", "doc.dur"]);
@@ -1259,7 +1838,10 @@ fn pre_commit_falla_si_no_formateado() {
         .env("DURERO_BIN", env!("CARGO_BIN_EXE_durero"))
         .output()
         .unwrap();
-    assert!(!out3.status.success(), "un .dur que no verifica debe fallar el hook");
+    assert!(
+        !out3.status.success(),
+        "un .dur que no verifica debe fallar el hook"
+    );
     assert!(String::from_utf8_lossy(&out3.stderr).contains("no verifica"));
 }
 
@@ -1270,30 +1852,70 @@ fn template_slides_emite_pdf_16_9_y_una_pagina_por_seccion() {
     let src = "title Presentación\nauthor Equipo\ntemplate slides\n\nsection Contexto\n\nPrimera diapositiva con texto grande.\n\nsection Resultados\n\nSegunda diapositiva con texto grande.\n";
     std::fs::write(&f, src).unwrap();
     let out = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
-    assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
+    assert!(
+        out.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
     let html = std::fs::read_to_string(d.join("presentacion.html")).unwrap();
     assert!(html.contains("class=\"template-slides theme-light\""));
-    assert!(html.contains("13.333in 7.5in"), "HTML fija página panorámica 16:9");
-    assert!(html.contains("page-break-before: always"), "las secciones empiezan diapositiva");
+    assert!(
+        html.contains("13.333in 7.5in"),
+        "HTML fija página panorámica 16:9"
+    );
+    assert!(
+        html.contains("page-break-before: always"),
+        "las secciones empiezan diapositiva"
+    );
     let pdf = std::fs::read(d.join("presentacion.pdf")).unwrap();
     let raw = String::from_utf8_lossy(&pdf);
-    assert!(raw.contains("/MediaBox [0 0 960.00 540.00]"), "MediaBox PDF 16:9: {}", raw.matches("/Type /Page ").count());
-    assert!(raw.matches("/Type /Page ").count() >= 2, "cada sección debe iniciar otra página");
+    assert!(
+        raw.contains("/MediaBox [0 0 960.00 540.00]"),
+        "MediaBox PDF 16:9: {}",
+        raw.matches("/Type /Page ").count()
+    );
+    assert!(
+        raw.matches("/Type /Page ").count() >= 2,
+        "cada sección debe iniciar otra página"
+    );
 }
 
 #[test]
 fn poster_tamanos_a0_a1() {
     let d = tmpdir("poster");
     for (template, class, media, page_css) in [
-        ("poster", "template-poster-a0", "/MediaBox [0 0 2383.94 3370.39]", "841mm 1189mm"),
-        ("poster-a0", "template-poster-a0", "/MediaBox [0 0 2383.94 3370.39]", "841mm 1189mm"),
-        ("poster-a1", "template-poster-a1", "/MediaBox [0 0 1683.78 2383.94]", "594mm 841mm"),
+        (
+            "poster",
+            "template-poster-a0",
+            "/MediaBox [0 0 2383.94 3370.39]",
+            "841mm 1189mm",
+        ),
+        (
+            "poster-a0",
+            "template-poster-a0",
+            "/MediaBox [0 0 2383.94 3370.39]",
+            "841mm 1189mm",
+        ),
+        (
+            "poster-a1",
+            "template-poster-a1",
+            "/MediaBox [0 0 1683.78 2383.94]",
+            "594mm 841mm",
+        ),
     ] {
         let f = d.join(format!("{}.dur", template));
-        let src = format!("title Póster\ntemplate {}\n\nsection Introducción\n\nResultado verificado.\n", template);
+        let src = format!(
+            "title Póster\ntemplate {}\n\nsection Introducción\n\nResultado verificado.\n",
+            template
+        );
         std::fs::write(&f, src).unwrap();
         let out = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
-        assert!(out.status.success(), "{}: {}", template, String::from_utf8_lossy(&out.stderr));
+        assert!(
+            out.status.success(),
+            "{}: {}",
+            template,
+            String::from_utf8_lossy(&out.stderr)
+        );
         let html = std::fs::read_to_string(d.join(format!("{}.html", template))).unwrap();
         assert!(html.contains(&format!("class=\"{} theme-light\"", class)));
         assert!(html.contains(page_css), "@page correcto para {}", template);
@@ -1314,7 +1936,12 @@ fn letter_y_memo_renderizan() {
         let src = format!("title Comunicación\nauthor Equipo Durero\ntemplate {}\n\nsection Asunto\n\nTexto de la comunicación verificada.\n", template);
         std::fs::write(&f, src).unwrap();
         let out = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
-        assert!(out.status.success(), "{}: {}", template, String::from_utf8_lossy(&out.stderr));
+        assert!(
+            out.status.success(),
+            "{}: {}",
+            template,
+            String::from_utf8_lossy(&out.stderr)
+        );
         let html = std::fs::read_to_string(d.join(format!("{}.html", template))).unwrap();
         assert!(html.contains(&format!("class=\"{} theme-light\"", accent)));
         assert!(html.contains("@page { size: A4;"));
@@ -1332,20 +1959,48 @@ fn theme_dark_cambia_paleta_sin_cambiar_valores_verificados() {
     let f = d.join("doc.dur");
     let src = DOC_OK.replace("title Presupuesto", "title Presupuesto\ntemplate article");
     std::fs::write(&f, src).unwrap();
-    let light = bin().arg(&f).arg("--out").arg(&d).arg("--theme").arg("light").output().unwrap();
-    assert!(light.status.success(), "{}", String::from_utf8_lossy(&light.stderr));
+    let light = bin()
+        .arg(&f)
+        .arg("--out")
+        .arg(&d)
+        .arg("--theme")
+        .arg("light")
+        .output()
+        .unwrap();
+    assert!(
+        light.status.success(),
+        "{}",
+        String::from_utf8_lossy(&light.stderr)
+    );
     let light_html = std::fs::read(d.join("doc.html")).unwrap();
     let light_pdf = std::fs::read(d.join("doc.pdf")).unwrap();
-    let dark = bin().arg(&f).arg("--out").arg(&d).arg("--theme").arg("dark").output().unwrap();
-    assert!(dark.status.success(), "{}", String::from_utf8_lossy(&dark.stderr));
+    let dark = bin()
+        .arg(&f)
+        .arg("--out")
+        .arg(&d)
+        .arg("--theme")
+        .arg("dark")
+        .output()
+        .unwrap();
+    assert!(
+        dark.status.success(),
+        "{}",
+        String::from_utf8_lossy(&dark.stderr)
+    );
     let dark_html = std::fs::read(d.join("doc.html")).unwrap();
     let dark_pdf = std::fs::read(d.join("doc.pdf")).unwrap();
     let lh = String::from_utf8_lossy(&light_html);
     let dh = String::from_utf8_lossy(&dark_html);
     assert!(lh.contains("theme-light") && dh.contains("theme-dark"));
     assert!(dh.contains("#0e1520") && dh.contains("#8fc1ff"));
-    assert!(lh.contains("1450.00") && dh.contains("1450.00"), "se conserva el valor calculado y renderizado");
-    assert_ne!(light_pdf, dark_pdf, "la paleta/fondo del PDF también cambia");
+    assert!(
+        lh.contains("1450.00") && dh.contains("1450.00"),
+        "se conserva el valor calculado y renderizado"
+    );
+    assert_ne!(
+        light_pdf, dark_pdf,
+        "la paleta/fondo del PDF también cambia"
+    );
     let invalid = bin().arg(&f).arg("--theme").arg("neon").output().unwrap();
     assert!(!invalid.status.success());
     assert!(String::from_utf8_lossy(&invalid.stderr).contains("tema desconocido"));
@@ -1358,22 +2013,44 @@ fn page_size_a5_b5_y_a4_default() {
     std::fs::write(&f, "title Tamaño\n\nPágina de prueba.\n").unwrap();
     let cases: &[(&[&str], &str, &str)] = &[
         (&[], "/MediaBox [0 0 595.28 841.89]", "A4"),
-        (&["--page-size", "A5"], "/MediaBox [0 0 419.53 595.28]", "A5"),
-        (&["--page-size", "B5"], "/MediaBox [0 0 499.84 708.66]", "B5"),
+        (
+            &["--page-size", "A5"],
+            "/MediaBox [0 0 419.53 595.28]",
+            "A5",
+        ),
+        (
+            &["--page-size", "B5"],
+            "/MediaBox [0 0 499.84 708.66]",
+            "B5",
+        ),
     ];
     for (args, media, css_size) in cases {
         let mut cmd = bin();
         cmd.arg(&f).arg("--out").arg(&d).args(*args);
         let out = cmd.output().unwrap();
-        assert!(out.status.success(), "{}: {}", css_size, String::from_utf8_lossy(&out.stderr));
+        assert!(
+            out.status.success(),
+            "{}: {}",
+            css_size,
+            String::from_utf8_lossy(&out.stderr)
+        );
         let pdf = std::fs::read(d.join("medida.pdf")).unwrap();
-        assert!(String::from_utf8_lossy(&pdf).contains(media), "MediaBox {}", css_size);
+        assert!(
+            String::from_utf8_lossy(&pdf).contains(media),
+            "MediaBox {}",
+            css_size
+        );
         if *css_size != "A4" {
             let html = std::fs::read_to_string(d.join("medida.html")).unwrap();
             assert!(html.contains(&format!("@page {{ size: {}; }}", css_size)));
         }
     }
-    let bad = bin().arg(&f).arg("--page-size").arg("Letter").output().unwrap();
+    let bad = bin()
+        .arg(&f)
+        .arg("--page-size")
+        .arg("Letter")
+        .output()
+        .unwrap();
     assert!(!bad.status.success());
     assert!(String::from_utf8_lossy(&bad.stderr).contains("tamaño de página desconocido"));
 }
@@ -1387,17 +2064,43 @@ fn margin_cli_aplica_y_rechaza() {
     assert!(default.status.success());
     let pdf_default = std::fs::read(d.join("margen.pdf")).unwrap();
     let html_default = std::fs::read_to_string(d.join("margen.html")).unwrap();
-    let custom = bin().arg(&f).arg("--out").arg(&d).arg("--margin").arg("48").output().unwrap();
-    assert!(custom.status.success(), "{}", String::from_utf8_lossy(&custom.stderr));
+    let custom = bin()
+        .arg(&f)
+        .arg("--out")
+        .arg(&d)
+        .arg("--margin")
+        .arg("48")
+        .output()
+        .unwrap();
+    assert!(
+        custom.status.success(),
+        "{}",
+        String::from_utf8_lossy(&custom.stderr)
+    );
     let pdf_custom = std::fs::read(d.join("margen.pdf")).unwrap();
     let html_custom = std::fs::read_to_string(d.join("margen.html")).unwrap();
     assert!(html_custom.contains("@page { margin: 48.00pt; }"));
-    assert!(!html_default.contains("@page { margin:"), "el margen por defecto se conserva");
+    assert!(
+        !html_default.contains("@page { margin:"),
+        "el margen por defecto se conserva"
+    );
     assert!(String::from_utf8_lossy(&pdf_custom).contains("/MediaBox [0 0 595.28 841.89]"));
-    assert_ne!(pdf_default, pdf_custom, "el margen modifica la composición PDF");
+    assert_ne!(
+        pdf_default, pdf_custom,
+        "el margen modifica la composición PDF"
+    );
     for bad_value in ["0", "201", "nope"] {
-        let bad = bin().arg(&f).arg("--margin").arg(bad_value).output().unwrap();
-        assert!(!bad.status.success(), "margen inválido {} debe rechazarse", bad_value);
+        let bad = bin()
+            .arg(&f)
+            .arg("--margin")
+            .arg(bad_value)
+            .output()
+            .unwrap();
+        assert!(
+            !bad.status.success(),
+            "margen inválido {} debe rechazarse",
+            bad_value
+        );
     }
 }
 
@@ -1426,7 +2129,11 @@ end
 "#;
     std::fs::write(&f, src).unwrap();
     let out = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
-    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
     let html = std::fs::read_to_string(d.join("matrices.html")).unwrap();
     assert_eq!(html.matches("<span class=\"math-grid\">").count(), 3);
     assert!(html.contains("math-matrix") && html.contains("math-left"));
@@ -1436,7 +2143,11 @@ end
 
     // La matriz no rectangular se diagnostica en parseo, antes de emitir.
     let bad = d.join("rota.dur");
-    std::fs::write(&bad, "title Rota\n\nmath\n\\begin{bmatrix}1 & 2 \\\\ 3\\end{bmatrix}\nend\n").unwrap();
+    std::fs::write(
+        &bad,
+        "title Rota\n\nmath\n\\begin{bmatrix}1 & 2 \\\\ 3\\end{bmatrix}\nend\n",
+    )
+    .unwrap();
     let out = bin().arg(&bad).arg("--out").arg(&d).output().unwrap();
     assert!(!out.status.success());
     assert!(String::from_utf8_lossy(&out.stderr).contains("no rectangular"));
@@ -1450,26 +2161,51 @@ fn ecuaciones_numeradas_por_seccion() {
     let src = "title Ecuaciones\n\nsection Primera\n\nmath\nx=1\nend\nlabel eq:uno\n\nsection Segunda\n\nmath\ny=2\nend\nlabel eq:dos\n\nmath\nz=3\nend\nlabel eq:tres\n\nVer {ref:eq:uno}, {ref:eq:dos} y {ref:eq:tres}.\n";
     std::fs::write(&f, src).unwrap();
     let out = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
-    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
     let html = std::fs::read_to_string(d.join("eq.html")).unwrap();
-    for (label, number) in [("eq:uno", "(1.1)"), ("eq:dos", "(2.1)"), ("eq:tres", "(2.2)")] {
-        assert!(html.contains(&format!("href=\"#{}\">{}</a>", label, number)), "{} => {}", label, number);
+    for (label, number) in [
+        ("eq:uno", "(1.1)"),
+        ("eq:dos", "(2.1)"),
+        ("eq:tres", "(2.2)"),
+    ] {
+        assert!(
+            html.contains(&format!("href=\"#{}\">{}</a>", label, number)),
+            "{} => {}",
+            label,
+            number
+        );
         assert!(html.contains(&format!("<span class=\"mn\">{}</span>", number)));
     }
-    assert!(std::fs::read(d.join("eq.pdf")).unwrap().starts_with(b"%PDF-1.4"));
+    assert!(std::fs::read(d.join("eq.pdf"))
+        .unwrap()
+        .starts_with(b"%PDF-1.4"));
 }
 
 #[test]
 fn left_right_escalados_y_diagnosticados() {
     let d = tmpdir("left-right");
     let f = d.join("delims.dur");
-    std::fs::write(&f, "title Delimitadores\n\nmath\n\\left(\\frac{a}{b}+\\sqrt{x}\\right)\nend\n").unwrap();
+    std::fs::write(
+        &f,
+        "title Delimitadores\n\nmath\n\\left(\\frac{a}{b}+\\sqrt{x}\\right)\nend\n",
+    )
+    .unwrap();
     let out = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
-    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
     let html = std::fs::read_to_string(d.join("delims.html")).unwrap();
     assert!(html.contains("class=\"math-delimited\""));
     assert!(html.contains("class=\"math-delim\">(</span>"));
-    assert!(std::fs::read(d.join("delims.pdf")).unwrap().starts_with(b"%PDF-1.4"));
+    assert!(std::fs::read(d.join("delims.pdf"))
+        .unwrap()
+        .starts_with(b"%PDF-1.4"));
     for (name, math) in [("missing", r"\left[x+1"), ("mismatch", r"\left(x+1\right]")] {
         let bad = d.join(format!("{}.dur", name));
         std::fs::write(&bad, format!("title Bad\n\nmath\n{}\nend\n", math)).unwrap();
@@ -1487,14 +2223,25 @@ fn teoremas_y_definiciones_numerados() {
     let src = "title Fundamentos\n\nsection Bases\n\n[theorem] Todo número par es divisible por dos.\nlabel thm:par\n\n[lemma] La suma de pares es par.\nlabel lem:suma\n\n[definition] Un primo tiene exactamente dos divisores positivos.\nlabel def:primo\n\nsection Consecuencias\n\n[theorem] La suma de dos múltiplos de dos también es múltiplo de dos.\nlabel thm:sumapar\n\nUsamos {ref:thm:par}, {ref:lem:suma}, {ref:def:primo} y {ref:thm:sumapar}.\n";
     std::fs::write(&f, src).unwrap();
     let out = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
-    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
     let html = std::fs::read_to_string(d.join("teoremas.html")).unwrap();
-    for text in ["Teorema 1.1.", "Lema 1.1.", "Definición 1.1.", "Teorema 2.1."] {
+    for text in [
+        "Teorema 1.1.",
+        "Lema 1.1.",
+        "Definición 1.1.",
+        "Teorema 2.1.",
+    ] {
         assert!(html.contains(text), "falta numeración {text}");
     }
     assert!(html.contains("href=\"#thm:par\">Teorema 1.1.</a>"));
     assert!(html.contains("id=\"lem:suma\""));
-    assert!(std::fs::read(d.join("teoremas.pdf")).unwrap().starts_with(b"%PDF-1.4"));
+    assert!(std::fs::read(d.join("teoremas.pdf"))
+        .unwrap()
+        .starts_with(b"%PDF-1.4"));
 }
 
 #[test]
@@ -1504,56 +2251,114 @@ fn tabla_caption_y_source() {
     let src = "title Tabla con nota\n\nfigure\ncaption Gráfico previo\nend\n\ntable\ncaption Ventas por categoría\nsource Elaboración propia, datos verificados\nConcepto | Monto\n:------- | ----:\nCafé | 1250\nend\n";
     std::fs::write(&f, src).unwrap();
     let out = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
-    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
     let html = std::fs::read_to_string(d.join("tabla.html")).unwrap();
     assert!(html.contains("<caption><strong>Tabla 1.</strong> Ventas por categoría</caption>"));
-    assert!(html.contains("class=\"table-source\">Fuente: Elaboración propia, datos verificados</p>"));
-    assert!(html.contains("Figura 1"), "la numeración de figuras continúa independiente");
+    assert!(
+        html.contains("class=\"table-source\">Fuente: Elaboración propia, datos verificados</p>")
+    );
+    assert!(
+        html.contains("Figura 1"),
+        "la numeración de figuras continúa independiente"
+    );
     let pdf = std::fs::read(d.join("tabla.pdf")).unwrap();
     assert!(pdf.starts_with(b"%PDF-1.4"));
-    let epub = bin().arg(&f).arg("--epub").arg("--out").arg(&d).output().unwrap();
-    assert!(epub.status.success(), "{}", String::from_utf8_lossy(&epub.stderr));
-    assert!(std::fs::read_dir(&d).unwrap().any(|e| e.unwrap().path().extension().and_then(|x| x.to_str()) == Some("epub")));
+    let epub = bin()
+        .arg(&f)
+        .arg("--epub")
+        .arg("--out")
+        .arg(&d)
+        .output()
+        .unwrap();
+    assert!(
+        epub.status.success(),
+        "{}",
+        String::from_utf8_lossy(&epub.stderr)
+    );
+    assert!(std::fs::read_dir(&d).unwrap().any(|e| e
+        .unwrap()
+        .path()
+        .extension()
+        .and_then(|x| x.to_str())
+        == Some("epub")));
 }
 
 #[test]
 fn tabla_larga_repite_cabecera_y_alinea_decimales() {
     let d = tmpdir("table-pages-decimals");
     let f = d.join("datos.dur");
-    let mut src = String::from("title Datos tabulares\n\ntable\nCABECERA_UNICA | Importe\n:--------------- | ---.---\n");
+    let mut src = String::from(
+        "title Datos tabulares\n\ntable\nCABECERA_UNICA | Importe\n:--------------- | ---.---\n",
+    );
     for i in 0..100 {
-        let value = if i % 3 == 0 { "2.3" } else if i % 3 == 1 { "123.45" } else { "7" };
+        let value = if i % 3 == 0 {
+            "2.3"
+        } else if i % 3 == 1 {
+            "123.45"
+        } else {
+            "7"
+        };
         src.push_str(&format!("Producto {:03} | {}\n", i, value));
     }
     src.push_str("end\n");
     std::fs::write(&f, src).unwrap();
     let out = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
-    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
     let html = std::fs::read_to_string(d.join("datos.html")).unwrap();
     assert!(html.contains("<th class=\"d\">Importe</th>"));
     assert!(html.contains("<span class=\"decimal-cell\">"));
     assert!(html.contains("style=\"width:3ch\""));
     let pdf = std::fs::read(d.join("datos.pdf")).unwrap();
     let raw = String::from_utf8_lossy(&pdf);
-    assert!(raw.matches("/Type /Page ").count() >= 2, "la tabla supera una página");
+    assert!(
+        raw.matches("/Type /Page ").count() >= 2,
+        "la tabla supera una página"
+    );
     let marker = b"/Filter /FlateDecode /Length ";
     let mut at = 0usize;
     let mut decoded = Vec::new();
     while at < pdf.len() {
-        let rel = match pdf[at..].windows(marker.len()).position(|w| w == marker) { Some(x) => x, None => break };
+        let rel = match pdf[at..].windows(marker.len()).position(|w| w == marker) {
+            Some(x) => x,
+            None => break,
+        };
         let p = at + rel + marker.len();
         let digits = pdf[p..].iter().take_while(|b| b.is_ascii_digit()).count();
-        if digits == 0 { break; }
-        let len: usize = std::str::from_utf8(&pdf[p..p + digits]).unwrap().parse().unwrap();
+        if digits == 0 {
+            break;
+        }
+        let len: usize = std::str::from_utf8(&pdf[p..p + digits])
+            .unwrap()
+            .parse()
+            .unwrap();
         let stream_mark = b"stream\n";
-        let st_rel = pdf[p + digits..].windows(stream_mark.len()).position(|w| w == stream_mark).unwrap();
+        let st_rel = pdf[p + digits..]
+            .windows(stream_mark.len())
+            .position(|w| w == stream_mark)
+            .unwrap();
         let st = p + digits + st_rel + stream_mark.len();
         let en = st + len;
-        if en > pdf.len() { break; }
-        if let Ok(bytes) = durero_pdf::zlib::decompress(&pdf[st..en]) { decoded.extend(bytes); decoded.push(b'\n'); }
+        if en > pdf.len() {
+            break;
+        }
+        if let Ok(bytes) = durero_pdf::zlib::decompress(&pdf[st..en]) {
+            decoded.extend(bytes);
+            decoded.push(b'\n');
+        }
         at = en;
     }
     let decoded = String::from_utf8_lossy(&decoded);
     let repeated_header_tags = decoded.matches("/TH <</MCID").count();
-    assert!(repeated_header_tags >= 2, "PDF debe marcar la cabecera en cada página posterior; repeticiones={repeated_header_tags}");
+    assert!(
+        repeated_header_tags >= 2,
+        "PDF debe marcar la cabecera en cada página posterior; repeticiones={repeated_header_tags}"
+    );
 }

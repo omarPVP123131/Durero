@@ -8,8 +8,8 @@
 //! El ZIP se escribe a mano en modo *stored* (método 0): sin compresión, sin
 //! dependencias y determinista byte a byte (fecha fija 1980-01-01 00:00:00).
 
-use crate::{html_escape, inline_html, Ctx};
 use crate::synth;
+use crate::{html_escape, inline_html, Ctx};
 use durero_doc as doc;
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -100,7 +100,13 @@ fn img_name(src: &str, used: &mut BTreeMap<String, String>) -> Option<String> {
     let base = p.file_name()?.to_str()?.to_string();
     let clean: String = base
         .chars()
-        .map(|c| if c.is_ascii_alphanumeric() || "._-".contains(c) { c } else { '_' })
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || "._-".contains(c) {
+                c
+            } else {
+                '_'
+            }
+        })
         .collect();
     let mut name = clean.clone();
     let mut i = 1;
@@ -169,8 +175,14 @@ pub fn build(
         let mut body = String::new();
         body.push_str(&format!("<h1 class=\"doc\">{}</h1>\n", html_escape(&title)));
         if !author.is_empty() || !date.is_empty() {
-            let by: Vec<String> = [author.clone(), date.clone()].into_iter().filter(|s| !s.is_empty()).collect();
-            body.push_str(&format!("<p class=\"byline\">{}</p>\n", html_escape(&by.join(" · "))));
+            let by: Vec<String> = [author.clone(), date.clone()]
+                .into_iter()
+                .filter(|s| !s.is_empty())
+                .collect();
+            body.push_str(&format!(
+                "<p class=\"byline\">{}</p>\n",
+                html_escape(&by.join(" · "))
+            ));
         }
         chapters.push(Chapter {
             file: "text/title.xhtml".into(),
@@ -206,12 +218,22 @@ pub fn build(
                 sec_no += 1;
                 let anchor = match &h.label {
                     Some(l) => l.clone(),
-                    None => format!("sec-{}", h.number.clone().unwrap_or_else(|| sec_no.to_string()).replace('.', "-")),
+                    None => format!(
+                        "sec-{}",
+                        h.number
+                            .clone()
+                            .unwrap_or_else(|| sec_no.to_string())
+                            .replace('.', "-")
+                    ),
                 };
                 let id = format!("sec{}", sec_no);
                 anchor_targets.insert(anchor.clone(), format!("text/sec{}.xhtml#{}", sec_no, id));
                 let plain = doc::plain_text_in(&h.content, values, &numbering.labels);
-                let num = h.number.clone().map(|n| format!("{}  ", n)).unwrap_or_default();
+                let num = h
+                    .number
+                    .clone()
+                    .map(|n| format!("{}  ", n))
+                    .unwrap_or_default();
                 cur = Some(Chapter {
                     file: format!("text/sec{}.xhtml", sec_no),
                     id,
@@ -266,8 +288,18 @@ pub fn build(
             }
             Block::Paragraph(p) => {
                 if let Some(mark) = &p.theorem {
-                    let id = mark.label.as_ref().map(|l| format!(" id=\"{}\"", html_escape(l))).unwrap_or_default();
-                    cur_body.push_str(&format!("<p class=\"theorem\"{}><strong>{} {}.</strong> {}</p>\n", id, mark.kind.spanish(), html_escape(mark.number.as_deref().unwrap_or("?")), inline_html(&p.content, &cx)));
+                    let id = mark
+                        .label
+                        .as_ref()
+                        .map(|l| format!(" id=\"{}\"", html_escape(l)))
+                        .unwrap_or_default();
+                    cur_body.push_str(&format!(
+                        "<p class=\"theorem\"{}><strong>{} {}.</strong> {}</p>\n",
+                        id,
+                        mark.kind.spanish(),
+                        html_escape(mark.number.as_deref().unwrap_or("?")),
+                        inline_html(&p.content, &cx)
+                    ));
                 } else {
                     cur_body.push_str(&format!("<p>{}</p>\n", inline_html(&p.content, &cx)));
                 }
@@ -299,7 +331,11 @@ pub fn build(
             Block::Table(t) => {
                 cur_body.push_str("<table>\n");
                 if let Some(caption) = &t.caption {
-                    cur_body.push_str(&format!("<caption><strong>Tabla {}.</strong> {}</caption>\n", t.number.as_deref().unwrap_or("?"), inline_html(caption, &cx)));
+                    cur_body.push_str(&format!(
+                        "<caption><strong>Tabla {}.</strong> {}</caption>\n",
+                        t.number.as_deref().unwrap_or("?"),
+                        inline_html(caption, &cx)
+                    ));
                 }
                 cur_body.push_str("<thead>\n<tr>");
                 for (c, cell) in t.header.iter().enumerate() {
@@ -325,13 +361,20 @@ pub fn build(
                             let raw = doc::plain_text_in(cell, &cx.values, &cx.labels);
                             let (left, right) = super::decimal_widths(t, c, &cx.values, &cx.labels);
                             super::html_decimal_cell(&raw, left, right)
-                        } else { inline_html(cell, &cx) };
+                        } else {
+                            inline_html(cell, &cx)
+                        };
                         cur_body.push_str(&format!("<td{al}>{}</td>", content));
                     }
                     cur_body.push_str("</tr>\n");
                 }
                 cur_body.push_str("</tbody>\n</table>\n");
-                if let Some(source) = &t.source { cur_body.push_str(&format!("<p class=\"table-source\">Fuente: {}</p>\n", inline_html(source, &cx))); }
+                if let Some(source) = &t.source {
+                    cur_body.push_str(&format!(
+                        "<p class=\"table-source\">Fuente: {}</p>\n",
+                        inline_html(source, &cx)
+                    ));
+                }
             }
             Block::Figure(f) => {
                 let num = f.number.clone().unwrap_or_default();
@@ -396,7 +439,11 @@ pub fn build(
     if !notes.is_empty() {
         let mut b = String::from("<h1>Notas</h1>\n<ol class=\"footnotes\">\n");
         for (n, c) in &notes {
-            b.push_str(&format!("<li id=\"fn-{}\">{}</li>\n", n, inline_html(c, &cx)));
+            b.push_str(&format!(
+                "<li id=\"fn-{}\">{}</li>\n",
+                n,
+                inline_html(c, &cx)
+            ));
         }
         b.push_str("</ol>\n");
         chapters.push(Chapter {
@@ -434,12 +481,20 @@ pub fn build(
             None => {
                 // nivel > 1: se ancla en el capítulo cuya sección numérica es prefijo
                 let num = &e.number;
-                let hit = chapters
-                    .iter()
-                    .find(|c| c.title.starts_with(&format!("{}  ", num)) || c.title.starts_with(&format!("{} ", num)));
+                let hit = chapters.iter().find(|c| {
+                    c.title.starts_with(&format!("{}  ", num))
+                        || c.title.starts_with(&format!("{} ", num))
+                });
                 match hit {
                     Some(c) => format!("{}#{}", c.file, html_escape(&e.anchor)),
-                    None => format!("{}#{}", chapters.last().map(|c| c.file.as_str()).unwrap_or("text/title.xhtml"), html_escape(&e.anchor)),
+                    None => format!(
+                        "{}#{}",
+                        chapters
+                            .last()
+                            .map(|c| c.file.as_str())
+                            .unwrap_or("text/title.xhtml"),
+                        html_escape(&e.anchor)
+                    ),
                 }
             }
         };
@@ -455,7 +510,10 @@ pub fn build(
 
     // ---- content.opf: manifiesto, espina y metadatos -------------------------
     // identificador único determinista (sin reloj)
-    let ident = format!("urn:durero:{}", md5_hex_str(&format!("{}|{}|{}", title, author, date)));
+    let ident = format!(
+        "urn:durero:{}",
+        md5_hex_str(&format!("{}|{}|{}", title, author, date))
+    );
     let modified = if date.len() == 10 && date.as_bytes()[4] == b'-' {
         format!("{}T00:00:00Z", date)
     } else {
@@ -473,7 +531,13 @@ pub fn build(
     }
     let mut img_items = String::new();
     for (i, (_, name)) in images.iter().enumerate() {
-        let mt = match Path::new(name).extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase().as_str() {
+        let mt = match Path::new(name)
+            .extension()
+            .and_then(|e| e.to_str())
+            .unwrap_or("")
+            .to_ascii_lowercase()
+            .as_str()
+        {
             "svg" => "image/svg+xml",
             "png" => "image/png",
             "jpg" | "jpeg" => "image/jpeg",
@@ -510,19 +574,43 @@ pub fn build(
 
     // ---- ensambla el ZIP: mimetype primero y sin comprimir -------------------
     let mut entries: Vec<Entry> = vec![
-        Entry { name: "mimetype".into(), data: b"application/epub+zip".to_vec() },
-        Entry { name: "META-INF/container.xml".into(), data: container.as_bytes().to_vec() },
-        Entry { name: "OEBPS/content.opf".into(), data: opf.as_bytes().to_vec() },
-        Entry { name: "OEBPS/nav.xhtml".into(), data: nav.as_bytes().to_vec() },
-        Entry { name: "OEBPS/style.css".into(), data: crate::CSS.as_bytes().to_vec() },
+        Entry {
+            name: "mimetype".into(),
+            data: b"application/epub+zip".to_vec(),
+        },
+        Entry {
+            name: "META-INF/container.xml".into(),
+            data: container.as_bytes().to_vec(),
+        },
+        Entry {
+            name: "OEBPS/content.opf".into(),
+            data: opf.as_bytes().to_vec(),
+        },
+        Entry {
+            name: "OEBPS/nav.xhtml".into(),
+            data: nav.as_bytes().to_vec(),
+        },
+        Entry {
+            name: "OEBPS/style.css".into(),
+            data: crate::CSS.as_bytes().to_vec(),
+        },
     ];
     for ch in &chapters {
-        entries.push(Entry { name: format!("OEBPS/{}", ch.file), data: ch.xhtml.as_bytes().to_vec() });
+        entries.push(Entry {
+            name: format!("OEBPS/{}", ch.file),
+            data: ch.xhtml.as_bytes().to_vec(),
+        });
     }
     for (src, name) in &images {
-        if let Some(p) = base_dir.map(|b| b.join(src)).or_else(|| Some(Path::new(src).to_path_buf())) {
+        if let Some(p) = base_dir
+            .map(|b| b.join(src))
+            .or_else(|| Some(Path::new(src).to_path_buf()))
+        {
             if let Ok(data) = std::fs::read(&p) {
-                entries.push(Entry { name: format!("OEBPS/images/{}", name), data });
+                entries.push(Entry {
+                    name: format!("OEBPS/images/{}", name),
+                    data,
+                });
             }
         }
     }
@@ -542,7 +630,11 @@ fn slugify(s: &str) -> String {
         }
     }
     let out = out.trim_matches('-').to_string();
-    if out.is_empty() { "libro".into() } else { out }
+    if out.is_empty() {
+        "libro".into()
+    } else {
+        out
+    }
 }
 
 /// MD5 en hex (para el identificador determinista del libro): reutiliza una
@@ -555,9 +647,9 @@ fn md5_hex_str(s: &str) -> String {
 /// para el EPUB (los módulos del CLI no ven `durero-pdf` en su API).
 pub fn md5_hex(data: &[u8]) -> String {
     const S: [u32; 64] = [
-        7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 5, 9, 14, 20, 5, 9, 14, 20, 5, 9,
-        14, 20, 5, 9, 14, 20, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 6, 10, 15,
-        21, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21,
+        7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 5, 9, 14, 20, 5, 9, 14, 20, 5,
+        9, 14, 20, 5, 9, 14, 20, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 6, 10,
+        15, 21, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21,
     ];
     const K: [u32; 64] = [
         0xd76aa478, 0xe8c7b756, 0x242070db, 0xc1bdceee, 0xf57c0faf, 0x4787c62a, 0xa8304613,
@@ -578,12 +670,21 @@ pub fn md5_hex(data: &[u8]) -> String {
         msg.push(0);
     }
     msg.extend_from_slice(&bit_len.to_le_bytes());
-    let (mut a0, mut b0, mut c0, mut d0) =
-        (0x6745_2301u32, 0xefcd_ab89u32, 0x98ba_dcfeu32, 0x1032_5476u32);
+    let (mut a0, mut b0, mut c0, mut d0) = (
+        0x6745_2301u32,
+        0xefcd_ab89u32,
+        0x98ba_dcfeu32,
+        0x1032_5476u32,
+    );
     for chunk in msg.chunks(64) {
         let mut m = [0u32; 16];
         for i in 0..16 {
-            m[i] = u32::from_le_bytes([chunk[4 * i], chunk[4 * i + 1], chunk[4 * i + 2], chunk[4 * i + 3]]);
+            m[i] = u32::from_le_bytes([
+                chunk[4 * i],
+                chunk[4 * i + 1],
+                chunk[4 * i + 2],
+                chunk[4 * i + 3],
+            ]);
         }
         let (mut a, mut b, mut c, mut d) = (a0, b0, c0, d0);
         for i in 0..64 {
@@ -627,8 +728,14 @@ mod tests {
     #[test]
     fn zip_stored_es_un_zip_valido() {
         let z = zip_stored(&[
-            Entry { name: "mimetype".into(), data: b"application/epub+zip".to_vec() },
-            Entry { name: "a.txt".into(), data: b"hola".to_vec() },
+            Entry {
+                name: "mimetype".into(),
+                data: b"application/epub+zip".to_vec(),
+            },
+            Entry {
+                name: "a.txt".into(),
+                data: b"hola".to_vec(),
+            },
         ]);
         assert_eq!(&z[..4], &[0x50, 0x4b, 0x03, 0x04]);
         // múltiplo de bytes, con el EOCD al final

@@ -26,10 +26,13 @@ jobs:
       - name: Clonar dependencia Abada-Lang fijada
         run: git clone --depth 1 --branch v1.0.0-rc.1 https://github.com/omarPVP123131/Abada-Lang.git ../abada-src
 
-      - name: Instalar Rust estable y llvm-tools
+      - name: Instalar Rust estable, rustfmt y llvm-tools
         uses: dtolnay/rust-toolchain@stable
         with:
-          components: llvm-tools-preview
+          components: rustfmt, llvm-tools-preview
+
+      - name: Formato Rust (ING-08)
+        run: cargo fmt --package durero-doc --package durero-synth --package durero-verify --package durero-pdf --package durero-cli -- --check
 
       - name: Instalar validadores PDF independientes
         run: |

@@ -24,26 +24,46 @@ use std::path::{Path, PathBuf};
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let theme = args.iter().position(|a| a == "--theme").and_then(|i| args.get(i + 1)).map(String::as_str).unwrap_or("light");
-    let page_size_arg = args.iter().position(|a| a == "--page-size").and_then(|i| args.get(i + 1)).map(|s| s.to_ascii_uppercase());
+    let theme = args
+        .iter()
+        .position(|a| a == "--theme")
+        .and_then(|i| args.get(i + 1))
+        .map(String::as_str)
+        .unwrap_or("light");
+    let page_size_arg = args
+        .iter()
+        .position(|a| a == "--page-size")
+        .and_then(|i| args.get(i + 1))
+        .map(|s| s.to_ascii_uppercase());
     if args.iter().any(|a| a == "--page-size") && page_size_arg.is_none() {
         eprintln!("durero: --page-size requiere A4, A5 o B5");
         std::process::exit(1);
     }
-    if let Some(size) = &page_size_arg { if !["A4", "A5", "B5"].contains(&size.as_str()) {
-        eprintln!("durero: tamaño de página desconocido '{}'; usa A4, A5 o B5", size);
-        std::process::exit(1);
-    }}
+    if let Some(size) = &page_size_arg {
+        if !["A4", "A5", "B5"].contains(&size.as_str()) {
+            eprintln!(
+                "durero: tamaño de página desconocido '{}'; usa A4, A5 o B5",
+                size
+            );
+            std::process::exit(1);
+        }
+    }
     let page_size = page_size_arg.as_deref();
-    let margin = args.iter().position(|a| a == "--margin").and_then(|i| args.get(i + 1)).and_then(|s| s.parse::<f64>().ok());
+    let margin = args
+        .iter()
+        .position(|a| a == "--margin")
+        .and_then(|i| args.get(i + 1))
+        .and_then(|s| s.parse::<f64>().ok());
     if args.iter().any(|a| a == "--margin") && margin.is_none() {
         eprintln!("durero: --margin requiere un número de puntos (entre 1 y 200)");
         std::process::exit(1);
     }
-    if let Some(m) = margin { if !(1.0..=200.0).contains(&m) {
-        eprintln!("durero: margen fuera de rango (usa 1–200 pt)");
-        std::process::exit(1);
-    }}
+    if let Some(m) = margin {
+        if !(1.0..=200.0).contains(&m) {
+            eprintln!("durero: margen fuera de rango (usa 1–200 pt)");
+            std::process::exit(1);
+        }
+    }
     if theme != "light" && theme != "dark" {
         eprintln!("durero: tema desconocido '{}'; usa light o dark", theme);
         std::process::exit(1);
@@ -70,13 +90,18 @@ fn main() {
         std::process::exit(if args.is_empty() { 1 } else { 0 });
     }
     if args[0] == "--version" || args[0] == "-V" {
-        println!("durero {} — documentos verificados", env!("CARGO_PKG_VERSION"));
+        println!(
+            "durero {} — documentos verificados",
+            env!("CARGO_PKG_VERSION")
+        );
         std::process::exit(0);
     }
     if args[0] == "pdfinfo" {
         let tounicode = args.iter().any(|a| a == "--tounicode");
         std::process::exit(cmd_pdfinfo(
-            args.get(1).map(|s| s.as_str()).filter(|a| !a.starts_with("--")),
+            args.get(1)
+                .map(|s| s.as_str())
+                .filter(|a| !a.starts_with("--")),
             tounicode,
         ));
     }
@@ -99,12 +124,29 @@ fn main() {
             a.iter().any(|x| x == "--typography-report"),
             a.iter().any(|x| x == "--embed"),
             use_color(&a),
-            a.iter().position(|x| x == "--out").and_then(|i| a.get(i + 1)).map(PathBuf::from),
-            a.iter().position(|x| x == "--ttf").and_then(|i| a.get(i + 1)).map(PathBuf::from),
+            a.iter()
+                .position(|x| x == "--out")
+                .and_then(|i| a.get(i + 1))
+                .map(PathBuf::from),
+            a.iter()
+                .position(|x| x == "--ttf")
+                .and_then(|i| a.get(i + 1))
+                .map(PathBuf::from),
             a.iter().any(|x| x == "--epub"),
-            a.iter().position(|x| x == "--theme").and_then(|i| a.get(i + 1)).map(String::as_str).unwrap_or("light"),
-            a.iter().position(|x| x == "--page-size").and_then(|i| a.get(i + 1)).map(|s| s.to_ascii_uppercase()).as_deref(),
-            a.iter().position(|x| x == "--margin").and_then(|i| a.get(i + 1)).and_then(|s| s.parse::<f64>().ok()),
+            a.iter()
+                .position(|x| x == "--theme")
+                .and_then(|i| a.get(i + 1))
+                .map(String::as_str)
+                .unwrap_or("light"),
+            a.iter()
+                .position(|x| x == "--page-size")
+                .and_then(|i| a.get(i + 1))
+                .map(|s| s.to_ascii_uppercase())
+                .as_deref(),
+            a.iter()
+                .position(|x| x == "--margin")
+                .and_then(|i| a.get(i + 1))
+                .and_then(|s| s.parse::<f64>().ok()),
         );
         std::process::exit(code);
     }
@@ -163,7 +205,10 @@ assert total > 0.00
                 "# Mi documento\n\nCompila con `durero main.dur --out out` (genera PDF y HTML).\nVerifica sin emitir con `durero check main.dur`.\n",
             );
         }
-        println!("[ok] proyecto creado en {}: main.dur (compila con `durero main.dur --out out`)", dir.display());
+        println!(
+            "[ok] proyecto creado en {}: main.dur (compila con `durero main.dur --out out`)",
+            dir.display()
+        );
         std::process::exit(0);
     }
     // HER-05: `durero watch <doc.dur> [--out dir] [--interval ms] [--times N]`
@@ -171,7 +216,9 @@ assert total > 0.00
         let path = match args.get(1) {
             Some(p) if !p.starts_with("--") => p.clone(),
             _ => {
-                eprintln!("uso: durero watch <archivo.dur> [--out <dir>] [--interval <ms>] [--times <n>]");
+                eprintln!(
+                    "uso: durero watch <archivo.dur> [--out <dir>] [--interval <ms>] [--times <n>]"
+                );
                 std::process::exit(1);
             }
         };
@@ -193,7 +240,23 @@ assert total > 0.00
             .map(PathBuf::from);
         println!("[watch] vigilando {} (cada {} ms)", path, interval);
         watch::watch(Path::new(&path), interval, times, || {
-            run(&path, false, false, false, false, false, false, false, false, out_dir.clone(), None, false, theme, page_size, margin)
+            run(
+                &path,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                out_dir.clone(),
+                None,
+                false,
+                theme,
+                page_size,
+                margin,
+            )
         });
         std::process::exit(0);
     }
@@ -219,14 +282,22 @@ assert total > 0.00
                 println!("[ok] {}", path);
                 std::process::exit(0);
             }
-            eprintln!("aviso[W0200]: {} no está formateado ({} línea(s) cambiarían)", path, n);
+            eprintln!(
+                "aviso[W0200]: {} no está formateado ({} línea(s) cambiarían)",
+                path, n
+            );
             std::process::exit(1);
         }
         if let Err(e) = std::fs::write(&path, &formatted) {
             eprintln!("durero: no se pudo escribir {}: {}", path, e);
             std::process::exit(1);
         }
-        println!("{} formateado {} ({} línea(s))", paint(use_color(&args), "32", "[ok]"), path, n);
+        println!(
+            "{} formateado {} ({} línea(s))",
+            paint(use_color(&args), "32", "[ok]"),
+            path,
+            n
+        );
         std::process::exit(0);
     }
     let color = use_color(&args);
@@ -256,7 +327,10 @@ assert total > 0.00
         std::process::exit(1);
     }
 
-    std::process::exit(run(&path, only_html, no_pdf, check, timings, stats, typor, embed, color, out_dir, ttf_path, only_epub, theme, page_size, margin));
+    std::process::exit(run(
+        &path, only_html, no_pdf, check, timings, stats, typor, embed, color, out_dir, ttf_path,
+        only_epub, theme, page_size, margin,
+    ));
 }
 
 /// HER-23: color en la salida si es terminal, sin `--no-color` ni `NO_COLOR`.
@@ -299,13 +373,20 @@ fn cmd_pdfinfo(path: Option<&str>, tounicode: bool) -> i32 {
     let pages = text.matches("/Type /Page ").count();
     let mut fonts: Vec<String> = Vec::new();
     for seg in text.split("/BaseFont /").skip(1) {
-        let name: String = seg.chars().take_while(|c| !c.is_whitespace() && *c != '/').collect();
+        let name: String = seg
+            .chars()
+            .take_while(|c| !c.is_whitespace() && *c != '/')
+            .collect();
         if !name.is_empty() && !fonts.contains(&name) {
             fonts.push(name);
         }
     }
     let images = text.matches("/Subtype /Image").count();
-    let header: String = bytes.iter().take_while(|b| **b != b'\n').map(|b| *b as char).collect();
+    let header: String = bytes
+        .iter()
+        .take_while(|b| **b != b'\n')
+        .map(|b| *b as char)
+        .collect();
     println!("archivo: {}", path);
     println!("versión: {} ({} bytes)", header.trim(), bytes.len());
     println!("páginas: {}", pages);
@@ -370,7 +451,12 @@ fn cmd_pdfinfo(path: Option<&str>, tounicode: bool) -> i32 {
                     .filter(|(b, _)| [0x97u32, 0x96, 0xAB, 0xBB, 0x80].contains(b))
                     .map(|(b, cp)| format!("{:02X}→U+{:04X}", b, cp))
                     .collect();
-                println!("tounicode: {} ({} pares) {}", name, pairs.len(), sample.join(" "));
+                println!(
+                    "tounicode: {} ({} pares) {}",
+                    name,
+                    pairs.len(),
+                    sample.join(" ")
+                );
             }
         }
     }
@@ -381,11 +467,19 @@ fn find_bytes(hay: &[u8], needle: &[u8], from: usize) -> Option<usize> {
     if from >= hay.len() || needle.is_empty() {
         return None;
     }
-    hay[from..].windows(needle.len()).position(|w| w == needle).map(|p| p + from)
+    hay[from..]
+        .windows(needle.len())
+        .position(|w| w == needle)
+        .map(|p| p + from)
 }
 
 /// HER-08: cuentas de un documento (se llama al final del pipeline con lo ya verificado).
-fn print_stats(path: &str, parsed: &doc::Document, syn: &synth::Synthesis, pdf_bytes: Option<&[u8]>) {
+fn print_stats(
+    path: &str,
+    parsed: &doc::Document,
+    syn: &synth::Synthesis,
+    pdf_bytes: Option<&[u8]>,
+) {
     let mut words = 0usize;
     let mut paras = 0usize;
     let mut headings = 0usize;
@@ -482,7 +576,10 @@ fn run(
     }
     // LEN-15: avisos de probable errata en palabras clave (no bloquean)
     for (line, word, sug) in doc::keyword_warnings(&src) {
-        eprintln!("aviso[W0100]: {}:{}: «{}» parece un error de palabra clave — ¿quisiste decir `{}`?", path, line, word, sug);
+        eprintln!(
+            "aviso[W0100]: {}:{}: «{}» parece un error de palabra clave — ¿quisiste decir `{}`?",
+            path, line, word, sug
+        );
     }
     if let Some(e) = doc::check_citations(&parsed) {
         // BIB-09: cita sin referencia — código propio D0901 (SPEC §9)
@@ -502,7 +599,10 @@ fn run(
     }
 
     if timings {
-        println!("[time] parse {:.2} ms", t_parse.elapsed().as_secs_f64() * 1000.0);
+        println!(
+            "[time] parse {:.2} ms",
+            t_parse.elapsed().as_secs_f64() * 1000.0
+        );
     }
     // VER-21: aviso si una figura declara `source` y el archivo no está
     let base_dir = Path::new(path).parent().map(|p| p.to_path_buf());
@@ -530,12 +630,19 @@ fn run(
     let work_dir = std::env::temp_dir().join(format!("durero-work-{}", std::process::id()));
 
     if timings {
-        println!("[time] synth {:.2} ms", t_synth.elapsed().as_secs_f64() * 1000.0);
+        println!(
+            "[time] synth {:.2} ms",
+            t_synth.elapsed().as_secs_f64() * 1000.0
+        );
     }
     let t_verify = Instant::now();
     let verified = match verify::verify(&parsed, &syn, path, &work_dir) {
         verify::VerifyOutcome::Ok(v) => v,
-        verify::VerifyOutcome::Rejected { diags, dur_lines, raw: _ } => {
+        verify::VerifyOutcome::Rejected {
+            diags,
+            dur_lines,
+            raw: _,
+        } => {
             eprintln!("error[D0101]: el documento no verifica — Ábada rechazó los números\n");
             for (d, dl) in diags.iter().zip(dur_lines.iter()) {
                 let mut out = d.render();
@@ -561,12 +668,19 @@ fn run(
                     Some(n) => format!("«{n}»"),
                     None => format!("{}", r.n),
                 };
-                eprintln!("  · contrato {} ({}:{}): {}  →  FALSA", label, path, r.dur_line, r.expr);
+                eprintln!(
+                    "  · contrato {} ({}:{}): {}  →  FALSA",
+                    label, path, r.dur_line, r.expr
+                );
             }
             eprintln!("\nCorrige el valor, el cálculo o la aserción. El PDF no se genera.");
             return 1;
         }
-        verify::VerifyOutcome::EvalError { code, msg, dur_line } => {
+        verify::VerifyOutcome::EvalError {
+            code,
+            msg,
+            dur_line,
+        } => {
             match dur_line {
                 Some(l) => eprintln!("error[{}]: {}\n  --> {}:{}", code, msg, path, l),
                 None => eprintln!("error[{}]: {}", code, msg),
@@ -576,27 +690,47 @@ fn run(
     };
 
     if timings {
-        println!("[time] verify {:.2} ms", t_verify.elapsed().as_secs_f64() * 1000.0);
+        println!(
+            "[time] verify {:.2} ms",
+            t_verify.elapsed().as_secs_f64() * 1000.0
+        );
     }
     let ok_tag = paint(color, "32", "[ok]");
-    println!("{} verificado por Ábada ({} funciones en el módulo sintetizado)", ok_tag, syn.source.matches("function ").count());
+    println!(
+        "{} verificado por Ábada ({} funciones en el módulo sintetizado)",
+        ok_tag,
+        syn.source.matches("function ").count()
+    );
     for r in &verified.contract_results {
         let label = match &r.name {
             Some(n) => format!("«{n}»"),
             None => format!("{}", r.n),
         };
-        println!("{} contrato {} cumple ({}:{}): {}", ok_tag, label, path, r.dur_line, r.expr);
+        println!(
+            "{} contrato {} cumple ({}:{}): {}",
+            ok_tag, label, path, r.dur_line, r.expr
+        );
     }
 
     // render
     let dir = out_dir.unwrap_or_else(|| {
-        Path::new(path).parent().map(|p| p.to_path_buf()).unwrap_or_else(|| PathBuf::from("."))
+        Path::new(path)
+            .parent()
+            .map(|p| p.to_path_buf())
+            .unwrap_or_else(|| PathBuf::from("."))
     });
     if let Err(e) = std::fs::create_dir_all(&dir) {
-        eprintln!("durero: no se pudo crear el directorio {}: {}", dir.display(), e);
+        eprintln!(
+            "durero: no se pudo crear el directorio {}: {}",
+            dir.display(),
+            e
+        );
         return 1;
     }
-    let stem = Path::new(path).file_stem().and_then(|s| s.to_str()).unwrap_or("documento");
+    let stem = Path::new(path)
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or("documento");
 
     if typor {
         // TIP-16: inspector tipográfico — no toca el PDF, solo informa
@@ -617,7 +751,10 @@ fn run(
             path
         );
         if timings {
-            println!("[time] total {:.2} ms", t_all.elapsed().as_secs_f64() * 1000.0);
+            println!(
+                "[time] total {:.2} ms",
+                t_all.elapsed().as_secs_f64() * 1000.0
+            );
         }
         return 0;
     }
@@ -625,20 +762,44 @@ fn run(
     let html_base = Path::new(path).parent().map(|p| p.to_path_buf());
     if only_epub {
         let t_epub = Instant::now();
-        let (name, bytes) = epub::build(&parsed, &verified.values, &syn, &numbering, html_base.as_deref());
+        let (name, bytes) = epub::build(
+            &parsed,
+            &verified.values,
+            &syn,
+            &numbering,
+            html_base.as_deref(),
+        );
         let ep = dir.join(&name);
         if let Err(e) = std::fs::write(&ep, &bytes) {
             eprintln!("durero: no se pudo escribir {}: {}", ep.display(), e);
             return 1;
         }
-        println!("{} EPUB emitido: {} ({} bytes)", ok_tag, ep.display(), bytes.len());
+        println!(
+            "{} EPUB emitido: {} ({} bytes)",
+            ok_tag,
+            ep.display(),
+            bytes.len()
+        );
         if timings {
-            println!("[time] epub {:.2} ms", t_epub.elapsed().as_secs_f64() * 1000.0);
+            println!(
+                "[time] epub {:.2} ms",
+                t_epub.elapsed().as_secs_f64() * 1000.0
+            );
         }
         return 0;
     }
     let t_html = Instant::now();
-    let html = render_html(&parsed, &verified.values, &syn, &numbering, embed, html_base.as_deref(), theme, page_size, margin);
+    let html = render_html(
+        &parsed,
+        &verified.values,
+        &syn,
+        &numbering,
+        embed,
+        html_base.as_deref(),
+        theme,
+        page_size,
+        margin,
+    );
     let html_path = dir.join(format!("{}.html", stem));
     if let Err(e) = std::fs::write(&html_path, &html) {
         eprintln!("durero: no se pudo escribir {}: {}", html_path.display(), e);
@@ -646,7 +807,10 @@ fn run(
     }
     println!("{} HTML emitido: {}", ok_tag, html_path.display());
     if timings {
-        println!("[time] html {:.2} ms", t_html.elapsed().as_secs_f64() * 1000.0);
+        println!(
+            "[time] html {:.2} ms",
+            t_html.elapsed().as_secs_f64() * 1000.0
+        );
     }
 
     let mut pdf_for_stats: Option<Vec<u8>> = None;
@@ -660,8 +824,14 @@ fn run(
             _ => None,
         };
         let pdf_bytes = durero_pdf::render_with_layout(
-            &parsed, &verified.values, &numbering, base_dir.as_deref(),
-            ttf_path.as_deref(), theme == "dark", size_pt, margin,
+            &parsed,
+            &verified.values,
+            &numbering,
+            base_dir.as_deref(),
+            ttf_path.as_deref(),
+            theme == "dark",
+            size_pt,
+            margin,
         );
         let pdf_path = dir.join(format!("{}.pdf", stem));
         if let Err(e) = std::fs::write(&pdf_path, &pdf_bytes) {
@@ -670,7 +840,10 @@ fn run(
         }
         println!("{} PDF emitido: {}", ok_tag, pdf_path.display());
         if timings {
-            println!("[time] pdf {:.2} ms", t_pdf.elapsed().as_secs_f64() * 1000.0);
+            println!(
+                "[time] pdf {:.2} ms",
+                t_pdf.elapsed().as_secs_f64() * 1000.0
+            );
         }
         pdf_for_stats = Some(pdf_bytes);
     }
@@ -685,7 +858,10 @@ fn run(
         print_stats(path, &parsed, &syn, pdf_for_stats.as_deref());
     }
     if timings {
-        println!("[time] total {:.2} ms", t_all.elapsed().as_secs_f64() * 1000.0);
+        println!(
+            "[time] total {:.2} ms",
+            t_all.elapsed().as_secs_f64() * 1000.0
+        );
     }
     0
 }
@@ -722,7 +898,11 @@ fn data_uri(src: &str, base_dir: Option<&Path>) -> Option<String> {
         _ => PathBuf::from(src),
     };
     let bytes = std::fs::read(&p).ok()?;
-    let ext = p.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+    let ext = p
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
     let mime = match ext.as_str() {
         "png" => "image/png",
         "jpg" | "jpeg" => "image/jpeg",
@@ -739,17 +919,31 @@ fn b64(data: &[u8]) -> String {
     const T: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut out = String::with_capacity((data.len() + 2) / 3 * 4);
     for chunk in data.chunks(3) {
-        let b = [chunk[0], *chunk.get(1).unwrap_or(&0), *chunk.get(2).unwrap_or(&0)];
+        let b = [
+            chunk[0],
+            *chunk.get(1).unwrap_or(&0),
+            *chunk.get(2).unwrap_or(&0),
+        ];
         out.push(T[(b[0] >> 2) as usize] as char);
         out.push(T[(((b[0] & 0x03) << 4) | (b[1] >> 4)) as usize] as char);
-        out.push(if chunk.len() > 1 { T[(((b[1] & 0x0f) << 2) | (b[2] >> 6)) as usize] as char } else { '=' });
-        out.push(if chunk.len() > 2 { T[(b[2] & 0x3f) as usize] as char } else { '=' });
+        out.push(if chunk.len() > 1 {
+            T[(((b[1] & 0x0f) << 2) | (b[2] >> 6)) as usize] as char
+        } else {
+            '='
+        });
+        out.push(if chunk.len() > 2 {
+            T[(b[2] & 0x3f) as usize] as char
+        } else {
+            '='
+        });
     }
     out
 }
 
 pub(crate) fn html_escape(s: &str) -> String {
-    s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
+    s.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
 }
 
 /// Render de una secuencia en línea → HTML: texto, marcas, interpolaciones,
@@ -774,17 +968,15 @@ pub(crate) fn inline_html(inlines: &[doc::Inline], cx: &Ctx) -> String {
             doc::Inline::Bold(v) => {
                 out.push_str(&format!("<strong>{}</strong>", inline_html(v, cx)))
             }
-            doc::Inline::Italic(v) => {
-                out.push_str(&format!("<em>{}</em>", inline_html(v, cx)))
-            }
-            doc::Inline::Link { text, href } => {
-                out.push_str(&format!(
-                    "<a href=\"{}\">{}</a>",
-                    html_escape(href),
-                    inline_html(text, cx)
-                ))
-            }
-            doc::Inline::Interp { name, thousands, .. } => {
+            doc::Inline::Italic(v) => out.push_str(&format!("<em>{}</em>", inline_html(v, cx))),
+            doc::Inline::Link { text, href } => out.push_str(&format!(
+                "<a href=\"{}\">{}</a>",
+                html_escape(href),
+                inline_html(text, cx)
+            )),
+            doc::Inline::Interp {
+                name, thousands, ..
+            } => {
                 let raw = cx.values.get(name).cloned().unwrap_or_else(|| "¿?".into());
                 out.push_str(&format!(
                     "<span class=\"v\">{}</span>",
@@ -794,7 +986,11 @@ pub(crate) fn inline_html(inlines: &[doc::Inline], cx: &Ctx) -> String {
             doc::Inline::Ref { label, .. } => {
                 let num = cx.labels.get(label).cloned().unwrap_or_default();
                 let display = if num.is_empty() { label.clone() } else { num };
-                out.push_str(&format!("<a class=\"ref\" href=\"#{}\">{}</a>", html_escape(label), html_escape(&display)));
+                out.push_str(&format!(
+                    "<a class=\"ref\" href=\"#{}\">{}</a>",
+                    html_escape(label),
+                    html_escape(&display)
+                ));
             }
             doc::Inline::Math { node, .. } => {
                 out.push_str(&format!("<span class=\"m\">{}</span>", math_html(node, cx)));
@@ -886,14 +1082,25 @@ pub(crate) fn math_html(node: &doc::math::MathNode, cx: &Ctx) -> String {
     }
 }
 
-pub(crate) fn decimal_widths(t: &doc::TableBlock, column: usize, values: &BTreeMap<String, String>, labels: &BTreeMap<String, String>) -> (usize, usize) {
-    let mut left = 0usize; let mut right = 0usize;
+pub(crate) fn decimal_widths(
+    t: &doc::TableBlock,
+    column: usize,
+    values: &BTreeMap<String, String>,
+    labels: &BTreeMap<String, String>,
+) -> (usize, usize) {
+    let mut left = 0usize;
+    let mut right = 0usize;
     for row in &t.rows {
         if let Some(cell) = row.get(column) {
             let raw = doc::plain_text_in(cell, values, labels);
-            if raw.chars().any(|c| c.is_ascii_digit()) && raw.chars().all(|c| c.is_ascii_digit() || matches!(c, '.' | ',' | '-' | '+' | ' ')) {
+            if raw.chars().any(|c| c.is_ascii_digit())
+                && raw
+                    .chars()
+                    .all(|c| c.is_ascii_digit() || matches!(c, '.' | ',' | '-' | '+' | ' '))
+            {
                 let (a, b) = raw.trim().split_once('.').unwrap_or((raw.trim(), ""));
-                left = left.max(a.chars().count()); right = right.max(b.chars().count());
+                left = left.max(a.chars().count());
+                right = right.max(b.chars().count());
             }
         }
     }
@@ -902,11 +1109,22 @@ pub(crate) fn decimal_widths(t: &doc::TableBlock, column: usize, values: &BTreeM
 
 pub(crate) fn html_decimal_cell(raw: &str, left: usize, right: usize) -> String {
     let raw = raw.trim();
-    if !raw.chars().any(|c| c.is_ascii_digit()) || !raw.chars().all(|c| c.is_ascii_digit() || matches!(c, '.' | ',' | '-' | '+' | ' ')) {
+    if !raw.chars().any(|c| c.is_ascii_digit())
+        || !raw
+            .chars()
+            .all(|c| c.is_ascii_digit() || matches!(c, '.' | ',' | '-' | '+' | ' '))
+    {
         return html_escape(raw);
     }
-    let (whole, frac, has_dot) = match raw.split_once('.') { Some((a, b)) => (a, b, true), None => (raw, "", false) };
-    let dot = if has_dot { "." } else { "<span class=\"dec-dot\" aria-hidden=\"true\">.</span>" };
+    let (whole, frac, has_dot) = match raw.split_once('.') {
+        Some((a, b)) => (a, b, true),
+        None => (raw, "", false),
+    };
+    let dot = if has_dot {
+        "."
+    } else {
+        "<span class=\"dec-dot\" aria-hidden=\"true\">.</span>"
+    };
     format!("<span class=\"decimal-cell\"><span class=\"dec-int\" style=\"width:{}ch\">{}</span>{}<span class=\"dec-frac\" style=\"width:{}ch\">{}</span></span>", left, html_escape(whole), dot, right, html_escape(frac))
 }
 
@@ -921,7 +1139,14 @@ fn render_html(
     page_size: Option<&str>,
     margin: Option<f64>,
 ) -> String {
-    let cx = Ctx { values, labels: &numbering.labels, notes: std::cell::RefCell::new(Vec::new()), refs: doc::reference_map(docm), numbering, template: docm.template };
+    let cx = Ctx {
+        values,
+        labels: &numbering.labels,
+        notes: std::cell::RefCell::new(Vec::new()),
+        refs: doc::reference_map(docm),
+        numbering,
+        template: docm.template,
+    };
     let mut body = String::new();
 
     if let Some(t) = &docm.meta.title {
@@ -977,9 +1202,24 @@ fn render_html(
             }
             doc::Block::Paragraph(p) => {
                 if let Some(mark) = &p.theorem {
-                    let id = mark.label.as_ref().map(|l| format!(" id=\"{}\"", html_escape(l))).unwrap_or_default();
+                    let id = mark
+                        .label
+                        .as_ref()
+                        .map(|l| format!(" id=\"{}\"", html_escape(l)))
+                        .unwrap_or_default();
                     let number = mark.number.as_deref().unwrap_or("?");
-                    body.push_str(&format!("<p class=\"theorem theorem-{}\"{}><strong>{} {}.</strong> {}</p>\n", match mark.kind { doc::TheoremKind::Theorem => "theorem", doc::TheoremKind::Lemma => "lemma", doc::TheoremKind::Definition => "definition" }, id, mark.kind.spanish(), html_escape(number), inline_html(&p.content, &cx)));
+                    body.push_str(&format!(
+                        "<p class=\"theorem theorem-{}\"{}><strong>{} {}.</strong> {}</p>\n",
+                        match mark.kind {
+                            doc::TheoremKind::Theorem => "theorem",
+                            doc::TheoremKind::Lemma => "lemma",
+                            doc::TheoremKind::Definition => "definition",
+                        },
+                        id,
+                        mark.kind.spanish(),
+                        html_escape(number),
+                        inline_html(&p.content, &cx)
+                    ));
                 } else {
                     body.push_str(&format!("<p>{}</p>\n", inline_html(&p.content, &cx)));
                 }
@@ -1011,7 +1251,11 @@ fn render_html(
             doc::Block::Table(t) => {
                 body.push_str("<table>\n");
                 if let Some(caption) = &t.caption {
-                    body.push_str(&format!("<caption><strong>Tabla {}.</strong> {}</caption>\n", t.number.as_deref().unwrap_or("?"), inline_html(caption, &cx)));
+                    body.push_str(&format!(
+                        "<caption><strong>Tabla {}.</strong> {}</caption>\n",
+                        t.number.as_deref().unwrap_or("?"),
+                        inline_html(caption, &cx)
+                    ));
                 }
                 body.push_str("<thead>\n<tr>");
                 for (c, cell) in t.header.iter().enumerate() {
@@ -1037,13 +1281,20 @@ fn render_html(
                             let raw = doc::plain_text_in(cell, &cx.values, &cx.labels);
                             let (left, right) = decimal_widths(t, c, &cx.values, &cx.labels);
                             html_decimal_cell(&raw, left, right)
-                        } else { inline_html(cell, &cx) };
+                        } else {
+                            inline_html(cell, &cx)
+                        };
                         body.push_str(&format!("<td{al}>{}</td>", content));
                     }
                     body.push_str("</tr>\n");
                 }
                 body.push_str("</tbody>\n</table>\n");
-                if let Some(source) = &t.source { body.push_str(&format!("<p class=\"table-source\">Fuente: {}</p>\n", inline_html(source, &cx))); }
+                if let Some(source) = &t.source {
+                    body.push_str(&format!(
+                        "<p class=\"table-source\">Fuente: {}</p>\n",
+                        inline_html(source, &cx)
+                    ));
+                }
             }
             doc::Block::Figure(f) => {
                 let num = f.number.clone().unwrap_or_default();
@@ -1069,7 +1320,7 @@ fn render_html(
                 };
                 if !cap.is_empty() {
                     let anchor = match &f.label {
-                        Some(l) => format!(" id=\"{}\"" , html_escape(l)),
+                        Some(l) => format!(" id=\"{}\"", html_escape(l)),
                         None => String::new(),
                     };
                     body.push_str(&format!(
@@ -1174,7 +1425,8 @@ fn render_html(
 
 /// Tema oscuro común para las plantillas; la paleta PDF se configura por separado.
 fn theme_css(theme: &str) -> &'static str {
-    if theme == "dark" { r#"
+    if theme == "dark" {
+        r#"
 body.theme-dark { background: #0e1520; color: #e7edf5; color-scheme: dark; }
 body.theme-dark main { color: #e7edf5; }
 body.theme-dark h1, body.theme-dark h2, body.theme-dark h3, body.theme-dark strong { color: #8fc1ff; }
@@ -1182,11 +1434,16 @@ body.theme-dark a { color: #9bcaff; }
 body.theme-dark table, body.theme-dark th, body.theme-dark td { border-color: #435166; }
 body.theme-dark blockquote, body.theme-dark .byline { color: #b6c3d4; }
 body.theme-dark footer { color: #c1ccda; }
-"# } else { "" }
+"#
+    } else {
+        ""
+    }
 }
 
 fn margin_css(margin: Option<f64>) -> String {
-    margin.map(|m| format!("@page {{ margin: {:.2}pt; }}", m)).unwrap_or_default()
+    margin
+        .map(|m| format!("@page {{ margin: {:.2}pt; }}", m))
+        .unwrap_or_default()
 }
 
 fn page_size_css(page_size: Option<&str>) -> &'static str {
@@ -1202,7 +1459,8 @@ fn page_size_css(page_size: Option<&str>) -> &'static str {
 fn template_css(t: doc::Template) -> &'static str {
     match t {
         doc::Template::Article => "",
-        doc::Template::Magazine => r#"
+        doc::Template::Magazine => {
+            r#"
 body.template-magazine { background: #f3efe6; }
 body.template-magazine main { max-width: 980px; columns: 2; column-gap: 2.6rem; font-family: 'Times New Roman', Times, Georgia, serif; }
 body.template-magazine h1.doc { column-span: all; font-size: 3.6rem; line-height: 1.02; text-transform: uppercase; letter-spacing: -.01em; border-top: 10px solid #16130f; padding-top: .35em; color: #16130f; }
@@ -1214,8 +1472,10 @@ body.template-magazine p { text-align: justify; hyphens: auto; }
 body.template-magazine figure { margin: 1.2rem 0; }
 body.template-magazine figcaption { border-top: 1px solid #16130f; padding-top: .3rem; font-size: .82rem; }
 body.template-magazine .figlabel { color: #b02323; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; margin-right: .3em; }
-"#,
-        doc::Template::Apa => r#"
+"#
+        }
+        doc::Template::Apa => {
+            r#"
 body.template-apa { background: #fff; }
 body.template-apa main { max-width: 720px; font-family: 'Times New Roman', Times, serif; font-size: 12pt; line-height: 2; }
 body.template-apa h1.doc { text-align: center; font-size: 12pt; font-weight: 700; margin: 0 0 .5em; }
@@ -1228,8 +1488,10 @@ body.template-apa p { text-align: left; text-indent: .5in; margin: 0; }
 body.template-apa .toc, body.template-apa nav.toc { display: none; }
 body.template-apa figcaption { font-size: 12pt; }
 body.template-apa .figlabel { font-weight: 700; font-style: italic; }
-"#,
-        doc::Template::Ieee => r#"
+"#
+        }
+        doc::Template::Ieee => {
+            r#"
 body.template-ieee { background: #fff; }
 body.template-ieee main { max-width: 900px; columns: 2; column-gap: 1.6rem; font-family: 'Times New Roman', Times, serif; font-size: 10pt; }
 body.template-ieee h1.doc { column-span: all; text-align: center; font-size: 24pt; font-family: 'Times New Roman', Times, serif; margin: .4em 0 .2em; }
@@ -1241,24 +1503,30 @@ body.template-ieee p { text-align: justify; text-indent: 1.2em; margin: 0 0 .35e
 body.template-ieee .toc { display: none; }
 body.template-ieee figure { margin: .8rem 0; }
 body.template-ieee figcaption { font-size: 8pt; }
-"#,
-        doc::Template::Letter => r#"
+"#
+        }
+        doc::Template::Letter => {
+            r#"
 @page { size: A4; margin: 25mm 28mm; }
 body.template-letter { background: #fff; color: #202833; }
 body.template-letter main { max-width: 690px; margin: 3rem auto; font: 1.08rem/1.55 Georgia, 'Times New Roman', serif; }
 body.template-letter h1.doc { color: #1f4772; font-size: 2rem; font-weight: 600; border-bottom: 1px solid #9aafc5; padding-bottom: .45em; margin-bottom: 1.3em; }
 body.template-letter .byline { color: #52647a; margin: 0 0 2em; }
 body.template-letter h2 { color: #1f4772; font-size: 1.2rem; }
-"#,
-        doc::Template::Memo => r#"
+"#
+        }
+        doc::Template::Memo => {
+            r#"
 @page { size: A4; margin: 22mm 24mm; }
 body.template-memo { background: #fff; color: #202833; }
 body.template-memo main { max-width: 760px; margin: 2.5rem auto; font: 1rem/1.5 Arial, Helvetica, sans-serif; }
 body.template-memo h1.doc { color: #842f1f; font-size: 1.85rem; text-transform: uppercase; letter-spacing: .06em; border-bottom: 4px solid #842f1f; padding-bottom: .35em; }
 body.template-memo .byline { border-top: 1px solid #d6d0cc; padding-top: .75em; margin-bottom: 1.5em; color: #515860; }
 body.template-memo h2 { color: #842f1f; font-size: 1.15rem; }
-"#,
-        doc::Template::PosterA0 => r#"
+"#
+        }
+        doc::Template::PosterA0 => {
+            r#"
 @page { size: 841mm 1189mm; margin: 0; }
 body.template-poster-a0 { background: #f3f6fa; color: #142033; }
 body.template-poster-a0 main { box-sizing: border-box; width: 100%; min-height: 100vh; padding: 5vh 6vw; font: 2.2rem/1.4 Arial, Helvetica, sans-serif; }
@@ -1266,8 +1534,10 @@ body.template-poster-a0 h1.doc { color: #174f91; font-size: 5rem; line-height: 1
 body.template-poster-a0 h2 { color: #174f91; font-size: 3.4rem; border-bottom: 2px solid #bdd1e8; }
 body.template-poster-a0 h3 { color: #2676c9; font-size: 2.6rem; }
 body.template-poster-a0 footer { display: none; }
-"#,
-        doc::Template::PosterA1 => r#"
+"#
+        }
+        doc::Template::PosterA1 => {
+            r#"
 @page { size: 594mm 841mm; margin: 0; }
 body.template-poster-a1 { background: #f3f6fa; color: #142033; }
 body.template-poster-a1 main { box-sizing: border-box; width: 100%; min-height: 100vh; padding: 5vh 6vw; font: 1.65rem/1.4 Arial, Helvetica, sans-serif; }
@@ -1275,8 +1545,10 @@ body.template-poster-a1 h1.doc { color: #174f91; font-size: 3.8rem; line-height:
 body.template-poster-a1 h2 { color: #174f91; font-size: 2.7rem; border-bottom: 2px solid #bdd1e8; }
 body.template-poster-a1 h3 { color: #2676c9; font-size: 2rem; }
 body.template-poster-a1 footer { display: none; }
-"#,
-        doc::Template::Slides => r#"
+"#
+        }
+        doc::Template::Slides => {
+            r#"
 @page { size: 13.333in 7.5in; margin: 0; }
 body.template-slides { background: #f4f7fb; color: #142033; }
 body.template-slides main { box-sizing: border-box; width: 100%; min-height: 100vh; padding: 7vh 7vw; font-family: Arial, Helvetica, sans-serif; font-size: 1.55rem; line-height: 1.35; }
@@ -1291,8 +1563,10 @@ body.template-slides li { margin: .25em 0; }
 body.template-slides figure { text-align: center; }
 body.template-slides img { max-height: 45vh; object-fit: contain; }
 body.template-slides footer { display: none; }
-"#,
-        doc::Template::Book => r#"
+"#
+        }
+        doc::Template::Book => {
+            r#"
 body.template-book { background: #fbf9f4; }
 body.template-book main { max-width: 660px; font-family: Georgia, 'Times New Roman', serif; font-size: 1.08rem; line-height: 1.72; }
 body.template-book h1.doc { text-align: center; font-size: 2.5rem; font-weight: 700; margin-top: 1.2em; }
@@ -1301,7 +1575,8 @@ body.template-book h2 { font-size: 1.7rem; border-bottom: 1px solid #999; paddin
 body.template-book h2 + p::first-letter { float: left; font-size: 3.6em; line-height: .84; padding: .04em .07em 0 0; font-weight: 700; }
 body.template-book p { text-align: justify; text-indent: 1.4em; hyphens: auto; }
 body.template-book .toc { text-align: left; }
-"#,
+"#
+        }
     }
 }
 

@@ -37,11 +37,21 @@ pub struct ContractResult {
 pub enum VerifyOutcome {
     Ok(Verified),
     /// Ábada rechazó el módulo: diagnósticos ya re-mapeados al .dur.
-    Rejected { diags: Vec<Diagnostic>, dur_lines: Vec<u32>, raw: String },
+    Rejected {
+        diags: Vec<Diagnostic>,
+        dur_lines: Vec<u32>,
+        raw: String,
+    },
     /// Un contrato editorial es falso → NO se emite.
-    ContractViolated { results: Vec<ContractResult> },
+    ContractViolated {
+        results: Vec<ContractResult>,
+    },
     /// Fallo de evaluación (interpolación inexistente, contrato no Boolean…)
-    EvalError { code: &'static str, msg: String, dur_line: Option<u32> },
+    EvalError {
+        code: &'static str,
+        msg: String,
+        dur_line: Option<u32>,
+    },
 }
 
 /// Re-mapea el diagnóstico: sustituye la línea del módulo sintetizado por la
@@ -64,12 +74,7 @@ fn remap(d: &Diagnostic, line_map: &[u32]) -> (Diagnostic, u32) {
     (out, dur_line)
 }
 
-pub fn verify(
-    doc: &Document,
-    syn: &Synthesis,
-    dur_path: &str,
-    work_dir: &Path,
-) -> VerifyOutcome {
+pub fn verify(doc: &Document, syn: &Synthesis, dur_path: &str, work_dir: &Path) -> VerifyOutcome {
     if let Err(e) = std::fs::create_dir_all(work_dir) {
         return VerifyOutcome::EvalError {
             code: "D0100",
@@ -119,7 +124,11 @@ pub fn verify(
                 mapped.push(md);
                 lines.push(dl);
             }
-            return VerifyOutcome::Rejected { diags: mapped, dur_lines: lines, raw };
+            return VerifyOutcome::Rejected {
+                diags: mapped,
+                dur_lines: lines,
+                raw,
+            };
         }
     };
 
@@ -142,7 +151,10 @@ pub fn verify(
                 Err(e) => {
                     return VerifyOutcome::EvalError {
                         code: "D0110",
-                        msg: format!("la interpolación {{{}}} no se pudo evaluar: {}", name, e.msg),
+                        msg: format!(
+                            "la interpolación {{{}}} no se pudo evaluar: {}",
+                            name, e.msg
+                        ),
                         dur_line: Some(*dur_line),
                     };
                 }
@@ -185,7 +197,11 @@ pub fn verify(
             Ok(other) => {
                 return VerifyOutcome::EvalError {
                     code: "D0120",
-                    msg: format!("el contrato {} no evalúa a Boolean (dio {})", c.n, other.show()),
+                    msg: format!(
+                        "el contrato {} no evalúa a Boolean (dio {})",
+                        c.n,
+                        other.show()
+                    ),
                     dur_line: Some(c.dur_line),
                 };
             }
@@ -204,7 +220,10 @@ pub fn verify(
 
     let _ = doc;
     let _ = dur_path;
-    VerifyOutcome::Ok(Verified { values, contract_results: results })
+    VerifyOutcome::Ok(Verified {
+        values,
+        contract_results: results,
+    })
 }
 
 /// `import a.b.*;` → ["a.b.*"] del módulo sintetizado.
@@ -254,7 +273,8 @@ mod tests {
         let d = doc::parse(src).unwrap();
         let syn = synth::synthesize(&d);
         // directorio propio por prueba: los tests corren en paralelo en el mismo proceso
-        let wd = std::env::temp_dir().join(format!("durero-verify-test-{}-{}", std::process::id(), tag));
+        let wd =
+            std::env::temp_dir().join(format!("durero-verify-test-{}-{}", std::process::id(), tag));
         verify(&d, &syn, "t.dur", &wd)
     }
 

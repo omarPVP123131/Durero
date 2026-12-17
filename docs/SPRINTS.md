@@ -240,6 +240,34 @@ Commits por fase: 60 `a6d1f90`, 61 `46a487f`, 62 `68f40ef`, 63 `5cc247f`, 64
 
 ---
 
+## Sprint 7 — «Calidad de contribución» (12 fases) · en curso · v0.0.8
+
+Alcance aprobado: ING-08/09/11/14/15, QA-04/13, DOC-07/13 y GOB-07/10/11.
+Cada fila se cierra con un commit aislado; las fases de tooling agregan compuertas
+al workflow sin duplicar ni debilitar los gates ya vigentes. Se fija Rust 1.85.1
+como MSRV y toolchain reproducible; las versiones futuras se prueban en matriz.
+
+| # | Fase | Qué hace | Criterio de aceptación | Prueba / estado |
+|---|---|---|---|---|
+| 72 | **ING-08** | Formatear el workspace y exigir rustfmt en CI | `cargo fmt --check` pasa para los cinco crates Durero (sin formatear el checkout externo de Ábada) | formateo + test estático del workflow; **hecho** |
+| 73 | **ING-09** | Clippy estricto en CI | `cargo clippy --workspace --all-targets --locked -- -D warnings` pasa | gate CI; pendiente |
+| 74 | **ING-11** | Política de dependencias y licencias | `cargo deny check` audita advisories, licencias, fuentes y duplicados | `deny.toml` + gate CI; pendiente |
+| 75 | **ING-14** | Toolchain de Rust fijado | `rust-toolchain.toml` fija 1.85.1 y componentes requeridos | `rustc --version`/CI; pendiente |
+| 76 | **ING-15** | Matriz MSRV/estable | compilar y probar el workspace locked en Rust 1.85.1 y stable | matriz Actions + gate; pendiente |
+| 77 | **QA-04** | Corpus duradero de entradas `.dur` inválidas | fixtures cubren parser y validaciones semánticas; cada uno da diagnóstico/error, no panic | script determinista con resultados esperados; pendiente |
+| 78 | **QA-13** | Estrés de composición de 1,000 párrafos | documento sintético compila y se mide en release; umbral explícito y no frágil | script de benchmark repetible + test; pendiente |
+| 79 | **DOC-07** | Manual de usuario organizado por plantilla | explica uso, opciones y limitaciones de las plantillas existentes | checker de cobertura por plantilla; pendiente |
+| 80 | **DOC-13** | Guía de contribución | instalación, toolchain, gates, PR, commits y pruebas documentados | checker de instrucciones contra workflow; pendiente |
+| 81 | **GOB-07** | Línea de congelación de lenguaje v1.1 | define qué está congelado y cambios aditivos/RFC permitidos | consistencia con SPEC/RFC/VERSIONING; pendiente |
+| 82 | **GOB-10** | Plantilla de notas de versión | plantilla Keep a Changelog con cambios, migración, compatibilidad y validación | checker de secciones obligatorias; pendiente |
+| 83 | **GOB-11** | Registro de decisiones | decisiones relevantes fechadas, estado y contexto; enlaces a RFC cuando aplique | checker de formato e IDs únicos; pendiente |
+
+**Prueba de cierre prevista:** `cargo fmt --all -- --check`, Clippy `-D warnings`,
+`cargo deny check`, matriz Rust, `cargo test --workspace --locked`,
+`tools/check-all.sh`, corpus QA-04, benchmark QA-13 y verificadores documentales.
+
+---
+
 ## Reglas para trabajar un sprint en paralelo
 
 1. **Una fase = un archivo o una función.** Nada de dos fases editando la misma

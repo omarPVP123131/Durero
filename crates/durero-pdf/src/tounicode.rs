@@ -87,7 +87,10 @@ pub fn parse_bfchar(cmap_text: &str) -> Vec<(u32, u32)> {
         if let Some(rest) = t.strip_prefix('<') {
             if let Some((a, b)) = rest.split_once("> <") {
                 if let Some(b) = b.strip_suffix('>') {
-                    if let (Ok(c0), Ok(c1)) = (u32::from_str_radix(a, 16), u32::from_str_radix(b.get(..b.len().min(4)).unwrap_or(b), 16)) {
+                    if let (Ok(c0), Ok(c1)) = (
+                        u32::from_str_radix(a, 16),
+                        u32::from_str_radix(b.get(..b.len().min(4)).unwrap_or(b), 16),
+                    ) {
                         out.push((c0, c1));
                     }
                 }

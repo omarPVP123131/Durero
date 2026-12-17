@@ -69,8 +69,8 @@ pub fn png_passthrough(bytes: &[u8]) -> Option<(u32, u32, u8, Vec<u8>)> {
                     return None;
                 }
                 let comps = match ctype {
-                    0 => 1u8, // gris
-                    2 => 3u8, // RGB
+                    0 => 1u8,         // gris
+                    2 => 3u8,         // RGB
                     _ => return None, // paleta (3) y alfa (4/6) van por magick
                 };
                 dims = Some((w, h, comps));
@@ -120,7 +120,12 @@ pub fn jpeg_info(bytes: &[u8]) -> Option<(u32, u32, u8)> {
 
 fn magick() -> Option<&'static str> {
     for tool in ["magick", "convert"] {
-        if Command::new(tool).arg("-version").output().map(|o| o.status.success()).unwrap_or(false) {
+        if Command::new(tool)
+            .arg("-version")
+            .output()
+            .map(|o| o.status.success())
+            .unwrap_or(false)
+        {
             return Some(tool);
         }
     }
@@ -129,7 +134,11 @@ fn magick() -> Option<&'static str> {
 
 fn run_magick(args: &[&str]) -> bool {
     match magick() {
-        Some(tool) => Command::new(tool).args(args).output().map(|o| o.status.success()).unwrap_or(false),
+        Some(tool) => Command::new(tool)
+            .args(args)
+            .output()
+            .map(|o| o.status.success())
+            .unwrap_or(false),
         None => false,
     }
 }
@@ -137,23 +146,37 @@ fn run_magick(args: &[&str]) -> bool {
 /// Carga una imagen: JPEG directo; PNG o SVG mediante ImageMagick.
 /// `svg_ink` = color hex de la tinta de la plantilla (para SVG monocromo).
 pub fn load(path: &Path, svg_ink: &str) -> Option<Image> {
-    let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+    let ext = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
     let raw = std::fs::read(path).ok()?;
     match ext.as_str() {
         "jpg" | "jpeg" => {
             let (w, h, comps) = jpeg_info(&raw)?;
-            Some(Image { data: raw, w, h, comps, kind: Kind::Jpeg })
+            Some(Image {
+                data: raw,
+                w,
+                h,
+                comps,
+                kind: Kind::Jpeg,
+            })
         }
         "png" => {
             if let Some((w, h, comps, idat)) = png_passthrough(&raw) {
-                return Some(Image { data: idat, w, h, comps, kind: Kind::Png });
+                return Some(Image {
+                    data: idat,
+                    w,
+                    h,
+                    comps,
+                    kind: Kind::Png,
+                });
             }
             // PNG con alfa/paleta/entrelazado: camino ImageMagick
             convert_with_magick(path, ext.as_str(), svg_ink)
         }
-        "svg" | "webp" | "gif" | "bmp" => {
-            convert_with_magick(path, ext.as_str(), svg_ink)
-        }
+        "svg" | "webp" | "gif" | "bmp" => convert_with_magick(path, ext.as_str(), svg_ink),
         _ => None,
     }
 }
@@ -177,22 +200,29 @@ mod tests {
         for seed in seeds {
             for end in 0..=seed.len() {
                 let bytes = &seed[..end];
-                assert!(std::panic::catch_unwind(|| {
-                    let _ = png_passthrough(bytes);
-                    let _ = jpeg_info(bytes);
-                })
-                .is_ok(), "panic con prefijo de {end} byte(s)");
+                assert!(
+                    std::panic::catch_unwind(|| {
+                        let _ = png_passthrough(bytes);
+                        let _ = jpeg_info(bytes);
+                    })
+                    .is_ok(),
+                    "panic con prefijo de {end} byte(s)"
+                );
             }
         }
 
         // LCG fijo: mantiene el corpus repetible en local y en CI.
         let mut state = 0xD1B5_4A32_D192_ED03u64;
         for case in 0..2048usize {
-            state = state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            state = state
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
             let len = (state as usize) % 513;
             let mut bytes = Vec::with_capacity(len);
             for _ in 0..len {
-                state = state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+                state = state
+                    .wrapping_mul(6364136223846793005)
+                    .wrapping_add(1442695040888963407);
                 bytes.push((state >> 32) as u8);
             }
             if case % 3 == 0 && len >= 2 {
@@ -200,11 +230,14 @@ mod tests {
             } else if case % 3 == 1 && len >= 8 {
                 bytes[0..8].copy_from_slice(b"\x89PNG\r\n\x1a\n");
             }
-            assert!(std::panic::catch_unwind(|| {
-                let _ = png_passthrough(&bytes);
-                let _ = jpeg_info(&bytes);
-            })
-            .is_ok(), "panic en caso determinista {case}");
+            assert!(
+                std::panic::catch_unwind(|| {
+                    let _ = png_passthrough(&bytes);
+                    let _ = jpeg_info(&bytes);
+                })
+                .is_ok(),
+                "panic en caso determinista {case}"
+            );
         }
     }
 }
@@ -239,5 +272,11 @@ fn convert_with_magick(path: &Path, ext: &str, svg_ink: &str) -> Option<Image> {
     let jpeg = std::fs::read(&tmp).ok()?;
     let _ = std::fs::remove_file(&tmp);
     let (w, h, comps) = jpeg_info(&jpeg)?;
-    Some(Image { data: jpeg, w, h, comps, kind: Kind::Jpeg })
+    Some(Image {
+        data: jpeg,
+        w,
+        h,
+        comps,
+        kind: Kind::Jpeg,
+    })
 }

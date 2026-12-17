@@ -4,6 +4,7 @@
 #[allow(dead_code)]
 pub fn ci_has_steps(yaml: &str) -> bool {
     let need = [
+        "cargo fmt --package durero-doc --package durero-synth --package durero-verify --package durero-pdf --package durero-cli -- --check",
         "check-all.sh",
         "check-release-size.sh",
         "Abada-Lang.git",
@@ -54,6 +55,8 @@ mod tests {
         assert!(names.iter().any(|n| n.contains("Compuerta única")));
         assert!(CI.contains("on:"), "declara disparadores");
         assert!(CI.contains("runs-on: ubuntu-latest"));
+        assert!(CI.contains("components: rustfmt, llvm-tools-preview"));
+        assert!(CI.contains("cargo fmt --package durero-doc"));
         assert!(CHECK_ALL.contains("cargo check --workspace --locked"));
         assert!(CHECK_ALL.contains("cargo test --workspace --locked"));
         assert!(CHECK_ALL.contains("arnes/arnes.sh"));

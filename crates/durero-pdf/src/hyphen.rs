@@ -18,7 +18,30 @@
 
 /// ¿Vocal? (incluye las acentuadas y la diéresis)
 fn es_vocal(c: char) -> bool {
-    matches!(c, 'a' | 'e' | 'i' | 'o' | 'u' | 'á' | 'é' | 'í' | 'ó' | 'ú' | 'ü' | 'A' | 'E' | 'I' | 'O' | 'U' | 'Á' | 'É' | 'Í' | 'Ó' | 'Ú' | 'Ü')
+    matches!(
+        c,
+        'a' | 'e'
+            | 'i'
+            | 'o'
+            | 'u'
+            | 'á'
+            | 'é'
+            | 'í'
+            | 'ó'
+            | 'ú'
+            | 'ü'
+            | 'A'
+            | 'E'
+            | 'I'
+            | 'O'
+            | 'U'
+            | 'Á'
+            | 'É'
+            | 'Í'
+            | 'Ó'
+            | 'Ú'
+            | 'Ü'
+    )
 }
 
 /// Vocal débil átona: forma diptongo con casi todo.
@@ -46,8 +69,18 @@ fn grupo_valido(a: char, b: char) -> bool {
     let b = b.to_ascii_lowercase();
     matches!(
         (a, b),
-        ('p', 'r') | ('p', 'l') | ('b', 'r') | ('b', 'l') | ('f', 'r') | ('f', 'l')
-            | ('t', 'r') | ('d', 'r') | ('c', 'r') | ('c', 'l') | ('g', 'r') | ('g', 'l')
+        ('p', 'r')
+            | ('p', 'l')
+            | ('b', 'r')
+            | ('b', 'l')
+            | ('f', 'r')
+            | ('f', 'l')
+            | ('t', 'r')
+            | ('d', 'r')
+            | ('c', 'r')
+            | ('c', 'l')
+            | ('g', 'r')
+            | ('g', 'l')
     )
 }
 
@@ -181,7 +214,13 @@ mod tests {
             assert!(!(c >= 5 && c <= 5), "no se parte entre las dos eles");
         }
         // nunca queda una letra suelta a un lado
-        for p in ["avance", "elefante", "información", "hipopótamo", "orquesta"] {
+        for p in [
+            "avance",
+            "elefante",
+            "información",
+            "hipopótamo",
+            "orquesta",
+        ] {
             for c in puntos(p) {
                 let antes = p[..c].chars().count();
                 let despues = p.chars().count() - antes;
@@ -197,7 +236,7 @@ mod tests {
         assert!(!elegible("https://ejemplo.mx/portix"));
         assert!(!elegible("12,5"));
         assert!(!elegible("snake_case")); // tiene _
-        // acentuadas cuentan como letras
+                                          // acentuadas cuentan como letras
         assert!(elegible("información"));
     }
 }

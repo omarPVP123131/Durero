@@ -37,7 +37,11 @@ struct BitWriter {
 
 impl BitWriter {
     fn new() -> BitWriter {
-        BitWriter { out: Vec::new(), acc: 0, nbits: 0 }
+        BitWriter {
+            out: Vec::new(),
+            acc: 0,
+            nbits: 0,
+        }
     }
 
     /// Escribe `n` bits de `val`, el menos significativo primero.
@@ -228,7 +232,11 @@ fn deflate_stored(data: &[u8]) -> Vec<u8> {
 pub fn compress(data: &[u8]) -> Vec<u8> {
     let fixed = deflate_fixed(data);
     let stored = deflate_stored(data);
-    let body = if fixed.len() <= stored.len() { fixed } else { stored };
+    let body = if fixed.len() <= stored.len() {
+        fixed
+    } else {
+        stored
+    };
     let mut out = Vec::with_capacity(body.len() + 6);
     out.push(0x78);
     out.push(0x9c);
@@ -250,7 +258,12 @@ struct BitReader<'a> {
 
 impl<'a> BitReader<'a> {
     fn new(data: &'a [u8]) -> BitReader<'a> {
-        BitReader { data, pos: 0, acc: 0, nbits: 0 }
+        BitReader {
+            data,
+            pos: 0,
+            acc: 0,
+            nbits: 0,
+        }
     }
     fn bits(&mut self, n: u32) -> Result<u32, String> {
         while self.nbits < n {
@@ -395,7 +408,12 @@ pub fn decompress(data: &[u8]) -> Result<Vec<u8>, String> {
             break;
         }
     }
-    let want = u32::from_be_bytes([data[data.len() - 4], data[data.len() - 3], data[data.len() - 2], data[data.len() - 1]]);
+    let want = u32::from_be_bytes([
+        data[data.len() - 4],
+        data[data.len() - 3],
+        data[data.len() - 2],
+        data[data.len() - 1],
+    ]);
     if adler32(&out) != want {
         return Err("Adler-32 no coincide".into());
     }
@@ -424,7 +442,9 @@ mod tests {
     fn roundtrip_200_casos_lcg() {
         let mut state: u64 = 0x9E37_79B9_7F4A_7C15;
         let mut next = || {
-            state = state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            state = state
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
             (state >> 33) as usize
         };
         for case in 0..200 {
@@ -435,11 +455,18 @@ mod tests {
                 let c = match case % 4 {
                     0 => b'a' + (next() % 4) as u8,
                     1 => {
-                        const FRASE: &[u8] = b"El veloz murcielago hindu comia feliz cardillo y kiwi. ";
+                        const FRASE: &[u8] =
+                            b"El veloz murcielago hindu comia feliz cardillo y kiwi. ";
                         FRASE[i % FRASE.len()]
                     }
                     2 => (next() & 0xff) as u8,
-                    _ => if next() % 10 == 0 { (next() & 0xff) as u8 } else { b' ' },
+                    _ => {
+                        if next() % 10 == 0 {
+                            (next() & 0xff) as u8
+                        } else {
+                            b' '
+                        }
+                    }
                 };
                 data.push(c);
             }
@@ -453,7 +480,12 @@ mod tests {
     fn comprime_de_verdad_el_texto_repetido() {
         let text = b"The quick brown fox jumps over the lazy dog. ".repeat(20);
         let z = compress(&text);
-        assert!(z.len() < text.len() / 2, "zlib {} vs original {}", z.len(), text.len());
+        assert!(
+            z.len() < text.len() / 2,
+            "zlib {} vs original {}",
+            z.len(),
+            text.len()
+        );
         assert_eq!(decompress(&z).unwrap(), text);
         // una entrada vacía produce un stream válido
         let e = compress(b"");
@@ -466,7 +498,12 @@ mod tests {
             rnd.push((s >> 56) as u8);
         }
         let zr = compress(&rnd);
-        assert!(zr.len() <= rnd.len() + 11, "no debe crecer: {} vs {}", zr.len(), rnd.len());
+        assert!(
+            zr.len() <= rnd.len() + 11,
+            "no debe crecer: {} vs {}",
+            zr.len(),
+            rnd.len()
+        );
         assert_eq!(decompress(&zr).unwrap(), rnd);
     }
 
@@ -475,7 +512,10 @@ mod tests {
     /// valida cabecera, NLEN y Adler contra una implementación ajena.
     #[test]
     fn decodifica_un_stream_almacenado_de_python() {
-        let py_hola: &[u8] = &[0x78, 0x01, 0x01, 0x04, 0x00, 0xfb, 0xff, 0x68, 0x6f, 0x6c, 0x61, 0x04, 0x2a, 0x01, 0xa5];
+        let py_hola: &[u8] = &[
+            0x78, 0x01, 0x01, 0x04, 0x00, 0xfb, 0xff, 0x68, 0x6f, 0x6c, 0x61, 0x04, 0x2a, 0x01,
+            0xa5,
+        ];
         assert_eq!(decompress(py_hola).unwrap(), b"hola");
         // y el mismo dato por nuestro camino: sale un zlib que nuestro inflate lee
         let ours = compress(b"hola");
@@ -484,4 +524,3 @@ mod tests {
         assert_eq!(ours, compress(b"hola"));
     }
 }
-

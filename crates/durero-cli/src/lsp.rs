@@ -91,7 +91,10 @@ pub fn json_int(body: &str, key: &str) -> Option<i64> {
     let rest = &body[i + needle.len()..];
     let colon = rest.find(':')?;
     let rest = rest[colon + 1..].trim_start();
-    let num: String = rest.chars().take_while(|c| c.is_ascii_digit() || *c == '-').collect();
+    let num: String = rest
+        .chars()
+        .take_while(|c| c.is_ascii_digit() || *c == '-')
+        .collect();
     num.parse().ok()
 }
 
@@ -138,7 +141,13 @@ pub fn reply_initialize(id: &str) -> String {
 pub fn reply_completion(id: &str) -> String {
     let items: Vec<String> = completion_items()
         .iter()
-        .map(|(k, d)| format!("{{\"label\":{},\"kind\":14,\"detail\":{}}}", json_escape(k), json_escape(d)))
+        .map(|(k, d)| {
+            format!(
+                "{{\"label\":{},\"kind\":14,\"detail\":{}}}",
+                json_escape(k),
+                json_escape(d)
+            )
+        })
         .collect();
     format!(
         "{{\"jsonrpc\":\"2.0\",\"id\":{},\"result\":{{\"isIncomplete\":false,\"items\":[{}]}}}}",
@@ -395,7 +404,11 @@ mod tests {
         let n = &out[0];
         assert!(n.contains("textDocument/publishDiagnostics"));
         assert!(n.contains("\"severity\":1") && n.contains("\"source\":\"durero\""));
-        assert!(n.contains("\"line\":2"), "la línea del error (0-based): {}", n);
+        assert!(
+            n.contains("\"line\":2"),
+            "la línea del error (0-based): {}",
+            n
+        );
         // un documento sano: diagnostics vacío
         let ok = r#"{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"file:///ok.dur","languageId":"durero","version":1,"text":"title T\n\nHola.\n"}}}"#;
         let out2 = handle(ok, &mut st);
@@ -414,7 +427,11 @@ mod tests {
         let def = r#"{"jsonrpc":"2.0","id":5,"method":"textDocument/definition","params":{"textDocument":{"uri":"file:///a.dur"},"position":{"line":5,"character":8}}}"#;
         let r = handle(def, &mut st).remove(0);
         assert!(r.contains("\"id\":5"), "{}", r);
-        assert!(r.contains("\"line\":3"), "el label está en la línea 4 (0-based 3): {}", r);
+        assert!(
+            r.contains("\"line\":3"),
+            "el label está en la línea 4 (0-based 3): {}",
+            r
+        );
         assert!(r.contains("file:///a.dur"));
         // una etiqueta inexistente → result null
         let def2 = r#"{"jsonrpc":"2.0","id":6,"method":"textDocument/definition","params":{"textDocument":{"uri":"file:///a.dur"},"position":{"line":5,"character":8}}}"#;
@@ -444,7 +461,11 @@ mod tests {
         let r = handle(fmt, &mut st).remove(0);
         assert!(r.contains("\"id\":4"));
         let (want, _) = crate::fmt::format(text);
-        assert!(r.contains(&json_escape(&want)), "el newText es fmt(texto): {}", r);
+        assert!(
+            r.contains(&json_escape(&want)),
+            "el newText es fmt(texto): {}",
+            r
+        );
         // documento ya formateado → sin edits
         let clean = "title T\n\nHola.\n";
         let open2 = format!(

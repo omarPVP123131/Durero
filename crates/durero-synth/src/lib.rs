@@ -62,8 +62,10 @@ fn collect_zero_arg_fns(doc: &Document) -> BTreeSet<String> {
             let mut rest = src.as_str();
             while let Some(pos) = rest.find("function ") {
                 let after = &rest[pos + "function ".len()..];
-                let name: String =
-                    after.chars().take_while(|c| c.is_alphanumeric() || *c == '_').collect();
+                let name: String = after
+                    .chars()
+                    .take_while(|c| c.is_alphanumeric() || *c == '_')
+                    .collect();
                 let after_name = after[name.len()..].trim_start();
                 if !after_name.starts_with('<') && after_name.starts_with("()") && is_ident(&name) {
                     out.insert(name);
@@ -114,7 +116,11 @@ fn call_transform(expr: &str, zero_arg: &BTreeSet<String>) -> String {
                 j += 1;
             }
             let is_call = j < chars.len() && chars[j] == '(';
-            let prev = if start > 0 { Some(chars[start - 1]) } else { None };
+            let prev = if start > 0 {
+                Some(chars[start - 1])
+            } else {
+                None
+            };
             let is_attr = prev == Some('\'');
             let is_member = prev == Some('.');
             out.push_str(&ident);
@@ -165,8 +171,12 @@ fn collect_inlines(doc: &Document) -> Vec<(String, u32)> {
             Block::Heading(h) => collect_inline(&h.content, &mut interps),
             Block::Paragraph(p) => collect_inline(&p.content, &mut interps),
             Block::Table(t) => {
-                if let Some(c) = &t.caption { collect_inline(c, &mut interps); }
-                if let Some(c) = &t.source { collect_inline(c, &mut interps); }
+                if let Some(c) = &t.caption {
+                    collect_inline(c, &mut interps);
+                }
+                if let Some(c) = &t.source {
+                    collect_inline(c, &mut interps);
+                }
                 for cell in &t.header {
                     collect_inline(cell, &mut interps);
                 }
@@ -209,15 +219,29 @@ pub fn synthesize(doc: &Document) -> Synthesis {
 
     let mut lines: Vec<String> = Vec::new();
     let mut line_map: Vec<u32> = Vec::new();
-    let push_line = |text: String, dur_line: u32, lines: &mut Vec<String>, line_map: &mut Vec<u32>| {
-        lines.push(text);
-        line_map.push(dur_line);
-    };
+    let push_line =
+        |text: String, dur_line: u32, lines: &mut Vec<String>, line_map: &mut Vec<u32>| {
+            lines.push(text);
+            line_map.push(dur_line);
+        };
 
     let mut contracts: Vec<Contract> = Vec::new();
 
-    push_line(format!("-- módulo sintetizado por Durero {} (se regenera; no editar)", env!("CARGO_PKG_VERSION")), 0, &mut lines, &mut line_map);
-    push_line(format!("module {};", MODULE_NAME), 0, &mut lines, &mut line_map);
+    push_line(
+        format!(
+            "-- módulo sintetizado por Durero {} (se regenera; no editar)",
+            env!("CARGO_PKG_VERSION")
+        ),
+        0,
+        &mut lines,
+        &mut line_map,
+    );
+    push_line(
+        format!("module {};", MODULE_NAME),
+        0,
+        &mut lines,
+        &mut line_map,
+    );
 
     // los `import` de los bloques calc suben tras la cabecera (Ábada los exige
     // antes de cualquier declaración); el resto del bloque copia su orden.
@@ -226,7 +250,10 @@ pub fn synthesize(doc: &Document) -> Synthesis {
         if let Block::Calc(calc) = block {
             for cl in &calc.lines {
                 let t = cl.text.trim();
-                if t.starts_with("import ") && t.ends_with(';') && !imports.iter().any(|(s, _)| s == t) {
+                if t.starts_with("import ")
+                    && t.ends_with(';')
+                    && !imports.iter().any(|(s, _)| s == t)
+                {
                     imports.push((t.to_string(), cl.dur_line));
                 }
             }
@@ -274,10 +301,25 @@ pub fn synthesize(doc: &Document) -> Synthesis {
                 &mut lines,
                 &mut line_map,
             );
-            push_line(format!("export function {}() -> Boolean is", fn_name), a.span.line, &mut lines, &mut line_map);
+            push_line(
+                format!("export function {}() -> Boolean is", fn_name),
+                a.span.line,
+                &mut lines,
+                &mut line_map,
+            );
             push_line("begin".into(), a.span.line, &mut lines, &mut line_map);
-            push_line(format!("    return {};", aba_expr), a.span.line, &mut lines, &mut line_map);
-            push_line(format!("end {};", fn_name), a.span.line, &mut lines, &mut line_map);
+            push_line(
+                format!("    return {};", aba_expr),
+                a.span.line,
+                &mut lines,
+                &mut line_map,
+            );
+            push_line(
+                format!("end {};", fn_name),
+                a.span.line,
+                &mut lines,
+                &mut line_map,
+            );
             push_line(String::new(), a.span.line, &mut lines, &mut line_map);
         }
     }

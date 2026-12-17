@@ -38,37 +38,91 @@ pub enum MathNode {
         sub: Option<Box<MathNode>>,
     },
     /// `{nombre}` — hueco de interpolación, se llena con un valor verificado.
-    Interp { name: String },
+    Interp {
+        name: String,
+    },
     /// espacio en `em` (negativo para retroceder)
     Space(f64),
     /// matriz o sistema alineado: filas por celdas, env = bmatrix/pmatrix/aligned
-    Grid { env: String, rows: Vec<Vec<MathNode>> },
+    Grid {
+        env: String,
+        rows: Vec<Vec<MathNode>>,
+    },
     /// delimitadores que escalan a la altura/profundidad del contenido
-    Delimited { left: String, right: String, body: Box<MathNode> },
+    Delimited {
+        left: String,
+        right: String,
+        body: Box<MathNode>,
+    },
 }
 
 /// Letras griegas admitidas: nombre → carácter.
 const GREEK: &[(&str, char)] = &[
-    ("alpha", 'α'), ("beta", 'β'), ("gamma", 'γ'), ("delta", 'δ'),
-    ("epsilon", 'ε'), ("zeta", 'ζ'), ("eta", 'η'), ("theta", 'θ'),
-    ("iota", 'ι'), ("kappa", 'κ'), ("lambda", 'λ'), ("mu", 'μ'),
-    ("nu", 'ν'), ("xi", 'ξ'), ("omicron", 'ο'), ("pi", 'π'),
-    ("rho", 'ρ'), ("sigma", 'σ'), ("tau", 'τ'), ("upsilon", 'υ'),
-    ("phi", 'φ'), ("chi", 'χ'), ("psi", 'ψ'), ("omega", 'ω'),
-    ("Gamma", 'Γ'), ("Delta", 'Δ'), ("Theta", 'Θ'), ("Lambda", 'Λ'),
-    ("Xi", 'Ξ'), ("Pi", 'Π'), ("Sigma", 'Σ'), ("Upsilon", 'Υ'),
-    ("Phi", 'Φ'), ("Psi", 'Ψ'), ("Omega", 'Ω'), ("Alpha", 'Α'),
-    ("Beta", 'Β'), ("Epsilon", 'Ε'), ("Zeta", 'Ζ'), ("Eta", 'Η'),
-    ("Iota", 'Ι'), ("Kappa", 'Κ'), ("Mu", 'Μ'), ("Nu", 'Ν'),
-    ("Omicron", 'Ο'), ("Rho", 'Ρ'), ("Tau", 'Τ'), ("Chi", 'Χ'),
+    ("alpha", 'α'),
+    ("beta", 'β'),
+    ("gamma", 'γ'),
+    ("delta", 'δ'),
+    ("epsilon", 'ε'),
+    ("zeta", 'ζ'),
+    ("eta", 'η'),
+    ("theta", 'θ'),
+    ("iota", 'ι'),
+    ("kappa", 'κ'),
+    ("lambda", 'λ'),
+    ("mu", 'μ'),
+    ("nu", 'ν'),
+    ("xi", 'ξ'),
+    ("omicron", 'ο'),
+    ("pi", 'π'),
+    ("rho", 'ρ'),
+    ("sigma", 'σ'),
+    ("tau", 'τ'),
+    ("upsilon", 'υ'),
+    ("phi", 'φ'),
+    ("chi", 'χ'),
+    ("psi", 'ψ'),
+    ("omega", 'ω'),
+    ("Gamma", 'Γ'),
+    ("Delta", 'Δ'),
+    ("Theta", 'Θ'),
+    ("Lambda", 'Λ'),
+    ("Xi", 'Ξ'),
+    ("Pi", 'Π'),
+    ("Sigma", 'Σ'),
+    ("Upsilon", 'Υ'),
+    ("Phi", 'Φ'),
+    ("Psi", 'Ψ'),
+    ("Omega", 'Ω'),
+    ("Alpha", 'Α'),
+    ("Beta", 'Β'),
+    ("Epsilon", 'Ε'),
+    ("Zeta", 'Ζ'),
+    ("Eta", 'Η'),
+    ("Iota", 'Ι'),
+    ("Kappa", 'Κ'),
+    ("Mu", 'Μ'),
+    ("Nu", 'Ν'),
+    ("Omicron", 'Ο'),
+    ("Rho", 'Ρ'),
+    ("Tau", 'Τ'),
+    ("Chi", 'Χ'),
 ];
 
 /// Símbolos admitidos por nombre → carácter Unicode.
 const SYMBOLS: &[(&str, char)] = &[
-    ("cdot", '⋅'), ("times", '×'), ("pm", '±'),
-    ("le", '≤'), ("leq", '≤'), ("ge", '≥'), ("geq", '≥'),
-    ("ne", '≠'), ("neq", '≠'), ("to", '→'), ("rightarrow", '→'),
-    ("infty", '∞'), ("partial", '∂'),
+    ("cdot", '⋅'),
+    ("times", '×'),
+    ("pm", '±'),
+    ("le", '≤'),
+    ("leq", '≤'),
+    ("ge", '≥'),
+    ("geq", '≥'),
+    ("ne", '≠'),
+    ("neq", '≠'),
+    ("to", '→'),
+    ("rightarrow", '→'),
+    ("infty", '∞'),
+    ("partial", '∂'),
 ];
 
 fn greek_from_name(name: &str) -> Option<char> {
@@ -100,27 +154,43 @@ pub fn parse(src: &str) -> Result<MathNode, String> {
         let right_pos = matching_right(inner).ok_or("\\left sin su \\right correspondiente")?;
         let before_right = &inner[..right_pos];
         let right_tail = &inner[right_pos + r"\right".len()..];
-        let (right, right_end) = read_delimiter(right_tail).ok_or("\\right requiere un delimitador")?;
+        let (right, right_end) =
+            read_delimiter(right_tail).ok_or("\\right requiere un delimitador")?;
         if !right_tail[right_end..].trim().is_empty() {
             return Err("contenido inesperado después de \\right".into());
         }
         if !matching_delimiters(&left, &right) {
-            return Err(format!(r"delimitadores incompatibles: \left{} y \right{}", left, right));
+            return Err(format!(
+                r"delimitadores incompatibles: \left{} y \right{}",
+                left, right
+            ));
         }
         let body = parse(before_right.trim())?;
-        return Ok(MathNode::Delimited { left, right, body: Box::new(body) });
+        return Ok(MathNode::Delimited {
+            left,
+            right,
+            body: Box::new(body),
+        });
     }
     for env in ["bmatrix", "pmatrix", "aligned"] {
         let open = format!(r"\begin{{{}}}", env);
         let close = format!(r"\end{{{}}}", env);
-        if let Some(inner) = trimmed.strip_prefix(&open).and_then(|s| s.strip_suffix(&close)) {
+        if let Some(inner) = trimmed
+            .strip_prefix(&open)
+            .and_then(|s| s.strip_suffix(&close))
+        {
             let mut rows: Vec<Vec<MathNode>> = Vec::new();
             for row in inner.split(r"\\") {
-                let cells: Result<Vec<MathNode>, String> = row.split('&').map(|cell| {
-                    let cell = cell.trim();
-                    if cell.is_empty() { return Err("celda vacía en matriz/aligned".into()); }
-                    parse(cell)
-                }).collect();
+                let cells: Result<Vec<MathNode>, String> = row
+                    .split('&')
+                    .map(|cell| {
+                        let cell = cell.trim();
+                        if cell.is_empty() {
+                            return Err("celda vacía en matriz/aligned".into());
+                        }
+                        parse(cell)
+                    })
+                    .collect();
                 rows.push(cells?);
             }
             if rows.is_empty() || rows[0].is_empty() {
@@ -133,10 +203,16 @@ pub fn parse(src: &str) -> Result<MathNode, String> {
             if env == "aligned" && cols < 2 {
                 return Err("aligned requiere al menos dos columnas separadas por `&`".into());
             }
-            return Ok(MathNode::Grid { env: env.to_string(), rows });
+            return Ok(MathNode::Grid {
+                env: env.to_string(),
+                rows,
+            });
         }
     }
-    let mut p = P { chars: src.chars().collect(), i: 0 };
+    let mut p = P {
+        chars: src.chars().collect(),
+        i: 0,
+    };
     let node = p.seq(false)?;
     p.skip_ws();
     if p.i < p.chars.len() {
@@ -154,18 +230,36 @@ fn read_delimiter(s: &str) -> Option<(String, usize)> {
         let token = if trimmed.starts_with(r"\{") || trimmed.starts_with(r"\}") {
             &trimmed[..2]
         } else {
-            let end = trimmed.char_indices().skip(1).find(|(_, c)| !c.is_alphabetic()).map(|(i, _)| i).unwrap_or(trimmed.len());
+            let end = trimmed
+                .char_indices()
+                .skip(1)
+                .find(|(_, c)| !c.is_alphabetic())
+                .map(|(i, _)| i)
+                .unwrap_or(trimmed.len());
             &trimmed[..end]
         };
-        let mapped = match token { r"\{" => "{", r"\}" => "}", r"\langle" => "⟨", r"\rangle" => "⟩", r"\vert" => "|", r"\|" => "‖", _ => return None };
+        let mapped = match token {
+            r"\{" => "{",
+            r"\}" => "}",
+            r"\langle" => "⟨",
+            r"\rangle" => "⟩",
+            r"\vert" => "|",
+            r"\|" => "‖",
+            _ => return None,
+        };
         Some((mapped.to_string(), skipped + token.len()))
     } else if matches!(first, '(' | ')' | '[' | ']' | '{' | '}' | '|' | '.') {
         Some((first.to_string(), skipped + first.len_utf8()))
-    } else { None }
+    } else {
+        None
+    }
 }
 
 fn matching_delimiters(left: &str, right: &str) -> bool {
-    matches!((left, right), ("(", ")") | ("[", "]") | ("{", "}") | ("|", "|") | ("‖", "‖") | ("⟨", "⟩") | (".", "."))
+    matches!(
+        (left, right),
+        ("(", ")") | ("[", "]") | ("{", "}") | ("|", "|") | ("‖", "‖") | ("⟨", "⟩") | (".", ".")
+    )
 }
 
 fn matching_right(s: &str) -> Option<usize> {
@@ -177,7 +271,9 @@ fn matching_right(s: &str) -> Option<usize> {
             depth += 1;
             i += r"\left".len();
         } else if tail.starts_with(r"\right") {
-            if depth == 0 { return Some(i); }
+            if depth == 0 {
+                return Some(i);
+            }
             depth -= 1;
             i += r"\right".len();
         } else {
@@ -309,7 +405,9 @@ impl P {
                 let inner: String = self.chars[self.i + 1..end].iter().collect();
                 if is_ident(inner.trim()) {
                     self.i = end + 1;
-                    return Ok(MathNode::Interp { name: inner.trim().to_string() });
+                    return Ok(MathNode::Interp {
+                        name: inner.trim().to_string(),
+                    });
                 }
             }
             self.i += 1;
@@ -429,9 +527,21 @@ impl P {
                 self.i = end + 1;
                 Ok(MathNode::Text(raw))
             }
-            "sum" => Ok(MathNode::BigOp { kind: "sum".into(), sup: None, sub: None }),
-            "prod" => Ok(MathNode::BigOp { kind: "prod".into(), sup: None, sub: None }),
-            "int" => Ok(MathNode::BigOp { kind: "int".into(), sup: None, sub: None }),
+            "sum" => Ok(MathNode::BigOp {
+                kind: "sum".into(),
+                sup: None,
+                sub: None,
+            }),
+            "prod" => Ok(MathNode::BigOp {
+                kind: "prod".into(),
+                sup: None,
+                sub: None,
+            }),
+            "int" => Ok(MathNode::BigOp {
+                kind: "int".into(),
+                sup: None,
+                sub: None,
+            }),
             "quad" => Ok(MathNode::Space(1.0)),
             "qquad" => Ok(MathNode::Space(2.0)),
             _ => {
@@ -456,9 +566,7 @@ impl P {
 pub fn to_plain(node: &MathNode, values: &BTreeMap<String, String>) -> String {
     match node {
         MathNode::Row(v) => v.iter().map(|n| to_plain(n, values)).collect(),
-        MathNode::Ident(s) | MathNode::Number(s) | MathNode::Op(s) | MathNode::Text(s) => {
-            s.clone()
-        }
+        MathNode::Ident(s) | MathNode::Number(s) | MathNode::Op(s) | MathNode::Text(s) => s.clone(),
         MathNode::Greek(s) | MathNode::Symbol(s) => s.clone(),
         MathNode::Frac(a, b) => {
             format!("({})/({})", to_plain(a, values), to_plain(b, values))
@@ -491,14 +599,33 @@ pub fn to_plain(node: &MathNode, values: &BTreeMap<String, String>) -> String {
         }
         MathNode::Interp { name } => values.get(name).cloned().unwrap_or_else(|| "?".to_string()),
         MathNode::Space(em) => {
-            if *em > 0.0 { " ".to_string() } else { String::new() }
+            if *em > 0.0 {
+                " ".to_string()
+            } else {
+                String::new()
+            }
         }
         MathNode::Grid { env, rows } => {
             let sep = if env == "aligned" { "\n" } else { "; " };
-            let body = rows.iter().map(|row| row.iter().map(|c| to_plain(c, values)).collect::<Vec<_>>().join(" & ")).collect::<Vec<_>>().join(sep);
-            match env.as_str() { "bmatrix" => format!("[{}]", body), "pmatrix" => format!("({})", body), _ => body }
+            let body = rows
+                .iter()
+                .map(|row| {
+                    row.iter()
+                        .map(|c| to_plain(c, values))
+                        .collect::<Vec<_>>()
+                        .join(" & ")
+                })
+                .collect::<Vec<_>>()
+                .join(sep);
+            match env.as_str() {
+                "bmatrix" => format!("[{}]", body),
+                "pmatrix" => format!("({})", body),
+                _ => body,
+            }
         }
-        MathNode::Delimited { left, right, body } => format!("{}{}{}", left, to_plain(body, values), right),
+        MathNode::Delimited { left, right, body } => {
+            format!("{}{}{}", left, to_plain(body, values), right)
+        }
     }
 }
 
@@ -530,7 +657,11 @@ pub fn collect_interps(node: &MathNode, out: &mut Vec<String>) {
             }
         }
         MathNode::Grid { rows, .. } => {
-            for row in rows { for cell in row { collect_interps(cell, out); } }
+            for row in rows {
+                for cell in row {
+                    collect_interps(cell, out);
+                }
+            }
         }
         MathNode::Delimited { body, .. } => collect_interps(body, out),
         MathNode::BigOp { sup, sub, .. } => {
@@ -551,16 +682,29 @@ mod grid_tests {
     #[test]
     fn aligned_y_matrices_parse_celdas_rectangulares() {
         let m = parse(r"\begin{bmatrix}1 & 2 \\ 3 & 4\end{bmatrix}").unwrap();
-        assert!(matches!(m, MathNode::Grid { ref env, ref rows } if env == "bmatrix" && rows.len() == 2 && rows[0].len() == 2));
+        assert!(
+            matches!(m, MathNode::Grid { ref env, ref rows } if env == "bmatrix" && rows.len() == 2 && rows[0].len() == 2)
+        );
         let a = parse(r"\begin{aligned}x &= 1 \\ y &= 2\end{aligned}").unwrap();
-        assert!(matches!(a, MathNode::Grid { ref env, ref rows } if env == "aligned" && rows.len() == 2));
-        assert!(parse(r"\begin{pmatrix}1 & 2 \\ 3\end{pmatrix}").unwrap_err().contains("no rectangular"));
-        assert!(parse(r"\begin{aligned}x=1\end{aligned}").unwrap_err().contains("dos columnas"));
+        assert!(
+            matches!(a, MathNode::Grid { ref env, ref rows } if env == "aligned" && rows.len() == 2)
+        );
+        assert!(parse(r"\begin{pmatrix}1 & 2 \\ 3\end{pmatrix}")
+            .unwrap_err()
+            .contains("no rectangular"));
+        assert!(parse(r"\begin{aligned}x=1\end{aligned}")
+            .unwrap_err()
+            .contains("dos columnas"));
     }
     #[test]
     fn left_right_exige_delimitadores_emparejados() {
-        assert!(matches!(parse(r"\left(\frac{a}{b}\right)").unwrap(), MathNode::Delimited { .. }));
+        assert!(matches!(
+            parse(r"\left(\frac{a}{b}\right)").unwrap(),
+            MathNode::Delimited { .. }
+        ));
         assert!(parse(r"\left[ x ").unwrap_err().contains("sin su"));
-        assert!(parse(r"\left(x\right]").unwrap_err().contains("incompatibles"));
+        assert!(parse(r"\left(x\right]")
+            .unwrap_err()
+            .contains("incompatibles"));
     }
 }

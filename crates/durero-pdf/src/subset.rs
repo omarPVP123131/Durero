@@ -186,7 +186,7 @@ pub fn build(ttf: &Ttf, used: &std::collections::BTreeSet<char>, ps_fallback: &s
         let range_shift = (n as u16) * 2 - sr;
         let mut body: Vec<u8> = Vec::new();
         put16(&mut body, 4); // format
-        // length se rellena luego
+                             // length se rellena luego
         put16(&mut body, 0);
         put16(&mut body, 0); // language
         put16(&mut body, seg_x2);
@@ -229,7 +229,9 @@ pub fn build(ttf: &Ttf, used: &std::collections::BTreeSet<char>, ps_fallback: &s
     head[50..52].copy_from_slice(&1i16.to_be_bytes());
     head[8..12].copy_from_slice(&0u32.to_be_bytes());
     let hhea = raw[tab(b"hhea").unwrap().0..tab(b"hhea").unwrap().0 + 36].to_vec();
-    let maxp = raw[tab(b"maxp").unwrap().0..tab(b"maxp").unwrap().0 + tab(b"maxp").unwrap().1.min(32)].to_vec();
+    let maxp = raw
+        [tab(b"maxp").unwrap().0..tab(b"maxp").unwrap().0 + tab(b"maxp").unwrap().1.min(32)]
+        .to_vec();
     let hmtx_range = tab(b"hmtx").unwrap();
     let hmtx = raw[hmtx_range.0..hmtx_range.0 + hmtx_range.1].to_vec();
     let mut post = vec![0u8; 32];
@@ -332,8 +334,15 @@ pub fn build(ttf: &Ttf, used: &std::collections::BTreeSet<char>, ps_fallback: &s
     let cap_height = cap_height as i16;
     // nombre PostScript sin espacios (de la familia, o el de reserva)
     let fam = ttf.family_name().unwrap_or_else(|| ps_fallback.to_string());
-    let ps_name: String = fam.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-').collect();
-    let ps_name = if ps_name.is_empty() { ps_fallback.to_string() } else { ps_name };
+    let ps_name: String = fam
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || *c == '-')
+        .collect();
+    let ps_name = if ps_name.is_empty() {
+        ps_fallback.to_string()
+    } else {
+        ps_name
+    };
     // etiqueta de 6 letras determinista (del propio subconjunto)
     let h = check_sum(&font).wrapping_mul(2654435761) ^ check_sum(&font[..font.len().min(3000)]);
     let mut tag = String::new();
@@ -400,7 +409,9 @@ mod tests {
             return;
         }
         let ttf = Ttf::open(std::path::Path::new(LIB)).unwrap();
-        let mut used: BTreeSet<char> = "Hola, mundo. ¿Qué tal? áéíóú ñ—«»… 2026 A".chars().collect();
+        let mut used: BTreeSet<char> = "Hola, mundo. ¿Qué tal? áéíóú ñ—«»… 2026 A"
+            .chars()
+            .collect();
         used.insert('€');
         let sub = build(&ttf, &used, "LiberationSans");
         // es un TTF parseable, mucho menor que el original
@@ -408,7 +419,10 @@ mod tests {
         assert!(sub.bytes.len() < 300_000, "tamaño {}", sub.bytes.len());
         assert!(back.glyph_id('A').is_some(), "cmap conserva 'A'");
         // un carácter no usado ya no está en el cmap del subconjunto
-        assert!(back.glyph_id('Z').is_none(), "solo lo usado viaja en el cmap");
+        assert!(
+            back.glyph_id('Z').is_none(),
+            "solo lo usado viaja en el cmap"
+        );
         // los glyph ids son los mismos que en el original (compuestos intactos)
         for c in ['H', 'o', 'l', 'a', 'á', 'ñ', '—', '€'] {
             assert_eq!(back.glyph_id(c), ttf.glyph_id(c), "gid de {:?}", c);
@@ -424,12 +438,24 @@ mod tests {
         assert_eq!(back.advance(back.glyph_id('A').unwrap()), 1366);
         assert_eq!(back.advance(back.glyph_id('o').unwrap()), 1139);
         // anchos en 1000 em y CMap ToUnicode
-        let i = sub.to_unicode.iter().position(|(_, cp)| *cp == 'A' as u32).unwrap();
+        let i = sub
+            .to_unicode
+            .iter()
+            .position(|(_, cp)| *cp == 'A' as u32)
+            .unwrap();
         let b = sub.to_unicode[i].0;
         let wi = (b - sub.first_char) as usize;
-        assert!((sub.widths[wi] as i32 - 667).abs() <= 1, "ancho de A ≈ 667: {}", sub.widths[wi]);
+        assert!(
+            (sub.widths[wi] as i32 - 667).abs() <= 1,
+            "ancho de A ≈ 667: {}",
+            sub.widths[wi]
+        );
         let cm = sub.tounicode_cmap();
-        assert!(cm.contains("beginbfchar") && cm.contains("<41> <0041>"), "ToUnicode de A: {}", &cm[cm.len().saturating_sub(400)..]);
+        assert!(
+            cm.contains("beginbfchar") && cm.contains("<41> <0041>"),
+            "ToUnicode de A: {}",
+            &cm[cm.len().saturating_sub(400)..]
+        );
         assert!(cm.contains("<F1> <00F1>"), "ToUnicode de ñ");
         assert_eq!(sub.tag.len(), 6);
         assert!(sub.ps_name.contains("Liberation"));
@@ -448,4 +474,3 @@ mod tests {
         assert_eq!(winansi_char(0x05), None);
     }
 }
-

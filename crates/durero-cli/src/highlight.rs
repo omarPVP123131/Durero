@@ -58,7 +58,10 @@ pub fn match_keywords(json: &str) -> Vec<String> {
                         .filter(|_| pat.starts_with('('));
                     let words: Vec<String> = match group {
                         Some(g) => g.split('|').map(|w| w.trim().to_string()).collect(),
-                        None => vec![pat.chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '_').collect()],
+                        None => vec![pat
+                            .chars()
+                            .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+                            .collect()],
                     };
                     for word in words {
                         if !word.is_empty() && !out.contains(&word) {
@@ -85,8 +88,29 @@ mod tests {
         assert!(GRAMMAR.contains("\"scopeName\": \"source.durero\""));
         assert!(GRAMMAR.contains("\"fileTypes\": [\"dur\"]"));
         let kws = match_keywords(GRAMMAR);
-        for k in ["section", "subsection", "subsubsection", "title", "author", "date", "template", "calc", "assert", "math", "table", "figure", "references", "label", "end"] {
-            assert!(kws.iter().any(|w| w == k), "falta `{}` en la gramática: {:?}", k, kws);
+        for k in [
+            "section",
+            "subsection",
+            "subsubsection",
+            "title",
+            "author",
+            "date",
+            "template",
+            "calc",
+            "assert",
+            "math",
+            "table",
+            "figure",
+            "references",
+            "label",
+            "end",
+        ] {
+            assert!(
+                kws.iter().any(|w| w == k),
+                "falta `{}` en la gramática: {:?}",
+                k,
+                kws
+            );
         }
         // marcas en línea
         assert!(GRAMMAR.contains("markup.bold.durero"));
@@ -100,20 +124,62 @@ mod tests {
         const TS: &str = include_str!("../../../editors/tree-sitter-durero/grammar.js");
         const Q: &str = include_str!("../../../editors/tree-sitter-durero/queries/highlights.scm");
         assert!(TS.contains("name: 'durero'"));
-        for r in ["source_file", "comment_line", "heading_line", "label_line", "calc_block", "table_block", "figure_block", "references_block", "info_line", "paragraph", "interp", "ref", "cite", "footnote"] {
-            assert!(TS.contains(&format!("{}:", r)), "falta la regla {} en grammar.js", r);
+        for r in [
+            "source_file",
+            "comment_line",
+            "heading_line",
+            "label_line",
+            "calc_block",
+            "table_block",
+            "figure_block",
+            "references_block",
+            "info_line",
+            "paragraph",
+            "interp",
+            "ref",
+            "cite",
+            "footnote",
+        ] {
+            assert!(
+                TS.contains(&format!("{}:", r)),
+                "falta la regla {} en grammar.js",
+                r
+            );
         }
-        for kw in ["kw_title", "kw_author", "kw_date", "kw_template", "kw_section", "kw_subsection", "kw_subsubsection", "kw_label", "kw_calc", "kw_assert", "kw_math", "kw_table", "kw_figure", "kw_references", "kw_end"] {
+        for kw in [
+            "kw_title",
+            "kw_author",
+            "kw_date",
+            "kw_template",
+            "kw_section",
+            "kw_subsection",
+            "kw_subsubsection",
+            "kw_label",
+            "kw_calc",
+            "kw_assert",
+            "kw_math",
+            "kw_table",
+            "kw_figure",
+            "kw_references",
+            "kw_end",
+        ] {
             assert!(TS.contains(kw), "falta {} en grammar.js", kw);
             assert!(Q.contains(kw), "falta {} en highlights.scm", kw);
         }
         // si hay node en el PATH, comprobar además la sintaxis de grammar.js
         if let Ok(out) = std::process::Command::new("node")
             .arg("--check")
-            .arg(concat!(env!("CARGO_MANIFEST_DIR"), "/../../editors/tree-sitter-durero/grammar.js"))
+            .arg(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../../editors/tree-sitter-durero/grammar.js"
+            ))
             .output()
         {
-            assert!(out.status.success(), "node --check falla: {}", String::from_utf8_lossy(&out.stderr));
+            assert!(
+                out.status.success(),
+                "node --check falla: {}",
+                String::from_utf8_lossy(&out.stderr)
+            );
         }
     }
 

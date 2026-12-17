@@ -48,16 +48,31 @@ impl Ttf {
         for i in 0..n {
             let o = 12 + 16 * i;
             let tag = [bytes[o], bytes[o + 1], bytes[o + 2], bytes[o + 3]];
-            let off = u32::from_be_bytes([bytes[o + 8], bytes[o + 9], bytes[o + 10], bytes[o + 11]]) as usize;
-            let len = u32::from_be_bytes([bytes[o + 12], bytes[o + 13], bytes[o + 14], bytes[o + 15]]) as usize;
-            if off.checked_add(len).map(|e| e > bytes.len()).unwrap_or(true) {
-                return Err(format!("ttf: tabla {} fuera del archivo", String::from_utf8_lossy(&tag)));
+            let off = u32::from_be_bytes([bytes[o + 8], bytes[o + 9], bytes[o + 10], bytes[o + 11]])
+                as usize;
+            let len =
+                u32::from_be_bytes([bytes[o + 12], bytes[o + 13], bytes[o + 14], bytes[o + 15]])
+                    as usize;
+            if off
+                .checked_add(len)
+                .map(|e| e > bytes.len())
+                .unwrap_or(true)
+            {
+                return Err(format!(
+                    "ttf: tabla {} fuera del archivo",
+                    String::from_utf8_lossy(&tag)
+                ));
             }
             tables.insert(tag, (off, len));
         }
-        for need in [b"head", b"hhea", b"hmtx", b"maxp", b"cmap", b"loca", b"glyf"] {
+        for need in [
+            b"head", b"hhea", b"hmtx", b"maxp", b"cmap", b"loca", b"glyf",
+        ] {
             if !tables.contains_key(need) {
-                return Err(format!("ttf: falta la tabla {}", String::from_utf8_lossy(need)));
+                return Err(format!(
+                    "ttf: falta la tabla {}",
+                    String::from_utf8_lossy(need)
+                ));
             }
         }
         let head = tables[b"head"].0;
@@ -105,7 +120,8 @@ impl Ttf {
 
     /// Carga una fuente de un archivo.
     pub fn open(path: &std::path::Path) -> Tres<Ttf> {
-        let bytes = std::fs::read(path).map_err(|e| format!("ttf: no se pudo leer {}: {}", path.display(), e))?;
+        let bytes = std::fs::read(path)
+            .map_err(|e| format!("ttf: no se pudo leer {}: {}", path.display(), e))?;
         Ttf::parse(&bytes)
     }
 
@@ -129,7 +145,8 @@ impl Ttf {
 
     /// Ancho de un carácter en em (0..1).
     pub fn char_em(&self, c: char) -> Option<f64> {
-        self.char_advance(c).map(|a| a as f64 / self.units_per_em as f64)
+        self.char_advance(c)
+            .map(|a| a as f64 / self.units_per_em as f64)
     }
 
     /// Glyph id para un carácter Unicode (subtablas `cmap` format 4 y 12).
@@ -143,7 +160,12 @@ impl Ttf {
             let o = cm + 4 + 8 * i;
             let pid = u16::from_be_bytes([self.data[o], self.data[o + 1]]);
             let eid = u16::from_be_bytes([self.data[o + 2], self.data[o + 3]]);
-            let off = u32::from_be_bytes([self.data[o + 4], self.data[o + 5], self.data[o + 6], self.data[o + 7]]) as usize;
+            let off = u32::from_be_bytes([
+                self.data[o + 4],
+                self.data[o + 5],
+                self.data[o + 6],
+                self.data[o + 7],
+            ]) as usize;
             let st = cm + off;
             if st + 2 > self.data.len() {
                 continue;
@@ -157,13 +179,33 @@ impl Ttf {
             }
         }
         if let Some(st) = fmt12 {
-            let groups = u32::from_be_bytes([self.data[st + 12], self.data[st + 13], self.data[st + 14], self.data[st + 15]]) as usize;
+            let groups = u32::from_be_bytes([
+                self.data[st + 12],
+                self.data[st + 13],
+                self.data[st + 14],
+                self.data[st + 15],
+            ]) as usize;
             for g in 0..groups {
                 let o = st + 16 + 12 * g;
-                let s = u32::from_be_bytes([self.data[o], self.data[o + 1], self.data[o + 2], self.data[o + 3]]);
-                let e = u32::from_be_bytes([self.data[o + 4], self.data[o + 5], self.data[o + 6], self.data[o + 7]]);
+                let s = u32::from_be_bytes([
+                    self.data[o],
+                    self.data[o + 1],
+                    self.data[o + 2],
+                    self.data[o + 3],
+                ]);
+                let e = u32::from_be_bytes([
+                    self.data[o + 4],
+                    self.data[o + 5],
+                    self.data[o + 6],
+                    self.data[o + 7],
+                ]);
                 if cp >= s && cp <= e {
-                    let g0 = u32::from_be_bytes([self.data[o + 8], self.data[o + 9], self.data[o + 10], self.data[o + 11]]);
+                    let g0 = u32::from_be_bytes([
+                        self.data[o + 8],
+                        self.data[o + 9],
+                        self.data[o + 10],
+                        self.data[o + 11],
+                    ]);
                     return Some((g0 + (cp - s)) as u16);
                 }
             }
@@ -183,7 +225,8 @@ impl Ttf {
             let e = u16::from_be_bytes([self.data[end + 2 * s], self.data[end + 2 * s + 1]]);
             let s0 = u16::from_be_bytes([self.data[start + 2 * s], self.data[start + 2 * s + 1]]);
             if s0 <= c && c <= e {
-                let d = i16::from_be_bytes([self.data[delta + 2 * s], self.data[delta + 2 * s + 1]]);
+                let d =
+                    i16::from_be_bytes([self.data[delta + 2 * s], self.data[delta + 2 * s + 1]]);
                 let r = u16::from_be_bytes([self.data[ro + 2 * s], self.data[ro + 2 * s + 1]]);
                 if r == 0 {
                     return Some(c.wrapping_add(d as u16));
@@ -229,8 +272,11 @@ impl Ttf {
             if 2 * i + 4 > ll {
                 return None;
             }
-            let a = u16::from_be_bytes([self.data[lo + 2 * i], self.data[lo + 2 * i + 1]]) as usize * 2;
-            let b = u16::from_be_bytes([self.data[lo + 2 * i + 2], self.data[lo + 2 * i + 3]]) as usize * 2;
+            let a =
+                u16::from_be_bytes([self.data[lo + 2 * i], self.data[lo + 2 * i + 1]]) as usize * 2;
+            let b = u16::from_be_bytes([self.data[lo + 2 * i + 2], self.data[lo + 2 * i + 3]])
+                as usize
+                * 2;
             Some((a, b))
         } else {
             if 4 * i + 8 > ll {
@@ -309,10 +355,20 @@ mod tests {
         assert!((em - 1366.0 / 2048.0).abs() < 1e-9, "{}", em);
         // el glifo 'A' tiene contorno (glyf no vacío) y el espacio no
         let gid_a = f.glyph_id('A').unwrap();
-        assert!(f.glyph_data(gid_a).map(|d| d.len() > 0).unwrap_or(false), "contorno de A");
+        assert!(
+            f.glyph_data(gid_a).map(|d| d.len() > 0).unwrap_or(false),
+            "contorno de A"
+        );
         let gid_sp = f.glyph_id(' ').unwrap();
-        assert!(f.glyph_data(gid_sp).is_none() || f.glyph_data(gid_sp).unwrap().is_empty(), "espacio sin contorno");
-        assert!(f.family_name().unwrap_or_default().contains("Liberation"), "familia: {:?}", f.family_name());
+        assert!(
+            f.glyph_data(gid_sp).is_none() || f.glyph_data(gid_sp).unwrap().is_empty(),
+            "espacio sin contorno"
+        );
+        assert!(
+            f.family_name().unwrap_or_default().contains("Liberation"),
+            "familia: {:?}",
+            f.family_name()
+        );
     }
 
     #[test]
@@ -321,6 +377,9 @@ mod tests {
         assert!(Ttf::parse(b"%PDF-1.4 hola").is_err());
         let mut basura = vec![0u8; 64];
         basura[0..4].copy_from_slice(&0x0001_0000u32.to_be_bytes());
-        assert!(Ttf::parse(&basura).is_err(), "directorio de tablas truncado");
+        assert!(
+            Ttf::parse(&basura).is_err(),
+            "directorio de tablas truncado"
+        );
     }
 }

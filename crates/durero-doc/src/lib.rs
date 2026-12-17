@@ -112,17 +112,37 @@ pub enum Inline {
     /// `*cursiva*`
     Italic(Vec<Inline>),
     /// `[texto](url)`
-    Link { text: Vec<Inline>, href: String },
+    Link {
+        text: Vec<Inline>,
+        href: String,
+    },
     /// `{nombre}` o `{nombre:,}` — se resuelve contra los valores de Ábada.
-    Interp { name: String, thousands: bool, span: Span },
+    Interp {
+        name: String,
+        thousands: bool,
+        span: Span,
+    },
     /// `{ref:etiqueta}` — se resuelve al número de la sección etiquetada.
-    Ref { label: String, span: Span },
+    Ref {
+        label: String,
+        span: Span,
+    },
     /// `$…$` — fórmula en línea (subconjunto TeX).
-    Math { node: math::MathNode, span: Span },
+    Math {
+        node: math::MathNode,
+        span: Span,
+    },
     /// `[^texto]` — nota al pie; se numera sola y se compone al pie de la página.
-    Footnote { content: Vec<Inline>, span: Span },
+    Footnote {
+        content: Vec<Inline>,
+        span: Span,
+    },
     /// `[@clave]` o `[@clave, p. 3]` — cita bibliográfica (RFC-0004, SPEC v1.1).
-    Cite { key: String, locator: Option<String>, span: Span },
+    Cite {
+        key: String,
+        locator: Option<String>,
+        span: Span,
+    },
 }
 
 /// Información del documento: como mucho una de cada (`title`, `author`, `date`).
@@ -146,12 +166,26 @@ pub struct Heading {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum TheoremKind { Theorem, Lemma, Definition }
+pub enum TheoremKind {
+    Theorem,
+    Lemma,
+    Definition,
+}
 impl TheoremKind {
     pub fn spanish(self) -> &'static str {
-        match self { Self::Theorem => "Teorema", Self::Lemma => "Lema", Self::Definition => "Definición" }
+        match self {
+            Self::Theorem => "Teorema",
+            Self::Lemma => "Lema",
+            Self::Definition => "Definición",
+        }
     }
-    fn index(self) -> usize { match self { Self::Theorem => 0, Self::Lemma => 1, Self::Definition => 2 } }
+    fn index(self) -> usize {
+        match self {
+            Self::Theorem => 0,
+            Self::Lemma => 1,
+            Self::Definition => 2,
+        }
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -296,7 +330,11 @@ pub struct ParseError {
 
 impl ParseError {
     fn new(msg: impl Into<String>, line: u32, col: u32) -> Self {
-        ParseError { msg: msg.into(), span: Span { line, col }, hint: None }
+        ParseError {
+            msg: msg.into(),
+            span: Span { line, col },
+            hint: None,
+        }
     }
     fn with_hint(mut self, hint: impl Into<String>) -> Self {
         self.hint = Some(hint.into());
@@ -331,14 +369,19 @@ pub fn suggest_keyword(word: &str) -> Option<String> {
     for k in KEYWORDS {
         let d = edit_dist(&low, k);
         // d ≤ 1 siempre; d = 2 solo en palabras largas (evita «Cada» → `calc`)
-        let threshold = if low.len() >= 6 { 2 } else if low.len() >= 3 { 1 } else { 0 };
+        let threshold = if low.len() >= 6 {
+            2
+        } else if low.len() >= 3 {
+            1
+        } else {
+            0
+        };
         if d <= threshold && best.map(|(bd, _)| d < bd).unwrap_or(true) {
             best = Some((d, k));
         }
     }
     best.map(|(_, k)| k.to_string())
 }
-
 
 /// Avisos de probable errata en palabras clave (LEN-15): una línea que empieza
 /// por un token a ≤ 2 ediciones de una palabra clave y no es prosa evidente
@@ -384,7 +427,8 @@ pub fn keyword_warnings(src: &str) -> Vec<(u32, String, String)> {
         }
         if let Some(sug) = suggest_keyword(first) {
             // no avisar si parece prosa: línea de 1 palabra sola o acabada en . , ; :)
-            let ends_sentence = t.ends_with('.') || t.ends_with(',') || t.ends_with(';') || t.ends_with(':');
+            let ends_sentence =
+                t.ends_with('.') || t.ends_with(',') || t.ends_with(';') || t.ends_with(':');
             if !ends_sentence {
                 out.push((line_no, first.to_string(), sug));
             }
@@ -435,7 +479,10 @@ pub fn parse(src: &str) -> Result<Document, ParseError> {
                         content: parse_inline_simple(rest, line_no)?,
                         label: None,
                         number: None,
-                        span: Span { line: line_no, col: 1 },
+                        span: Span {
+                            line: line_no,
+                            col: 1,
+                        },
                     }));
                     i += 1;
                 }
@@ -508,7 +555,11 @@ pub fn parse(src: &str) -> Result<Document, ParseError> {
                         Some(Block::Paragraph(p)) if p.theorem.is_some() => {
                             let mark = p.theorem.as_mut().unwrap();
                             if mark.label.is_some() {
-                                return Err(ParseError::new("el teorema ya tiene etiqueta", line_no, 1));
+                                return Err(ParseError::new(
+                                    "el teorema ya tiene etiqueta",
+                                    line_no,
+                                    1,
+                                ));
                             }
                             mark.label = Some(rest.to_string());
                         }
@@ -564,7 +615,10 @@ pub fn parse(src: &str) -> Result<Document, ParseError> {
             doc.blocks.push(Block::List(ListBlock {
                 ordered: false,
                 items,
-                span: Span { line: line_no, col: 1 },
+                span: Span {
+                    line: line_no,
+                    col: 1,
+                },
             }));
             i = next;
             continue;
@@ -575,7 +629,10 @@ pub fn parse(src: &str) -> Result<Document, ParseError> {
             doc.blocks.push(Block::List(ListBlock {
                 ordered: true,
                 items,
-                span: Span { line: line_no, col: 1 },
+                span: Span {
+                    line: line_no,
+                    col: 1,
+                },
             }));
             i = next;
             continue;
@@ -611,7 +668,11 @@ fn set_meta(doc: &mut Document, kw: &str, rest: &str, line_no: u32) -> Result<()
         _ => &mut doc.meta.date,
     };
     if slot.is_some() {
-        return Err(ParseError::new(format!("`{kw}` aparece más de una vez"), line_no, 1));
+        return Err(ParseError::new(
+            format!("`{kw}` aparece más de una vez"),
+            line_no,
+            1,
+        ));
     }
     *slot = Some(content);
     Ok(())
@@ -635,9 +696,21 @@ fn parse_calc(lines: &[&str], at: usize) -> Result<(CalcBlock, usize), ParseErro
             ));
         }
         if lines[j] == "end" {
-            return Ok((CalcBlock { lines: body, span: Span { line: start_line, col: 1 } }, j + 1));
+            return Ok((
+                CalcBlock {
+                    lines: body,
+                    span: Span {
+                        line: start_line,
+                        col: 1,
+                    },
+                },
+                j + 1,
+            ));
         }
-        body.push(CalcLine { dur_line: j as u32 + 1, text: lines[j].to_string() });
+        body.push(CalcLine {
+            dur_line: j as u32 + 1,
+            text: lines[j].to_string(),
+        });
         j += 1;
     }
 }
@@ -667,7 +740,18 @@ fn parse_math(lines: &[&str], at: usize) -> Result<(MathBlock, usize), ParseErro
     }
     let ast = math::parse(&joined)
         .map_err(|m| ParseError::new(format!("fórmula inválida: {m}"), start_line, 1))?;
-    Ok((MathBlock { ast, label: None, number: None, span: Span { line: start_line, col: 1 } }, j + 1))
+    Ok((
+        MathBlock {
+            ast,
+            label: None,
+            number: None,
+            span: Span {
+                line: start_line,
+                col: 1,
+            },
+        },
+        j + 1,
+    ))
 }
 
 /// `figure … end`: un flotante (título opcional en la misma línea y luego un
@@ -682,7 +766,10 @@ fn parse_figure(lines: &[&str], at: usize, rest: &str) -> Result<(FigureBlock, u
         width: 1.0,
         label: None,
         number: None,
-        span: Span { line: start_line, col: 1 },
+        span: Span {
+            line: start_line,
+            col: 1,
+        },
     };
     if !rest.is_empty() {
         fig.title = Some(parse_inline_simple(rest, start_line)?);
@@ -777,7 +864,9 @@ fn parse_references(lines: &[&str], at: usize) -> Result<(ReferencesBlock, usize
                 }
                 if text.is_empty() {
                     return Err(ParseError::new(
-                        format!("referencia `{key}` sin texto (escribe `{key}: Autor. Título. Año.`)"),
+                        format!(
+                            "referencia `{key}` sin texto (escribe `{key}: Autor. Título. Año.`)"
+                        ),
                         j as u32 + 1,
                         1,
                     ));
@@ -792,7 +881,10 @@ fn parse_references(lines: &[&str], at: usize) -> Result<(ReferencesBlock, usize
                 entries.push(ReferenceEntry {
                     key: key.to_string(),
                     text: text.to_string(),
-                    span: Span { line: j as u32 + 1, col: 1 },
+                    span: Span {
+                        line: j as u32 + 1,
+                        col: 1,
+                    },
                 });
             }
             None => {
@@ -806,9 +898,22 @@ fn parse_references(lines: &[&str], at: usize) -> Result<(ReferencesBlock, usize
         j += 1;
     }
     if entries.is_empty() {
-        return Err(ParseError::new("bloque `references` vacío: escribe al menos una referencia `clave: …`", start_line, 1));
+        return Err(ParseError::new(
+            "bloque `references` vacío: escribe al menos una referencia `clave: …`",
+            start_line,
+            1,
+        ));
     }
-    Ok((ReferencesBlock { entries, span: Span { line: start_line, col: 1 } }, j + 1))
+    Ok((
+        ReferencesBlock {
+            entries,
+            span: Span {
+                line: start_line,
+                col: 1,
+            },
+        },
+        j + 1,
+    ))
 }
 
 /// `assert [nombre:] condición` — un contrato editorial, con nombre opcional.
@@ -827,7 +932,14 @@ fn parse_assert(lines: &[&str], at: usize, rest: &str) -> Result<(AssertBlock, u
     if !rest.is_empty() {
         let (name, expr) = split(rest);
         return Ok((
-            AssertBlock { name, expr, span: Span { line: start_line, col: 1 } },
+            AssertBlock {
+                name,
+                expr,
+                span: Span {
+                    line: start_line,
+                    col: 1,
+                },
+            },
             at + 1,
         ));
     }
@@ -852,12 +964,25 @@ fn parse_assert(lines: &[&str], at: usize, rest: &str) -> Result<(AssertBlock, u
     }
     let joined = parts.join(" ");
     if joined.is_empty() {
-        return Err(ParseError::new("bloque `assert` vacío: escribe la condición a exigir", start_line, 1));
+        return Err(ParseError::new(
+            "bloque `assert` vacío: escribe la condición a exigir",
+            start_line,
+            1,
+        ));
     }
     let (name, expr) = split(&joined);
-    Ok((AssertBlock { name, expr, span: Span { line: start_line, col: 1 } }, j + 1))
+    Ok((
+        AssertBlock {
+            name,
+            expr,
+            span: Span {
+                line: start_line,
+                col: 1,
+            },
+        },
+        j + 1,
+    ))
 }
-
 
 /// `table … end`: encabezado, fila de alineación (`:---` / `---:` / `:---:`) y filas.
 fn parse_table(lines: &[&str], at: usize) -> Result<(TableBlock, usize), ParseError> {
@@ -886,14 +1011,20 @@ fn parse_table(lines: &[&str], at: usize) -> Result<(TableBlock, usize), ParseEr
         let (line, raw) = raw_rows[0];
         let t = raw.trim();
         if let Some(value) = t.strip_prefix("caption ") {
-            if caption.is_some() { return Err(ParseError::new("caption duplicado en table", line, 1)); }
+            if caption.is_some() {
+                return Err(ParseError::new("caption duplicado en table", line, 1));
+            }
             caption = Some(parse_inline_simple(value.trim(), line)?);
             raw_rows.remove(0);
         } else if let Some(value) = t.strip_prefix("source ") {
-            if source.is_some() { return Err(ParseError::new("source duplicado en table", line, 1)); }
+            if source.is_some() {
+                return Err(ParseError::new("source duplicado en table", line, 1));
+            }
             source = Some(parse_inline_simple(value.trim(), line)?);
             raw_rows.remove(0);
-        } else { break; }
+        } else {
+            break;
+        }
     }
     if raw_rows.len() < 2 {
         return Err(ParseError::new(
@@ -918,8 +1049,19 @@ fn parse_table(lines: &[&str], at: usize) -> Result<(TableBlock, usize), ParseEr
     let mut align: Vec<Align> = Vec::new();
     for cell in &rule_cells {
         let t = cell.trim();
-        let decimal = t.matches('.').count() == 1 && t.split_once('.').map(|(a, b)| !a.is_empty() && !b.is_empty() && a.chars().all(|c| c == '-') && b.chars().all(|c| c == '-')).unwrap_or(false);
-        if decimal { align.push(Align::Decimal); continue; }
+        let decimal = t.matches('.').count() == 1
+            && t.split_once('.')
+                .map(|(a, b)| {
+                    !a.is_empty()
+                        && !b.is_empty()
+                        && a.chars().all(|c| c == '-')
+                        && b.chars().all(|c| c == '-')
+                })
+                .unwrap_or(false);
+        if decimal {
+            align.push(Align::Decimal);
+            continue;
+        }
         if t.is_empty() || !t.chars().all(|c| c == '-' || c == ':') {
             return Err(ParseError::new(
                 format!("fila de alineación inválida `{t}` (usa :---, ---: , :---: o --- . --- para decimales)"),
@@ -945,7 +1087,11 @@ fn parse_table(lines: &[&str], at: usize) -> Result<(TableBlock, usize), ParseEr
         let cells = split_cells(raw);
         if cells.len() != header.len() {
             return Err(ParseError::new(
-                format!("la fila tiene {} celdas y el encabezado {}", cells.len(), header.len()),
+                format!(
+                    "la fila tiene {} celdas y el encabezado {}",
+                    cells.len(),
+                    header.len()
+                ),
                 *line_no,
                 1,
             ));
@@ -958,7 +1104,18 @@ fn parse_table(lines: &[&str], at: usize) -> Result<(TableBlock, usize), ParseEr
     }
 
     Ok((
-        TableBlock { caption, source, number: None, header, align, rows, span: Span { line: start_line, col: 1 } },
+        TableBlock {
+            caption,
+            source,
+            number: None,
+            header,
+            align,
+            rows,
+            span: Span {
+                line: start_line,
+                col: 1,
+            },
+        },
         j + 1,
     ))
 }
@@ -1016,7 +1173,6 @@ fn collect_items<'a>(
     }
     Ok((items, j))
 }
-
 
 // ============================================================================
 // citas y bibliografía (RFC-0004, SPEC v1.1)
@@ -1093,7 +1249,11 @@ pub fn cite_display(
 
 /// Texto de la lista de referencias en el orden de la plantilla:
 /// · APA → orden alfabético por clave · IEEE/article → orden de cita.
-pub fn references_ordered(doc: &Document, template: Template, numbering: &Numbering) -> Vec<(String, String, u32)> {
+pub fn references_ordered(
+    doc: &Document,
+    template: Template,
+    numbering: &Numbering,
+) -> Vec<(String, String, u32)> {
     // (clave, texto, número de cita)
     let refs = reference_map(doc);
     let mut out: Vec<(String, String, u32)> = Vec::new();
@@ -1102,13 +1262,21 @@ pub fn references_ordered(doc: &Document, template: Template, numbering: &Number
             let mut keys: Vec<&String> = refs.keys().collect();
             keys.sort();
             for k in keys {
-                out.push((k.clone(), refs[k].clone(), *numbering.cite_num.get(k).unwrap_or(&0)));
+                out.push((
+                    k.clone(),
+                    refs[k].clone(),
+                    *numbering.cite_num.get(k).unwrap_or(&0),
+                ));
             }
         }
         _ => {
             for k in &numbering.cite_order {
                 if let Some(t) = refs.get(k) {
-                    out.push((k.clone(), t.clone(), *numbering.cite_num.get(k).unwrap_or(&0)));
+                    out.push((
+                        k.clone(),
+                        t.clone(),
+                        *numbering.cite_num.get(k).unwrap_or(&0),
+                    ));
                 }
             }
             // referencias nunca citadas (al final, en orden de definición)
@@ -1127,7 +1295,10 @@ pub fn references_ordered(doc: &Document, template: Template, numbering: &Number
 // ============================================================================
 
 /// Cierra el párrafo en curso: une sus líneas con un espacio y lo parsea.
-fn flush_paragraph(para: &mut Vec<(String, u32)>, blocks: &mut Vec<Block>) -> Result<(), ParseError> {
+fn flush_paragraph(
+    para: &mut Vec<(String, u32)>,
+    blocks: &mut Vec<Block>,
+) -> Result<(), ParseError> {
     if para.is_empty() {
         return Ok(());
     }
@@ -1150,13 +1321,34 @@ fn flush_paragraph(para: &mut Vec<(String, u32)>, blocks: &mut Vec<Block>) -> Re
         ("[lemma]", TheoremKind::Lemma),
         ("[definition]", TheoremKind::Definition),
     ];
-    let (theorem, skip_chars) = theorem_prefixes.iter().find_map(|(prefix, kind)| {
-        text.strip_prefix(prefix).filter(|tail| tail.starts_with(char::is_whitespace)).map(|_| (Some(TheoremMark { kind: *kind, label: None, number: None }), prefix.chars().count() + 1))
-    }).unwrap_or((None, 0));
+    let (theorem, skip_chars) = theorem_prefixes
+        .iter()
+        .find_map(|(prefix, kind)| {
+            text.strip_prefix(prefix)
+                .filter(|tail| tail.starts_with(char::is_whitespace))
+                .map(|_| {
+                    (
+                        Some(TheoremMark {
+                            kind: *kind,
+                            label: None,
+                            number: None,
+                        }),
+                        prefix.chars().count() + 1,
+                    )
+                })
+        })
+        .unwrap_or((None, 0));
     let chars: Vec<char> = text.chars().skip(skip_chars).collect();
     let lines = &char_line[skip_chars.min(char_line.len())..];
     let content = parse_inline(&chars, lines, line0)?;
-    blocks.push(Block::Paragraph(Paragraph { content, theorem, span: Span { line: line0, col: 1 } }));
+    blocks.push(Block::Paragraph(Paragraph {
+        content,
+        theorem,
+        span: Span {
+            line: line0,
+            col: 1,
+        },
+    }));
     Ok(())
 }
 
@@ -1169,7 +1361,11 @@ fn parse_inline_simple(text: &str, line: u32) -> Result<Vec<Inline>, ParseError>
 /// Recorre un tramo de caracteres y produce átomos: texto, marcas e
 /// interpolaciones. `lines` puede venir vacío: todos los átomos heredan
 /// `default_line`.
-fn parse_inline(chars: &[char], lines: &[u32], default_line: u32) -> Result<Vec<Inline>, ParseError> {
+fn parse_inline(
+    chars: &[char],
+    lines: &[u32],
+    default_line: u32,
+) -> Result<Vec<Inline>, ParseError> {
     fn flush_text(out: &mut Vec<Inline>, buf: &mut String) {
         if !buf.is_empty() {
             out.push(Inline::Text(std::mem::take(buf)));
@@ -1212,15 +1408,24 @@ fn parse_inline(chars: &[char], lines: &[u32], default_line: u32) -> Result<Vec<
                 let label = label.trim();
                 if !is_label(label) {
                     return Err(ParseError::new(
-                        format!("referencia inválida `{{{inner}}}`: se esperaba `{{ref:etiqueta}}`"),
+                        format!(
+                            "referencia inválida `{{{inner}}}`: se esperaba `{{ref:etiqueta}}`"
+                        ),
                         line,
                         1,
                     ));
                 }
-                out.push(Inline::Ref { label: label.to_string(), span: Span { line, col: 1 } });
+                out.push(Inline::Ref {
+                    label: label.to_string(),
+                    span: Span { line, col: 1 },
+                });
             } else {
                 let (name, thousands) = parse_interp(&inner, line)?;
-                out.push(Inline::Interp { name, thousands, span: Span { line, col: 1 } });
+                out.push(Inline::Interp {
+                    name,
+                    thousands,
+                    span: Span { line, col: 1 },
+                });
             }
             i = j + 1;
             continue;
@@ -1236,23 +1441,25 @@ fn parse_inline(chars: &[char], lines: &[u32], default_line: u32) -> Result<Vec<
                         ParseError::new(format!("fórmula en línea inválida: {m}"), line, 1)
                     })?;
                     flush_text(&mut out, &mut buf);
-                    out.push(Inline::Math { node, span: Span { line, col: 1 } });
+                    out.push(Inline::Math {
+                        node,
+                        span: Span { line, col: 1 },
+                    });
                     i = close + 1;
                     continue;
                 }
                 None => {
-                    return Err(ParseError::new(
-                        "fórmula en línea `$` sin cerrar",
-                        line,
-                        1,
-                    ));
+                    return Err(ParseError::new("fórmula en línea `$` sin cerrar", line, 1));
                 }
             }
         }
 
         // `**negrita**`
         if c == '*' && chars.get(i + 1) == Some(&'*') {
-            let opens = chars.get(i + 2).map(|n| !n.is_whitespace()).unwrap_or(false);
+            let opens = chars
+                .get(i + 2)
+                .map(|n| !n.is_whitespace())
+                .unwrap_or(false);
             if opens {
                 if let Some(close) = find_closing_double(chars, i + 2) {
                     flush_text(&mut out, &mut buf);
@@ -1270,7 +1477,10 @@ fn parse_inline(chars: &[char], lines: &[u32], default_line: u32) -> Result<Vec<
 
         // `*cursiva*`
         if c == '*' && chars.get(i + 1) != Some(&'*') {
-            let opens = chars.get(i + 1).map(|n| !n.is_whitespace()).unwrap_or(false);
+            let opens = chars
+                .get(i + 1)
+                .map(|n| !n.is_whitespace())
+                .unwrap_or(false);
             if opens {
                 if let Some(close) = find_closing_single(chars, i + 1) {
                     flush_text(&mut out, &mut buf);
@@ -1318,12 +1528,12 @@ fn parse_inline(chars: &[char], lines: &[u32], default_line: u32) -> Result<Vec<
             if let Some(close) = close_at {
                 let line = line_at(i);
                 flush_text(&mut out, &mut buf);
-                let content = parse_inline(
-                    &chars[i + 2..close],
-                    slice_lines(lines, i + 2, close),
-                    line,
-                )?;
-                out.push(Inline::Footnote { content, span: Span { line, col: 1 } });
+                let content =
+                    parse_inline(&chars[i + 2..close], slice_lines(lines, i + 2, close), line)?;
+                out.push(Inline::Footnote {
+                    content,
+                    span: Span { line, col: 1 },
+                });
                 i = close + 1;
                 continue;
             }
@@ -1340,13 +1550,20 @@ fn parse_inline(chars: &[char], lines: &[u32], default_line: u32) -> Result<Vec<
                 };
                 if !is_cite_key(&key) {
                     return Err(ParseError::new(
-                        format!("cita inválida `[@{}]`: se esperaba `[@clave]` o `[@clave, p. 3]`", inner.trim()),
+                        format!(
+                            "cita inválida `[@{}]`: se esperaba `[@clave]` o `[@clave, p. 3]`",
+                            inner.trim()
+                        ),
                         line,
                         1,
                     ));
                 }
                 flush_text(&mut out, &mut buf);
-                out.push(Inline::Cite { key, locator, span: Span { line, col: 1 } });
+                out.push(Inline::Cite {
+                    key,
+                    locator,
+                    span: Span { line, col: 1 },
+                });
                 i = close + 1;
                 continue;
             }
@@ -1533,7 +1750,9 @@ pub fn plain_text_in(
             Inline::Code(c) => out.push_str(c),
             Inline::Bold(v) | Inline::Italic(v) => out.push_str(&plain_text_in(v, values, labels)),
             Inline::Link { text, .. } => out.push_str(&plain_text_in(text, values, labels)),
-            Inline::Interp { name, thousands, .. } => {
+            Inline::Interp {
+                name, thousands, ..
+            } => {
                 let raw = values.get(name).map(|s| s.as_str()).unwrap_or("?");
                 out.push_str(&present(raw, *thousands));
             }
@@ -1583,7 +1802,11 @@ pub struct Numbering {
 pub fn anchor_for(label: &Option<String>, prefix: &str, number: &str) -> String {
     match label {
         Some(l) => l.clone(),
-        None => format!("{}-{}", prefix, number.replace('.', "-").replace(['(', ')'], "")),
+        None => format!(
+            "{}-{}",
+            prefix,
+            number.replace('.', "-").replace(['(', ')'], "")
+        ),
     }
 }
 
@@ -1634,7 +1857,12 @@ pub fn number_document(doc: &mut Document) -> Numbering {
                     let idx = mark.kind.index();
                     theorem_counters[idx] += 1;
                     let number = format!("{}.{}", current_section, theorem_counters[idx]);
-                    if let Some(label) = &mark.label { numbering.labels.insert(label.clone(), format!("{} {}.", mark.kind.spanish(), number)); }
+                    if let Some(label) = &mark.label {
+                        numbering.labels.insert(
+                            label.clone(),
+                            format!("{} {}.", mark.kind.spanish(), number),
+                        );
+                    }
                     mark.number = Some(number);
                 }
             }
@@ -1680,16 +1908,28 @@ pub fn number_document(doc: &mut Document) -> Numbering {
     }
     for b in &doc.blocks {
         match b {
-            Block::Heading(h) => walk_cites(&h.content, &mut numbering.cite_order, &mut numbering.cite_num),
-            Block::Paragraph(p) => walk_cites(&p.content, &mut numbering.cite_order, &mut numbering.cite_num),
+            Block::Heading(h) => walk_cites(
+                &h.content,
+                &mut numbering.cite_order,
+                &mut numbering.cite_num,
+            ),
+            Block::Paragraph(p) => walk_cites(
+                &p.content,
+                &mut numbering.cite_order,
+                &mut numbering.cite_num,
+            ),
             Block::List(l) => {
                 for it in &l.items {
                     walk_cites(it, &mut numbering.cite_order, &mut numbering.cite_num);
                 }
             }
             Block::Table(t) => {
-                if let Some(c) = &t.caption { walk_cites(c, &mut numbering.cite_order, &mut numbering.cite_num); }
-                if let Some(c) = &t.source { walk_cites(c, &mut numbering.cite_order, &mut numbering.cite_num); }
+                if let Some(c) = &t.caption {
+                    walk_cites(c, &mut numbering.cite_order, &mut numbering.cite_num);
+                }
+                if let Some(c) = &t.source {
+                    walk_cites(c, &mut numbering.cite_order, &mut numbering.cite_num);
+                }
                 for c in &t.header {
                     walk_cites(c, &mut numbering.cite_order, &mut numbering.cite_num);
                 }
@@ -1757,8 +1997,12 @@ pub fn check_citations(doc: &Document) -> Option<ParseError> {
                 }
             }
             Block::Table(t) => {
-                if let Some(c) = &t.caption { visit(c, &mut missing); }
-                if let Some(c) = &t.source { visit(c, &mut missing); }
+                if let Some(c) = &t.caption {
+                    visit(c, &mut missing);
+                }
+                if let Some(c) = &t.source {
+                    visit(c, &mut missing);
+                }
                 for c in &t.header {
                     visit(c, &mut missing);
                 }
@@ -1792,7 +2036,6 @@ fn each_ref_in_inlines(inlines: &[Inline], f: &mut dyn FnMut(&str, Span)) {
     }
 }
 
-
 /// VER-20: etiquetas duplicadas. Devuelve la primera etiqueta repetida como
 /// error de sintaxis (`D0900`) con la línea de la segunda aparición.
 pub fn duplicate_labels(doc: &Document) -> Option<ParseError> {
@@ -1821,7 +2064,11 @@ pub fn duplicate_labels(doc: &Document) -> Option<ParseError> {
             Block::Heading(h) => visit(&h.label, h.span.line, &mut first),
             Block::Math(m) => visit(&m.label, m.span.line, &mut first),
             Block::Figure(f) => visit(&f.label, f.span.line, &mut first),
-            Block::Paragraph(p) => if let Some(t) = &p.theorem { visit(&t.label, p.span.line, &mut first); },
+            Block::Paragraph(p) => {
+                if let Some(t) = &p.theorem {
+                    visit(&t.label, p.span.line, &mut first);
+                }
+            }
             _ => {}
         }
     }
@@ -1853,8 +2100,12 @@ pub fn check_refs(doc: &Document, numbering: &Numbering) -> Option<ParseError> {
             Block::Heading(h) => visit(&h.content, &mut missing),
             Block::Paragraph(p) => visit(&p.content, &mut missing),
             Block::Table(t) => {
-                if let Some(c) = &t.caption { visit(c, &mut missing); }
-                if let Some(c) = &t.source { visit(c, &mut missing); }
+                if let Some(c) = &t.caption {
+                    visit(c, &mut missing);
+                }
+                if let Some(c) = &t.source {
+                    visit(c, &mut missing);
+                }
                 for c in &t.header {
                     visit(c, &mut missing);
                 }
@@ -1875,7 +2126,6 @@ pub fn check_refs(doc: &Document, numbering: &Numbering) -> Option<ParseError> {
     missing
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1886,15 +2136,30 @@ mod tests {
         assert_eq!(suggest_keyword("templat").as_deref(), Some("template"));
         assert_eq!(suggest_keyword("figura").as_deref(), Some("figure"));
         assert!(suggest_keyword("caption").is_none());
-        assert!(suggest_keyword("Cada").is_none(), "no debe sugerir calc para Cada");
+        assert!(
+            suggest_keyword("Cada").is_none(),
+            "no debe sugerir calc para Cada"
+        );
         assert!(suggest_keyword("hola").is_none());
-        assert_eq!(suggest_keyword("tabel").as_deref(), Some("label"), "la más cercana gana");
+        assert_eq!(
+            suggest_keyword("tabel").as_deref(),
+            Some("label"),
+            "la más cercana gana"
+        );
         assert_eq!(suggest_keyword("sections").as_deref(), Some("section"));
         assert!(suggest_keyword("ornitorrinco").is_none());
         // avisos: `seccion X` avisa; `Section X` (mayúscula) también sugiere minúscula
         let w = keyword_warnings("title T\n\nseccion Uno\n\nSection Dos\n");
-        assert!(w.iter().any(|(l, w, s)| *l == 3 && w == "seccion" && s == "section"), "{w:?}");
-        assert!(w.iter().any(|(l, w, s)| *l == 5 && w == "Section" && s == "section"), "{w:?}");
+        assert!(
+            w.iter()
+                .any(|(l, w, s)| *l == 3 && w == "seccion" && s == "section"),
+            "{w:?}"
+        );
+        assert!(
+            w.iter()
+                .any(|(l, w, s)| *l == 5 && w == "Section" && s == "section"),
+            "{w:?}"
+        );
         // prosa normal: sin avisos
         let ok = keyword_warnings("title T\n\nEl total es 5.\n\nInforme anual del proyecto.\n");
         assert!(ok.is_empty(), "{ok:?}");
@@ -1919,13 +2184,54 @@ mod tests {
     /// y exige que `parse` devuelva Ok o Err — nunca pánico.
     #[test]
     fn fuzz_el_parser_nunca_entra_en_panico() {
-        let toks = ["title", "section", "calc", "assert", "math", "table", "figure", "end", "label",
-            "template", "{x}", "{ref:y}", "$a^2$", "**b**", "*i*", "[^n]", "- item", "1. item",
-            "| a | b |", ":---", "texto", "ñ", "𝔘", "\\", "(", ")", "[", "]", "{", "}", "$", "*",
-            "`code`", "[t](u)", "figure", "caption", "%", "% c", "", "  ", "\t"];
+        let toks = [
+            "title",
+            "section",
+            "calc",
+            "assert",
+            "math",
+            "table",
+            "figure",
+            "end",
+            "label",
+            "template",
+            "{x}",
+            "{ref:y}",
+            "$a^2$",
+            "**b**",
+            "*i*",
+            "[^n]",
+            "- item",
+            "1. item",
+            "| a | b |",
+            ":---",
+            "texto",
+            "ñ",
+            "𝔘",
+            "\\",
+            "(",
+            ")",
+            "[",
+            "]",
+            "{",
+            "}",
+            "$",
+            "*",
+            "`code`",
+            "[t](u)",
+            "figure",
+            "caption",
+            "%",
+            "% c",
+            "",
+            "  ",
+            "\t",
+        ];
         let mut state: u64 = 0x2545F4914F6CDD1D;
         let mut next = || {
-            state = state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            state = state
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
             (state >> 33) as usize
         };
         for _ in 0..400 {
@@ -1953,10 +2259,19 @@ mod tests {
         let src = "title T\n\nsection Uno\n\n[theorem] Afirmación.\nlabel thm:a\n\n[lemma] Lema.\nlabel lem:a\n\n[definition] Definición.\nlabel def:a\n\nsection Dos\n\n[theorem] Otra afirmación.\nlabel thm:b\n";
         let mut d = parse(src).unwrap();
         let n = number_document(&mut d);
-        assert_eq!(n.labels.get("thm:a").map(String::as_str), Some("Teorema 1.1."));
+        assert_eq!(
+            n.labels.get("thm:a").map(String::as_str),
+            Some("Teorema 1.1.")
+        );
         assert_eq!(n.labels.get("lem:a").map(String::as_str), Some("Lema 1.1."));
-        assert_eq!(n.labels.get("def:a").map(String::as_str), Some("Definición 1.1."));
-        assert_eq!(n.labels.get("thm:b").map(String::as_str), Some("Teorema 2.1."));
+        assert_eq!(
+            n.labels.get("def:a").map(String::as_str),
+            Some("Definición 1.1.")
+        );
+        assert_eq!(
+            n.labels.get("thm:b").map(String::as_str),
+            Some("Teorema 2.1.")
+        );
     }
 
     #[test]
@@ -1964,10 +2279,34 @@ mod tests {
         let src = "title T\n\nfigure\ncaption F\nend\n\ntable\ncaption Ventas\nsource Datos propios\nA | B\n:-- | --:\n1 | 2\nend\n";
         let mut d = parse(src).unwrap();
         number_document(&mut d);
-        let t = d.blocks.iter().find_map(|b| if let Block::Table(t) = b { Some(t) } else { None }).unwrap();
+        let t = d
+            .blocks
+            .iter()
+            .find_map(|b| {
+                if let Block::Table(t) = b {
+                    Some(t)
+                } else {
+                    None
+                }
+            })
+            .unwrap();
         assert_eq!(t.number.as_deref(), Some("1"));
-        assert_eq!(plain_text_in(t.caption.as_ref().unwrap(), &BTreeMap::new(), &BTreeMap::new()), "Ventas");
-        assert_eq!(plain_text_in(t.source.as_ref().unwrap(), &BTreeMap::new(), &BTreeMap::new()), "Datos propios");
+        assert_eq!(
+            plain_text_in(
+                t.caption.as_ref().unwrap(),
+                &BTreeMap::new(),
+                &BTreeMap::new()
+            ),
+            "Ventas"
+        );
+        assert_eq!(
+            plain_text_in(
+                t.source.as_ref().unwrap(),
+                &BTreeMap::new(),
+                &BTreeMap::new()
+            ),
+            "Datos propios"
+        );
     }
 
     #[test]
@@ -1992,10 +2331,19 @@ mod tests {
         let refs = reference_map(&d);
         // IEEE: [1] texto
         assert_eq!(cite_display("b", &None, Template::Ieee, &n, &refs), "[1]");
-        assert_eq!(cite_display("a", &Some("p. 4".into()), Template::Ieee, &n, &refs), "[2, p. 4]");
+        assert_eq!(
+            cite_display("a", &Some("p. 4".into()), Template::Ieee, &n, &refs),
+            "[2, p. 4]"
+        );
         // APA: (Autor, año), orden alfabético en la lista
-        assert_eq!(cite_display("b", &None, Template::Apa, &n, &refs), "(Zeta, 2020)");
-        assert_eq!(cite_display("a", &Some("p. 4".into()), Template::Apa, &n, &refs), "(Alfa, 2021, p. 4)");
+        assert_eq!(
+            cite_display("b", &None, Template::Apa, &n, &refs),
+            "(Zeta, 2020)"
+        );
+        assert_eq!(
+            cite_display("a", &Some("p. 4".into()), Template::Apa, &n, &refs),
+            "(Alfa, 2021, p. 4)"
+        );
         let apa = references_ordered(&d, Template::Apa, &n);
         assert_eq!(apa[0].0, "a", "APA alfabético: Alfa primero");
         assert_eq!(apa[1].0, "b");
@@ -2003,7 +2351,10 @@ mod tests {
         assert_eq!(ieee[0].0, "b", "IEEE: orden de aparición");
         assert_eq!(ieee[0].2, 1, "IEEE numera 1..");
         // author_year separa autor y año del texto libre
-        assert_eq!(author_year("Pérez, J. Seguridad verificable. Editorial Norte, 2024."), ("Pérez".to_string(), "2024".to_string()));
+        assert_eq!(
+            author_year("Pérez, J. Seguridad verificable. Editorial Norte, 2024."),
+            ("Pérez".to_string(), "2024".to_string())
+        );
     }
 
     #[test]
@@ -2015,7 +2366,9 @@ mod tests {
         assert!(e.msg.contains("references"), "sugiere el bloque: {}", e.msg);
         assert_eq!(e.span.line, 5);
         // con la clave definida ya no falla
-        let ok = parse("title T\n\nsection S\n\nHola[@k].\n\nreferences\nk: Autor. T. 2020.\nend\n").unwrap();
+        let ok =
+            parse("title T\n\nsection S\n\nHola[@k].\n\nreferences\nk: Autor. T. 2020.\nend\n")
+                .unwrap();
         assert!(check_citations(&ok).is_none());
     }
 
@@ -2024,9 +2377,16 @@ mod tests {
         // regresión: el cierre de `[^…]` equilibra los `[` internos de `[@clave]`
         let src = "title T\n\nsection S\n\nTexto[^nota con cita[@b] dentro].\n\nreferences\nb: B. Libro. 2020.\nend\n";
         let mut d = parse(src).expect("parse");
-        assert!(check_citations(&d).is_none(), "la cita dentro de la nota debe verse");
+        assert!(
+            check_citations(&d).is_none(),
+            "la cita dentro de la nota debe verse"
+        );
         let n = number_document(&mut d);
-        assert_eq!(n.cite_num.get("b"), Some(&1), "la cita de la nota se numera");
+        assert_eq!(
+            n.cite_num.get("b"),
+            Some(&1),
+            "la cita de la nota se numera"
+        );
         assert_eq!(n.cite_order, vec!["b".to_string()]);
         // claves con guion (estilo BibTeX) son válidas
         let d2 = parse("title T\n\nsection S\n\nVer[@portix-readme].\n\nreferences\nportix-readme: Portix OS. README. 2026.\nend\n").expect("clave con guion");

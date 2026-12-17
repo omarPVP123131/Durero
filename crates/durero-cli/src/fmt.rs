@@ -13,8 +13,22 @@
 /// Palabras clave de directiva (columna 1) a las que se normaliza el espacio
 /// posterior. Las 14 de SPEC §1 más `template` y `title/author/date`.
 const KEYWORDS: [&str; 16] = [
-    "title", "author", "date", "template", "section", "subsection", "subsubsection", "label",
-    "calc", "assert", "math", "table", "figure", "references", "end", "caption",
+    "title",
+    "author",
+    "date",
+    "template",
+    "section",
+    "subsection",
+    "subsubsection",
+    "label",
+    "calc",
+    "assert",
+    "math",
+    "table",
+    "figure",
+    "references",
+    "end",
+    "caption",
 ];
 
 fn is_keyword(w: &str) -> bool {
@@ -92,7 +106,10 @@ mod tests {
         let (b, n2) = format(&a);
         assert_eq!(a, b, "fmt(fmt(x)) == fmt(x)");
         assert_eq!(n2, 0, "segunda pasada sin cambios");
-        assert_eq!(a, "title Mi documento\n\nsection Uno\n\nEl texto   con   espacios.\n");
+        assert_eq!(
+            a,
+            "title Mi documento\n\nsection Uno\n\nEl texto   con   espacios.\n"
+        );
     }
 
     #[test]

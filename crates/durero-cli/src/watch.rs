@@ -29,7 +29,11 @@ pub fn watch(
             last = now;
             done += 1;
             let code = recompile();
-            println!("[watch] recompilado {} ({})", path.display(), if code == 0 { "ok" } else { "error" });
+            println!(
+                "[watch] recompilado {} ({})",
+                path.display(),
+                if code == 0 { "ok" } else { "error" }
+            );
             if let Some(n) = times {
                 if done >= n {
                     return done;
