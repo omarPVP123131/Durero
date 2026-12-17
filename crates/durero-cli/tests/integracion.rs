@@ -1325,3 +1325,28 @@ fn letter_y_memo_renderizan() {
         assert!(String::from_utf8_lossy(&pdf).contains("/MediaBox [0 0 595.28 841.89]"));
     }
 }
+
+#[test]
+fn theme_dark_cambia_paleta_sin_cambiar_valores_verificados() {
+    let d = tmpdir("theme");
+    let f = d.join("doc.dur");
+    let src = DOC_OK.replace("title Presupuesto", "title Presupuesto\ntemplate article");
+    std::fs::write(&f, src).unwrap();
+    let light = bin().arg(&f).arg("--out").arg(&d).arg("--theme").arg("light").output().unwrap();
+    assert!(light.status.success(), "{}", String::from_utf8_lossy(&light.stderr));
+    let light_html = std::fs::read(d.join("doc.html")).unwrap();
+    let light_pdf = std::fs::read(d.join("doc.pdf")).unwrap();
+    let dark = bin().arg(&f).arg("--out").arg(&d).arg("--theme").arg("dark").output().unwrap();
+    assert!(dark.status.success(), "{}", String::from_utf8_lossy(&dark.stderr));
+    let dark_html = std::fs::read(d.join("doc.html")).unwrap();
+    let dark_pdf = std::fs::read(d.join("doc.pdf")).unwrap();
+    let lh = String::from_utf8_lossy(&light_html);
+    let dh = String::from_utf8_lossy(&dark_html);
+    assert!(lh.contains("theme-light") && dh.contains("theme-dark"));
+    assert!(dh.contains("#0e1520") && dh.contains("#8fc1ff"));
+    assert!(lh.contains("1450.00") && dh.contains("1450.00"), "se conserva el valor calculado y renderizado");
+    assert_ne!(light_pdf, dark_pdf, "la paleta/fondo del PDF también cambia");
+    let invalid = bin().arg(&f).arg("--theme").arg("neon").output().unwrap();
+    assert!(!invalid.status.success());
+    assert!(String::from_utf8_lossy(&invalid.stderr).contains("tema desconocido"));
+}

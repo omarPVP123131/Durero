@@ -21,7 +21,7 @@
 | Lenguaje `.dur` | LEN | 30 | 12 | — |
 | Verificación y contratos | VER | 24 | 10 | — |
 | Tipografía y composición | TIP | 36 | 15 | 0002, 0003 |
-| Plantillas y sistemas de diseño | PLA | 24 | 9 | — |
+| Plantillas y sistemas de diseño | PLA | 24 | 10 | — |
 | Matemática | MAT | 20 | 6 | — |
 | Tablas y datos | TAB | 18 | 4 | — |
 | Figuras e imágenes | FIG | 16 | 5 | 0001 |
@@ -34,7 +34,7 @@
 | QA (fuzz, benchmarks, cobertura) | QA | 16 | 4 | — |
 | Documentación | DOC | 14 | 5 | — |
 | Gobernanza y versionado | GOB | 12 | 5 | — |
-| **Total** | | **340** | **132** | |
+| **Total** | | **340** | **133** | |
 
 ---
 
@@ -188,7 +188,7 @@
 | PLA-10 | `tufte` (margen ancho para notas) | pendiente |
 | PLA-11 | `cv`/currículum | pendiente |
 | PLA-12 | `informe-anual` con portada y secciones | pendiente |
-| PLA-13 | Paleta y acento por plantilla y por tema (`theme`) | pendiente |
+| PLA-13 | Paleta y acento por plantilla y por tema (`theme`) | hecho (Sprint 5, fase 51) |
 | PLA-14 | Variables de plantilla (`#`-opciones de documento) | pendiente |
 | PLA-15 | Geometría A5/B5 y `--page-size` | pendiente |
 | PLA-16 | Márgenes configurables (`--margin`) | pendiente |

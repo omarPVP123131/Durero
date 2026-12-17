@@ -97,6 +97,7 @@ struct P {
     apa: bool,
     ieee: bool,
     drop_color: Option<Color>,
+    dark: bool,
 }
 
 fn params(t: Template) -> P {
@@ -120,6 +121,7 @@ fn params(t: Template) -> P {
             fig_label: "Figura", toc: true, numbered: true,
             double_space: false, ref_hang: false, head_rule: false,
             apa: false, ieee: false, drop_color: None,
+            dark: false,
         },
         Template::Magazine => P {
             geo: Geo { page_w: PAGE_W, page_h: PAGE_H, columns: 2, gutter: 22.0, ml: 54.0, mr: 54.0, mt: 62.0, mb: 68.0 },
@@ -140,6 +142,7 @@ fn params(t: Template) -> P {
             fig_label: "Figura", toc: true, numbered: true,
             double_space: false, ref_hang: false, head_rule: false,
             apa: false, ieee: false, drop_color: Some((0.69, 0.13, 0.13)),
+            dark: false,
         },
         Template::Apa => P {
             geo: Geo { page_w: PAGE_W, page_h: PAGE_H, columns: 1, gutter: 0.0, ml: 72.0, mr: 72.0, mt: 72.0, mb: 72.0 },
@@ -160,6 +163,7 @@ fn params(t: Template) -> P {
             fig_label: "Figura", toc: false, numbered: false,
             double_space: true, ref_hang: true, head_rule: false,
             apa: true, ieee: false, drop_color: None,
+            dark: false,
         },
         Template::Ieee => P {
             geo: Geo { page_w: PAGE_W, page_h: PAGE_H, columns: 2, gutter: 18.0, ml: 44.0, mr: 44.0, mt: 54.0, mb: 56.0 },
@@ -180,6 +184,7 @@ fn params(t: Template) -> P {
             fig_label: "Fig.", toc: false, numbered: false,
             double_space: false, ref_hang: true, head_rule: false,
             apa: false, ieee: true, drop_color: None,
+            dark: false,
         },
         Template::Book => P {
             geo: Geo { page_w: PAGE_W, page_h: PAGE_H, columns: 1, gutter: 0.0, ml: 92.0, mr: 92.0, mt: 86.0, mb: 82.0 },
@@ -200,6 +205,7 @@ fn params(t: Template) -> P {
             fig_label: "Figura", toc: true, numbered: true,
             double_space: false, ref_hang: false, head_rule: true,
             apa: false, ieee: false, drop_color: None,
+            dark: false,
         },
         Template::Slides => P {
             geo: Geo { page_w: 960.0, page_h: 540.0, columns: 1, gutter: 0.0, ml: 64.0, mr: 64.0, mt: 54.0, mb: 52.0 },
@@ -215,6 +221,7 @@ fn params(t: Template) -> P {
             fig_label: "Figura", toc: false, numbered: false,
             double_space: false, ref_hang: false, head_rule: false,
             apa: false, ieee: false, drop_color: None,
+            dark: false,
         },
         Template::PosterA0 => P {
             geo: Geo { page_w: 2383.94, page_h: 3370.39, columns: 1, gutter: 0.0, ml: 140.0, mr: 140.0, mt: 150.0, mb: 130.0 },
@@ -230,6 +237,7 @@ fn params(t: Template) -> P {
             fig_label: "Figura", toc: false, numbered: false,
             double_space: false, ref_hang: false, head_rule: false,
             apa: false, ieee: false, drop_color: None,
+            dark: false,
         },
         Template::PosterA1 => P {
             geo: Geo { page_w: 1683.78, page_h: 2383.94, columns: 1, gutter: 0.0, ml: 110.0, mr: 110.0, mt: 120.0, mb: 100.0 },
@@ -245,6 +253,7 @@ fn params(t: Template) -> P {
             fig_label: "Figura", toc: false, numbered: false,
             double_space: false, ref_hang: false, head_rule: false,
             apa: false, ieee: false, drop_color: None,
+            dark: false,
         },
         Template::Letter => P {
             geo: Geo { page_w: PAGE_W, page_h: PAGE_H, columns: 1, gutter: 0.0, ml: 82.0, mr: 82.0, mt: 72.0, mb: 72.0 },
@@ -260,6 +269,7 @@ fn params(t: Template) -> P {
             fig_label: "Figura", toc: false, numbered: false,
             double_space: false, ref_hang: false, head_rule: true,
             apa: false, ieee: false, drop_color: None,
+            dark: false,
         },
         Template::Memo => P {
             geo: Geo { page_w: PAGE_W, page_h: PAGE_H, columns: 1, gutter: 0.0, ml: 66.0, mr: 66.0, mt: 64.0, mb: 64.0 },
@@ -275,6 +285,7 @@ fn params(t: Template) -> P {
             fig_label: "Figura", toc: false, numbered: false,
             double_space: false, ref_hang: false, head_rule: false,
             apa: false, ieee: false, drop_color: None,
+            dark: false,
         },
     }
 }
@@ -1906,7 +1917,23 @@ pub fn render_with(
     base_dir: Option<&Path>,
     ttf_path: Option<&Path>,
 ) -> Vec<u8> {
-    let p = params(doc.template);
+    render_with_theme(doc, values, numbering, base_dir, ttf_path, false)
+}
+
+/// Igual que `render_with`, aplicando el tema oscuro a la paleta y al fondo.
+pub fn render_with_theme(
+    doc: &Document,
+    values: &BTreeMap<String, String>,
+    numbering: &Numbering,
+    base_dir: Option<&Path>,
+    ttf_path: Option<&Path>,
+    dark: bool,
+) -> Vec<u8> {
+    let mut p = params(doc.template);
+    if dark {
+        p.dark = true;
+        p.pal = Pal { ink: (0.90, 0.93, 0.97), accent: (0.36, 0.67, 0.98), soft: (0.69, 0.75, 0.83), rule: (0.34, 0.42, 0.52) };
+    }
     let mf = if p.body_font.family_regular() == Font::Helv { MathFonts::sans() } else { MathFonts::serif() };
     let ctx = Ctx { values, labels: &numbering.labels, p: &p, mf, refs: doc::reference_map(doc), numbering, template: doc.template };
     let mut notes: Vec<FootNote> = Vec::new();
@@ -2261,7 +2288,9 @@ fn emit(
         let mut st = Stream::new();
         let mut annots: Vec<LinkSpec> = Vec::new();
         // fondo
-        if let Some(bg) = page.bg {
+        if p.dark {
+            st.rect(0.0, 0.0, p.geo.page_w, p.geo.page_h, (0.055, 0.075, 0.105));
+        } else if let Some(bg) = page.bg {
             st.rect(0.0, 0.0, p.geo.page_w, p.geo.page_h, bg);
         }
         // cabecera de página (filete de libro / cornisas de revista)

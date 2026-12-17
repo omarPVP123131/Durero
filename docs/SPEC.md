@@ -476,6 +476,9 @@ sola palabra clave, con diez valores cerrados; no hay más opciones:
 - Las plantillas cambian **cómo** se compone el documento, no **qué** dice: el mismo `.dur`
   con otro `template` produce el mismo texto y los mismos números verificados, con otra
   forma.
+- El flag de compilación `--theme light|dark` cambia la paleta y el fondo de HTML y PDF,
+  sin modificar el texto, la síntesis ni los valores verificados. `light` es el valor por
+  defecto; otros valores son error de uso.
 - En HTML cada plantilla añade su hoja de estilos (`<body class="template-…">`); en PDF, la
   composición descrita (Times/Helvetica/Symbol, columnas, reglas y paleta).
 - Las fuentes son las 14 base del PDF (no se incrustan): Times regular/negrita/cursiva/

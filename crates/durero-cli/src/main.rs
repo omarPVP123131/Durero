@@ -24,11 +24,16 @@ use std::path::{Path, PathBuf};
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    let theme = args.iter().position(|a| a == "--theme").and_then(|i| args.get(i + 1)).map(String::as_str).unwrap_or("light");
+    if theme != "light" && theme != "dark" {
+        eprintln!("durero: tema desconocido '{}'; usa light o dark", theme);
+        std::process::exit(1);
+    }
     if args.is_empty() || args[0] == "--help" || args[0] == "-h" {
         eprintln!(
             concat!("durero ", env!("CARGO_PKG_VERSION"), " — documentos verificados\n\n\
              uso: durero <archivo.dur> [--html | --no-pdf | --epub] [--out <dir>]\n\
-             flags: --check · --stats · --timings · --typography-report · --embed · --no-color\n\
+             flags: --check · --stats · --timings · --typography-report · --embed · --no-color · --theme light|dark\n\
              · --ttf <fuente.ttf>   incrusta un subconjunto de la fuente en el PDF\n\
              otros: durero init [dir] · durero check|fmt|watch <archivo.dur> · durero lsp · durero pdfinfo <archivo.pdf> [--tounicode] · durero --version\n\n\
              · calc … end   bloque de cálculo: Ábada literal (RFC-0003), sin azúcar\n\
@@ -78,6 +83,7 @@ fn main() {
             a.iter().position(|x| x == "--out").and_then(|i| a.get(i + 1)).map(PathBuf::from),
             a.iter().position(|x| x == "--ttf").and_then(|i| a.get(i + 1)).map(PathBuf::from),
             a.iter().any(|x| x == "--epub"),
+            a.iter().position(|x| x == "--theme").and_then(|i| a.get(i + 1)).map(String::as_str).unwrap_or("light"),
         );
         std::process::exit(code);
     }
@@ -166,7 +172,7 @@ assert total > 0.00
             .map(PathBuf::from);
         println!("[watch] vigilando {} (cada {} ms)", path, interval);
         watch::watch(Path::new(&path), interval, times, || {
-            run(&path, false, false, false, false, false, false, false, false, out_dir.clone(), None, false)
+            run(&path, false, false, false, false, false, false, false, false, out_dir.clone(), None, false, theme)
         });
         std::process::exit(0);
     }
@@ -229,7 +235,7 @@ assert total > 0.00
         std::process::exit(1);
     }
 
-    std::process::exit(run(&path, only_html, no_pdf, check, timings, stats, typor, embed, color, out_dir, ttf_path, only_epub));
+    std::process::exit(run(&path, only_html, no_pdf, check, timings, stats, typor, embed, color, out_dir, ttf_path, only_epub, theme));
 }
 
 /// HER-23: color en la salida si es terminal, sin `--no-color` ni `NO_COLOR`.
@@ -419,6 +425,7 @@ fn run(
     out_dir: Option<PathBuf>,
     ttf_path: Option<PathBuf>,
     only_epub: bool,
+    theme: &str,
 ) -> i32 {
     use std::time::Instant;
     let t_all = Instant::now();
@@ -608,7 +615,7 @@ fn run(
         return 0;
     }
     let t_html = Instant::now();
-    let html = render_html(&parsed, &verified.values, &syn, &numbering, embed, html_base.as_deref());
+    let html = render_html(&parsed, &verified.values, &syn, &numbering, embed, html_base.as_deref(), theme);
     let html_path = dir.join(format!("{}.html", stem));
     if let Err(e) = std::fs::write(&html_path, &html) {
         eprintln!("durero: no se pudo escribir {}: {}", html_path.display(), e);
@@ -623,12 +630,13 @@ fn run(
     if !only_html && !no_pdf {
         let t_pdf = Instant::now();
         let base_dir = Path::new(path).parent().map(|p| p.to_path_buf());
-        let pdf_bytes = durero_pdf::render_with(
+        let pdf_bytes = durero_pdf::render_with_theme(
             &parsed,
             &verified.values,
             &numbering,
             base_dir.as_deref(),
             ttf_path.as_deref(),
+            theme == "dark",
         );
         let pdf_path = dir.join(format!("{}.pdf", stem));
         if let Err(e) = std::fs::write(&pdf_path, &pdf_bytes) {
@@ -844,6 +852,7 @@ fn render_html(
     numbering: &doc::Numbering,
     embed: bool,
     base_dir: Option<&Path>,
+    theme: &str,
 ) -> String {
     let cx = Ctx { values, labels: &numbering.labels, notes: std::cell::RefCell::new(Vec::new()), refs: doc::reference_map(docm), numbering, template: docm.template };
     let mut body = String::new();
@@ -1057,7 +1066,7 @@ fn render_html(
 
     format!(
         "<!doctype html>\n<html lang=\"es\">\n<head>\n<meta charset=\"utf-8\">\n\
-<title>Documento verificable</title>\n<style>{}{}</style>\n</head>\n<body class=\"template-{}\">\n\
+<title>Documento verificable</title>\n<style>{}{}{}</style>\n</head>\n<body class=\"template-{} theme-{}\">\n\
 <main>\n{}</main>\n\
 <footer>\n<details><summary>Verificación (Durero {}, Ábada rc.1)</summary>\n\
 <p>Los valores de este documento no se transcribieron: fueron calculados y verificados por Ábada antes de componerse.</p>\n\
@@ -1066,12 +1075,27 @@ fn render_html(
 </details>\n</footer>\n</body>\n</html>\n",
         CSS,
         template_css(docm.template),
+        theme_css(theme),
         docm.template.name(),
+        theme,
         body,
         env!("CARGO_PKG_VERSION"),
         vars.join("\n"),
         contracts.join("\n"),
     )
+}
+
+/// Tema oscuro común para las plantillas; la paleta PDF se configura por separado.
+fn theme_css(theme: &str) -> &'static str {
+    if theme == "dark" { r#"
+body.theme-dark { background: #0e1520; color: #e7edf5; color-scheme: dark; }
+body.theme-dark main { color: #e7edf5; }
+body.theme-dark h1, body.theme-dark h2, body.theme-dark h3, body.theme-dark strong { color: #8fc1ff; }
+body.theme-dark a { color: #9bcaff; }
+body.theme-dark table, body.theme-dark th, body.theme-dark td { border-color: #435166; }
+body.theme-dark blockquote, body.theme-dark .byline { color: #b6c3d4; }
+body.theme-dark footer { color: #c1ccda; }
+"# } else { "" }
 }
 
 /// CSS extra por plantilla (SPEC §12).
