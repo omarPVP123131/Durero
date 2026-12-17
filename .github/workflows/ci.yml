@@ -67,3 +67,6 @@ jobs:
           name: durero-lcov
           path: lcov.info
           if-no-files-found: error
+
+      - name: Documentación Rust sin warnings (ING-17)
+        run: bash tools/check-docs.sh
