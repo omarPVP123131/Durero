@@ -215,7 +215,7 @@ ruta declarada por el workspace.
 | 64 | **QA-05** | Fuzz determinista de PNG/JPEG truncados | bytes truncados/alterados nunca causan panic ni lecturas fuera de rango | unit `img::tests::fuzz_truncados_y_bytes_arbitrarios_no_panean` (prefijos + 2.048 casos LCG) |
 | 65 | **QA-12** | Corpus de regresión de 50 documentos | 25 casos existentes de conformidad + 25 `.dur` nuevos variados; CI verifica los 50 y espera las salidas previstas | `tools/check-corpus.sh` + `./arnes/arnes.sh` |
 | 66 | **QA-15** | Validación externa de PDFs | PDFs de todos los ejemplos pasan `qpdf --check` y `mutool info`; CI instala `qpdf`/`mupdf-tools` | `tools/check-pdf-integrity.sh` |
-| 67 | **REN-04** | Banco de benchmarks sin dependencias nuevas | mediciones repetibles de parseo, verificación y composición con datos y versión | `tools/benchmarks.sh` |
+| 67 | **REN-04** | Banco de benchmarks sin dependencias nuevas | cinco rondas por ejemplo, mediana/mínimo/máximo por fase, número de versión y commit; CI conserva CSV | `tools/benchmarks.sh` → `target/benchmarks.csv` |
 | 68 | **REN-05** | Medir binario optimizado con LTO | reporte release con bytes del binario y latencias, no afirmaciones sin medición | `tools/bench-release.sh` |
 | 69 | **DOC-06** | Quickstart probado de cero a salida | copiar los pasos crea proyecto, verifica y genera HTML/PDF | `tools/check-quickstart.sh` |
 | 70 | **DOC-10** | Tabla de diagnósticos `D0xxx`/`E0xxx` | códigos usados en fuentes referenciados con su origen y prueba; no se inventan códigos | `tools/check-diagnostics-doc.sh` + pruebas de códigos |

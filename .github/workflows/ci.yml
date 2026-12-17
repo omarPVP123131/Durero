@@ -66,6 +66,16 @@ jobs:
       - name: Integridad de PDFs con qpdf y MuPDF (QA-15)
         run: bash tools/check-pdf-integrity.sh
 
+      - name: Banco de benchmarks (REN-04)
+        run: bash tools/benchmarks.sh
+
+      - name: Guardar mediciones de benchmarks
+        uses: actions/upload-artifact@v4
+        with:
+          name: durero-benchmarks
+          path: target/benchmarks.csv
+          if-no-files-found: error
+
       - name: Cobertura de líneas ≥ 80 % (ING-16)
         run: |
           cargo install cargo-llvm-cov --locked --version 0.6.21
