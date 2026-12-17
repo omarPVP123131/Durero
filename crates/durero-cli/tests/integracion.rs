@@ -1120,3 +1120,29 @@ fn lsp_completion_devuelve_palabras_clave() {
     assert!(out.contains("\"id\":2") && out.contains("\"label\":\"section\"") && out.contains("\"label\":\"label\""), "{out}");
     assert!(out.contains("\"id\":3") && out.contains("\"result\":null"), "shutdown responde null");
 }
+
+#[test]
+fn lsp_diagnostico_en_linea() {
+    use std::io::{Read, Write};
+    let mut child = bin()
+        .arg("lsp")
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .unwrap();
+    {
+        let mut si = child.stdin.take().unwrap();
+        si.write_all(lsp_msg(r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"processId":null,"rootUri":null,"capabilities":{}}}"#).as_bytes()).unwrap();
+        si.write_all(lsp_msg(r#"{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"file:///malo.dur","languageId":"durero","version":1,"text":"title T\n\nauthor\n"}}}"#).as_bytes()).unwrap();
+        si.write_all(lsp_msg(r#"{"jsonrpc":"2.0","method":"exit","params":null}"#).as_bytes()).unwrap();
+    }
+    let mut out = String::new();
+    child.stdout.take().unwrap().read_to_string(&mut out).unwrap();
+    let _ = child.wait();
+    assert!(out.contains("textDocument/publishDiagnostics"), "{out}");
+    assert!(out.contains("\"uri\":\"file:///malo.dur\""), "{out}");
+    assert!(out.contains("\"severity\":1"), "{out}");
+    assert!(out.contains("\"line\":2"), "el error de `author` está en la línea 3 (0-based 2): {out}");
+    assert!(out.contains("\"code\":\"D0900\""), "{out}");
+}

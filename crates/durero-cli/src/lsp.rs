@@ -147,23 +147,87 @@ pub fn reply_completion(id: &str) -> String {
     )
 }
 
-/// Responde a una petición ya parseada. Devuelve `Some(respuesta)` si era una
-/// petición con `id` que sabemos atender; `None` si es una notificación.
-pub fn handle(body: &str) -> Option<String> {
-    let method = json_str(body, "method")?;
+/// Diagnósticos de un texto `.dur`: errores del parser (severity 1) y avisos
+/// de errata (W0100, severity 2), con línea 0-based como pide el LSP.
+pub fn diagnostics_json(text: &str) -> String {
+    let mut items: Vec<String> = Vec::new();
+    match crate::doc::parse(text) {
+        Err(e) => {
+            let line = e.span.line.saturating_sub(1);
+            let col = e.span.col.saturating_sub(1);
+            items.push(format!(
+                "{{\"range\":{{\"start\":{{\"line\":{},\"character\":{}}},\"end\":{{\"line\":{},\"character\":{}}}}},\"severity\":1,\"source\":\"durero\",\"code\":\"D0900\",\"message\":{}}}",
+                line, col, line, col + 1, json_escape(&e.msg)
+            ));
+        }
+        Ok(_doc) => {
+            // avisos de palabra clave que parece errata (no bloquean)
+            for (ln, word, sug) in crate::doc::keyword_warnings(text) {
+                items.push(format!(
+                    "{{\"range\":{{\"start\":{{\"line\":{},\"character\":0}},\"end\":{{\"line\":{},\"character\":{}}}}},\"severity\":2,\"source\":\"durero\",\"code\":\"W0100\",\"message\":{}}}",
+                    ln.saturating_sub(1),
+                    ln.saturating_sub(1),
+                    word.len(),
+                    json_escape(&format!("«{}» parece un error de palabra clave — ¿quisiste decir `{}`?", word, sug))
+                ));
+            }
+        }
+    }
+    format!("[{}]", items.join(","))
+}
+
+/// Notificación `textDocument/publishDiagnostics` para una URI.
+pub fn publish_diagnostics(uri: &str, text: &str) -> String {
+    format!(
+        "{{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/publishDiagnostics\",\"params\":{{\"uri\":{},\"diagnostics\":{}}}}}",
+        json_escape(uri),
+        diagnostics_json(text)
+    )
+}
+
+/// Estado del servidor entre mensajes: los documentos abiertos.
+#[derive(Default)]
+pub struct State {
+    pub docs: std::collections::BTreeMap<String, String>,
+}
+
+/// Atiende un mensaje: devuelve las respuestas/notificaciones a escribir.
+/// Puede ser vacío (notificación sin efecto) o varias (p. ej. diagnósticos).
+pub fn handle(body: &str, st: &mut State) -> Vec<String> {
+    let method = match json_str(body, "method") {
+        Some(m) => m,
+        None => return Vec::new(),
+    };
+    // notificaciones con efecto: abrir y cambiar el documento
+    if method == "textDocument/didOpen" || method == "textDocument/didChange" {
+        let uri = match json_str(body, "uri") {
+            Some(u) => u,
+            None => return Vec::new(),
+        };
+        let text = json_str(body, "text").unwrap_or_default();
+        st.docs.insert(uri.clone(), text.clone());
+        return vec![publish_diagnostics(&uri, &text)];
+    }
+    if method == "textDocument/didClose" {
+        if let Some(uri) = json_str(body, "uri") {
+            st.docs.remove(&uri);
+        }
+        return Vec::new();
+    }
     let id = match json_int(body, "id") {
         Some(n) => n.to_string(),
-        None => return None,
+        None => return Vec::new(),
     };
-    match method.as_str() {
-        "initialize" => Some(reply_initialize(&id)),
-        "textDocument/completion" => Some(reply_completion(&id)),
-        "shutdown" => Some(format!("{{\"jsonrpc\":\"2.0\",\"id\":{},\"result\":null}}", id)),
-        _ => Some(format!(
+    let reply = match method.as_str() {
+        "initialize" => reply_initialize(&id),
+        "textDocument/completion" => reply_completion(&id),
+        "shutdown" => format!("{{\"jsonrpc\":\"2.0\",\"id\":{},\"result\":null}}", id),
+        _ => format!(
             "{{\"jsonrpc\":\"2.0\",\"id\":{},\"error\":{{\"code\":-32601,\"message\":\"método no implementado\"}}}}",
             id
-        )),
-    }
+        ),
+    };
+    vec![reply]
 }
 
 /// Bucle del servidor: stdin → stdout hasta EOF o `exit`.
@@ -172,6 +236,7 @@ pub fn serve() -> i32 {
     let mut reader = BufReader::new(stdin.lock());
     let stdout = std::io::stdout();
     let mut out = stdout.lock();
+    let mut st = State::default();
     while let Some(body) = read_message(&mut reader) {
         if let Some(m) = json_str(&body, "method") {
             if m == "exit" {
@@ -181,9 +246,9 @@ pub fn serve() -> i32 {
                 continue;
             }
         }
-        if let Some(reply) = handle(&body) {
+        for reply in handle(&body, &mut st) {
             if write_message(&mut out, &reply).is_err() {
-                break;
+                return 0;
             }
         }
     }
@@ -196,18 +261,35 @@ mod tests {
 
     #[test]
     fn jsonrpc_initialize_y_completion() {
+        let mut st = State::default();
         let init = r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"processId":null,"rootUri":null,"capabilities":{}}}"#;
-        let reply = handle(init).unwrap();
+        let reply = handle(init, &mut st).remove(0);
         assert!(reply.contains("\"id\":1"));
         assert!(reply.contains("completionProvider") && reply.contains("definitionProvider"));
         assert!(reply.contains("\"name\":\"durero\""));
         let comp = r#"{"jsonrpc":"2.0","id":2,"method":"textDocument/completion","params":{"textDocument":{"uri":"file:///x.dur"},"position":{"line":0,"character":3}}}"#;
-        let r = handle(comp).unwrap();
+        let r = handle(comp, &mut st).remove(0);
         assert!(r.contains("\"label\":\"section\"") && r.contains("\"label\":\"calc\""));
         assert_eq!(r.matches("\"label\":").count(), 18);
-        // notificación: sin id → sin respuesta
+        // notificación sin efecto: sin respuesta
         let notif = r#"{"jsonrpc":"2.0","method":"initialized","params":{}}"#;
-        assert!(handle(notif).is_none());
+        assert!(handle(notif, &mut st).is_empty());
+    }
+
+    #[test]
+    fn diagnostico_en_linea_al_abrir_documento_roto() {
+        let mut st = State::default();
+        let msg = r#"{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"file:///malo.dur","languageId":"durero","version":1,"text":"title T\n\nauthor\n"}}}"#;
+        let out = handle(msg, &mut st);
+        assert_eq!(out.len(), 1);
+        let n = &out[0];
+        assert!(n.contains("textDocument/publishDiagnostics"));
+        assert!(n.contains("\"severity\":1") && n.contains("\"source\":\"durero\""));
+        assert!(n.contains("\"line\":2"), "la línea del error (0-based): {}", n);
+        // un documento sano: diagnostics vacío
+        let ok = r#"{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"file:///ok.dur","languageId":"durero","version":1,"text":"title T\n\nHola.\n"}}}"#;
+        let out2 = handle(ok, &mut st);
+        assert!(out2[0].contains("\"diagnostics\":[]"), "{}", out2[0]);
     }
 
     #[test]
