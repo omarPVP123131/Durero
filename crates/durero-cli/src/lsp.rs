@@ -185,10 +185,93 @@ pub fn publish_diagnostics(uri: &str, text: &str) -> String {
     )
 }
 
+/// Línea (0-based) donde está `label <nombre>` en el texto, si existe.
+pub fn find_label_line(text: &str, name: &str) -> Option<i64> {
+    for (i, line) in text.lines().enumerate() {
+        let t = line.trim_end();
+        if let Some(rest) = t.strip_prefix("label ") {
+            if rest.trim() == name {
+                return Some(i as i64);
+            }
+        }
+    }
+    None
+}
+
+/// La etiqueta citada como `{ref:nombre}` en la línea `ln` que contiene la
+/// columna `ch`, si la hay.
+pub fn ref_label_at(text: &str, ln: i64, ch: i64) -> Option<String> {
+    let line = text.lines().nth(ln as usize)?;
+    let chars: Vec<char> = line.chars().collect();
+    let mut i = 0usize;
+    while i < chars.len() {
+        if chars[i] == '{' {
+            // busca el cierre '}' en la misma línea, sin anidar
+            let mut j = i + 1;
+            let mut inner = String::new();
+            while j < chars.len() && chars[j] != '}' && chars[j] != '{' {
+                inner.push(chars[j]);
+                j += 1;
+            }
+            if j < chars.len() && chars[j] == '}' {
+                if inner.starts_with("ref:") {
+                    let name = inner[4..].trim().to_string();
+                    let start = i as i64;
+                    let end = j as i64;
+                    if ch >= start && ch <= end + 1 {
+                        return Some(name);
+                    }
+                }
+                i = j + 1;
+                continue;
+            }
+        }
+        i += 1;
+    }
+    // si la columna no cae dentro, vale la primera etiqueta de la línea
+    let mut i = 0usize;
+    while i + 5 < chars.len() {
+        let w: String = chars[i..(i + 5).min(chars.len())].iter().collect();
+        if w == "{ref:" {
+            let rest: String = chars[i + 5..].iter().take_while(|c| **c != '}').collect();
+            return Some(rest.trim().to_string());
+        }
+        i += 1;
+    }
+    None
+}
+
 /// Estado del servidor entre mensajes: los documentos abiertos.
 #[derive(Default)]
 pub struct State {
     pub docs: std::collections::BTreeMap<String, String>,
+}
+
+/// `textDocument/definition`: `{ref:etiqueta}` → la línea del `label`.
+pub fn reply_definition(id: &str, body: &str, st: &State) -> String {
+    let uri = json_str(body, "uri").unwrap_or_default();
+    let ln = json_int(body, "line").unwrap_or(0);
+    let ch = json_int(body, "character").unwrap_or(0);
+    let none = format!("{{\"jsonrpc\":\"2.0\",\"id\":{},\"result\":null}}", id);
+    let text = match st.docs.get(&uri) {
+        Some(t) => t,
+        None => return none,
+    };
+    let label = match ref_label_at(text, ln, ch) {
+        Some(l) => l,
+        None => return none,
+    };
+    match find_label_line(text, &label) {
+        Some(target) => format!(
+            "{{\"jsonrpc\":\"2.0\",\"id\":{},\"result\":{{\"uri\":{},\"range\":{{\"start\":{{\"line\":{},\"character\":0}},\"end\":{{\"line\":{},\"character\":{}}}}}}}}}",
+            id,
+            json_escape(&uri),
+            target,
+            target,
+            5 + label.chars().count() as i64
+        ),
+        None => none,
+    }
 }
 
 /// Atiende un mensaje: devuelve las respuestas/notificaciones a escribir.
@@ -221,6 +304,7 @@ pub fn handle(body: &str, st: &mut State) -> Vec<String> {
     let reply = match method.as_str() {
         "initialize" => reply_initialize(&id),
         "textDocument/completion" => reply_completion(&id),
+        "textDocument/definition" => reply_definition(&id, body, st),
         "shutdown" => format!("{{\"jsonrpc\":\"2.0\",\"id\":{},\"result\":null}}", id),
         _ => format!(
             "{{\"jsonrpc\":\"2.0\",\"id\":{},\"error\":{{\"code\":-32601,\"message\":\"método no implementado\"}}}}",
@@ -290,6 +374,35 @@ mod tests {
         let ok = r#"{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"file:///ok.dur","languageId":"durero","version":1,"text":"title T\n\nHola.\n"}}}"#;
         let out2 = handle(ok, &mut st);
         assert!(out2[0].contains("\"diagnostics\":[]"), "{}", out2[0]);
+    }
+
+    #[test]
+    fn definicion_encuentra_el_label_de_un_ref() {
+        let mut st = State::default();
+        let text = "title T\n\nsection Uno\nlabel sec:uno\n\nVer {ref:sec:uno} aquí.\n";
+        let open = format!(
+            "{{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/didOpen\",\"params\":{{\"textDocument\":{{\"uri\":\"file:///a.dur\",\"languageId\":\"durero\",\"version\":1,\"text\":{}}}}}}}",
+            json_escape(text)
+        );
+        handle(&open, &mut st);
+        let def = r#"{"jsonrpc":"2.0","id":5,"method":"textDocument/definition","params":{"textDocument":{"uri":"file:///a.dur"},"position":{"line":5,"character":8}}}"#;
+        let r = handle(def, &mut st).remove(0);
+        assert!(r.contains("\"id\":5"), "{}", r);
+        assert!(r.contains("\"line\":3"), "el label está en la línea 4 (0-based 3): {}", r);
+        assert!(r.contains("file:///a.dur"));
+        // una etiqueta inexistente → result null
+        let def2 = r#"{"jsonrpc":"2.0","id":6,"method":"textDocument/definition","params":{"textDocument":{"uri":"file:///a.dur"},"position":{"line":5,"character":8}}}"#;
+        let mut st2 = State::default();
+        let mut txt = text.to_string();
+        txt.push_str("Otra {ref:no:existe}.\n");
+        let open2 = format!(
+            "{{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/didOpen\",\"params\":{{\"textDocument\":{{\"uri\":\"file:///b.dur\",\"languageId\":\"durero\",\"version\":1,\"text\":{}}}}}}}",
+            json_escape(&txt)
+        );
+        handle(&open2, &mut st2);
+        let def3 = r#"{"jsonrpc":"2.0","id":7,"method":"textDocument/definition","params":{"textDocument":{"uri":"file:///b.dur"},"position":{"line":6,"character":8}}}"#;
+        assert!(handle(def3, &mut st2).remove(0).contains("\"result\":null"));
+        let _ = def2;
     }
 
     #[test]
