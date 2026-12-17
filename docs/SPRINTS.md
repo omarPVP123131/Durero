@@ -186,7 +186,7 @@ antes de tocarla.
 | 56 | **MAT-09** | delimitadores matemáticos escalados `\left/\right` | delimitadores de apertura/cierre rodean la altura del contenido; faltante/mal emparejado es diagnóstico, no panic | unit layout + integración `left_right_escalados_y_diagnosticados` |
 | 57 | **MAT-13** | párrafos `[theorem]`, `[lemma]`, `[definition]` (RFC-0009) | contadores independientes por tipo reinician por sección; label/ref muestra el mismo rótulo en HTML/PDF/EPUB, sin keyword reservada | unit `teoremas_lemmas_definiciones_se_numeran_por_seccion` + integración `teoremas_y_definiciones_numerados` |
 | 58 | **TAB-05** | `caption` y `source` en `table` (RFC-0010) | salida semántica `<caption>Tabla N.</caption>` + fuente; contador de tablas independiente de figuras; PDF/HTML/EPUB | unit tabla metadatos + integración `tabla_caption_y_source` |
-| 59 | **TAB-07 + TAB-11** | repetir encabezado de tabla partida y alinear números por decimal | tabla multipágina repite `thead`; números se alinean por separador decimal sin alterar su texto | integración `tabla_larga_repite_cabecera_y_alinea_decimales` |
+| 59 | **TAB-07 + TAB-11** | repetir `thead` en PDF/HTML y alineación decimal con `---.---` (RFC-0011) | tabla de 100 filas supera 2 páginas; el texto de cabecera aparece en cada página PDF; separadores decimales comparten eje en PDF/HTML | integración `tabla_larga_repite_cabecera_y_alinea_decimales` |
 
 > Cada fase se cierra con **un commit aislado**. Cierre Sprint 5 (tag `v0.0.7`,
 > CHANGELOG, ROADMAP, tarball y publicación) en commit aparte; el commit de una

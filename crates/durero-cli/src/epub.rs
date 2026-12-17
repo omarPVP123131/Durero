@@ -307,6 +307,7 @@ pub fn build(
                         doc::Align::Left => "",
                         doc::Align::Right => " class=\"r\"",
                         doc::Align::Center => " class=\"c\"",
+                        doc::Align::Decimal => " class=\"d\"",
                     };
                     cur_body.push_str(&format!("<th{al}>{}</th>", inline_html(cell, &cx)));
                 }
@@ -318,8 +319,14 @@ pub fn build(
                             doc::Align::Left => "",
                             doc::Align::Right => " class=\"r\"",
                             doc::Align::Center => " class=\"c\"",
+                            doc::Align::Decimal => " class=\"d\"",
                         };
-                        cur_body.push_str(&format!("<td{al}>{}</td>", inline_html(cell, &cx)));
+                        let content = if t.align.get(c) == Some(&doc::Align::Decimal) {
+                            let raw = doc::plain_text_in(cell, &cx.values, &cx.labels);
+                            let (left, right) = super::decimal_widths(t, c, &cx.values, &cx.labels);
+                            super::html_decimal_cell(&raw, left, right)
+                        } else { inline_html(cell, &cx) };
+                        cur_body.push_str(&format!("<td{al}>{}</td>", content));
                     }
                     cur_body.push_str("</tr>\n");
                 }

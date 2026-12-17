@@ -297,7 +297,10 @@ label eq:compuesto
 ### 6.1 `table` — tabla
 `caption Texto` y `source Atribución` pueden aparecer dentro de `table … end`, antes
 de la fila de encabezado. Cada tabla se numera independientemente de las figuras
- como `Tabla N.`; el source se compone como pie de fuente (RFC-0010).
+como `Tabla N.`; el source se compone como pie de fuente (RFC-0010). En la fila de
+alineación, `---.---` indica alineación al punto decimal. El encabezado se repite
+al partir en páginas; HTML mantiene `<thead>` y los números usan cifras tabulares
+(RFC-0011).
 
 
 ```text

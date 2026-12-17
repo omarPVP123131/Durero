@@ -51,3 +51,4 @@ implementada no se edita: si hay que cambiarla, se abre otra que la supera.
 | [0008](0008-html-autocontenido.md) | HTML autocontenido y EPUB 3 | Implementada (`--embed` y `--epub`) | v0.0.5 |
 | [0009](0009-teoremas.md) | Marcadores tipográficos de teorema, lema y definición | Implementada | v0.0.7 |
 | [0010](0010-caption-tablas.md) | Caption y fuente en tablas | Implementada | v0.0.7 |
+| [0011](0011-tablas-paginacion-decimales.md) | Cabecera paginada y alineación decimal | Implementada | v0.0.7 |

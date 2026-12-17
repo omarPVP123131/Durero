@@ -231,6 +231,7 @@ pub enum Align {
     Left,
     Right,
     Center,
+    Decimal,
 }
 
 #[derive(Clone, Debug)]
@@ -917,9 +918,11 @@ fn parse_table(lines: &[&str], at: usize) -> Result<(TableBlock, usize), ParseEr
     let mut align: Vec<Align> = Vec::new();
     for cell in &rule_cells {
         let t = cell.trim();
+        let decimal = t.matches('.').count() == 1 && t.split_once('.').map(|(a, b)| !a.is_empty() && !b.is_empty() && a.chars().all(|c| c == '-') && b.chars().all(|c| c == '-')).unwrap_or(false);
+        if decimal { align.push(Align::Decimal); continue; }
         if t.is_empty() || !t.chars().all(|c| c == '-' || c == ':') {
             return Err(ParseError::new(
-                format!("fila de alineación inválida `{t}` (usa :---, ---: o :---:)"),
+                format!("fila de alineación inválida `{t}` (usa :---, ---: , :---: o --- . --- para decimales)"),
                 rule_line,
                 1,
             ));

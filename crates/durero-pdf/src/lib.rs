@@ -731,6 +731,8 @@ enum Tag {
     P,
     H(u8),
     Fig,
+    TH,
+    TD,
 }
 
 impl Tag {
@@ -741,6 +743,8 @@ impl Tag {
             Tag::H(2) => "H2",
             Tag::H(_) => "H3",
             Tag::Fig => "Figure",
+            Tag::TH => "TH",
+            Tag::TD => "TD",
         }
     }
 }
@@ -754,6 +758,9 @@ enum El {
     VSpace(f64),
     /// salto explícito de página (usado por la plantilla slides)
     PageBreak,
+    TableHeaderStart,
+    TableBodyStart,
+    TableEnd,
     /// ancla invisible (etiqueta de sección/ecuación/figura) para `{ref}` y bookmarks
     Anchor { key: String },
 }
@@ -806,7 +813,7 @@ impl Out {
                 El::Img { h, gap, .. } => h + gap,
                 El::Rule { h, gap, .. } => h + gap,
                 El::VSpace(v) => *v,
-                El::PageBreak | El::Anchor { .. } => 0.0,
+                El::PageBreak | El::TableHeaderStart | El::TableBodyStart | El::TableEnd | El::Anchor { .. } => 0.0,
             })
             .sum()
     }
@@ -1116,6 +1123,12 @@ fn math_els(out: &mut Out, ctx: &Ctx, m: &doc::MathBlock) {
     out.vspace(5.0);
 }
 
+fn numeric_parts(s: &str) -> Option<(&str, &str)> {
+    let s = s.trim();
+    if !s.chars().any(|c| c.is_ascii_digit()) || !s.chars().all(|c| c.is_ascii_digit() || matches!(c, '.' | ',' | '-' | '+' | ' ')) { return None; }
+    Some(s.split_once('.').unwrap_or((s, "")))
+}
+
 fn table_els(out: &mut Out, ctx: &Ctx, t: &doc::TableBlock) {
     let p = ctx.p;
     let col_w = p.geo.col_w();
@@ -1131,6 +1144,14 @@ fn table_els(out: &mut Out, ctx: &Ctx, t: &doc::TableBlock) {
         .collect();
     let bold_font = p.body_font.family_bold();
     let regular = p.body_font;
+    let mut decimal_left = vec![0.0f64; ncol];
+    for row in &rows_txt {
+        for (c, cell) in row.iter().enumerate().take(ncol) {
+            if t.align.get(c) == Some(&Align::Decimal) {
+                if let Some((whole, _)) = numeric_parts(cell) { decimal_left[c] = decimal_left[c].max(fonts::text_w(whole, size, regular)); }
+            }
+        }
+    }
 
     // reparto water-fill de anchos
     let mut natural = vec![0.0f64; ncol];
@@ -1199,6 +1220,7 @@ fn table_els(out: &mut Out, ctx: &Ctx, t: &doc::TableBlock) {
                         Align::Left => 0.0,
                         Align::Right => slack,
                         Align::Center => slack / 2.0,
+                        Align::Decimal => if !bold { numeric_parts(&cells[c]).map(|(whole, _)| (decimal_left[c] - fonts::text_w(whole, size, regular)).max(0.0)).unwrap_or(slack / 2.0) } else { slack / 2.0 },
                     };
                     for (sx, s) in &l.spans {
                         spans.push((x + pad + lp + sx, s.clone()));
@@ -1213,16 +1235,19 @@ fn table_els(out: &mut Out, ctx: &Ctx, t: &doc::TableBlock) {
                 gap: if li + 1 == nlines { 2.0 } else { 0.0 },
                 color: if bold { Some(p.pal.accent) } else { None },
                 drop: None,
-                tag: Tag::P,
+                tag: if bold { Tag::TH } else { Tag::TD },
             });
         }
     };
+    out.push(El::TableHeaderStart);
     emit_row(&header_txt, true, out, &mut no_notes);
     out.rule(0.0, col_w, 0.5, p.pal.rule);
+    out.push(El::TableBodyStart);
     for r in &rows_txt {
         emit_row(r, false, out, &mut no_notes);
     }
     out.rule(0.0, col_w, 1.0, p.pal.accent);
+    out.push(El::TableEnd);
     if let Some(source) = &t.source {
         let mut content = vec![Inline::Italic(vec![Inline::Text("Fuente: ".into())])];
         content.extend(source.clone());
@@ -1681,6 +1706,25 @@ struct AnchorPos {
     y: f64,
 }
 
+fn replay_table_header(header: &[El], pages: &mut [Page], cur: &mut Cursor, geo: Geo) {
+    let colx = geo.col_x(cur.col);
+    for el in header {
+        match el {
+            El::VSpace(v) => cur.y -= v,
+            El::Rule { x, w, h, color, gap } => {
+                pages[cur.page].placed.push(Placed { x: colx + x, y: cur.y - h, kind: PK::Rect { w: *w, h: *h, color: *color } });
+                cur.y -= h + gap;
+            }
+            El::Line { spans, h, size, gap, color, drop, tag } => {
+                let baseline = cur.y - size * 0.86;
+                pages[cur.page].placed.push(Placed { x: colx, y: baseline, kind: PK::Line { spans: spans.clone(), size: *size, color: *color, drop: drop.clone(), tag: *tag } });
+                cur.y -= h + gap;
+            }
+            _ => {}
+        }
+    }
+}
+
 fn paginate(
     flows: &[Flow],
     reserve: &BTreeMap<usize, f64>,
@@ -1691,6 +1735,9 @@ fn paginate(
     anchors.clear();
     let mut pages: Vec<Page> = Vec::new();
     for flow in flows {
+        let mut table_header: Vec<El> = Vec::new();
+        let mut collecting_table_header = false;
+        let mut in_table_body = false;
         if flow.new_page_before || pages.is_empty() {
             let mut pg = Page::new();
             pg.bg = flow.bg;
@@ -1710,6 +1757,13 @@ fn paginate(
         };
 
         for el in &flow.els {
+            match el {
+                El::TableHeaderStart => { table_header.clear(); collecting_table_header = true; in_table_body = false; continue; }
+                El::TableBodyStart => { collecting_table_header = false; in_table_body = true; continue; }
+                El::TableEnd => { collecting_table_header = false; in_table_body = false; table_header.clear(); continue; }
+                _ => {}
+            }
+            if collecting_table_header { table_header.push(el.clone()); }
             if matches!(el, El::PageBreak) {
                 let at_top = cur.y == page_top_of(cur.page);
                 if !at_top {
@@ -1730,12 +1784,13 @@ fn paginate(
                 El::Img { h, gap, .. } => (*h, *gap),
                 El::Rule { h, gap, .. } => (*h, *gap),
                 El::VSpace(v) => (*v, 0.0),
-                El::PageBreak | El::Anchor { .. } => (0.0, 0.0),
+                El::PageBreak | El::TableHeaderStart | El::TableBodyStart | El::TableEnd | El::Anchor { .. } => (0.0, 0.0),
             };
             let page_reserve = |p_idx: usize| reserve.get(&p_idx).copied().unwrap_or(0.0);
             let bottom = geo.mb + page_reserve(cur.page);
             // salto de columna / página si no cabe
             let h_total = need + gap;
+            let previous_page = cur.page;
             if cur.y - h_total < bottom {
                 // ¿cabe en la columna siguiente?
                 if cur.col + 1 < geo.columns {
@@ -1753,6 +1808,9 @@ fn paginate(
                     cur.y = geo.page_h - geo.mt;
                 }
             }
+            if in_table_body && cur.page != previous_page {
+                replay_table_header(&table_header, &mut pages, &mut cur, geo);
+            }
             let colx = geo.col_x(cur.col);
             // si tras saltar sigue sin caber (elemento enorme), se coloca igual
             match el {
@@ -1763,7 +1821,7 @@ fn paginate(
                 El::VSpace(v) => {
                     cur.y -= v;
                 }
-                El::PageBreak => {}
+                El::PageBreak | El::TableHeaderStart | El::TableBodyStart | El::TableEnd => {}
                 El::Rule { x, w, h, color, .. } => {
                     pages[cur.page].placed.push(Placed {
                         x: colx + x,

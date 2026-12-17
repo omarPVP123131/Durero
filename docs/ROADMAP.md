@@ -23,7 +23,7 @@
 | Tipografía y composición | TIP | 36 | 15 | 0002, 0003 |
 | Plantillas y sistemas de diseño | PLA | 24 | 12 | — |
 | Matemática | MAT | 20 | 10 | — |
-| Tablas y datos | TAB | 18 | 5 | — |
+| Tablas y datos | TAB | 18 | 7 | — |
 | Figuras e imágenes | FIG | 16 | 5 | 0001 |
 | Citas y bibliografía | BIB | 16 | 5 | 0004 |
 | PDF profesional y accesibilidad | PDF | 22 | 12 | 0007 |
@@ -34,7 +34,7 @@
 | QA (fuzz, benchmarks, cobertura) | QA | 16 | 4 | — |
 | Documentación | DOC | 14 | 5 | — |
 | Gobernanza y versionado | GOB | 12 | 5 | — |
-| **Total** | | **340** | **140** | |
+| **Total** | | **340** | **142** | |
 
 ---
 
@@ -236,11 +236,11 @@
 | TAB-04 | Interpolación de cifras y `{ref}` en celdas | hecho |
 | TAB-05 | `Tabla N.` con caption y pie (`source`) | hecho (Sprint 5, fase 58; RFC-0010) |
 | TAB-06 | Tabla a doble columna (`span`) | pendiente |
-| TAB-07 | Cabecera repetida al partir tabla entre páginas | pendiente |
+| TAB-07 | Cabecera repetida al partir tabla entre páginas | hecho (Sprint 5, fase 59; RFC-0011) |
 | TAB-08 | `table` con filas de totales/franjas (`footer`) | pendiente |
 | TAB-09 | Tablas desde matriz Ábada (`Matrix`) | pendiente |
 | TAB-10 | Orden y filtro declarativos en `table` | pendiente |
-| TAB-11 | Números alineados al punto decimal | pendiente |
+| TAB-11 | Números alineados al punto decimal | hecho (Sprint 5, fase 59; RFC-0011) |
 | TAB-12 | Celdas combinadas (`colspan`/`rowspan`) | pendiente |
 | TAB-13 | Tablas en HTML y en PDF con igual semántica (`<thead>`/`<tbody>`) | pendiente |
 | TAB-14 | Nota de tabla con símbolos (`*`, `†`) | pendiente |

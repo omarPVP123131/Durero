@@ -1515,3 +1515,45 @@ fn tabla_caption_y_source() {
     assert!(epub.status.success(), "{}", String::from_utf8_lossy(&epub.stderr));
     assert!(std::fs::read_dir(&d).unwrap().any(|e| e.unwrap().path().extension().and_then(|x| x.to_str()) == Some("epub")));
 }
+
+#[test]
+fn tabla_larga_repite_cabecera_y_alinea_decimales() {
+    let d = tmpdir("table-pages-decimals");
+    let f = d.join("datos.dur");
+    let mut src = String::from("title Datos tabulares\n\ntable\nCABECERA_UNICA | Importe\n:--------------- | ---.---\n");
+    for i in 0..100 {
+        let value = if i % 3 == 0 { "2.3" } else if i % 3 == 1 { "123.45" } else { "7" };
+        src.push_str(&format!("Producto {:03} | {}\n", i, value));
+    }
+    src.push_str("end\n");
+    std::fs::write(&f, src).unwrap();
+    let out = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    let html = std::fs::read_to_string(d.join("datos.html")).unwrap();
+    assert!(html.contains("<th class=\"d\">Importe</th>"));
+    assert!(html.contains("<span class=\"decimal-cell\">"));
+    assert!(html.contains("style=\"width:3ch\""));
+    let pdf = std::fs::read(d.join("datos.pdf")).unwrap();
+    let raw = String::from_utf8_lossy(&pdf);
+    assert!(raw.matches("/Type /Page ").count() >= 2, "la tabla supera una página");
+    let marker = b"/Filter /FlateDecode /Length ";
+    let mut at = 0usize;
+    let mut decoded = Vec::new();
+    while at < pdf.len() {
+        let rel = match pdf[at..].windows(marker.len()).position(|w| w == marker) { Some(x) => x, None => break };
+        let p = at + rel + marker.len();
+        let digits = pdf[p..].iter().take_while(|b| b.is_ascii_digit()).count();
+        if digits == 0 { break; }
+        let len: usize = std::str::from_utf8(&pdf[p..p + digits]).unwrap().parse().unwrap();
+        let stream_mark = b"stream\n";
+        let st_rel = pdf[p + digits..].windows(stream_mark.len()).position(|w| w == stream_mark).unwrap();
+        let st = p + digits + st_rel + stream_mark.len();
+        let en = st + len;
+        if en > pdf.len() { break; }
+        if let Ok(bytes) = durero_pdf::zlib::decompress(&pdf[st..en]) { decoded.extend(bytes); decoded.push(b'\n'); }
+        at = en;
+    }
+    let decoded = String::from_utf8_lossy(&decoded);
+    let repeated_header_tags = decoded.matches("/TH <</MCID").count();
+    assert!(repeated_header_tags >= 2, "PDF debe marcar la cabecera en cada página posterior; repeticiones={repeated_header_tags}");
+}

@@ -886,6 +886,30 @@ pub(crate) fn math_html(node: &doc::math::MathNode, cx: &Ctx) -> String {
     }
 }
 
+pub(crate) fn decimal_widths(t: &doc::TableBlock, column: usize, values: &BTreeMap<String, String>, labels: &BTreeMap<String, String>) -> (usize, usize) {
+    let mut left = 0usize; let mut right = 0usize;
+    for row in &t.rows {
+        if let Some(cell) = row.get(column) {
+            let raw = doc::plain_text_in(cell, values, labels);
+            if raw.chars().any(|c| c.is_ascii_digit()) && raw.chars().all(|c| c.is_ascii_digit() || matches!(c, '.' | ',' | '-' | '+' | ' ')) {
+                let (a, b) = raw.trim().split_once('.').unwrap_or((raw.trim(), ""));
+                left = left.max(a.chars().count()); right = right.max(b.chars().count());
+            }
+        }
+    }
+    (left, right)
+}
+
+pub(crate) fn html_decimal_cell(raw: &str, left: usize, right: usize) -> String {
+    let raw = raw.trim();
+    if !raw.chars().any(|c| c.is_ascii_digit()) || !raw.chars().all(|c| c.is_ascii_digit() || matches!(c, '.' | ',' | '-' | '+' | ' ')) {
+        return html_escape(raw);
+    }
+    let (whole, frac, has_dot) = match raw.split_once('.') { Some((a, b)) => (a, b, true), None => (raw, "", false) };
+    let dot = if has_dot { "." } else { "<span class=\"dec-dot\" aria-hidden=\"true\">.</span>" };
+    format!("<span class=\"decimal-cell\"><span class=\"dec-int\" style=\"width:{}ch\">{}</span>{}<span class=\"dec-frac\" style=\"width:{}ch\">{}</span></span>", left, html_escape(whole), dot, right, html_escape(frac))
+}
+
 fn render_html(
     docm: &doc::Document,
     values: &BTreeMap<String, String>,
@@ -995,6 +1019,7 @@ fn render_html(
                         doc::Align::Left => "",
                         doc::Align::Right => " class=\"r\"",
                         doc::Align::Center => " class=\"c\"",
+                        doc::Align::Decimal => " class=\"d\"",
                     };
                     body.push_str(&format!("<th{al}>{}</th>", inline_html(cell, &cx)));
                 }
@@ -1006,8 +1031,14 @@ fn render_html(
                             doc::Align::Left => "",
                             doc::Align::Right => " class=\"r\"",
                             doc::Align::Center => " class=\"c\"",
+                            doc::Align::Decimal => " class=\"d\"",
                         };
-                        body.push_str(&format!("<td{al}>{}</td>", inline_html(cell, &cx)));
+                        let content = if t.align.get(c) == Some(&doc::Align::Decimal) {
+                            let raw = doc::plain_text_in(cell, &cx.values, &cx.labels);
+                            let (left, right) = decimal_widths(t, c, &cx.values, &cx.labels);
+                            html_decimal_cell(&raw, left, right)
+                        } else { inline_html(cell, &cx) };
+                        body.push_str(&format!("<td{al}>{}</td>", content));
                     }
                     body.push_str("</tr>\n");
                 }
@@ -1289,6 +1320,11 @@ table { border-collapse: collapse; margin: .8rem 0 1.2rem; width: 100%; font-siz
 th { text-align: left; border-bottom: 1.5px solid #333; padding: .3rem .6rem; }
 td { border-bottom: 1px solid #ddd; padding: .25rem .6rem; }
 th.r, td.r { text-align: right; } th.c, td.c { text-align: center; }
+th.d, td.d { text-align: right; font-variant-numeric: tabular-nums; }
+.decimal-cell { display: inline-flex; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.dec-int { display: inline-block; text-align: right; }
+.dec-dot { display: inline-block; width: 1ch; text-align: center; }
+.dec-frac { display: inline-block; text-align: left; }
 code { font-family: ui-monospace, Consolas, monospace; font-size: .9em; background: #f0f0ee; padding: .05em .25em; border-radius: 3px; }
 a { color: #1a4d8f; }
 .toc { border-top: 1px solid #ddd; border-bottom: 1px solid #ddd; padding: 1rem 0 .6rem; margin: 2rem 0 2.5rem; font-size: .95rem; }
