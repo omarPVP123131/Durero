@@ -69,6 +69,9 @@ jobs:
       - name: Medición de release LTO (REN-04/REN-05)
         run: bash tools/bench-release.sh
 
+      - name: Probar guía de inicio rápido (DOC-06)
+        run: bash tools/check-quickstart.sh
+
       - name: Guardar reporte de release y benchmarks
         uses: actions/upload-artifact@v4
         with:

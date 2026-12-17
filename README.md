@@ -1,4 +1,4 @@
-# Durero 0.0.2 — documentos verificados
+# Durero 0.0.7 — documentos verificados
 
 > El documento es un programa que se verifica antes de emitirse.
 > Si sus números no cuadran, no hay PDF.
@@ -7,11 +7,14 @@
 
 Workspace Rust de 5 crates con dependencias unidireccionales (hoja → raíz),
 cero crates.io: la única dependencia es el facade de **Ábada
-v1.0.0-rc.1** (por path, in-process).
+v1.0.0-rc.1** (por path, in-process). Al compilar desde fuentes, Ábada debe
+estar clonado en `../abada-src`; los pasos están en [`docs/QUICKSTART.md`](docs/QUICKSTART.md).
 
 ## Mapa del proyecto
 
-- `docs/SPEC.md` — especificación v1.0 del lenguaje `.dur` (congelada)
+- `docs/SPEC.md` — especificación v1.1 del lenguaje `.dur` (gramática v1.0 congelada)
+- `docs/QUICKSTART.md` — guía probada desde el clon hasta PDF + HTML
+- `docs/VERSIONING.md` — política SemVer del binario y la especificación
 - `docs/ROADMAP.md` — **roadmap maestro: 340 fases en 17 áreas**
 - `docs/RFC/` — proceso de cambio y las RFC abiertas/implementadas
 - `arnes/` — arnés de conformidad (25 casos: 11 conformes + 14 de error; + 4 ejemplos = 29)
