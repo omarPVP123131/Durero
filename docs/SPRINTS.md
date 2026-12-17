@@ -200,12 +200,31 @@ ImageMagick fuera de `PATH`. Commits por fase: 48 `b9c2a17`, 49 `7735a6f`, 50
 > commit aparte (CHANGELOG, ROADMAP, versión `v0.0.7`, tag y tarball), sin mezclar
 > trabajo de fases; las publicaciones remotas se hacen desde ese cierre.
 
-## Sprint 6 — «Madurez» (12 fases)
+## Sprint 6 — «Madurez» (12 fases) · en curso · 1 commit por fase
 
-`ING-12` release LTO · `ING-16` cobertura ≥ 80 % · `ING-17` `cargo doc` ·
-`ING-24` SemVer · `QA-05` fuzz de imágenes · `QA-12` corpus de 50 documentos ·
-`QA-15` `qpdf --check` · `REN-04` benchmarks · `REN-05` release medido ·
-`DOC-06` quickstart · `DOC-10` tabla de diagnósticos · `GOB-06` política de versiones.
+Cada fase es independiente y lleva una prueba repetible. El runner de CI debe
+obtener la dependencia Ábada en `../abada-src` (tag `v1.0.0-rc.1`), que es la
+ruta declarada por el workspace.
+
+| # | Fase | Qué hace | Criterio de aceptación | Prueba |
+|---|---|---|---|---|
+| 60 | **ING-12** | Perfil release con LTO y `strip` | binario `durero` menor de 5 MB | `tools/check-release-size.sh` |
+| 61 | **ING-16** | Cobertura de líneas con umbral ≥ 80 % | CI falla si el workspace queda bajo el umbral; reporte legible y guardado como artefacto | `cargo llvm-cov --workspace --all-targets --fail-under-lines 80` |
+| 62 | **ING-17** | Documentación Rust generada limpia | `cargo doc --workspace --no-deps` sin warnings | `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps` |
+| 63 | **ING-24** | Política SemVer explícita | reglas de cambio público documentadas con casos 0.x y 1.x | revisión de `docs/VERSIONING.md` |
+| 64 | **QA-05** | Fuzz determinista de PNG/JPEG truncados | bytes truncados/alterados nunca causan panic ni lecturas fuera de rango | tests de `durero-pdf` con corpus fijo y generador LCG |
+| 65 | **QA-12** | Corpus de regresión de 50 documentos | 50 `.dur` con expectativas de aceptación/rechazo ejecutables en la compuerta | `tools/check-corpus.sh` |
+| 66 | **QA-15** | Validación externa de PDFs | PDFs de todos los ejemplos pasan `qpdf --check` y `mutool info`; CI instala ambas herramientas | `tools/check-pdf-integrity.sh` |
+| 67 | **REN-04** | Banco de benchmarks sin dependencias nuevas | mediciones repetibles de parseo, verificación y composición con datos y versión | `tools/benchmarks.sh` |
+| 68 | **REN-05** | Medir binario optimizado con LTO | reporte release con bytes del binario y latencias, no afirmaciones sin medición | `tools/bench-release.sh` |
+| 69 | **DOC-06** | Quickstart probado de cero a salida | copiar los pasos crea proyecto, verifica y genera HTML/PDF | `tools/check-quickstart.sh` |
+| 70 | **DOC-10** | Tabla de diagnósticos `D0xxx`/`E0xxx` | códigos usados en fuentes referenciados con su origen y prueba; no se inventan códigos | `tools/check-diagnostics-doc.sh` + pruebas de códigos |
+| 71 | **GOB-06** | Política de versiones `0.0.x → 0.1 → 1.0` | política coherente con versiones de lenguaje y binario | revisión de `docs/VERSIONING.md` |
+
+**Orden de commits:** cada fila se implementa y valida por separado; solo el
+cierre del sprint integra changelog, roadmap, tag y artefactos. El CI debe
+probar el workspace completo, arnés, ejemplos, determinismo, cobertura, docs y
+validación PDF desde un checkout limpio.
 
 ---
 
