@@ -8,7 +8,7 @@ if ! cargo llvm-cov --version >/dev/null 2>&1; then
   exit 2
 fi
 
-cargo llvm-cov --workspace --all-targets \
+cargo llvm-cov --workspace --all-targets --no-clean \
   --ignore-filename-regex 'abada-src' \
   --fail-under-lines 80 \
   --lcov --output-path lcov.info
