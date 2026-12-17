@@ -1929,7 +1929,24 @@ pub fn render_with_theme(
     ttf_path: Option<&Path>,
     dark: bool,
 ) -> Vec<u8> {
+    render_with_layout(doc, values, numbering, base_dir, ttf_path, dark, None)
+}
+
+/// Render con tema y tamaño de página explícito en puntos PDF.
+pub fn render_with_layout(
+    doc: &Document,
+    values: &BTreeMap<String, String>,
+    numbering: &Numbering,
+    base_dir: Option<&Path>,
+    ttf_path: Option<&Path>,
+    dark: bool,
+    page_size: Option<(f64, f64)>,
+) -> Vec<u8> {
     let mut p = params(doc.template);
+    if let Some((w, h)) = page_size {
+        p.geo.page_w = w;
+        p.geo.page_h = h;
+    }
     if dark {
         p.dark = true;
         p.pal = Pal { ink: (0.90, 0.93, 0.97), accent: (0.36, 0.67, 0.98), soft: (0.69, 0.75, 0.83), rule: (0.34, 0.42, 0.52) };

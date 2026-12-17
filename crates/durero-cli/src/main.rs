@@ -25,6 +25,16 @@ use std::path::{Path, PathBuf};
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let theme = args.iter().position(|a| a == "--theme").and_then(|i| args.get(i + 1)).map(String::as_str).unwrap_or("light");
+    let page_size_arg = args.iter().position(|a| a == "--page-size").and_then(|i| args.get(i + 1)).map(|s| s.to_ascii_uppercase());
+    if args.iter().any(|a| a == "--page-size") && page_size_arg.is_none() {
+        eprintln!("durero: --page-size requiere A4, A5 o B5");
+        std::process::exit(1);
+    }
+    if let Some(size) = &page_size_arg { if !["A4", "A5", "B5"].contains(&size.as_str()) {
+        eprintln!("durero: tamaño de página desconocido '{}'; usa A4, A5 o B5", size);
+        std::process::exit(1);
+    }}
+    let page_size = page_size_arg.as_deref();
     if theme != "light" && theme != "dark" {
         eprintln!("durero: tema desconocido '{}'; usa light o dark", theme);
         std::process::exit(1);
@@ -33,7 +43,7 @@ fn main() {
         eprintln!(
             concat!("durero ", env!("CARGO_PKG_VERSION"), " — documentos verificados\n\n\
              uso: durero <archivo.dur> [--html | --no-pdf | --epub] [--out <dir>]\n\
-             flags: --check · --stats · --timings · --typography-report · --embed · --no-color · --theme light|dark\n\
+             flags: --check · --stats · --timings · --typography-report · --embed · --no-color · --theme light|dark · --page-size A4|A5|B5\n\
              · --ttf <fuente.ttf>   incrusta un subconjunto de la fuente en el PDF\n\
              otros: durero init [dir] · durero check|fmt|watch <archivo.dur> · durero lsp · durero pdfinfo <archivo.pdf> [--tounicode] · durero --version\n\n\
              · calc … end   bloque de cálculo: Ábada literal (RFC-0003), sin azúcar\n\
@@ -84,6 +94,7 @@ fn main() {
             a.iter().position(|x| x == "--ttf").and_then(|i| a.get(i + 1)).map(PathBuf::from),
             a.iter().any(|x| x == "--epub"),
             a.iter().position(|x| x == "--theme").and_then(|i| a.get(i + 1)).map(String::as_str).unwrap_or("light"),
+            a.iter().position(|x| x == "--page-size").and_then(|i| a.get(i + 1)).map(|s| s.to_ascii_uppercase()).as_deref(),
         );
         std::process::exit(code);
     }
@@ -172,7 +183,7 @@ assert total > 0.00
             .map(PathBuf::from);
         println!("[watch] vigilando {} (cada {} ms)", path, interval);
         watch::watch(Path::new(&path), interval, times, || {
-            run(&path, false, false, false, false, false, false, false, false, out_dir.clone(), None, false, theme)
+            run(&path, false, false, false, false, false, false, false, false, out_dir.clone(), None, false, theme, page_size)
         });
         std::process::exit(0);
     }
@@ -235,7 +246,7 @@ assert total > 0.00
         std::process::exit(1);
     }
 
-    std::process::exit(run(&path, only_html, no_pdf, check, timings, stats, typor, embed, color, out_dir, ttf_path, only_epub, theme));
+    std::process::exit(run(&path, only_html, no_pdf, check, timings, stats, typor, embed, color, out_dir, ttf_path, only_epub, theme, page_size));
 }
 
 /// HER-23: color en la salida si es terminal, sin `--no-color` ni `NO_COLOR`.
@@ -426,6 +437,7 @@ fn run(
     ttf_path: Option<PathBuf>,
     only_epub: bool,
     theme: &str,
+    page_size: Option<&str>,
 ) -> i32 {
     use std::time::Instant;
     let t_all = Instant::now();
@@ -615,7 +627,7 @@ fn run(
         return 0;
     }
     let t_html = Instant::now();
-    let html = render_html(&parsed, &verified.values, &syn, &numbering, embed, html_base.as_deref(), theme);
+    let html = render_html(&parsed, &verified.values, &syn, &numbering, embed, html_base.as_deref(), theme, page_size);
     let html_path = dir.join(format!("{}.html", stem));
     if let Err(e) = std::fs::write(&html_path, &html) {
         eprintln!("durero: no se pudo escribir {}: {}", html_path.display(), e);
@@ -630,13 +642,15 @@ fn run(
     if !only_html && !no_pdf {
         let t_pdf = Instant::now();
         let base_dir = Path::new(path).parent().map(|p| p.to_path_buf());
-        let pdf_bytes = durero_pdf::render_with_theme(
-            &parsed,
-            &verified.values,
-            &numbering,
-            base_dir.as_deref(),
-            ttf_path.as_deref(),
-            theme == "dark",
+        let size_pt = match page_size {
+            Some("A4") => Some((595.28, 841.89)),
+            Some("A5") => Some((419.53, 595.28)),
+            Some("B5") => Some((499.84, 708.66)),
+            _ => None,
+        };
+        let pdf_bytes = durero_pdf::render_with_layout(
+            &parsed, &verified.values, &numbering, base_dir.as_deref(),
+            ttf_path.as_deref(), theme == "dark", size_pt,
         );
         let pdf_path = dir.join(format!("{}.pdf", stem));
         if let Err(e) = std::fs::write(&pdf_path, &pdf_bytes) {
@@ -853,6 +867,7 @@ fn render_html(
     embed: bool,
     base_dir: Option<&Path>,
     theme: &str,
+    page_size: Option<&str>,
 ) -> String {
     let cx = Ctx { values, labels: &numbering.labels, notes: std::cell::RefCell::new(Vec::new()), refs: doc::reference_map(docm), numbering, template: docm.template };
     let mut body = String::new();
@@ -1066,7 +1081,7 @@ fn render_html(
 
     format!(
         "<!doctype html>\n<html lang=\"es\">\n<head>\n<meta charset=\"utf-8\">\n\
-<title>Documento verificable</title>\n<style>{}{}{}</style>\n</head>\n<body class=\"template-{} theme-{}\">\n\
+<title>Documento verificable</title>\n<style>{}{}{}{}</style>\n</head>\n<body class=\"template-{} theme-{}\">\n\
 <main>\n{}</main>\n\
 <footer>\n<details><summary>Verificación (Durero {}, Ábada rc.1)</summary>\n\
 <p>Los valores de este documento no se transcribieron: fueron calculados y verificados por Ábada antes de componerse.</p>\n\
@@ -1076,6 +1091,7 @@ fn render_html(
         CSS,
         template_css(docm.template),
         theme_css(theme),
+        page_size_css(page_size),
         docm.template.name(),
         theme,
         body,
@@ -1096,6 +1112,15 @@ body.theme-dark table, body.theme-dark th, body.theme-dark td { border-color: #4
 body.theme-dark blockquote, body.theme-dark .byline { color: #b6c3d4; }
 body.theme-dark footer { color: #c1ccda; }
 "# } else { "" }
+}
+
+fn page_size_css(page_size: Option<&str>) -> &'static str {
+    match page_size {
+        Some("A4") => "@page { size: A4; }",
+        Some("A5") => "@page { size: A5; }",
+        Some("B5") => "@page { size: B5; }",
+        _ => "",
+    }
 }
 
 /// CSS extra por plantilla (SPEC §12).

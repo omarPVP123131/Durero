@@ -1350,3 +1350,30 @@ fn theme_dark_cambia_paleta_sin_cambiar_valores_verificados() {
     assert!(!invalid.status.success());
     assert!(String::from_utf8_lossy(&invalid.stderr).contains("tema desconocido"));
 }
+
+#[test]
+fn page_size_a5_b5_y_a4_default() {
+    let d = tmpdir("page-size");
+    let f = d.join("medida.dur");
+    std::fs::write(&f, "title Tamaño\n\nPágina de prueba.\n").unwrap();
+    let cases: &[(&[&str], &str, &str)] = &[
+        (&[], "/MediaBox [0 0 595.28 841.89]", "A4"),
+        (&["--page-size", "A5"], "/MediaBox [0 0 419.53 595.28]", "A5"),
+        (&["--page-size", "B5"], "/MediaBox [0 0 499.84 708.66]", "B5"),
+    ];
+    for (args, media, css_size) in cases {
+        let mut cmd = bin();
+        cmd.arg(&f).arg("--out").arg(&d).args(*args);
+        let out = cmd.output().unwrap();
+        assert!(out.status.success(), "{}: {}", css_size, String::from_utf8_lossy(&out.stderr));
+        let pdf = std::fs::read(d.join("medida.pdf")).unwrap();
+        assert!(String::from_utf8_lossy(&pdf).contains(media), "MediaBox {}", css_size);
+        if *css_size != "A4" {
+            let html = std::fs::read_to_string(d.join("medida.html")).unwrap();
+            assert!(html.contains(&format!("@page {{ size: {}; }}", css_size)));
+        }
+    }
+    let bad = bin().arg(&f).arg("--page-size").arg("Letter").output().unwrap();
+    assert!(!bad.status.success());
+    assert!(String::from_utf8_lossy(&bad.stderr).contains("tamaño de página desconocido"));
+}

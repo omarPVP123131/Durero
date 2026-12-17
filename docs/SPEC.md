@@ -479,6 +479,8 @@ sola palabra clave, con diez valores cerrados; no hay más opciones:
 - El flag de compilación `--theme light|dark` cambia la paleta y el fondo de HTML y PDF,
   sin modificar el texto, la síntesis ni los valores verificados. `light` es el valor por
   defecto; otros valores son error de uso.
+- `--page-size A4|A5|B5` reemplaza el tamaño físico de página en PDF y `@page` en HTML;
+  A4 es el tamaño por defecto. Dimensiones ISO exactas expresadas en puntos PDF.
 - En HTML cada plantilla añade su hoja de estilos (`<body class="template-…">`); en PDF, la
   composición descrita (Times/Helvetica/Symbol, columnas, reglas y paleta).
 - Las fuentes son las 14 base del PDF (no se incrustan): Times regular/negrita/cursiva/
