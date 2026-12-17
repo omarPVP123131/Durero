@@ -1,4 +1,4 @@
-# Sprint 17 — «Unicode base y sistema de diseño `.durt`» · FASE-138 CERRADA CON ALCANCE REPLANIFICADO
+# Sprint 17 — «Unicode base y sistema de diseño `.durt`» · FASE-138/139 CONFIRMADAS
 
 **Estado:** plan de Sprint 17 aprobado; FASE-135 (RFC-0014), FASE-136
 (RFC-0015), FASE-137 y FASE-138 están confirmadas. FASE-138 se cierra con el
@@ -70,8 +70,8 @@ FASE-137 está confirmada en `7fb5fee`. Emite fuentes Type 0/CID con
 conserva GID y genera cmap formato 12. La cadena/fallback por rol `.durt` y
 pruebas de cobertura CJK están en la suite. D0902 bloquea marks y scripts fuera
 del shaping base; D0903 bloquea falta de glifo o encoding base insuficiente sin
-publicar artefactos parciales. La revisión visual del corpus más amplio queda
-para la fase de cierre FASE-139.
+publicar artefactos parciales. La matriz visual Unicode de Latin Extended,
+griego, cirílico y CJK horizontal se completó en FASE-139.
 
 FASE-138 se confirma con alcance replanificado. El modelo v2 resuelve herencia y
 cascada; HTML emite CSS desde valores tipados y atributos `data-durt-*` para
@@ -131,9 +131,12 @@ QA-13 (1.000 párrafos × 3; mediana 0,079 s, máximo 0,081 s), checkers de docs
 contratos, integración y determinismo (34 archivos, 0 fallos). `cargo fmt`,
 Clippy workspace con `-D warnings` y `git diff --check` también pasaron. La
 matriz de resultados está en
-[`QA-FASE-138-2026-12-17.md`](QA-FASE-138-2026-12-17.md). La inspección manual
-rasterizada de PDF ya está registrada; todavía no se declara una verificación
-visual en navegador. No hay autorización de tag, release ni publicación.
+[`QA-FASE-138-2026-12-17.md`](QA-FASE-138-2026-12-17.md). FASE-139 completó la
+matriz Unicode y revisión de PDF y Chromium HTML; `qpdf --check`, `mutool info`,
+extracción Unicode, D0902/D0903, determinismo y la batería de gates pasaron. La
+evidencia está en [`QA-FASE-139-2026-12-17.md`](QA-FASE-139-2026-12-17.md), y el
+fixture en `showcase/portix-os/unicode-matrix.*`. No hay autorización de tag,
+release ni publicación.
 
 ## Decisiones acordadas
 

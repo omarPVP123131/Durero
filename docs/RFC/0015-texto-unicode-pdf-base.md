@@ -1,6 +1,6 @@
 # RFC 0015 — Texto Unicode y fuentes PDF base
 
-- Estado: Aceptada · Fecha: 2026-12-17 · Autor: mantenedor · Fase(s): 136, 137
+- Estado: Aceptada · Fecha: 2026-12-17 · Autor: mantenedor · Fase(s): 136, 137, 139
 - Versión objetivo: v0.2.0
 
 ## Motivación

@@ -1,0 +1,19 @@
+title Unicode base — matriz de aceptación
+
+author Durero QA
+
+template article
+
+section Cobertura del corpus
+
+Latin Extended: Āā Čč Łł Őő Řř Žž.
+
+Greek: Ελληνικά — Καλημέρα, κόσμε.
+
+Cyrillic: Кириллица — Привет, мир.
+
+CJK horizontal: 日本語の見本 — 東京・大阪。
+
+Combinaciones precompuestas: á é ñ ü; cada carácter conserva su punto de código y su extracción.
+
+Fuera de alcance de esta matriz: Arabic RTL, marcas combinantes sin posicionamiento, ligaduras contextuales y emoji ZWJ; esos casos deben recibir D0902, no aprobarse como texto visual conforme.

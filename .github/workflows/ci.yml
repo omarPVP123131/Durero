@@ -102,6 +102,9 @@ jobs:
       - name: Integridad de PDFs con qpdf y MuPDF (QA-15)
         run: bash tools/check-pdf-integrity.sh
 
+      - name: Matriz Unicode PDF/HTML (FASE-139)
+        run: bash tools/check-unicode-matrix.sh
+
       - name: Medición de release LTO (REN-04/REN-05)
         run: bash tools/bench-release.sh
 

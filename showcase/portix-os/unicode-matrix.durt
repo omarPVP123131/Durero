@@ -1,0 +1,6 @@
+durt_version = 1
+extends = "article"
+font.body = "fonts/LiberationSans-Regular.ttf"
+font.body.fallbacks = "fonts/IPAGothic-UnicodeMatrix.ttf"
+palette.ink = "#172033"
+palette.accent = "#2457A7"
