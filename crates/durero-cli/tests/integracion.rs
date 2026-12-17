@@ -1458,3 +1458,24 @@ fn ecuaciones_numeradas_por_seccion() {
     }
     assert!(std::fs::read(d.join("eq.pdf")).unwrap().starts_with(b"%PDF-1.4"));
 }
+
+#[test]
+fn left_right_escalados_y_diagnosticados() {
+    let d = tmpdir("left-right");
+    let f = d.join("delims.dur");
+    std::fs::write(&f, "title Delimitadores\n\nmath\n\\left(\\frac{a}{b}+\\sqrt{x}\\right)\nend\n").unwrap();
+    let out = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    let html = std::fs::read_to_string(d.join("delims.html")).unwrap();
+    assert!(html.contains("class=\"math-delimited\""));
+    assert!(html.contains("class=\"math-delim\">(</span>"));
+    assert!(std::fs::read(d.join("delims.pdf")).unwrap().starts_with(b"%PDF-1.4"));
+    for (name, math) in [("missing", r"\left[x+1"), ("mismatch", r"\left(x+1\right]")] {
+        let bad = d.join(format!("{}.dur", name));
+        std::fs::write(&bad, format!("title Bad\n\nmath\n{}\nend\n", math)).unwrap();
+        let out = bin().arg(&bad).arg("--out").arg(&d).output().unwrap();
+        assert!(!out.status.success());
+        assert!(String::from_utf8_lossy(&out.stderr).contains("D0900"));
+        assert!(!d.join(format!("{}.pdf", name)).exists());
+    }
+}

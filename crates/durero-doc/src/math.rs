@@ -43,6 +43,8 @@ pub enum MathNode {
     Space(f64),
     /// matriz o sistema alineado: filas por celdas, env = bmatrix/pmatrix/aligned
     Grid { env: String, rows: Vec<Vec<MathNode>> },
+    /// delimitadores que escalan a la altura/profundidad del contenido
+    Delimited { left: String, right: String, body: Box<MathNode> },
 }
 
 /// Letras griegas admitidas: nombre → carácter.
@@ -92,6 +94,22 @@ fn is_ident(s: &str) -> bool {
 
 pub fn parse(src: &str) -> Result<MathNode, String> {
     let trimmed = src.trim();
+    if let Some(rest) = trimmed.strip_prefix(r"\left") {
+        let (left, body_start) = read_delimiter(rest).ok_or("\\left requiere un delimitador")?;
+        let inner = &rest[body_start..];
+        let right_pos = matching_right(inner).ok_or("\\left sin su \\right correspondiente")?;
+        let before_right = &inner[..right_pos];
+        let right_tail = &inner[right_pos + r"\right".len()..];
+        let (right, right_end) = read_delimiter(right_tail).ok_or("\\right requiere un delimitador")?;
+        if !right_tail[right_end..].trim().is_empty() {
+            return Err("contenido inesperado después de \\right".into());
+        }
+        if !matching_delimiters(&left, &right) {
+            return Err(format!(r"delimitadores incompatibles: \left{} y \right{}", left, right));
+        }
+        let body = parse(before_right.trim())?;
+        return Ok(MathNode::Delimited { left, right, body: Box::new(body) });
+    }
     for env in ["bmatrix", "pmatrix", "aligned"] {
         let open = format!(r"\begin{{{}}}", env);
         let close = format!(r"\end{{{}}}", env);
@@ -125,6 +143,48 @@ pub fn parse(src: &str) -> Result<MathNode, String> {
         return Err(format!("no se esperaba `{}`", p.chars[p.i]));
     }
     Ok(node)
+}
+
+fn read_delimiter(s: &str) -> Option<(String, usize)> {
+    let trimmed = s.trim_start();
+    let skipped = s.len() - trimmed.len();
+    let mut chars = trimmed.chars();
+    let first = chars.next()?;
+    if first == '\\' {
+        let token = if trimmed.starts_with(r"\{") || trimmed.starts_with(r"\}") {
+            &trimmed[..2]
+        } else {
+            let end = trimmed.char_indices().skip(1).find(|(_, c)| !c.is_alphabetic()).map(|(i, _)| i).unwrap_or(trimmed.len());
+            &trimmed[..end]
+        };
+        let mapped = match token { r"\{" => "{", r"\}" => "}", r"\langle" => "⟨", r"\rangle" => "⟩", r"\vert" => "|", r"\|" => "‖", _ => return None };
+        Some((mapped.to_string(), skipped + token.len()))
+    } else if matches!(first, '(' | ')' | '[' | ']' | '{' | '}' | '|' | '.') {
+        Some((first.to_string(), skipped + first.len_utf8()))
+    } else { None }
+}
+
+fn matching_delimiters(left: &str, right: &str) -> bool {
+    matches!((left, right), ("(", ")") | ("[", "]") | ("{", "}") | ("|", "|") | ("‖", "‖") | ("⟨", "⟩") | (".", "."))
+}
+
+fn matching_right(s: &str) -> Option<usize> {
+    let mut depth = 0usize;
+    let mut i = 0usize;
+    while i < s.len() {
+        let tail = &s[i..];
+        if tail.starts_with(r"\left") {
+            depth += 1;
+            i += r"\left".len();
+        } else if tail.starts_with(r"\right") {
+            if depth == 0 { return Some(i); }
+            depth -= 1;
+            i += r"\right".len();
+        } else {
+            i += tail.chars().next()?.len_utf8();
+        }
+    }
+    None
 }
 
 struct P {
@@ -438,6 +498,7 @@ pub fn to_plain(node: &MathNode, values: &BTreeMap<String, String>) -> String {
             let body = rows.iter().map(|row| row.iter().map(|c| to_plain(c, values)).collect::<Vec<_>>().join(" & ")).collect::<Vec<_>>().join(sep);
             match env.as_str() { "bmatrix" => format!("[{}]", body), "pmatrix" => format!("({})", body), _ => body }
         }
+        MathNode::Delimited { left, right, body } => format!("{}{}{}", left, to_plain(body, values), right),
     }
 }
 
@@ -471,6 +532,7 @@ pub fn collect_interps(node: &MathNode, out: &mut Vec<String>) {
         MathNode::Grid { rows, .. } => {
             for row in rows { for cell in row { collect_interps(cell, out); } }
         }
+        MathNode::Delimited { body, .. } => collect_interps(body, out),
         MathNode::BigOp { sup, sub, .. } => {
             if let Some(x) = sup {
                 collect_interps(x, out);
@@ -494,5 +556,11 @@ mod grid_tests {
         assert!(matches!(a, MathNode::Grid { ref env, ref rows } if env == "aligned" && rows.len() == 2));
         assert!(parse(r"\begin{pmatrix}1 & 2 \\ 3\end{pmatrix}").unwrap_err().contains("no rectangular"));
         assert!(parse(r"\begin{aligned}x=1\end{aligned}").unwrap_err().contains("dos columnas"));
+    }
+    #[test]
+    fn left_right_exige_delimitadores_emparejados() {
+        assert!(matches!(parse(r"\left(\frac{a}{b}\right)").unwrap(), MathNode::Delimited { .. }));
+        assert!(parse(r"\left[ x ").unwrap_err().contains("sin su"));
+        assert!(parse(r"\left(x\right]").unwrap_err().contains("incompatibles"));
     }
 }

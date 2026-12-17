@@ -863,6 +863,7 @@ pub(crate) fn math_html(node: &doc::math::MathNode, cx: &Ctx) -> String {
         M::Space(em) => {
             if *em > 0.0 { "&thinsp;".to_string() } else { String::new() }
         }
+        M::Delimited { left, right, body } => format!("<span class=\"math-delimited\"><span class=\"math-delim\">{}</span>{}<span class=\"math-delim\">{}</span></span>", html_escape(left), rec(body), html_escape(right)),
         M::Grid { env, rows } => {
             let mut html = String::from("<span class=\"math-grid\">");
             if env == "bmatrix" { html.push_str("<span class=\"math-delim\">[</span>"); }

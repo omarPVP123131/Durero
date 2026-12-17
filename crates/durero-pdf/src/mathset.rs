@@ -109,6 +109,20 @@ pub fn layout(
             }
             MathBox { glyphs, bars, width: x, height, depth }
         }
+        MathNode::Delimited { left, right, body } => {
+            let inner = lay(body, size);
+            let total = inner.height + inner.depth;
+            let dsize = (total * 1.28).max(size * 1.25);
+            let lw = if left == "." { 0.0 } else { fonts::text_w(left, dsize, mf.reg) * 0.8 };
+            let rw = if right == "." { 0.0 } else { fonts::text_w(right, dsize, mf.reg) * 0.8 };
+            let mut glyphs = Vec::new();
+            let mut bars = inner.bars.into_iter().map(|b| Bar { x: b.x + lw, ..b }).collect::<Vec<_>>();
+            if left != "." { glyphs.push(Glyph { x: 0.0, y: 0.0, text: left.clone(), size: dsize, font: mf.reg }); }
+            glyphs.extend(inner.glyphs.into_iter().map(|g| Glyph { x: g.x + lw, ..g }));
+            if right != "." { glyphs.push(Glyph { x: lw + inner.width, y: 0.0, text: right.clone(), size: dsize, font: mf.reg }); }
+            let _ = &mut bars;
+            MathBox { glyphs, bars, width: lw + inner.width + rw, height: total / 2.0, depth: total / 2.0 }
+        }
         MathNode::Grid { env, rows } => {
             let boxes: Vec<Vec<MathBox>> = rows.iter().map(|row| row.iter().map(|n| lay(n, size)).collect()).collect();
             let ncols = boxes[0].len();
