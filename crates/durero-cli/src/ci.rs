@@ -10,6 +10,7 @@ pub fn ci_has_steps(yaml: &str) -> bool {
         "check-release-size.sh",
         "check-deny.sh",
         "check-toolchain.sh",
+        "check-msrv.sh",
         "Abada-Lang.git",
         "check-coverage.sh",
         "check-docs.sh",
@@ -48,6 +49,9 @@ mod tests {
     const DENY_CHECK: &str = include_str!("../../../tools/check-deny.sh");
     const TOOLCHAIN: &str = include_str!("../../../rust-toolchain.toml");
     const TOOLCHAIN_CHECK: &str = include_str!("../../../tools/check-toolchain.sh");
+    const MSRV_CHECK: &str = include_str!("../../../tools/check-msrv.sh");
+    const MSRV_DOC: &str = include_str!("../../../docs/MSRV.md");
+    const ROOT_CARGO: &str = include_str!("../../../Cargo.toml");
     const PDF_CHECK: &str = include_str!("../../../tools/check-pdf-integrity.sh");
     const BENCH: &str = include_str!("../../../tools/benchmarks.sh");
     const RELEASE_BENCH: &str = include_str!("../../../tools/bench-release.sh");
@@ -73,6 +77,12 @@ mod tests {
         assert!(TOOLCHAIN.contains("\"clippy\", \"rustfmt\""));
         assert!(TOOLCHAIN_CHECK.contains("expected=1.85.1"));
         assert!(CI.contains("bash tools/check-toolchain.sh"));
+        assert!(CI.contains("toolchain: [\"1.85.1\", \"stable\"]"));
+        assert!(CI.contains("cargo +${{ matrix.toolchain }} test --workspace --locked"));
+        assert!(CI.contains("bash tools/check-msrv.sh"));
+        assert!(ROOT_CARGO.contains("rust-version = \"1.85\""));
+        assert!(MSRV_CHECK.contains("rust_version"));
+        assert!(MSRV_DOC.contains("1.85.1") && MSRV_DOC.contains("stable"));
         assert!(CI.contains("cargo fmt --package durero-doc"));
         assert!(CHECK_ALL.contains("cargo check --workspace --locked"));
         assert!(CHECK_ALL.contains("cargo test --workspace --locked"));

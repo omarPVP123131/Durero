@@ -31,6 +31,16 @@ jobs:
         with:
           components: clippy, rustfmt, llvm-tools-preview
 
+      - name: Caché de Cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cargo/bin
+            target
+          key: cargo-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'deny.toml') }}
+
       - name: Auditoría de dependencias, licencias y avisos (ING-11)
         run: |
           if ! cargo +stable deny --version 2>/dev/null | grep -Fq '0.22.3'; then
@@ -44,6 +54,9 @@ jobs:
       - name: Verificar toolchain fijado (ING-14)
         run: bash tools/check-toolchain.sh
 
+      - name: Verificar MSRV declarado por todos los crates (ING-15)
+        run: bash tools/check-msrv.sh
+
       - name: Formato Rust (ING-08)
         run: cargo fmt --package durero-doc --package durero-synth --package durero-verify --package durero-pdf --package durero-cli -- --check
 
@@ -51,16 +64,6 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install --yes qpdf mupdf-tools
-
-      - name: Caché de Cargo
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            ~/.cargo/bin
-            target
-          key: cargo-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'deny.toml') }}
 
       - name: Compuerta única de regresión (check, tests, arnés, ejemplos y determinismo)
         run: bash tools/check-all.sh
@@ -110,3 +113,29 @@ jobs:
 
       - name: Política SemVer coherente (ING-24)
         run: bash tools/check-versioning-policy.sh
+
+  toolchain-matrix:
+    name: Rust ${{ matrix.toolchain }} (MSRV / stable)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        toolchain: ["1.85.1", "stable"]
+    steps:
+      - name: Clonar Durero
+        uses: actions/checkout@v4
+
+      - name: Clonar dependencia Abada-Lang fijada
+        run: git clone --depth 1 --branch v1.0.0-rc.1 https://github.com/omarPVP123131/Abada-Lang.git ../abada-src
+
+      - name: Instalar toolchain de matriz
+        uses: dtolnay/rust-toolchain@${{ matrix.toolchain }}
+        with:
+          components: clippy, rustfmt
+
+      - name: Check locked en el toolchain seleccionado
+        run: cargo +${{ matrix.toolchain }} check --workspace --locked
+
+      - name: Tests locked en el toolchain seleccionado
+        run: cargo +${{ matrix.toolchain }} test --workspace --locked

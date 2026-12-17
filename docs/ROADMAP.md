@@ -56,7 +56,7 @@
 | ING-12 | Perfil de release con LTO y `strip`; binario < 5 MB | hecho (Sprint 6, 2.62 MB) |
 | ING-13 | Publicación de releases: script que etiqueta, archiva y sube | pendiente |
 | ING-14 | `rust-toolchain.toml` fijando la versión de Rust | hecho (Sprint 7, Rust 1.85.1 con rustfmt/Clippy) |
-| ING-15 | Matriz de versiones de Rust soportadas (MSRV) | pendiente |
+| ING-15 | Matriz de versiones de Rust soportadas (MSRV) | hecho (Sprint 7, Rust 1.85.1 y stable; metadata MSRV comprobada) |
 | ING-16 | Cobertura de líneas con `llvm-cov` ≥ 80 % | hecho (Sprint 6, 87.50 %) |
 | ING-17 | `cargo doc` limpio y publicado (docs.rs o similar) | parcial: cargo doc limpio Sprint 6; publicar docs.rs pendiente |
 | ING-18 | Tiempo de compilación en frío < 2 min (medir y trocear) | pendiente |
