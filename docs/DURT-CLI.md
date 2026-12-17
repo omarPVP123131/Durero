@@ -8,18 +8,29 @@ validados junto al archivo y genera `@font-face` con URL relativa local.
 
 ## Estado de `.durt` v2
 
-La implementación v2 de FASE-138 tiene soporte compartido probado para tokens,
-herencia/cascada, selectores semánticos, estilos tipográficos y de caja con
-consumidor en ambos backends, adornos vectoriales `line`, `rect` y `circle`, y
-placements cubiertos por el showcase (portada con orden, `column=2` en dos
-columnas y span completo). No es todavía una implementación completa de RFC-0014.
-Los slots/retículas generales, spans parciales, selección general de columnas,
-flujo PDF de otros roles de región, paridad visual validada en navegador,
-matriz completa de overflow/colisiones y adornos de imagen local están
-pendientes de FASE-140–143. Las propiedades o placements sin soporte se
-rechazan explícitamente cuando corresponde; no se debe inferir soporte por la
-mera aceptación de una clave en un esquema. Consulte la [RFC-0014](RFC/0014-sistema-de-diseno-durt.md)
-y el plan de fases para el alcance detallado.
+La implementación v2 tiene soporte compartido probado para tokens,
+herencia/cascada, selectores semánticos, estilos tipográficos y de caja,
+adornos vectoriales `line`, `rect` y `circle`, placements de portada y casos de
+body descritos abajo. No es todavía una implementación completa de RFC-0014.
+
+FASE-140 queda cerrada en su criterio aprobado: se admiten `column=N` en
+retículas de varias columnas y spans parciales contiguos; PDF ajusta el ancho al
+tramo y conserva el flujo debajo del bloque, mientras HTML emite los mismos
+`data-durt-column`/`data-durt-column-span` y CSS tipado para el ancho y offset.
+Las colocaciones body que declaran `order` se emiten después del flujo body no
+ordenado, en orden ascendente estable (el índice de fuente desempata); la
+portada conserva su carril y orden previo. Los rangos que exceden la retícula
+fallan antes de emitir archivos, y el flujo PDF del span prueba el salto de
+página sin solapamiento. La salida HTML se valida por su contrato estructural;
+la revisión visual real de navegador queda para FASE-141.
+
+Siguen pendientes el flujo PDF de otros roles de región, la paridad visual
+validada en navegador, la matriz completa de overflow/colisiones y legibilidad,
+accesibilidad y adornos de imagen local, asignados a FASE-141–143 según el plan.
+Las propiedades o placements sin soporte se rechazan explícitamente cuando
+corresponde; no se debe inferir soporte por la mera aceptación de una clave en
+un esquema. Consulte la [RFC-0014](RFC/0014-sistema-de-diseno-durt.md) y el plan
+de fases para el alcance detallado.
 
 ## Uso
 

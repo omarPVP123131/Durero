@@ -376,6 +376,15 @@ comienzan después del cierre documental de FASE-139:
 | 142 | Guardas completas de overflow/colisiones, legibilidad/contraste, accesibilidad y activos/adornos de imagen local con preflight seguro. |
 | 143 | Galería de diseños y documentación de capacidades sincronizada con el esquema; suite de cierre con gates completos. |
 
+FASE-140 queda aceptada el 2026-12-17 para su criterio de slots/retículas:
+columnas generales y spans parciales se enrutan en PDF y se expresan desde el
+mismo modelo en HTML; las colocaciones body con `order` forman un carril posterior
+al flujo body no ordenado, ascendente y estable (índice de fuente como desempate);
+rangos fuera de la retícula fallan antes de generar artefactos. El detalle y los
+límites de la prueba están en `docs/QA-FASE-140-2026-12-17.md`. La comparación visual de HTML
+con navegador real y tolerancias sigue asignada a FASE-141; las guardas editoriales
+completas y la galería siguen asignadas a FASE-142/143.
+
 La aceptación de FASE-138 se respalda con `docs/SPRINT-17.md`,
 `docs/QA-FASE-138-2026-12-17.md`, las pruebas dirigidas y `check-all: OK` del
 2026-12-17. Esta matriz no sustituye la inspección visual en navegador, que

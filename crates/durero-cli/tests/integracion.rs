@@ -1324,6 +1324,33 @@ fn template_file_se_valida_en_check_antes_de_crear_salidas() {
 }
 
 #[test]
+fn placement_span_fuera_de_reticula_falla_antes_de_emitir_salidas() {
+    let d = tmpdir("durt-v2-span-overflow");
+    let source = d.join("doc.dur");
+    let style = d.join("tema.durt");
+    let output = d.join("salida");
+    std::fs::write(&source, DOC_OK).unwrap();
+    std::fs::write(
+        &style,
+        "durt_version = 2\nextends = \"article\"\nlayout.body.columns = 4\nselector.bad.component = \"figure\"\nselector.bad.column = 4\nselector.bad.column_span = 2\n",
+    )
+    .unwrap();
+    let result = bin()
+        .arg("check")
+        .arg(&source)
+        .arg("--template-file")
+        .arg(&style)
+        .arg("--out")
+        .arg(&output)
+        .output()
+        .unwrap();
+    assert!(!result.status.success());
+    let stderr = String::from_utf8_lossy(&result.stderr);
+    assert!(stderr.contains("ocupa columnas 4–5"), "{stderr}");
+    assert!(!output.exists());
+}
+
+#[test]
 fn template_file_aplica_tokens_tipados_al_html_y_flags_de_geometria_al_final() {
     let d = tmpdir("template-style-html");
     let source = d.join("doc.dur");
@@ -1419,7 +1446,7 @@ fn durt_v2_selectores_contextuales_etiquetan_html_y_compilan_pdf() {
     let style = d.join("tema.durt");
     std::fs::write(
         &source,
-        "title Diseño propio\n\nsection Principal\nlabel sec:parent\n\nTexto principal.\n\nsubsection Detalle\nlabel sec:child\n\nPárrafo dentro de la subsección.\n\nquote\nCita destinada a la segunda columna.\nend\n\nfigure\ncaption Figura contextual\nend\nlabel fig:one\n\ntable\ncaption Datos\nNombre | Valor\n:----- | -----:\nA | 1\nend\n",
+        "title Diseño propio\n\nassert columna_no_espuria: 1 = 1\n\nsection Principal\nlabel sec:parent\n\nTexto principal.\n\nsubsection Detalle\nlabel sec:child\n\nPárrafo dentro de la subsección.\n\nquote\nCita destinada a la segunda columna.\nend\n\nfigure\ncaption Figura contextual\nend\nlabel fig:one\n\ntable\ncaption Datos\nNombre | Valor\n:----- | -----:\nA | 1\nend\n",
     )
     .unwrap();
     std::fs::write(
@@ -1436,6 +1463,8 @@ selector.context.within = "sec:parent"
 selector.context.style = "context"
 selector.right-quote.component = "quote"
 selector.right-quote.column = 2
+selector.hidden-note.component = "note"
+selector.hidden-note.column = 2
 selector.figure.component = "figure"
 selector.figure.label = "fig:one"
 selector.figure.style = "hero"
@@ -1466,6 +1495,8 @@ selector.firstcaption.style = "firstcaption"
     assert!(html.contains("data-durt-component=\"paragraph\""));
     assert!(html.contains("data-durt-within=\"sec:parent sec:child\""));
     assert!(html.contains("data-durt-column=\"2\""));
+    assert_eq!(html.matches("class=\"durt-column-reset\"").count(), 1);
+    assert_eq!(html.matches("class=\"durt-column-step\"").count(), 1);
     assert!(html.contains("break-before: column"));
     assert!(html.contains("data-durt-component=\"figure-caption\""));
     assert!(html.contains("data-durt-column-span=\"all\""));
@@ -1477,6 +1508,138 @@ selector.firstcaption.style = "firstcaption"
     assert!(html.contains("img { width: 240pt !important;"));
     assert!(html.contains("color: #aa2244"));
     assert!(html.contains("color: #334455"));
+    assert!(std::fs::read(d.join("doc.pdf"))
+        .unwrap()
+        .starts_with(b"%PDF-1.4"));
+}
+
+#[test]
+fn placement_column_3_se_proyecta_a_pdf_y_html() {
+    let d = tmpdir("durt-v2-column-3");
+    let source = d.join("doc.dur");
+    let style = d.join("tema.durt");
+    std::fs::write(
+        &source,
+        "Texto reservado para la tercera columna.\n\nOtro párrafo.",
+    )
+    .unwrap();
+    std::fs::write(
+        &style,
+        r##"durt_version = 2
+extends = "article"
+layout.body.columns = 3
+selector.third-column.component = "paragraph"
+selector.third-column.occurrence = "first"
+selector.third-column.column = 3
+"##,
+    )
+    .unwrap();
+
+    let result = bin()
+        .arg(&source)
+        .arg("--template-file")
+        .arg(&style)
+        .arg("--out")
+        .arg(&d)
+        .output()
+        .unwrap();
+    assert!(
+        result.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let html = std::fs::read_to_string(d.join("doc.html")).unwrap();
+    assert!(html.contains("data-durt-column=\"3\""));
+    assert!(html.contains("class=\"durt-column-reset\""));
+    assert_eq!(html.matches("class=\"durt-column-step\"").count(), 2);
+    assert!(html.contains("break-before: page; page-break-before: always"));
+    assert!(html.contains("break-before: column"));
+    assert!(std::fs::read(d.join("doc.pdf"))
+        .unwrap()
+        .starts_with(b"%PDF-1.4"));
+}
+
+#[test]
+fn placement_order_por_label_es_compartido_por_pdf_y_html() {
+    let d = tmpdir("durt-v2-order-body");
+    let source = d.join("doc.dur");
+    let style = d.join("tema.durt");
+    std::fs::write(
+        &source,
+        "figure\ncaption SLOT A\nend\nlabel fig:a\n\nfigure\ncaption SLOT B\nend\nlabel fig:b\n",
+    )
+    .unwrap();
+    std::fs::write(
+        &style,
+        r##"durt_version = 2
+extends = "article"
+selector.slot-a.label = "fig:a"
+selector.slot-a.order = 20
+selector.slot-b.label = "fig:b"
+selector.slot-b.order = 10
+"##,
+    )
+    .unwrap();
+    let result = bin()
+        .arg(&source)
+        .arg("--template-file")
+        .arg(&style)
+        .arg("--out")
+        .arg(&d)
+        .output()
+        .unwrap();
+    assert!(
+        result.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let html = std::fs::read_to_string(d.join("doc.html")).unwrap();
+    assert!(html.find("SLOT B").unwrap() < html.find("SLOT A").unwrap());
+    assert!(std::fs::read(d.join("doc.pdf"))
+        .unwrap()
+        .starts_with(b"%PDF-1.4"));
+}
+
+#[test]
+fn placement_span_parcial_es_compartido_por_pdf_y_html() {
+    let d = tmpdir("durt-v2-partial-span");
+    let source = d.join("doc.dur");
+    let style = d.join("tema.durt");
+    std::fs::write(
+        &source,
+        "Este párrafo ocupará las columnas dos y tres.\n\nOtro párrafo.",
+    )
+    .unwrap();
+    std::fs::write(
+        &style,
+        r##"durt_version = 2
+extends = "article"
+layout.body.columns = 4
+layout.body.gap_pt = 12
+selector.partial.component = "paragraph"
+selector.partial.occurrence = "first"
+selector.partial.column = 2
+selector.partial.column_span = 2
+"##,
+    )
+    .unwrap();
+
+    let result = bin()
+        .arg(&source)
+        .arg("--template-file")
+        .arg(&style)
+        .arg("--out")
+        .arg(&d)
+        .output()
+        .unwrap();
+    assert!(
+        result.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let html = std::fs::read_to_string(d.join("doc.html")).unwrap();
+    assert!(html.contains("data-durt-column=\"2\" data-durt-column-span=\"2\""));
+    assert!(html.contains("width: calc(50.0000% - 6.00pt); margin-left: calc(25.0000% + 3.00pt)"));
     assert!(std::fs::read(d.join("doc.pdf"))
         .unwrap()
         .starts_with(b"%PDF-1.4"));

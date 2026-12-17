@@ -125,6 +125,13 @@ guardas completas de overflow, colisiones, legibilidad y activos a FASE-142; y
 galería, documentación y cierre del lote a FASE-143. La aceptación por fase
 registrará limitaciones y no convertirá gates no ejecutados en conformidad.
 
+En la continuación aprobada posterior a FASE-139, FASE-140 queda cerrada con
+placements body por columna general, spans parciales y `order`, con pruebas de
+PDF/HTML y rechazo preflight para rangos fuera de retícula. La evidencia
+completa está en [`QA-FASE-140-2026-12-17.md`](QA-FASE-140-2026-12-17.md). La
+paridad visual real de HTML/PDF sigue siendo FASE-141; no se declara revisada en
+esta fase. FASE-142 y FASE-143 permanecen abiertas.
+
 El 2026-12-17 `bash tools/check-all.sh` terminó en `check-all: OK`: build,
 check/test workspace, arnés (31/0), ejemplos (6/6), corpus malformado (14/14),
 QA-13 (1.000 párrafos × 3; mediana 0,079 s, máximo 0,081 s), checkers de docs,

@@ -411,6 +411,13 @@ commit aislado. No se autoriza por ello tag, release ni publicación.
 | 142 | **Guardas editoriales y activos**: overflow, colisiones, contraste/legibilidad, accesibilidad y adornos de imagen local | Matriz positiva/negativa en ambos backends; diagnóstico medible para overflow/contraste; semántica/alt preservados; imagen decorativa local solo se acepta si tiene paridad y preflight seguro | FASE-141 |
 | 143 | **Galería de diseños y cierre del track**: fixtures, documentación, guía de capacidades y gates | Galería ejecutable representa el subconjunto soportado; RFC/manual/documentación coinciden; `check-all`, fmt, Clippy, arnés y determinismo verdes; cierre técnico sin tag/release/publicación | FASE-142 |
 
+FASE-140 se cierra con la evidencia `QA-FASE-140-2026-12-17.md`: placements
+body por label/order, columna general y span parcial consumen el mismo modelo en
+PDF/HTML; los spans fuera de retícula fallan antes de publicar y las pruebas PDF
+comprueban flujo sin colisión. La inspección visual HTML/PDF a tamaño real queda
+a cargo de FASE-141; esta aceptación no adelanta esa paridad. La siguiente fase
+autorizada es FASE-141. No se crea tag, release ni publicación.
+
 ---
 
 ## Reglas para ejecutar las fases

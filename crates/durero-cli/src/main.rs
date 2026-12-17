@@ -1811,6 +1811,48 @@ fn html_block_identity(block: &doc::Block) -> (&'static str, Option<&str>, Optio
     }
 }
 
+fn html_column_reset_marker() -> String {
+    String::from("<div class=\"durt-column-reset\" aria-hidden=\"true\"></div>")
+}
+
+fn html_column_slot_markers(column: u8) -> String {
+    if column <= 1 {
+        return String::new();
+    }
+    let mut markers = html_column_reset_marker();
+    for _ in 1..column {
+        markers.push_str("<div class=\"durt-column-step\" aria-hidden=\"true\"></div>");
+    }
+    markers
+}
+
+fn html_column_placement(
+    column: u8,
+    span: u8,
+    available_columns: u8,
+    is_cover: bool,
+) -> Option<(String, String)> {
+    if is_cover
+        || column == 0
+        || span == 0
+        || u16::from(column) + u16::from(span) - 1 > u16::from(available_columns)
+        || (column == 1 && span == 1)
+    {
+        return None;
+    }
+    let attrs = if span == 1 {
+        format!(" data-durt-column=\"{column}\"")
+    } else {
+        format!(" data-durt-column=\"{column}\" data-durt-column-span=\"{span}\"")
+    };
+    let markers = if span > 1 {
+        html_column_reset_marker()
+    } else {
+        html_column_slot_markers(column)
+    };
+    Some((attrs, markers))
+}
+
 fn html_design_attrs(
     v2: bool,
     component: &str,
@@ -1872,6 +1914,7 @@ fn render_html(
     let mut body = String::new();
     let mut cover = String::new();
     let mut cover_placements = Vec::<(i32, usize, String)>::new();
+    let mut ordered_body_placements = Vec::<(i32, usize, String)>::new();
     let has_cover_region = style.is_some_and(|style| {
         style
             .layout
@@ -1997,27 +2040,55 @@ fn render_html(
         let placement_region = resolved_placement
             .as_ref()
             .and_then(|resolved| resolved.region.as_deref());
+        let placement_is_cover = placement_region.is_some_and(|region| {
+            style.is_some_and(|style| {
+                style
+                    .layout
+                    .regions
+                    .get(region)
+                    .is_some_and(|layout| layout.role == Some(template::RegionRole::Cover))
+            })
+        });
+        let body_columns = style
+            .and_then(|style| {
+                style
+                    .layout
+                    .regions
+                    .get("body")
+                    .and_then(|layout| layout.columns)
+                    .or(style.layout.body_columns)
+            })
+            .unwrap_or(1);
         let available_columns = placement_region
             .and_then(|region| {
                 style
                     .and_then(|style| style.layout.regions.get(region))
                     .and_then(|layout| layout.columns)
             })
-            .or_else(|| style.and_then(|style| style.layout.body_columns))
-            .unwrap_or(1);
-        if resolved_placement.as_ref().is_some_and(|resolved| {
-            resolved.column.unwrap_or(1) == 1
-                && resolved
-                    .column_span
-                    .is_some_and(|span| span > 1 && span == available_columns)
-        }) {
-            durt_attrs.push_str(" data-durt-column-span=\"all\"");
-        } else if available_columns == 2
+            .unwrap_or(body_columns);
+        if is_visual_block
             && resolved_placement.as_ref().is_some_and(|resolved| {
-                resolved.column == Some(2) && resolved.column_span.unwrap_or(1) == 1
+                resolved.column.unwrap_or(1) == 1
+                    && resolved
+                        .column_span
+                        .is_some_and(|span| span > 1 && span == available_columns)
             })
         {
-            durt_attrs.push_str(" data-durt-column=\"2\"");
+            durt_attrs.push_str(" data-durt-column-span=\"all\"");
+        } else if let Some((column_attrs, column_markers)) = resolved_placement
+            .as_ref()
+            .filter(|_| is_visual_block)
+            .and_then(|resolved| {
+                html_column_placement(
+                    resolved.column.unwrap_or(1),
+                    resolved.column_span.unwrap_or(1),
+                    available_columns,
+                    placement_is_cover,
+                )
+            })
+        {
+            durt_attrs.push_str(&column_attrs);
+            body.push_str(&column_markers);
         }
         match block {
             doc::Block::Heading(h) => {
@@ -2327,11 +2398,35 @@ fn render_html(
                 block_index,
                 body.split_off(block_output_start),
             ));
+        } else if (placement_region.is_none()
+            || placement_region.is_some_and(|region| {
+                style.is_some_and(|style| {
+                    style
+                        .layout
+                        .regions
+                        .get(region)
+                        .is_some_and(|layout| layout.role == Some(template::RegionRole::Body))
+                })
+            }))
+            && resolved_placement
+                .as_ref()
+                .is_some_and(|resolved| resolved.order.is_some())
+            && block_output_start < body.len()
+        {
+            let order = resolved_placement
+                .as_ref()
+                .and_then(|resolved| resolved.order)
+                .unwrap_or(block_index as i32);
+            ordered_body_placements.push((order, block_index, body.split_off(block_output_start)));
         }
     }
     cover_placements.sort_by_key(|(order, source_index, _)| (*order, *source_index));
     for (_, _, fragment) in cover_placements {
         cover.push_str(&fragment);
+    }
+    ordered_body_placements.sort_by_key(|(order, source_index, _)| (*order, *source_index));
+    for (_, _, fragment) in ordered_body_placements {
+        body.push_str(&fragment);
     }
 
     // notas al pie, en orden de cita
@@ -2684,8 +2779,19 @@ fn template_style_css(
             columns, gap
         ));
         css.push_str(
-            ".durt-body-region [data-durt-column-span=\"all\"] { column-span: all; break-inside: avoid; page-break-inside: avoid; } .durt-body-region [data-durt-column=\"2\"] { break-before: column; break-inside: avoid; page-break-inside: avoid; }",
+            ".durt-body-region [data-durt-column-span=\"all\"] { column-span: all; break-inside: avoid; page-break-inside: avoid; } .durt-body-region .durt-column-reset { display: block; height: 0; margin: 0; padding: 0; break-before: page; page-break-before: always; } .durt-body-region .durt-column-step { display: block; height: 0; margin: 0; padding: 0; break-before: column; } .durt-body-region [data-durt-column] { break-inside: avoid; page-break-inside: avoid; }",
         );
+        for column in 1..=columns {
+            for span in 2..=columns.saturating_sub(column - 1) {
+                let width_percent = 100.0 * span as f64 / columns as f64;
+                let width_gap = gap * (columns - span) as f64 / columns as f64;
+                let offset_percent = 100.0 * (column as f64 - 1.0) / columns as f64;
+                let offset_gap = gap * (column as f64 - 1.0) / columns as f64;
+                css.push_str(&format!(
+                    ".durt-body-region [data-durt-column=\"{column}\"][data-durt-column-span=\"{span}\"] {{ column-span: all; width: calc({width_percent:.4}% - {width_gap:.2}pt); margin-left: calc({offset_percent:.4}% + {offset_gap:.2}pt); box-sizing: border-box; break-inside: avoid; page-break-inside: avoid; }}"
+                ));
+            }
+        }
     }
     if let Some([x, y, w, h]) = cover_region.and_then(|region| region.rect_pt) {
         let cover_margins = margins_for_rect([x, y, w, h]);
@@ -3380,6 +3486,24 @@ selector.hero.style = "hero"
     }
 
     #[test]
+    fn placement_html_coloca_columna_arbitraria_con_reinicio_de_pagina() {
+        let (attrs, markers) = html_column_placement(3, 1, 4, false).unwrap();
+        assert_eq!(attrs, " data-durt-column=\"3\"");
+        assert_eq!(markers.matches("durt-column-reset").count(), 1);
+        assert_eq!(markers.matches("durt-column-step").count(), 2);
+        assert!(html_column_placement(4, 1, 3, false).is_none());
+        let (span_attrs, span_markers) = html_column_placement(2, 2, 4, false).unwrap();
+        assert_eq!(
+            span_attrs,
+            " data-durt-column=\"2\" data-durt-column-span=\"2\""
+        );
+        assert!(span_markers.contains("durt-column-reset"));
+        assert!(!span_markers.contains("durt-column-step"));
+        assert!(html_column_placement(4, 2, 4, false).is_none());
+        assert!(html_column_placement(2, 1, 4, true).is_none());
+    }
+
+    #[test]
     fn atributos_html_v2_representan_contexto_y_ocurrencia() {
         let attrs = html_design_attrs(
             true,
@@ -3463,10 +3587,25 @@ selector.hero.style = "hero"
         assert!(css.contains(
             ".durt-body-region { page: durero-body; column-count: 2; column-gap: 12.00pt; }"
         ));
+        assert!(css.contains(".durt-body-region .durt-column-reset"));
+        assert!(css.contains("break-before: page; page-break-before: always"));
+        assert!(css.contains(".durt-body-region .durt-column-step"));
+        assert!(css.contains("break-before: column"));
         assert!(css.contains("@page durero-cover { size: 419.53pt 595.28pt; margin: 20.00pt 29.53pt 75.28pt 10.00pt; }"));
         assert!(css.contains("left: 5.00pt; top: 10.00pt; width: 300.00pt; height: 20.00pt"));
         assert!(css.contains("content: counter(page)"));
         assert!(css.contains("break-before: page"));
+    }
+
+    #[test]
+    fn css_de_layout_tipado_emite_geometria_para_span_parcial() {
+        let mut style = sample_style();
+        style.layout.body_columns = Some(4);
+        style.layout.body_gap_pt = Some(12.0);
+        let css = template_style_css(&style, doc::Template::Article, false, None, None);
+        assert!(css.contains(
+            "[data-durt-column=\"2\"][data-durt-column-span=\"2\"] { column-span: all; width: calc(50.0000% - 6.00pt); margin-left: calc(25.0000% + 3.00pt);"
+        ));
     }
 
     #[test]

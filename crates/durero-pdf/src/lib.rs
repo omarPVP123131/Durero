@@ -1715,6 +1715,11 @@ enum El {
     ColumnStart(u8),
     /// comienzo/fin de un bloque que ocupa toda la retícula multicolumna
     ColumnSpanStart,
+    /// comienzo de un bloque que cubre un tramo contiguo de la retícula
+    ColumnSpanRangeStart {
+        column: u8,
+        span: u8,
+    },
     ColumnSpanEnd,
     TableHeaderStart,
     TableBodyStart,
@@ -1787,6 +1792,7 @@ impl Out {
                 | El::TableEnd
                 | El::ColumnStart(_)
                 | El::ColumnSpanStart
+                | El::ColumnSpanRangeStart { .. }
                 | El::ColumnSpanEnd
                 | El::Anchor { .. } => 0.0,
             })
@@ -3766,7 +3772,8 @@ fn paginate(
             y: top_first,
         };
         let mut spanning_columns = false;
-        let mut column_floor = BTreeMap::<usize, f64>::new();
+        let mut span_columns: Option<(usize, usize)> = None;
+        let mut column_floor = BTreeMap::<(usize, usize), f64>::new();
         let page_top_of = |cur_page: usize| -> f64 {
             if cur_page == start_page {
                 top_first
@@ -3792,7 +3799,7 @@ fn paginate(
                         std::cmp::Ordering::Greater => {
                             cur.col = target;
                             cur.y = column_floor
-                                .get(&cur.page)
+                                .get(&(cur.page, target))
                                 .copied()
                                 .unwrap_or_else(|| page_top_of(cur.page));
                         }
@@ -3801,9 +3808,6 @@ fn paginate(
                     continue;
                 }
                 El::ColumnSpanStart => {
-                    // Si la corriente ya avanzó a otra columna, una caja que
-                    // cruza la retícula empieza en página nueva para no pisar
-                    // texto ya compuesto en la primera columna.
                     if cur.col > 0 {
                         let mut pg = Page::new();
                         pg.bg = flow.bg;
@@ -3811,17 +3815,51 @@ fn paginate(
                         pages.push(pg);
                         cur.page = pages.len() - 1;
                         cur.col = 0;
-                        cur.y = geo.page_h - geo.mt;
+                        cur.y = page_top_of(cur.page);
                     }
-                    spanning_columns = true;
+                    let last = geo.columns.saturating_sub(1);
+                    span_columns = Some((0, last));
+                    spanning_columns = geo.columns > 1;
+                    continue;
+                }
+                El::ColumnSpanRangeStart { column, span } => {
+                    let first = usize::from(*column).saturating_sub(1);
+                    match first.cmp(&cur.col) {
+                        std::cmp::Ordering::Less => {
+                            let mut pg = Page::new();
+                            pg.bg = flow.bg;
+                            pg.cover = flow.cover;
+                            pages.push(pg);
+                            cur.page = pages.len() - 1;
+                            cur.col = first;
+                            cur.y = page_top_of(cur.page);
+                        }
+                        std::cmp::Ordering::Greater => {
+                            cur.col = first;
+                            cur.y = column_floor
+                                .get(&(cur.page, first))
+                                .copied()
+                                .unwrap_or_else(|| page_top_of(cur.page));
+                        }
+                        std::cmp::Ordering::Equal => {}
+                    }
+                    let last = first
+                        .saturating_add(usize::from(*span).max(1))
+                        .min(geo.columns)
+                        .saturating_sub(1);
+                    span_columns = Some((first, last));
+                    spanning_columns = last > first;
                     continue;
                 }
                 El::ColumnSpanEnd => {
                     spanning_columns = false;
-                    // Las columnas restantes empiezan debajo de la caja común,
-                    // no en el borde superior donde la pisarían.
-                    column_floor.insert(cur.page, cur.y);
-                    cur.col = 0;
+                    let (first, last) = span_columns
+                        .take()
+                        .unwrap_or((0, geo.columns.saturating_sub(1)));
+                    for column in first..=last {
+                        column_floor.insert((cur.page, column), cur.y);
+                    }
+                    cur.col = first;
                     continue;
                 }
                 El::TableHeaderStart => {
@@ -3872,6 +3910,7 @@ fn paginate(
                 | El::TableEnd
                 | El::ColumnStart(_)
                 | El::ColumnSpanStart
+                | El::ColumnSpanRangeStart { .. }
                 | El::ColumnSpanEnd
                 | El::Anchor { .. } => (0.0, 0.0),
             };
@@ -3885,7 +3924,7 @@ fn paginate(
                 if !spanning_columns && cur.col + 1 < geo.columns {
                     cur.col += 1;
                     cur.y = column_floor
-                        .get(&cur.page)
+                        .get(&(cur.page, cur.col))
                         .copied()
                         .unwrap_or_else(|| page_top_of(cur.page));
                 } else {
@@ -3895,8 +3934,8 @@ fn paginate(
                     pg.cover = flow.cover;
                     pages.push(pg);
                     cur.page = pages.len() - 1;
-                    cur.col = 0;
-                    cur.y = geo.page_h - geo.mt;
+                    cur.col = span_columns.map_or(0, |(first, _)| first);
+                    cur.y = page_top_of(cur.page);
                 }
             }
             if in_table_body && cur.page != previous_page {
@@ -3925,6 +3964,7 @@ fn paginate(
                 | El::TableEnd
                 | El::ColumnStart(_)
                 | El::ColumnSpanStart
+                | El::ColumnSpanRangeStart { .. }
                 | El::ColumnSpanEnd => {}
                 El::Rule { x, w, h, color, .. } => {
                     pages[cur.page].placed.push(Placed {
@@ -5028,6 +5068,7 @@ fn body_els(
 ) -> BodyElements {
     let mut out = Out::new();
     let mut cover_elements = Vec::<(i32, usize, Vec<El>)>::new();
+    let mut ordered_body_elements = Vec::<(i32, usize, Vec<El>)>::new();
     let mut unsupported_regions = BTreeSet::new();
     let mut unsupported_placements = BTreeSet::new();
     let mut cap_pending = false;
@@ -5149,25 +5190,36 @@ fn body_els(
         }
         let block_column = block_style.column.unwrap_or(1);
         let block_span = block_style.column_span.unwrap_or(1);
-        let spans_full_grid = !is_cover_placement
+        let span_end =
+            usize::from(block_column).saturating_add(usize::from(block_span).saturating_sub(1));
+        let spans_grid_range = !is_cover_placement
             && block_span > 1
+            && block_column > 0
+            && span_end <= block_params.geo.columns;
+        let spans_full_grid = spans_grid_range
             && usize::from(block_span) == block_params.geo.columns
             && block_column == 1;
-        let selects_second_column = !is_cover_placement
-            && block_column == 2
+        let spans_partial_grid = spans_grid_range && !spans_full_grid;
+        let selects_column = !is_cover_placement
+            && block_column > 1
             && block_span == 1
-            && block_params.geo.columns == 2;
-        if (block_column > 1 || block_span > 1) && !spans_full_grid && !selects_second_column {
+            && usize::from(block_column) <= block_params.geo.columns;
+        if (block_column > 1 || block_span > 1)
+            && !spans_full_grid
+            && !spans_partial_grid
+            && !selects_column
+        {
             unsupported_placements.insert(format!(
                 "{component} (column={block_column}, column_span={block_span})"
             ));
         }
-        if block_style.order.is_some() && !is_cover_placement {
-            unsupported_placements.insert(format!("orden visual de {component} fuera de cover"));
-        }
         if spans_full_grid {
-            // El bloque se mide a lo ancho de la retícula; paginate vuelve a
-            // activar el flujo de columnas al terminar el grupo de elementos.
+            block_params.geo.columns = 1;
+            block_params.geo.gutter = 0.0;
+        } else if spans_partial_grid {
+            let span_width = block_params.geo.col_w() * f64::from(block_span)
+                + block_params.geo.gutter * f64::from(block_span.saturating_sub(1));
+            block_params.geo.mr += block_params.geo.content_w() - span_width;
             block_params.geo.columns = 1;
             block_params.geo.gutter = 0.0;
         }
@@ -5299,14 +5351,41 @@ fn body_els(
                 unsupported_regions.insert(region);
             }
         }
-        if spans_full_grid && !is_cover_placement && block_output_start < out.els.len() {
+        if spans_full_grid && block_output_start < out.els.len() {
             out.els.insert(block_output_start, El::ColumnSpanStart);
             out.push(El::ColumnSpanEnd);
-        } else if selects_second_column && block_output_start < out.els.len() {
+        } else if spans_partial_grid && block_output_start < out.els.len() {
+            out.els.insert(
+                block_output_start,
+                El::ColumnSpanRangeStart {
+                    column: block_column,
+                    span: block_span,
+                },
+            );
+            out.push(El::ColumnSpanEnd);
+        } else if selects_column && block_output_start < out.els.len() {
             out.els
                 .insert(block_output_start, El::ColumnStart(block_column));
         }
+        if block_style.order.is_some()
+            && !is_cover_placement
+            && (target_role == Some("body") || target_region.is_none())
+            && block_output_start < out.els.len()
+        {
+            let elements = out.els.drain(block_output_start..).collect();
+            ordered_body_elements.push((
+                block_style.order.unwrap_or(block_index as i32),
+                block_index,
+                elements,
+            ));
+        }
     }
+    ordered_body_elements.sort_by_key(|(order, source_index, _)| (*order, *source_index));
+    out.els.extend(
+        ordered_body_elements
+            .into_iter()
+            .flat_map(|(_, _, elements)| elements),
+    );
     // fuera de la zona visual de las diapositivas se omite la nota editorial.
     if ctx.template != Template::Slides {
         out.vspace(10.0);
@@ -7140,6 +7219,122 @@ style.list.color = "$token.color.ink"
     }
 
     #[test]
+    fn placement_de_columna_tres_se_resuelve_y_rutea_sin_diagnostico() {
+        let source = r##"durt_version = 2
+extends = "article"
+layout.body.columns = 3
+selector.third-column.component = "paragraph"
+selector.third-column.occurrence = "first"
+selector.third-column.column = 3
+"##;
+        let style = durero_template::parse("placement-column-3.durt", source)
+            .unwrap()
+            .validate()
+            .unwrap()
+            .style_overrides();
+        let mut document =
+            doc::parse("Un párrafo en la tercera columna.\n\nOtro párrafo.").unwrap();
+        let numbering = doc::number_document(&mut document);
+        let p = resolved_params(document.template, false, None, None, &style);
+        let values = BTreeMap::new();
+        let ctx = ctx(&p, &numbering.labels, &numbering, &values);
+        let mut notes = Vec::new();
+        let mut images = Vec::new();
+        let routed = body_els(&document, &ctx, &mut notes, &mut images, None);
+        assert!(routed.unsupported_placements.is_empty());
+        assert!(routed
+            .body
+            .iter()
+            .any(|element| matches!(element, El::ColumnStart(3))));
+    }
+
+    #[test]
+    fn placement_order_reordena_los_slots_body_segun_su_orden_numerico() {
+        let source = r##"durt_version = 2
+extends = "article"
+selector.a.component = "paragraph"
+selector.a.occurrence = "first"
+selector.a.order = 20
+selector.b.component = "paragraph"
+selector.b.occurrence = "last"
+selector.b.order = 10
+"##;
+        let style = durero_template::parse("placement-order-body.durt", source)
+            .unwrap()
+            .validate()
+            .unwrap()
+            .style_overrides();
+        let mut document = doc::parse("ORDEN A\n\nORDEN B").unwrap();
+        let numbering = doc::number_document(&mut document);
+        let p = resolved_params(document.template, false, None, None, &style);
+        let values = BTreeMap::new();
+        let ctx = ctx(&p, &numbering.labels, &numbering, &values);
+        let mut notes = Vec::new();
+        let mut images = Vec::new();
+        let routed = body_els(&document, &ctx, &mut notes, &mut images, None);
+        assert!(routed.unsupported_placements.is_empty());
+        let text = routed
+            .body
+            .iter()
+            .filter_map(|element| match element {
+                El::Line { spans, .. } => Some(
+                    spans
+                        .iter()
+                        .filter_map(|(_, segment)| match segment {
+                            Seg::Txt { text, .. }
+                            | Seg::Link { text, .. }
+                            | Seg::Ref { text, .. } => Some(text.as_str()),
+                            Seg::Math { .. } | Seg::Note { .. } => None,
+                        })
+                        .collect::<Vec<_>>()
+                        .join(" "),
+                ),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+            .join(" ");
+        assert!(
+            text.find("ORDEN B").unwrap() < text.find("ORDEN A").unwrap(),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn placement_de_span_parcial_se_resuelve_y_rutea_sin_diagnostico() {
+        let source = r##"durt_version = 2
+extends = "article"
+layout.body.columns = 4
+selector.partial.component = "paragraph"
+selector.partial.occurrence = "first"
+selector.partial.column = 2
+selector.partial.column_span = 2
+"##;
+        let style = durero_template::parse("placement-partial-span.durt", source)
+            .unwrap()
+            .validate()
+            .unwrap()
+            .style_overrides();
+        let mut document =
+            doc::parse("Un párrafo que ocupa las columnas dos y tres.\n\nOtro párrafo.").unwrap();
+        let numbering = doc::number_document(&mut document);
+        let p = resolved_params(document.template, false, None, None, &style);
+        let values = BTreeMap::new();
+        let ctx = ctx(&p, &numbering.labels, &numbering, &values);
+        let mut notes = Vec::new();
+        let mut images = Vec::new();
+        let routed = body_els(&document, &ctx, &mut notes, &mut images, None);
+        assert!(routed.unsupported_placements.is_empty());
+        assert!(routed
+            .body
+            .iter()
+            .any(|element| matches!(element, El::ColumnSpanRangeStart { column: 2, span: 2 })));
+        assert!(routed
+            .body
+            .iter()
+            .any(|element| matches!(element, El::ColumnSpanEnd)));
+    }
+
+    #[test]
     fn placement_de_componentes_lleva_contenido_semantico_a_la_portada() {
         let source = r##"durt_version = 2
 extends = "article"
@@ -7352,6 +7547,187 @@ end
         assert_eq!(pages[0].placed.len(), 2);
         assert_eq!(pages[0].placed[0].x, 20.0);
         assert_eq!(pages[0].placed[1].x, 155.0);
+    }
+
+    #[test]
+    fn placement_column_3_ubica_el_bloque_en_tercera_columna() {
+        let line = |text: &str| El::Line {
+            spans: vec![(
+                0.0,
+                Seg::Txt {
+                    text: text.into(),
+                    font: Font::Helv,
+                    size: 10.0,
+                },
+            )],
+            h: 14.0,
+            size: 10.0,
+            gap: 0.0,
+            color: None,
+            drop: None,
+            tag: Tag::P,
+        };
+        let pages = paginate(
+            &[Flow {
+                els: vec![line("primera"), El::ColumnStart(3), line("tercera")],
+                geo: Geo {
+                    page_w: 400.0,
+                    page_h: 300.0,
+                    columns: 3,
+                    gutter: 10.0,
+                    ml: 20.0,
+                    mr: 20.0,
+                    mt: 20.0,
+                    mb: 20.0,
+                },
+                bg: None,
+                new_page_before: true,
+                top: None,
+                cover: false,
+            }],
+            &BTreeMap::new(),
+            &mut BTreeMap::new(),
+            &mut BTreeMap::new(),
+        );
+        assert_eq!(pages[0].placed.len(), 2);
+        assert_eq!(pages[0].placed[0].x, 20.0);
+        assert!((pages[0].placed[1].x - (20.0 + 2.0 * ((360.0 - 20.0) / 3.0 + 10.0))).abs() < 0.01);
+    }
+
+    #[test]
+    fn span_parcial_deja_el_bloque_y_el_flujo_en_el_tramo_seleccionado() {
+        let line = |text: &str| El::Line {
+            spans: vec![(
+                0.0,
+                Seg::Txt {
+                    text: text.into(),
+                    font: Font::Helv,
+                    size: 10.0,
+                },
+            )],
+            h: 14.0,
+            size: 10.0,
+            gap: 0.0,
+            color: None,
+            drop: None,
+            tag: Tag::P,
+        };
+        let pages = paginate(
+            &[Flow {
+                els: vec![
+                    line("columna uno"),
+                    El::ColumnSpanRangeStart { column: 2, span: 2 },
+                    line("tramo dos a tres"),
+                    El::ColumnSpanEnd,
+                    line("continúa debajo"),
+                ],
+                geo: Geo {
+                    page_w: 400.0,
+                    page_h: 300.0,
+                    columns: 4,
+                    gutter: 10.0,
+                    ml: 20.0,
+                    mr: 20.0,
+                    mt: 20.0,
+                    mb: 20.0,
+                },
+                bg: None,
+                new_page_before: true,
+                top: None,
+                cover: false,
+            }],
+            &BTreeMap::new(),
+            &mut BTreeMap::new(),
+            &mut BTreeMap::new(),
+        );
+        let placed = &pages[0].placed;
+        assert_eq!(placed.len(), 3);
+        let span_x = 20.0 + (360.0 - 30.0) / 4.0 + 10.0;
+        assert!((placed[1].x - span_x).abs() < 0.01);
+        assert!((placed[2].x - span_x).abs() < 0.01);
+        assert!(placed[2].y < placed[1].y);
+    }
+
+    #[test]
+    fn overflow_de_span_parcial_pagina_en_el_mismo_tramo_sin_solapar_siguiente_bloque() {
+        let line = |text: String| El::Line {
+            spans: vec![(
+                0.0,
+                Seg::Txt {
+                    text,
+                    font: Font::Helv,
+                    size: 10.0,
+                },
+            )],
+            h: 14.0,
+            size: 10.0,
+            gap: 0.0,
+            color: None,
+            drop: None,
+            tag: Tag::P,
+        };
+        let mut elements = vec![El::ColumnSpanRangeStart { column: 2, span: 2 }];
+        elements.extend((0..12).map(|index| line(format!("tramo {index}"))));
+        elements.push(El::ColumnSpanEnd);
+        elements.push(line("después del tramo".into()));
+        let pages = paginate(
+            &[Flow {
+                els: elements,
+                geo: Geo {
+                    page_w: 240.0,
+                    page_h: 100.0,
+                    columns: 3,
+                    gutter: 10.0,
+                    ml: 20.0,
+                    mr: 20.0,
+                    mt: 10.0,
+                    mb: 10.0,
+                },
+                bg: None,
+                new_page_before: true,
+                top: None,
+                cover: false,
+            }],
+            &BTreeMap::new(),
+            &mut BTreeMap::new(),
+            &mut BTreeMap::new(),
+        );
+        assert!(pages.len() >= 2);
+        let all_lines = pages
+            .iter()
+            .enumerate()
+            .flat_map(|(page, data)| {
+                data.placed
+                    .iter()
+                    .filter_map(move |placed| match &placed.kind {
+                        PK::Line { spans, .. } => {
+                            let text = spans
+                                .iter()
+                                .filter_map(|(_, segment)| match segment {
+                                    Seg::Txt { text, .. } => Some(text.as_str()),
+                                    Seg::Link { text, .. } | Seg::Ref { text, .. } => {
+                                        Some(text.as_str())
+                                    }
+                                    Seg::Math { .. } | Seg::Note { .. } => None,
+                                })
+                                .collect::<String>();
+                            Some((page, placed.x, placed.y, text))
+                        }
+                        _ => None,
+                    })
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(all_lines.len(), 13);
+        let expected_x = 20.0 + (200.0 - 20.0) / 3.0 + 10.0;
+        assert!(all_lines
+            .iter()
+            .all(|(_, x, _, _)| (*x - expected_x).abs() < 0.01));
+        let span_last = all_lines
+            .iter()
+            .find(|(_, _, _, text)| text.contains("tramo 11"))
+            .unwrap();
+        let following = all_lines.last().unwrap();
+        assert!(following.2 < span_last.2 || following.0 > span_last.0);
     }
 
     #[test]
