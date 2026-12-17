@@ -1,0 +1,26 @@
+{
+  "name": "durero",
+  "displayName": "Durero",
+  "description": "Sintaxis del lenguaje de documentos verificables .dur (Durero)",
+  "version": "0.0.5",
+  "publisher": "omarPVP123131",
+  "engines": { "vscode": "^1.75.0" },
+  "categories": ["Programming Languages"],
+  "contributes": {
+    "languages": [
+      {
+        "id": "durero",
+        "aliases": ["Durero", "durero"],
+        "extensions": [".dur"],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "durero",
+        "scopeName": "source.durero",
+        "path": "./durero.tmLanguage.json"
+      }
+    ]
+  }
+}

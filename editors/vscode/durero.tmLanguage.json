@@ -1,0 +1,53 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Durero",
+  "scopeName": "source.durero",
+  "fileTypes": ["dur"],
+  "patterns": [
+    { "include": "#comments" },
+    { "include": "#blocks" },
+    { "include": "#headings" },
+    { "include": "#info" },
+    { "include": "#inline" }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        { "name": "comment.line.percent.durero", "match": "^%.*$" }
+      ]
+    },
+    "blocks": {
+      "patterns": [
+        { "name": "keyword.control.durero", "match": "^(calc|assert|math|table|figure|references)\\b" },
+        { "name": "keyword.control.end.durero", "match": "^end\\b" },
+        { "name": "keyword.other.property.durero", "match": "^(caption|source|alt|width)\\b" }
+      ]
+    },
+    "headings": {
+      "patterns": [
+        { "name": "markup.heading.1.durero", "match": "^section\\b.*$" },
+        { "name": "markup.heading.2.durero", "match": "^subsection\\b.*$" },
+        { "name": "markup.heading.3.durero", "match": "^subsubsection\\b.*$" }
+      ]
+    },
+    "info": {
+      "patterns": [
+        { "name": "keyword.other.info.durero", "match": "^(title|author|date|template)\\b" },
+        { "name": "entity.name.label.durero", "match": "^label\\s+\\S+" }
+      ]
+    },
+    "inline": {
+      "patterns": [
+        { "name": "markup.bold.durero", "match": "\\*\\*[^*]+\\*\\*" },
+        { "name": "markup.italic.durero", "match": "\\*[^*]+\\*" },
+        { "name": "markup.inline.raw.durero", "match": "`[^`]+`" },
+        { "name": "variable.other.interp.durero", "match": "\\{[A-Za-z_][A-Za-z0-9_]*(?::,)?\\}" },
+        { "name": "support.function.ref.durero", "match": "\\{ref:[^}]+\\}" },
+        { "name": "support.function.cite.durero", "match": "\\[@[A-Za-z0-9_:.-]+\\]" },
+        { "name": "markup.underline.link.durero", "match": "\\[[^\\]]+\\]\\([^)]+\\)" },
+        { "name": "markup.quote.footnote.durero", "match": "\\[\\^[^\\]]+\\]" },
+        { "name": "string.other.math.durero", "match": "\\$[^$]+\\$" }
+      ]
+    }
+  }
+}

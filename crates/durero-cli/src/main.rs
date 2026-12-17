@@ -11,6 +11,7 @@
 
 mod epub;
 mod fmt;
+mod highlight;
 mod lsp;
 mod watch;
 
