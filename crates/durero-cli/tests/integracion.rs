@@ -1302,3 +1302,26 @@ fn poster_tamanos_a0_a1() {
         assert!(pdf.contains(media), "MediaBox esperado para {}", template);
     }
 }
+
+#[test]
+fn letter_y_memo_renderizan() {
+    let d = tmpdir("letter-memo");
+    for (template, accent, font_marker) in [
+        ("letter", "template-letter", "Georgia"),
+        ("memo", "template-memo", "Arial"),
+    ] {
+        let f = d.join(format!("{}.dur", template));
+        let src = format!("title Comunicación\nauthor Equipo Durero\ntemplate {}\n\nsection Asunto\n\nTexto de la comunicación verificada.\n", template);
+        std::fs::write(&f, src).unwrap();
+        let out = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
+        assert!(out.status.success(), "{}: {}", template, String::from_utf8_lossy(&out.stderr));
+        let html = std::fs::read_to_string(d.join(format!("{}.html", template))).unwrap();
+        assert!(html.contains(&format!("class=\"{}\"", accent)));
+        assert!(html.contains("@page { size: A4;"));
+        assert!(html.contains(font_marker));
+        assert!(html.contains("Texto de la comunicación verificada."));
+        let pdf = std::fs::read(d.join(format!("{}.pdf", template))).unwrap();
+        assert!(pdf.starts_with(b"%PDF-1.4"));
+        assert!(String::from_utf8_lossy(&pdf).contains("/MediaBox [0 0 595.28 841.89]"));
+    }
+}

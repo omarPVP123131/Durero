@@ -40,7 +40,7 @@ fn main() {
              · - item  ·  1. item  ·  table … end   listas y tablas\n\
              · figure … end   flotante con caption/source/alt/width y rótulo «Figura N.»\n\
              · [^texto]   nota al pie (se numera y cae en su página)\n\
-             · template article|magazine|apa|ieee|book|slides|poster-a0|poster-a1   plantilla editorial\n\
+             · template article|magazine|apa|ieee|book|slides|poster-a0|poster-a1|letter|memo   plantilla editorial\n\
              La especificación: docs/SPEC.md · la gramática: grammar.ebnf")
         );
         std::process::exit(if args.is_empty() { 1 } else { 0 });
@@ -1117,6 +1117,22 @@ body.template-ieee p { text-align: justify; text-indent: 1.2em; margin: 0 0 .35e
 body.template-ieee .toc { display: none; }
 body.template-ieee figure { margin: .8rem 0; }
 body.template-ieee figcaption { font-size: 8pt; }
+"#,
+        doc::Template::Letter => r#"
+@page { size: A4; margin: 25mm 28mm; }
+body.template-letter { background: #fff; color: #202833; }
+body.template-letter main { max-width: 690px; margin: 3rem auto; font: 1.08rem/1.55 Georgia, 'Times New Roman', serif; }
+body.template-letter h1.doc { color: #1f4772; font-size: 2rem; font-weight: 600; border-bottom: 1px solid #9aafc5; padding-bottom: .45em; margin-bottom: 1.3em; }
+body.template-letter .byline { color: #52647a; margin: 0 0 2em; }
+body.template-letter h2 { color: #1f4772; font-size: 1.2rem; }
+"#,
+        doc::Template::Memo => r#"
+@page { size: A4; margin: 22mm 24mm; }
+body.template-memo { background: #fff; color: #202833; }
+body.template-memo main { max-width: 760px; margin: 2.5rem auto; font: 1rem/1.5 Arial, Helvetica, sans-serif; }
+body.template-memo h1.doc { color: #842f1f; font-size: 1.85rem; text-transform: uppercase; letter-spacing: .06em; border-bottom: 4px solid #842f1f; padding-bottom: .35em; }
+body.template-memo .byline { border-top: 1px solid #d6d0cc; padding-top: .75em; margin-bottom: 1.5em; color: #515860; }
+body.template-memo h2 { color: #842f1f; font-size: 1.15rem; }
 "#,
         doc::Template::PosterA0 => r#"
 @page { size: 841mm 1189mm; margin: 0; }

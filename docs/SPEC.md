@@ -435,7 +435,7 @@ assert total > subtotal
 | 13 | figuras | bloque `figure` con `caption`/`source`/`alt`/`width`; numeración automática «Figura N.»; `label` + `{ref}` |
 | 14 | notas al pie | `[^texto]` en línea; numeración automática; al pie de la página de la llamada (PDF) y en `<section class="footnotes">` (HTML) |
 | 15 | `import` en `calc` | permitido al principio del primer bloque; `std.*` de la stdlib embebida; módulo de usuario = `<root>.aba` hermano del `.dur` |
-| 16 | plantillas | palabra clave `template` (una sola, cerrada): `article`, `magazine`, `apa`, `ieee`, `book`, `slides`, `poster`/`poster-a0`, `poster-a1` — estética y reglas de composición, no un lenguaje de estilos |
+| 16 | plantillas | palabra clave `template` (una sola, cerrada): `article`, `magazine`, `apa`, `ieee`, `book`, `slides`, `poster`/`poster-a0`, `poster-a1`, `letter`, `memo` — estética y reglas de composición, no un lenguaje de estilos |
 | 17 | congelación | v1.0: la lista de palabras clave y la gramática de la Parte A quedan congeladas (ver §13) |
 | 18 | citas | RFC-0004 (v1.1): `[@clave]` + bloque `references … end`; el estilo lo decide la plantilla (APA autor-año alfabético, IEEE `[n]` por aparición); clave inexistente → `D0901` |
 | 19 | PDF navegable | `/Info` (Title/Author/CreationDate/Producer), `/Outlines` por encabezado, `{ref}` y enlaces como anotaciones `/Link` (`/Dest` interno, `/URI` externo); `--embed` (data URI) y `--typography-report` son opciones del binario, no del lenguaje |
@@ -456,7 +456,7 @@ Lo que la especificación **no** tiene y no pretende tener en esta versión:
 ## 12. Plantillas (`template`)
 
 `template` elige la **estética y las reglas de composición** de todo el documento. Es una
-sola palabra clave, con ocho valores cerrados; no hay más opciones:
+sola palabra clave, con diez valores cerrados; no hay más opciones:
 
 | plantilla | qué hace |
 |---|---|
@@ -468,6 +468,8 @@ sola palabra clave, con ocho valores cerrados; no hay más opciones:
 | `slides` | **presentación**: lienzo PDF panorámico **960 × 540 pt (16:9)**, tipografía sans grande, paleta azul, una sección de nivel 1 por diapositiva; HTML usa página 13,333 × 7,5 in y salto de página entre secciones |
 | `poster` / `poster-a0` | **póster A0** (841 × 1189 mm): lienzo de gran formato, jerarquía de títulos y tipografía sans de lectura a distancia |
 | `poster-a1` | **póster A1** (594 × 841 mm): mismo diseño adaptado al tamaño menor |
+| `letter` | **carta formal**: A4, serif, márgenes amplios, título y byline sobrios, párrafos sin sangría |
+| `memo` | **memorando interno**: A4, sans, rótulo de título en versales, jerarquía compacta y filete de acento |
 
 - `template` es una línea en la columna 1, como mucho una vez, antes o después de
   `title`/`author`/`date`; cualquier valor fuera de la lista cerrada es `D0900`.

@@ -57,6 +57,10 @@ pub enum Template {
     PosterA0,
     /// póster científico, tamaño A1
     PosterA1,
+    /// carta formal
+    Letter,
+    /// memo interno
+    Memo,
 }
 
 impl Template {
@@ -70,6 +74,8 @@ impl Template {
             "slides" => Template::Slides,
             "poster" | "poster-a0" => Template::PosterA0,
             "poster-a1" => Template::PosterA1,
+            "letter" => Template::Letter,
+            "memo" => Template::Memo,
             _ => return None,
         })
     }
@@ -83,6 +89,8 @@ impl Template {
             Template::Slides => "slides",
             Template::PosterA0 => "poster-a0",
             Template::PosterA1 => "poster-a1",
+            Template::Letter => "letter",
+            Template::Memo => "memo",
         }
     }
 }

@@ -21,7 +21,7 @@
 | Lenguaje `.dur` | LEN | 30 | 12 | — |
 | Verificación y contratos | VER | 24 | 10 | — |
 | Tipografía y composición | TIP | 36 | 15 | 0002, 0003 |
-| Plantillas y sistemas de diseño | PLA | 24 | 8 | — |
+| Plantillas y sistemas de diseño | PLA | 24 | 9 | — |
 | Matemática | MAT | 20 | 6 | — |
 | Tablas y datos | TAB | 18 | 4 | — |
 | Figuras e imágenes | FIG | 16 | 5 | 0001 |
@@ -34,7 +34,7 @@
 | QA (fuzz, benchmarks, cobertura) | QA | 16 | 4 | — |
 | Documentación | DOC | 14 | 5 | — |
 | Gobernanza y versionado | GOB | 12 | 5 | — |
-| **Total** | | **340** | **131** | |
+| **Total** | | **340** | **132** | |
 
 ---
 
@@ -184,7 +184,7 @@
 | PLA-06 | Hoja de estilos HTML por plantilla | hecho |
 | PLA-07 | `slides` 16:9 | hecho (Sprint 5, fase 48) |
 | PLA-08 | `poster` A0/A1 | hecho (Sprint 5, fase 49) |
-| PLA-09 | `letter`/`memo` | pendiente |
+| PLA-09 | `letter`/`memo` | hecho (Sprint 5, fase 50) |
 | PLA-10 | `tufte` (margen ancho para notas) | pendiente |
 | PLA-11 | `cv`/currículum | pendiente |
 | PLA-12 | `informe-anual` con portada y secciones | pendiente |
