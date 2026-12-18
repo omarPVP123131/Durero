@@ -92,6 +92,13 @@ mod tests {
             CI.contains("rustup toolchain install \"${{ matrix.toolchain }}\" --profile minimal")
         );
         assert!(CI.contains("cargo +${{ matrix.toolchain }} test --workspace --locked"));
+        assert!(CI.contains("tags: [\"v*\"]"));
+        assert!(CI.contains("publish-release:"));
+        assert!(CI.contains("needs: [test, toolchain-matrix]"));
+        assert!(CI.contains("contents: write"));
+        assert!(CI.contains("git archive --format=tar"));
+        assert!(CI.contains("sha256sum"));
+        assert!(CI.contains("gh release create \"$RELEASE_TAG\""));
         assert!(CI.contains("bash tools/check-msrv.sh"));
         assert!(ROOT_CARGO.contains("rust-version = \"1.85\""));
         assert!(MSRV_CHECK.contains("rust_version"));

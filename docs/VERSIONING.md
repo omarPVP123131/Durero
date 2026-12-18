@@ -69,3 +69,7 @@ de migración: no se introduce bajo v1.1.
 2. Ejecutar `bash tools/check-all.sh` y los gates de CI.
 3. Crear el tag `vX.Y.Z` solo después de que todos los gates pasen; no reutilizar
    ni mover tags publicados.
+4. CI vuelve a ejecutar todos los gates al recibir `v*`; solo si las pruebas y la
+   matriz MSRV/estable terminan en verde publica la GitHub Release. La publicación
+   comprueba que tag, `Cargo.toml` y `CHANGELOG.md` coincidan, y adjunta un archivo
+   fuente reproducible y su checksum SHA-256. El workflow no crea ni mueve tags.

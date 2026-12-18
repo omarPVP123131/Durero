@@ -4,6 +4,7 @@ name: CI
 on:
   push:
     branches: [main]
+    tags: ["v*"]
   pull_request:
 
 permissions:
@@ -147,3 +148,60 @@ jobs:
 
       - name: Tests locked en el toolchain seleccionado
         run: cargo +${{ matrix.toolchain }} test --workspace --locked
+
+  publish-release:
+    name: Publicar GitHub Release tras CI verde
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [test, toolchain-matrix]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Clonar el commit etiquetado
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Validar tag, versión y notas; crear archivo reproducible
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          python3 - "$RELEASE_TAG" <<'PY'
+          import pathlib
+          import re
+          import sys
+          import tomllib
+
+          tag = sys.argv[1]
+          manifest = tomllib.loads(pathlib.Path("Cargo.toml").read_text())
+          version = manifest["workspace"]["package"]["version"]
+          if tag != f"v{version}":
+              raise SystemExit(f"tag {tag} no coincide con workspace.package.version {version}")
+
+          changelog = pathlib.Path("CHANGELOG.md").read_text()
+          sections = re.split(r"(?m)(?=^## \[)", changelog)
+          section = next((part for part in sections if part.startswith(f"## [{tag}]")), None)
+          if section is None:
+              raise SystemExit(f"CHANGELOG.md no contiene una sección para {tag}")
+          if "### Resumen" not in section or "### Compatibilidad y migración" not in section:
+              raise SystemExit(f"las notas de {tag} están incompletas")
+          if "[X.Y.Z]" in section or "AAAA-MM-DD" in section or "[completar]" in section:
+              raise SystemExit(f"las notas de {tag} contienen marcadores sin completar")
+          pathlib.Path("target").mkdir(exist_ok=True)
+          pathlib.Path("target/release-notes.md").write_text(section.strip() + "\n")
+          PY
+          mkdir -p target
+          git archive --format=tar --prefix="durero-${RELEASE_TAG}/" "${RELEASE_TAG}" | gzip -n > "target/durero-${RELEASE_TAG}.tar.gz"
+          sha256sum "target/durero-${RELEASE_TAG}.tar.gz" > "target/durero-${RELEASE_TAG}.tar.gz.sha256"
+
+      - name: Publicar release y tarball con checksum
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: >-
+          gh release create "$RELEASE_TAG"
+          --verify-tag
+          --title "Durero $RELEASE_TAG"
+          --notes-file target/release-notes.md
+          target/durero-"$RELEASE_TAG".tar.gz
+          target/durero-"$RELEASE_TAG".tar.gz.sha256
