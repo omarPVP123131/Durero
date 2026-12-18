@@ -111,7 +111,7 @@ jobs:
       - name: Cobertura de líneas ≥ 80 % (ING-16)
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: bash tools/ci-run-with-summary.sh "Cobertura ING-16" target/coverage.log bash -c 'cargo install cargo-llvm-cov --locked --version 0.6.21 && bash tools/check-coverage.sh'
+        run: bash tools/ci-run-with-summary.sh "Cobertura ING-16" target/coverage.log bash -c 'if ! cargo llvm-cov --version 2>/dev/null | grep -Fq "0.6.21"; then cargo install cargo-llvm-cov --locked --version 0.6.21; fi; bash tools/check-coverage.sh'
 
       - name: Guardar reporte LCOV
         if: always() && hashFiles('lcov.info') != ''
