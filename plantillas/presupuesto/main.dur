@@ -1,0 +1,35 @@
+title Presupuesto verificable
+author Nombre de la persona autora
+date 2026-12-17
+template article
+
+section Supuestos
+
+El ejemplo calcula un total con impuesto. Cambia los valores y conserva los contratos.
+
+calc
+unit USD;
+type Tasa = Decimal<3, 2> where 0.00 .. 1.00;
+type Subtotal = Decimal<10, 2>[USD] where 0.00 .. 5000000.00;
+type Monto = Decimal<13, 2>[USD] where 0.00 .. 999999999.99;
+const IVA : Tasa = 0.16;
+const subtotal : Subtotal = 1250.00;
+function total() -> Monto is
+begin
+    return (subtotal * (1.00 + IVA))'round(2, half_even);
+end total;
+end
+
+section Resultado
+
+El subtotal es {subtotal:,} USD y el total con impuesto es {total:,} USD.
+
+table
+caption Resumen presupuestario
+Concepto | Monto (USD)
+:---------|------------:
+Subtotal | {subtotal}
+Total con impuesto | {total}
+end
+
+assert total_mayor_que_subtotal: total > subtotal

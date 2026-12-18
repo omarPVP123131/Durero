@@ -283,8 +283,8 @@ separado y solo se hará tras CI verde.
 | 84 | **DOC-08** | Recetario con 30 recetas | 30 tareas numeradas con objetivo, comandos/ejemplos, resultado esperado y enlaces locales válidos; los bloques `.dur` se verifican en CI | `tools/check-cookbook.sh`; CI #15 verde; **hecho** |
 | 85 | **DOC-09** | Guía de estilo y convenciones `.dur` | reglas normativas separadas de recomendaciones, coherencia con `SPEC.md` y enlaces comprobados | `docs/STYLE-GUIDE.md`; CI #16 verde; **hecho** |
 | 86 | **DOC-11** | Tutorial de figuras y tablas | tutorial de cero a PDF/HTML con fuentes `.dur` compiladas en CI | `docs/TUTORIAL-FIGURAS-TABLAS.md`; `ejemplos/tutorial/figuras-tablas.dur`; CI #17 verde; **hecho** |
-| 87 | **DOC-12** | Guía de diseño de plantillas | geometría, color, tipografía y límites verificados contra perfiles existentes | `docs/TEMPLATE-DESIGN.md`; `tools/check-template-design-guide.sh` coteja los 10 perfiles con `params()`; **hecho local, CI pendiente** |
-| 88 | **ECO-14** | Plantillas iniciales para usuarios | proyectos pequeños listos para `durero init`, con licencia, instrucciones y smoke test | pendiente |
+| 87 | **DOC-12** | Guía de diseño de plantillas | geometría, color, tipografía y límites verificados contra perfiles existentes | `docs/TEMPLATE-DESIGN.md`; CI #18 verde; checker coteja los 10 perfiles con `params()`; **hecho** |
+| 88 | **ECO-14** | Plantillas iniciales para usuarios | proyectos pequeños listos para `durero init`, con licencia, instrucciones y smoke test | `plantillas/`; `tools/check-starter-templates.sh` inicializa, verifica y compone los 3 starter; **hecho local, CI pendiente** |
 | 89 | **HER-16** | Extensión VS Code | paquete instalable localmente con gramática y LSP; pruebas sin publicar a Marketplace | pendiente |
 | 90 | **HER-11** | Servidor local con recarga | vista previa de acceso local, recompilación tras cambios y prueba en directorio temporal | pendiente |
 | 91 | **ECO-05** | Contenedor reproducible | toolchain/dependencias fijados; CI construye la imagen y compila un ejemplo | pendiente |

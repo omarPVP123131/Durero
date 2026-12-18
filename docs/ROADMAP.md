@@ -404,7 +404,7 @@
 | ECO-11 | Módulo `std.doc.csv` para tablas desde CSV | pendiente |
 | ECO-12 | Módulo `std.doc.tex` (exportar a LaTeX) | pendiente |
 | ECO-13 | Integración con Inkscape/Graphviz para diagramas | pendiente |
-| ECO-14 | Plantillas de ejemplo para usuarios | pendiente |
+| ECO-14 | Plantillas de ejemplo para usuarios | hecho (Sprint 8; 3 starters con smoke test init/check/PDF/HTML en `check-all`) |
 
 ## M14 · QA (fuzz, benchmarks, cobertura) (QA) — 16 fases
 

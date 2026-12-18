@@ -53,6 +53,7 @@ mod tests {
         include_str!("../../../tools/check-figures-tables-tutorial.sh");
     const TEMPLATE_DESIGN_CHECK: &str =
         include_str!("../../../tools/check-template-design-guide.sh");
+    const STARTER_TEMPLATES_CHECK: &str = include_str!("../../../tools/check-starter-templates.sh");
     const CONTRIBUTING_CHECK: &str = include_str!("../../../tools/check-contributing.sh");
     const FREEZE_CHECK: &str = include_str!("../../../tools/check-freeze-policy.sh");
     const RELEASE_TEMPLATE: &str = include_str!("../../../docs/RELEASE_NOTES_TEMPLATE.md");
@@ -138,6 +139,9 @@ mod tests {
         assert!(CHECK_ALL.contains("check-template-design-guide.sh"));
         assert!(TEMPLATE_DESIGN_CHECK.contains("PosterA0"));
         assert!(TEMPLATE_DESIGN_CHECK.contains("params()"));
+        assert!(CHECK_ALL.contains("check-starter-templates.sh"));
+        assert!(STARTER_TEMPLATES_CHECK.contains("articulo-academico"));
+        assert!(STARTER_TEMPLATES_CHECK.contains("durero-starters-"));
         assert!(CHECK_ALL.contains("check-contributing.sh"));
         assert!(CONTRIBUTING_CHECK.contains("CONTRIBUTING.md"));
         assert!(CHECK_ALL.contains("check-freeze-policy.sh"));

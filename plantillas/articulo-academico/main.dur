@@ -1,0 +1,32 @@
+title Título del artículo
+author Nombre de la persona autora
+date 2026-12-17
+template apa
+
+section Resumen
+
+Resume el problema, el método y el resultado principal. Sustituye este texto antes de entregar.
+
+section Introducción
+
+Presenta el contexto, la pregunta y el alcance del trabajo.
+
+section Método
+
+Describe los datos y el procedimiento para que otra persona pueda revisarlos.
+
+section Resultados
+
+Expón los resultados y añade tablas o figuras cuando aporten información.
+
+section Discusión
+
+Interpreta los resultados y declara límites y trabajo futuro.
+
+section Referencias
+
+La plantilla APA organiza las citas y referencias definidas en `references`.
+
+references
+fuente2026: Apellido, A. (2026). Título de la fuente. Editorial de ejemplo.
+end
