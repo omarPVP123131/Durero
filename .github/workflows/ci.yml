@@ -68,6 +68,13 @@ jobs:
       - name: Compuerta única de regresión (check, tests, arnés, ejemplos y determinismo)
         run: bash tools/check-all.sh
 
+      - name: Guardar reporte de estrés QA-13
+        uses: actions/upload-artifact@v4
+        with:
+          name: durero-qa-13-stress
+          path: target/qa-13-1000-paragraphs.md
+          if-no-files-found: error
+
       - name: Tamaño release bajo 5 MB (ING-12)
         run: bash tools/check-release-size.sh
 

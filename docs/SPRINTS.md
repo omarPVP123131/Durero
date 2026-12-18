@@ -255,7 +255,7 @@ como MSRV y toolchain reproducible; las versiones futuras se prueban en matriz.
 | 75 | **ING-14** | Toolchain de Rust fijado | `rust-toolchain.toml` fija 1.85.1 y componentes rustfmt/Clippy | `tools/check-toolchain.sh` + `cargo check --workspace --locked`; **hecho** |
 | 76 | **ING-15** | Matriz MSRV/estable | compilar y probar el workspace locked en Rust 1.85.1 y stable | matriz Actions; `check-msrv.sh` valida los cinco manifiestos; check local en ambas toolchains; **hecho** |
 | 77 | **QA-04** | Corpus duradero de entradas `.dur` inválidas | 14 fixtures cubren parser y validaciones semánticas; cada uno da diagnóstico/error, no panic ni artefactos | `tools/check-malformed-corpus.sh`, integrado a `check-all.sh`; **hecho** |
-| 78 | **QA-13** | Estrés de composición de 1,000 párrafos | documento sintético compila y se mide en release; umbral explícito y no frágil | script de benchmark repetible + test; pendiente |
+| 78 | **QA-13** | Estrés de composición de 1,000 párrafos | documento sintético compila y emite HTML/PDF en release, 3 rondas con umbral de 60 s | `tools/check-stress-1000.sh` integrado en `check-all.sh`; reporte CI; **hecho** |
 | 79 | **DOC-07** | Manual de usuario organizado por plantilla | explica uso, opciones y limitaciones de las plantillas existentes | checker de cobertura por plantilla; pendiente |
 | 80 | **DOC-13** | Guía de contribución | instalación, toolchain, gates, PR, commits y pruebas documentados | checker de instrucciones contra workflow; pendiente |
 | 81 | **GOB-07** | Línea de congelación de lenguaje v1.1 | define qué está congelado y cambios aditivos/RFC permitidos | consistencia con SPEC/RFC/VERSIONING; pendiente |

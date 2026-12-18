@@ -44,6 +44,7 @@ mod tests {
     const CI: &str = include_str!("../../../.github/workflows/ci.yml");
     const CHECK_ALL: &str = include_str!("../../../tools/check-all.sh");
     const MALFORMED_CHECK: &str = include_str!("../../../tools/check-malformed-corpus.sh");
+    const STRESS_CHECK: &str = include_str!("../../../tools/check-stress-1000.sh");
     const COVERAGE: &str = include_str!("../../../tools/check-coverage.sh");
     const RELEASE_SIZE: &str = include_str!("../../../tools/check-release-size.sh");
     const DENY: &str = include_str!("../../../deny.toml");
@@ -90,6 +91,10 @@ mod tests {
         assert!(CHECK_ALL.contains("arnes/arnes.sh"));
         assert!(CHECK_ALL.contains("check-determinism.sh"));
         assert!(CHECK_ALL.contains("check-malformed-corpus.sh"));
+        assert!(CHECK_ALL.contains("check-stress-1000.sh"));
+        assert!(STRESS_CHECK.contains("range(1, 1001)"));
+        assert!(STRESS_CHECK.contains("rounds = 3"));
+        assert!(CI.contains("target/qa-13-1000-paragraphs.md"));
         assert!(MALFORMED_CHECK.contains("timeout 10s"));
         assert!(MALFORMED_CHECK.contains("expected diagnostics"));
         let p = |s: &str| CHECK_ALL.find(s).unwrap_or(usize::MAX);

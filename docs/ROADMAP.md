@@ -422,7 +422,7 @@
 | QA-10 | Golden files de HTML por plantilla | pendiente |
 | QA-11 | Prueba de determinismo en CI (dos builds → `cmp`) | hecho (v0.0.4; `tools/check-determinism.sh`) |
 | QA-12 | Corpus de 50 documentos variados para regresión | hecho (Sprint 6) |
-| QA-13 | Pruebas de rendimiento con 1000 párrafos | pendiente |
+| QA-13 | Pruebas de rendimiento con 1000 párrafos | hecho (Sprint 7, stress release con mediana y umbral) |
 | QA-14 | Medir cobertura de ramas en `break_lines`/`paginate` | pendiente |
 | QA-15 | Verificación con `qpdf --check` y `mutool info` en CI | CI configurado; ejecución en runner con `qpdf`/`mupdf-tools` pendiente |
 | QA-16 | Comparación visual PNG (diff de imagen) por página | pendiente |
