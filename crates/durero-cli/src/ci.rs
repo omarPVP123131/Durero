@@ -48,6 +48,8 @@ mod tests {
     const TEMPLATE_CHECK: &str = include_str!("../../../tools/check-template-manual.sh");
     const CONTRIBUTING_CHECK: &str = include_str!("../../../tools/check-contributing.sh");
     const FREEZE_CHECK: &str = include_str!("../../../tools/check-freeze-policy.sh");
+    const RELEASE_TEMPLATE: &str = include_str!("../../../docs/RELEASE_NOTES_TEMPLATE.md");
+    const RELEASE_TEMPLATE_CHECK: &str = include_str!("../../../tools/check-release-template.sh");
     const COVERAGE: &str = include_str!("../../../tools/check-coverage.sh");
     const RELEASE_SIZE: &str = include_str!("../../../tools/check-release-size.sh");
     const DENY: &str = include_str!("../../../deny.toml");
@@ -102,6 +104,9 @@ mod tests {
         assert!(CHECK_ALL.contains("check-freeze-policy.sh"));
         assert!(FREEZE_CHECK.contains("v1.1"));
         assert!(FREEZE_CHECK.contains("v2.0"));
+        assert!(CHECK_ALL.contains("check-release-template.sh"));
+        assert!(RELEASE_TEMPLATE.contains("### Seguridad"));
+        assert!(RELEASE_TEMPLATE_CHECK.contains("tools/check-all.sh"));
         assert!(STRESS_CHECK.contains("range(1, 1001)"));
         assert!(STRESS_CHECK.contains("rounds = 3"));
         assert!(CI.contains("target/qa-13-1000-paragraphs.md"));

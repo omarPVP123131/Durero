@@ -459,7 +459,7 @@
 | GOB-07 | Línea de congelación: v1.1 y qué puede cambiar | hecho (Sprint 7, compatibilidad, RFC y ruptura mayor definidos) |
 | GOB-08 | Revisión de compatibilidad antes de cada minor | pendiente |
 | GOB-09 | Archivo histórico de specs por versión | pendiente |
-| GOB-10 | Plantilla de release notes | pendiente |
+| GOB-10 | Plantilla de release notes | hecho (Sprint 7, Keep a Changelog + compatibilidad y validación) |
 | GOB-11 | Registro de decisiones (`DECISIONS.md`) | pendiente |
 | GOB-12 | Comité de revisión (autorevisión documentada) | pendiente |
 

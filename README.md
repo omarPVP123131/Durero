@@ -17,6 +17,7 @@ estar clonado en `../abada-src`; los pasos están en [`docs/QUICKSTART.md`](docs
 - `docs/TEMPLATES.md` — manual de usuario para todas las plantillas editoriales
 - `CONTRIBUTING.md` — entorno local, compuertas, commits y pull requests
 - `docs/VERSIONING.md` — política SemVer del binario y la especificación
+- `docs/RELEASE_NOTES_TEMPLATE.md` — plantilla de notas para releases
 - `docs/ROADMAP.md` — **roadmap maestro: 340 fases en 17 áreas**
 - `docs/RFC/` — proceso de cambio y las RFC abiertas/implementadas
 - `arnes/` — arnés de conformidad (25 casos: 11 conformes + 14 de error; + 4 ejemplos = 29)
