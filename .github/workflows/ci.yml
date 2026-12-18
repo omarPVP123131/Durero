@@ -77,7 +77,9 @@ jobs:
         run: bash tools/ci-run-with-summary.sh "Compuerta completa" target/check-all.log bash tools/check-all.sh
 
       - name: Construir y probar imagen reproducible (ECO-05)
-        run: bash tools/check-container.sh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: bash tools/ci-run-with-summary.sh "ECO-05 container build" target/eco05-container.log bash tools/check-container.sh
 
       - name: Guardar reporte de estrés QA-13
         uses: actions/upload-artifact@v4
