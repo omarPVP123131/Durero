@@ -47,6 +47,7 @@ mod tests {
     const MALFORMED_CHECK: &str = include_str!("../../../tools/check-malformed-corpus.sh");
     const STRESS_CHECK: &str = include_str!("../../../tools/check-stress-1000.sh");
     const TEMPLATE_CHECK: &str = include_str!("../../../tools/check-template-manual.sh");
+    const COOKBOOK_CHECK: &str = include_str!("../../../tools/check-cookbook.sh");
     const CONTRIBUTING_CHECK: &str = include_str!("../../../tools/check-contributing.sh");
     const FREEZE_CHECK: &str = include_str!("../../../tools/check-freeze-policy.sh");
     const RELEASE_TEMPLATE: &str = include_str!("../../../docs/RELEASE_NOTES_TEMPLATE.md");
@@ -120,6 +121,9 @@ mod tests {
         assert!(CHECK_ALL.contains("check-stress-1000.sh"));
         assert!(CHECK_ALL.contains("check-template-manual.sh"));
         assert!(TEMPLATE_CHECK.contains("Template::from_name"));
+        assert!(CHECK_ALL.contains("check-cookbook.sh"));
+        assert!(COOKBOOK_CHECK.contains("Receta (\\d{2})"));
+        assert!(COOKBOOK_CHECK.contains("durero-cookbook-"));
         assert!(CHECK_ALL.contains("check-contributing.sh"));
         assert!(CONTRIBUTING_CHECK.contains("CONTRIBUTING.md"));
         assert!(CHECK_ALL.contains("check-freeze-policy.sh"));

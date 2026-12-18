@@ -489,7 +489,7 @@
   cobertura y validación robusta, docs, corpus inválido y políticas GOB; [release
   publicada](https://github.com/omarPVP123131/Durero/releases/tag/v0.0.9) después
   de CI verde en `main` y en el tag.
-- **v0.0.10 — propuesta Sprint 8**: adopción y experiencia de autoría; alcance
-  candidato en `docs/SPRINT-8-PROPUESTA.md` (borrador, aún no aprobado).
+- **v0.0.10 — Sprint 8 en curso**: adopción y experiencia de autoría; alcance
+  aprobado en `docs/SPRINT-8.md`, con una fase por commit y cierre/versionado aparte.
 - **v0.1.0 — «maduro»**: meta posterior; fases restantes seleccionadas con CI
   verde y cobertura ≥ 80 %.

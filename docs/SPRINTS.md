@@ -271,6 +271,28 @@ se publicó automáticamente con tarball de fuentes y checksum SHA-256.
 
 ---
 
+## Sprint 8 — «Adopción y experiencia de autoría» (8 fases) · en curso · objetivo v0.0.10
+
+Alcance aprobado: DOC-08/09/11/12, ECO-14/05 y HER-16/11. Cada fase conserva
+su propio commit. No se cambia la sintaxis ni la semántica congelada de `.dur`
+v1.1; cualquier excepción requiere RFC aprobada. El cierre de versión/tag es
+separado y solo se hará tras CI verde.
+
+| # | Fase | Qué hace | Criterio de aceptación | Prueba / estado |
+|---|---|---|---|---|
+| 84 | **DOC-08** | Recetario con 30 recetas | 30 tareas numeradas con objetivo, comandos/ejemplos, resultado esperado y enlaces locales válidos; los bloques `.dur` se verifican en CI | `tools/check-cookbook.sh`; **hecho local, en commit de fase** |
+| 85 | **DOC-09** | Guía de estilo y convenciones `.dur` | reglas normativas separadas de recomendaciones, coherencia con `SPEC.md` y enlaces comprobados | pendiente |
+| 86 | **DOC-11** | Tutorial de figuras y tablas | tutorial de cero a PDF/HTML con fuentes `.dur` compiladas en CI | pendiente |
+| 87 | **DOC-12** | Guía de diseño de plantillas | geometría, color, tipografía y límites verificados contra perfiles existentes | pendiente |
+| 88 | **ECO-14** | Plantillas iniciales para usuarios | proyectos pequeños listos para `durero init`, con licencia, instrucciones y smoke test | pendiente |
+| 89 | **HER-16** | Extensión VS Code | paquete instalable localmente con gramática y LSP; pruebas sin publicar a Marketplace | pendiente |
+| 90 | **HER-11** | Servidor local con recarga | vista previa de acceso local, recompilación tras cambios y prueba en directorio temporal | pendiente |
+| 91 | **ECO-05** | Contenedor reproducible | toolchain/dependencias fijados; CI construye la imagen y compila un ejemplo | pendiente |
+
+Detalle de alcance y secuencia: [`SPRINT-8.md`](SPRINT-8.md).
+
+---
+
 ## Reglas para trabajar un sprint en paralelo
 
 1. **Una fase = un archivo o una función.** Nada de dos fases editando la misma
