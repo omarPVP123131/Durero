@@ -42,6 +42,7 @@ mod tests {
     use super::*;
 
     const CI: &str = include_str!("../../../.github/workflows/ci.yml");
+    const CI_SUMMARY: &str = include_str!("../../../tools/ci-run-with-summary.sh");
     const CHECK_ALL: &str = include_str!("../../../tools/check-all.sh");
     const MALFORMED_CHECK: &str = include_str!("../../../tools/check-malformed-corpus.sh");
     const STRESS_CHECK: &str = include_str!("../../../tools/check-stress-1000.sh");
@@ -99,6 +100,10 @@ mod tests {
         assert!(CI.contains("git archive --format=tar"));
         assert!(CI.contains("sha256sum"));
         assert!(CI.contains("gh release create \"$RELEASE_TAG\""));
+        assert!(CI.contains("ci-run-with-summary.sh"));
+        assert!(CI_SUMMARY.contains("GITHUB_STEP_SUMMARY"));
+        assert!(CI_SUMMARY.contains("REDACTED_TOKEN"));
+        assert!(CI_SUMMARY.contains("160 lines"));
         assert!(CI.contains("bash tools/check-msrv.sh"));
         assert!(ROOT_CARGO.contains("rust-version = \"1.85\""));
         assert!(MSRV_CHECK.contains("rust_version"));
