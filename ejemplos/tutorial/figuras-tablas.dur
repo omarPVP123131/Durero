@@ -1,0 +1,37 @@
+title Tutorial de figuras y tablas
+author Equipo Durero
+date 2026-12-17
+template article
+
+section Objetivo
+
+Este documento muestra una tabla con alineación, título y procedencia, además de
+una figura con pie, fuente, texto alternativo y referencia cruzada.
+
+section Tabla
+
+La tabla resume un conjunto ficticio de pruebas. Los datos son ilustrativos.
+
+table
+caption Resultados resumidos de pruebas
+source Datos de ejemplo del tutorial
+Categoría | Casos
+:---------|------:
+Correctos | 29
+Con error esperado | 14
+Total | 43
+end
+
+section Figura
+
+La figura usa un PNG RGB situado en una ruta relativa al archivo `.dur`.
+
+figure
+caption Vista del conjunto de pruebas
+source ../figs/suite.png
+alt Captura de una terminal mostrando las pruebas de la suite
+width 0.8
+end
+label fig:suite
+
+La figura {ref:fig:suite} acompaña los resultados tabulados.
