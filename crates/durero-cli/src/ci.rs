@@ -55,6 +55,8 @@ mod tests {
         include_str!("../../../tools/check-template-design-guide.sh");
     const STARTER_TEMPLATES_CHECK: &str = include_str!("../../../tools/check-starter-templates.sh");
     const VSCODE_EXTENSION_CHECK: &str = include_str!("../../../tools/check-vscode-extension.sh");
+    const SERVE_CHECK: &str = include_str!("../../../tools/check-serve.sh");
+    const SERVE_TEST: &str = include_str!("../../../tools/test-durero-serve.py");
     const CONTRIBUTING_CHECK: &str = include_str!("../../../tools/check-contributing.sh");
     const FREEZE_CHECK: &str = include_str!("../../../tools/check-freeze-policy.sh");
     const RELEASE_TEMPLATE: &str = include_str!("../../../docs/RELEASE_NOTES_TEMPLATE.md");
@@ -146,6 +148,10 @@ mod tests {
         assert!(CHECK_ALL.contains("check-vscode-extension.sh"));
         assert!(VSCODE_EXTENSION_CHECK.contains("test-vscode-lsp.js"));
         assert!(VSCODE_EXTENSION_CHECK.contains("registerCompletionItemProvider"));
+        assert!(CHECK_ALL.contains("check-serve.sh"));
+        assert!(SERVE_CHECK.contains("test-durero-serve.py"));
+        assert!(SERVE_TEST.contains("loopback HTTP"));
+        assert!(SERVE_TEST.contains("No se pudo compilar el documento"));
         assert!(CHECK_ALL.contains("check-contributing.sh"));
         assert!(CONTRIBUTING_CHECK.contains("CONTRIBUTING.md"));
         assert!(CHECK_ALL.contains("check-freeze-policy.sh"));

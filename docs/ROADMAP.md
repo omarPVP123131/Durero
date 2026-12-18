@@ -372,7 +372,7 @@
 | HER-08 | `durero stats` (palabras, páginas, figuras, contratos) | hecho (Sprint 1, v0.0.3) |
 | HER-09 | `durero diff` (comparativa entre dos PDFs por texto extraído) | pendiente |
 | HER-10 | `durero pdfinfo` (páginas, fuentes, imágenes, tamaño) | hecho (Sprint 1, v0.0.3) |
-| HER-11 | `durero serve` (servidor local con recarga) | pendiente |
+| HER-11 | `durero serve` (servidor local con recarga) | hecho (Sprint 8; loopback, recompilación y smoke de acceso restringido integrados en `check-all`) |
 | HER-12 | LSP: autocompletado de palabras clave | hecho (Sprint 4) |
 | HER-13 | LSP: diagnóstico en línea | hecho (Sprint 4) |
 | HER-14 | LSP: ir a la definición de etiqueta (`{ref:}`) | hecho (Sprint 4) |

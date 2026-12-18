@@ -14,6 +14,7 @@ mod epub;
 mod fmt;
 mod highlight;
 mod lsp;
+mod serve;
 mod watch;
 
 use durero_doc as doc;
@@ -74,7 +75,7 @@ fn main() {
              uso: durero <archivo.dur> [--html | --no-pdf | --epub] [--out <dir>]\n\
              flags: --check · --stats · --timings · --typography-report · --embed · --no-color · --theme light|dark · --page-size A4|A5|B5 · --margin <pt>\n\
              · --ttf <fuente.ttf>   incrusta un subconjunto de la fuente en el PDF\n\
-             otros: durero init [dir] · durero check|fmt|watch <archivo.dur> · durero lsp · durero pdfinfo <archivo.pdf> [--tounicode] · durero --version\n\n\
+             otros: durero init [dir] · durero check|fmt|watch|serve <archivo.dur> · durero lsp · durero pdfinfo <archivo.pdf> [--tounicode] · durero --version\n\n\
              · calc … end   bloque de cálculo: Ábada literal (RFC-0003), sin azúcar\n\
              · assert …     contrato editorial: si es falso NO se emite el documento\n\
              · {{nombre}}     interpolación de un valor verificado\n\
@@ -209,6 +210,72 @@ assert total > 0.00
             "[ok] proyecto creado en {}: main.dur (compila con `durero main.dur --out out`)",
             dir.display()
         );
+        std::process::exit(0);
+    }
+    // HER-11: `durero serve <doc.dur> [--port N] [--interval ms] [--out dir]`
+    if args[0] == "serve" {
+        let path = match args.get(1) {
+            Some(p) if !p.starts_with("--") => p.clone(),
+            _ => {
+                eprintln!("uso: durero serve <archivo.dur> [--port <puerto>] [--interval <ms>] [--out <dir>]");
+                std::process::exit(1);
+            }
+        };
+        let port = match args.iter().position(|a| a == "--port") {
+            Some(i) => match args.get(i + 1).and_then(|v| v.parse::<u16>().ok()) {
+                Some(port) => port,
+                None => {
+                    eprintln!("durero: --port requiere un puerto entre 0 y 65535");
+                    std::process::exit(1);
+                }
+            },
+            None => 4173,
+        };
+        let interval = match args.iter().position(|a| a == "--interval") {
+            Some(i) => match args
+                .get(i + 1)
+                .and_then(|v| v.parse::<u64>().ok())
+                .filter(|v| (50..=60_000).contains(v))
+            {
+                Some(ms) => ms,
+                None => {
+                    eprintln!("durero: --interval requiere un valor entre 50 y 60000 ms");
+                    std::process::exit(1);
+                }
+            },
+            None => 250,
+        };
+        let out_dir = args
+            .iter()
+            .position(|a| a == "--out")
+            .and_then(|i| args.get(i + 1))
+            .map(PathBuf::from)
+            .unwrap_or_else(|| {
+                std::env::temp_dir().join(format!("durero-serve-{}", std::process::id()))
+            });
+        let code = serve::serve(Path::new(&path), out_dir.clone(), port, interval, || {
+            run(
+                &path,
+                true,
+                true,
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                Some(out_dir.clone()),
+                None,
+                false,
+                theme,
+                page_size,
+                margin,
+            )
+        });
+        if let Err(error) = code {
+            eprintln!("durero: {error}");
+            std::process::exit(1);
+        }
         std::process::exit(0);
     }
     // HER-05: `durero watch <doc.dur> [--out dir] [--interval ms] [--times N]`
