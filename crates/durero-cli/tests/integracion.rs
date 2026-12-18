@@ -325,25 +325,8 @@ fn import_de_stdlib_dentro_de_calc_verifica() {
 fn png_se_incrusta_sin_imagemagick() {
     // RFC-0001: un PNG 8 bits RGB se incrusta tal cual (/FlateDecode + Predictor 15)
     let d = tmpdir("png");
-    // PNG mínimo 2x2 RGB, hecho a mano (zlib válido: filas con filtro 0)
-    let png: Vec<u8> = {
-        let mut v = vec![0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A];
-        let mut chunk = |typ: &[u8], data: &[u8]| {
-            v.extend_from_slice(&(data.len() as u32).to_be_bytes());
-            v.extend_from_slice(typ);
-            v.extend_from_slice(data);
-            // CRC: lo calculamos abajo; para el test basta con que png_passthrough no lo mire,
-            // pero los visores sí: CRC real de zlib sobre typ+data
-            v.extend_from_slice(&crc32(&[typ, data].concat()).to_be_bytes());
-        };
-        // IHDR: 2x2, 8 bits, color type 2 (RGB)
-        chunk(b"IHDR", &[0, 0, 0, 2, 0, 0, 0, 2, 8, 2, 0, 0, 0]);
-        // IDAT: zlib de 2 filas: [0, 255,0,0, 0,255,0] y [0, 0,0,255, 255,255,255]
-        let raw: [u8; 14] = [0, 255, 0, 0, 0, 255, 0, 0, 0, 0, 255, 255, 255, 255];
-        chunk(b"IDAT", &zlib_stored(&raw));
-        chunk(b"IEND", &[]);
-        v
-    };
+    // PNG mínimo RGB: se incrusta por el camino nativo, sin conversores externos.
+    let png = png_rgb_2x2();
     std::fs::write(d.join("fig.png"), &png).unwrap();
     let src = "title T\n\nfigure\ncaption Prueba\nsource fig.png\nwidth 0.5\nend\n";
     std::fs::write(d.join("doc.dur"), src).unwrap();
@@ -809,12 +792,7 @@ fn pdf_etiquetado_parrafos_figuras_y_parent_tree() {
     // PDF-09b: todas las líneas van marcadas (P/H), las figuras como Figure,
     // y el ParentTree mapea página → MCID → StructElem
     let d = tmpdir("tagged2");
-    let png: Vec<u8> = vec![
-        0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 13, b'I', b'H', b'D', b'R', 0, 0,
-        0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0, 0x1f, 0x15, 0xc4, 0x89, 0, 0, 0, 13, b'I', b'D', b'A',
-        b'T', 0x78, 0x9c, 0x63, 0xf8, 0xcf, 0xc0, 0xf0, 0x1f, 0x00, 0x05, 0x00, 0x01, 0xff, 0x89,
-        0x99, 0x3d, 0x1d, 0, 0, 0, 0, 73, b'E', b'N', b'D', 0xae, 0x42, 0x60, 0x82,
-    ];
+    let png = png_rgb_2x2();
     std::fs::write(d.join("p.png"), &png).unwrap();
     let src = "title Etiquetado\n\ndate 2026-12-16\n\nsection Uno\n\nProsa del apartado con su texto suficiente para una linea.\n\nfigure\nsource p.png\nwidth 0.4\ncaption Una figura\nend\n\nMas prosa despues de la figura.\n";
     let f = d.join("doc.dur");
@@ -1083,6 +1061,22 @@ fn zlib_stored(raw: &[u8]) -> Vec<u8> {
     }
     out.extend_from_slice(&((b << 16) | a).to_be_bytes());
     out
+}
+
+/// PNG RGB 2x2 válido y generado en memoria para no depender de ImageMagick.
+fn png_rgb_2x2() -> Vec<u8> {
+    let mut png = vec![0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A];
+    let mut chunk = |kind: &[u8], data: &[u8]| {
+        png.extend_from_slice(&(data.len() as u32).to_be_bytes());
+        png.extend_from_slice(kind);
+        png.extend_from_slice(data);
+        png.extend_from_slice(&crc32(&[kind, data].concat()).to_be_bytes());
+    };
+    chunk(b"IHDR", &[0, 0, 0, 2, 0, 0, 0, 2, 8, 2, 0, 0, 0]);
+    let pixels = [0, 255, 0, 0, 0, 255, 0, 0, 0, 0, 255, 255, 255, 255];
+    chunk(b"IDAT", &zlib_stored(&pixels));
+    chunk(b"IEND", &[]);
+    png
 }
 
 #[test]
