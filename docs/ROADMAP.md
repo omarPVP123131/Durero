@@ -1,6 +1,6 @@
 # Durero — roadmap maestro
 
-> **Estado base**: v0.0.8 en validación (12 fases de Sprint 6 implementadas; CI remoto/tag pendientes) / lenguaje `.dur` v1.1 (v1.0 congelada + RFC-0004). RFC 0001–0005, 0007–0011 implementadas.
+> **Estado base**: v0.0.9 preparado (Sprint 7, 12 fases completas; CI de `main` verde; tag/release automatizada pendientes de validar) / lenguaje `.dur` v1.1 (v1.0 congelada + RFC-0004). RFC 0001–0005, 0007–0011 implementadas.
 > **Sprints y criterios de aceptación**: `docs/SPRINTS.md`.
 > **Objetivo**: de prototipo sólido a proyecto maduro y funcional — compilador de
 > documentos verificables con calidad de producción, tipografía de oficio y un
@@ -483,4 +483,9 @@
   (TextMate y tree-sitter), HER-20 (pre-commit), ING-07 (CI).
 - **v0.0.7 — «plantillas y matemática»** (Sprint 5): PLA-07..09, PLA-13/15/16,
   MAT-06/07/09/13, TAB-05/07/11.
+- **v0.0.8 — «madurez»** (Sprint 6): profile release LTO, corpus QA-12,
+  verificación de referencias y política SemVer.
+- **v0.0.9 — «calidad de contribución»** (Sprint 7): gates Rust MSRV/stable,
+  cobertura y validación robusta, docs, corpus inválido y políticas GOB; la release
+  se adjunta automáticamente al tag solo si el CI del tag termina verde.
 - **v0.1.0 — «maduro»**: las fases restantes con CI verde y cobertura ≥ 80 %.

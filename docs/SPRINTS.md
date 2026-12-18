@@ -240,7 +240,7 @@ Commits por fase: 60 `a6d1f90`, 61 `46a487f`, 62 `68f40ef`, 63 `5cc247f`, 64
 
 ---
 
-## Sprint 7 — «Calidad de contribución» (12 fases) · en curso · v0.0.8
+## Sprint 7 — «Calidad de contribución» (12 fases) · CERRADO · v0.0.9
 
 Alcance aprobado: ING-08/09/11/14/15, QA-04/13, DOC-07/13 y GOB-07/10/11.
 Cada fila se cierra con un commit aislado; las fases de tooling agregan compuertas
@@ -262,9 +262,12 @@ como MSRV y toolchain reproducible; las versiones futuras se prueban en matriz.
 | 82 | **GOB-10** | Plantilla de notas de versión | plantilla Keep a Changelog con cambios, seguridad, migración, CI y límites honestos | `tools/check-release-template.sh` valida secciones y gates; **hecho** |
 | 83 | **GOB-11** | Registro de decisiones | 5 decisiones relevantes con registro fechado, estado, contexto, consecuencias y referencias | `tools/check-decisions.sh` valida IDs únicos y enlaces locales/RFC; **hecho** |
 
-**Prueba de cierre prevista:** `cargo fmt --all -- --check`, Clippy `-D warnings`,
-`cargo deny check`, matriz Rust, `cargo test --workspace --locked`,
-`tools/check-all.sh`, corpus QA-04, benchmark QA-13 y verificadores documentales.
+**Cierre verificado:** `cargo test --workspace --locked` pasó (105 pruebas);
+GitHub Actions pasó los gates de compilación, Clippy, formato, `check-all`,
+cobertura, corpus, benchmarks, documentación y matriz MSRV/stable en la
+[ejecución #7](https://github.com/omarPVP123131/Durero/actions/runs/50222261377).
+El tag `v0.0.9` repetirá esos gates y solo entonces se publicará automáticamente
+la GitHub Release y sus archivos de fuente/checksum.
 
 ---
 

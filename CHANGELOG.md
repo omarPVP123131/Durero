@@ -4,6 +4,58 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 El binario sigue SemVer desde `Cargo.toml`; la especificación del lenguaje `.dur`
 tiene versión independiente según [`docs/VERSIONING.md`](docs/VERSIONING.md).
 
+## [v0.0.9] — 2026-12-17 · Sprint 7 «Calidad de contribución»
+
+### Resumen
+
+Cierre de Sprint 7: endurece las pruebas, la documentación para contribuir y las
+compuertas de CI; no cambia deliberadamente la sintaxis ni la semántica `.dur`.
+
+### Añadido
+
+- CI con Rust 1.85.1/stable, rustfmt, Clippy estricto, auditoría de dependencias,
+  corpus de entradas inválidas y estrés de composición de 1,000 párrafos.
+- Manual de plantillas, guía de contribución, congelación normativa `.dur` v1.1,
+  plantilla de release notes y registro de decisiones.
+- GitHub Release automatizada para tags `v*`, bloqueada hasta pasar CI y matriz;
+  adjunta tarball de fuentes y checksum SHA-256.
+
+### Cambiado
+
+- La instalación de Rust estable y el toolchain de matriz quedan explícitos;
+  los fallos de tests generan un check público con diagnóstico saneado.
+
+### Obsoleto
+
+Sin cambios.
+
+### Eliminado
+
+Sin cambios.
+
+### Corregido
+
+- La prueba de PDF etiquetado genera su PNG RGB válido localmente y ya no depende
+  de conversiones opcionales de ImageMagick en distintos runners.
+
+### Seguridad
+
+Sin cambios de seguridad conocidos en esta versión.
+
+### Compatibilidad y migración
+
+- CLI, API de crates y formatos: sin cambios deliberados.
+- La especificación `.dur` permanece en v1.1; el binario avanza de 0.0.8 a
+  0.0.9 dentro de la etapa experimental 0.0.x. No requiere migración.
+
+### Validación
+
+- `cargo test --workspace --locked`: 105 pruebas pasan en Rust 1.85.1 y stable.
+- GitHub Actions en `main`: suite, compuerta completa, cobertura y matriz verdes
+  (ejecución [#7](https://github.com/omarPVP123131/Durero/actions/runs/50222261377)).
+- La validación del tag `v0.0.9` volverá a ejecutar los gates; la release solo se
+  publica si concluyen en verde. No se publica en crates.io ni se adjunta binario.
+
 ## [v0.0.8] — 2026-12-17 · Sprint 6 «Madurez»
 
 ### Añadido
