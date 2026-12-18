@@ -287,7 +287,7 @@ separado y solo se hará tras CI verde.
 | 88 | **ECO-14** | Plantillas iniciales para usuarios | proyectos pequeños listos para `durero init`, con licencia, instrucciones y smoke test | `plantillas/`; `tools/check-starter-templates.sh` inicializa, verifica y compone los 3 starter; CI #19 verde; **hecho** |
 | 89 | **HER-16** | Extensión VS Code | paquete instalable localmente con gramática y LSP; pruebas sin publicar a Marketplace | `editors/vscode/`; `tools/check-vscode-extension.sh` y smoke LSP; CI #20 verde; **hecho** |
 | 90 | **HER-11** | Servidor local con recarga | vista previa de acceso local, recompilación tras cambios y prueba en directorio temporal | `durero serve`; `docs/LOCAL-PREVIEW.md`; `tools/check-serve.sh` prueba recarga, errores y límites de loopback; CI #21 verde; **hecho** |
-| 91 | **ECO-05** | Contenedor reproducible | toolchain/dependencias fijados; CI construye la imagen y compila un ejemplo | `Dockerfile` con digests inmutables y Ábada fijada; `tools/check-container.sh` compila offline y verifica el starter dentro de la imagen; CI pendiente |
+| 91 | **ECO-05** | Contenedor reproducible | toolchain/dependencias fijados; CI construye la imagen y compila un ejemplo | `Dockerfile` con digests inmutables y Ábada fijada; `tools/check-container.sh` compila offline y verifica el starter dentro de la imagen; CI #25 verde; **hecho** |
 
 Detalle de alcance y secuencia: [`SPRINT-8.md`](SPRINT-8.md).
 
