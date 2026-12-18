@@ -101,6 +101,9 @@ mod tests {
         assert!(CI.contains("sha256sum"));
         assert!(CI.contains("gh release create \"$RELEASE_TAG\""));
         assert!(CI.contains("ci-run-with-summary.sh"));
+        assert!(CI.contains("checks: write"));
+        assert!(CI.contains("GITHUB_TOKEN: ${{ github.token }}"));
+        assert!(CI_SUMMARY.contains("/check-runs"));
         assert!(CI_SUMMARY.contains("GITHUB_STEP_SUMMARY"));
         assert!(CI_SUMMARY.contains("REDACTED_TOKEN"));
         assert!(CI_SUMMARY.contains("160 lines"));

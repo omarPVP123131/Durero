@@ -18,6 +18,9 @@ jobs:
   test:
     name: Tests, cobertura y validaciones
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      checks: write
     timeout-minutes: 60
     steps:
       - name: Clonar Durero
@@ -67,6 +70,8 @@ jobs:
           sudo apt-get install --yes qpdf mupdf-tools
 
       - name: Compuerta única de regresión (check, tests, arnés, ejemplos y determinismo)
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: bash tools/ci-run-with-summary.sh "Compuerta completa" target/check-all.log bash tools/check-all.sh
 
       - name: Guardar reporte de estrés QA-13
@@ -125,6 +130,9 @@ jobs:
   toolchain-matrix:
     name: Rust ${{ matrix.toolchain }} (MSRV / stable)
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      checks: write
     timeout-minutes: 45
     strategy:
       fail-fast: false
@@ -147,6 +155,8 @@ jobs:
         run: cargo +${{ matrix.toolchain }} check --workspace --locked
 
       - name: Tests locked en el toolchain seleccionado
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: bash tools/ci-run-with-summary.sh "Matriz Rust ${{ matrix.toolchain }}" target/matrix-tests.log cargo +${{ matrix.toolchain }} test --workspace --locked
 
   publish-release:
