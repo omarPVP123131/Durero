@@ -443,7 +443,7 @@
 | DOC-10 | Referencia de diagnósticos `D0xxx` y `E0xxx` | hecho (Sprint 6, cotejado contra fuentes) |
 | DOC-11 | Tutorial de figuras y tablas | pendiente |
 | DOC-12 | Guía de plantillas para diseñadores (geometría, colores) | pendiente |
-| DOC-13 | Guía de contribución (`CONTRIBUTING.md`) | pendiente |
+| DOC-13 | Guía de contribución (`CONTRIBUTING.md`) | hecho (Sprint 7, checker sincroniza gates con CI) |
 | DOC-14 | Sitio de documentación generado con el propio Durero | pendiente |
 
 ## M16 · Gobernanza y versionado (GOB) — 12 fases

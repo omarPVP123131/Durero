@@ -257,7 +257,7 @@ como MSRV y toolchain reproducible; las versiones futuras se prueban en matriz.
 | 77 | **QA-04** | Corpus duradero de entradas `.dur` inválidas | 14 fixtures cubren parser y validaciones semánticas; cada uno da diagnóstico/error, no panic ni artefactos | `tools/check-malformed-corpus.sh`, integrado a `check-all.sh`; **hecho** |
 | 78 | **QA-13** | Estrés de composición de 1,000 párrafos | documento sintético compila y emite HTML/PDF en release, 3 rondas con umbral de 60 s | `tools/check-stress-1000.sh` integrado en `check-all.sh`; reporte CI; **hecho** |
 | 79 | **DOC-07** | Manual de usuario organizado por plantilla | manual `docs/TEMPLATES.md` cubre propósito, opciones y límites de los 10 perfiles | `tools/check-template-manual.sh` coteja todos los nombres/alias contra `Template::from_name`; **hecho** |
-| 80 | **DOC-13** | Guía de contribución | instalación, toolchain, gates, PR, commits y pruebas documentados | checker de instrucciones contra workflow; pendiente |
+| 80 | **DOC-13** | Guía de contribución | toolchain, dependencias, gates, PR, commits y pruebas documentados | `tools/check-contributing.sh` coteja instrucciones clave con CI; **hecho** |
 | 81 | **GOB-07** | Línea de congelación de lenguaje v1.1 | define qué está congelado y cambios aditivos/RFC permitidos | consistencia con SPEC/RFC/VERSIONING; pendiente |
 | 82 | **GOB-10** | Plantilla de notas de versión | plantilla Keep a Changelog con cambios, migración, compatibilidad y validación | checker de secciones obligatorias; pendiente |
 | 83 | **GOB-11** | Registro de decisiones | decisiones relevantes fechadas, estado y contexto; enlaces a RFC cuando aplique | checker de formato e IDs únicos; pendiente |

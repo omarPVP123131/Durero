@@ -46,6 +46,7 @@ mod tests {
     const MALFORMED_CHECK: &str = include_str!("../../../tools/check-malformed-corpus.sh");
     const STRESS_CHECK: &str = include_str!("../../../tools/check-stress-1000.sh");
     const TEMPLATE_CHECK: &str = include_str!("../../../tools/check-template-manual.sh");
+    const CONTRIBUTING_CHECK: &str = include_str!("../../../tools/check-contributing.sh");
     const COVERAGE: &str = include_str!("../../../tools/check-coverage.sh");
     const RELEASE_SIZE: &str = include_str!("../../../tools/check-release-size.sh");
     const DENY: &str = include_str!("../../../deny.toml");
@@ -95,6 +96,8 @@ mod tests {
         assert!(CHECK_ALL.contains("check-stress-1000.sh"));
         assert!(CHECK_ALL.contains("check-template-manual.sh"));
         assert!(TEMPLATE_CHECK.contains("Template::from_name"));
+        assert!(CHECK_ALL.contains("check-contributing.sh"));
+        assert!(CONTRIBUTING_CHECK.contains("CONTRIBUTING.md"));
         assert!(STRESS_CHECK.contains("range(1, 1001)"));
         assert!(STRESS_CHECK.contains("rounds = 3"));
         assert!(CI.contains("target/qa-13-1000-paragraphs.md"));
