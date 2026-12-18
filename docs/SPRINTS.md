@@ -280,8 +280,8 @@ separado y solo se hará tras CI verde.
 
 | # | Fase | Qué hace | Criterio de aceptación | Prueba / estado |
 |---|---|---|---|---|
-| 84 | **DOC-08** | Recetario con 30 recetas | 30 tareas numeradas con objetivo, comandos/ejemplos, resultado esperado y enlaces locales válidos; los bloques `.dur` se verifican en CI | `tools/check-cookbook.sh`; **hecho local, en commit de fase** |
-| 85 | **DOC-09** | Guía de estilo y convenciones `.dur` | reglas normativas separadas de recomendaciones, coherencia con `SPEC.md` y enlaces comprobados | pendiente |
+| 84 | **DOC-08** | Recetario con 30 recetas | 30 tareas numeradas con objetivo, comandos/ejemplos, resultado esperado y enlaces locales válidos; los bloques `.dur` se verifican en CI | `tools/check-cookbook.sh`; CI #15 verde; **hecho** |
+| 85 | **DOC-09** | Guía de estilo y convenciones `.dur` | reglas normativas separadas de recomendaciones, coherencia con `SPEC.md` y enlaces comprobados | `docs/STYLE-GUIDE.md`; `tools/check-style-guide.sh`; **hecho** |
 | 86 | **DOC-11** | Tutorial de figuras y tablas | tutorial de cero a PDF/HTML con fuentes `.dur` compiladas en CI | pendiente |
 | 87 | **DOC-12** | Guía de diseño de plantillas | geometría, color, tipografía y límites verificados contra perfiles existentes | pendiente |
 | 88 | **ECO-14** | Plantillas iniciales para usuarios | proyectos pequeños listos para `durero init`, con licencia, instrucciones y smoke test | pendiente |

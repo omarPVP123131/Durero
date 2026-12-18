@@ -17,6 +17,7 @@ echo "== corpus malformado (QA-04)"; bash tools/check-malformed-corpus.sh "$BIN"
 echo "== rendimiento 1000 párrafos (QA-13)"; bash tools/check-stress-1000.sh
 echo "== manual de plantillas (DOC-07)"; bash tools/check-template-manual.sh
 echo "== recetario verificado (DOC-08)"; bash tools/check-cookbook.sh
+echo "== guía de estilo .dur (DOC-09)"; bash tools/check-style-guide.sh
 echo "== guía de contribución (DOC-13)"; bash tools/check-contributing.sh
 echo "== línea de congelación (GOB-07)"; bash tools/check-freeze-policy.sh
 echo "== plantilla de notas de versión (GOB-10)"; bash tools/check-release-template.sh

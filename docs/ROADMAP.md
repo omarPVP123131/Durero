@@ -439,7 +439,7 @@
 | DOC-06 | Guía de inicio rápido (quickstart) | hecho (Sprint 6, probado de cero a PDF/HTML) |
 | DOC-07 | Manual del usuario por plantilla | hecho (Sprint 7, 10 perfiles + alias verificados) |
 | DOC-08 | Recetario (cookbook) con 30 recetas | pendiente |
-| DOC-09 | Guía de estilos y convenciones del `.dur` | pendiente |
+| DOC-09 | Guía de estilos y convenciones del `.dur` | hecho (Sprint 8; `docs/STYLE-GUIDE.md`, checker ejecutable en `check-all`) |
 | DOC-10 | Referencia de diagnósticos `D0xxx` y `E0xxx` | hecho (Sprint 6, cotejado contra fuentes) |
 | DOC-11 | Tutorial de figuras y tablas | pendiente |
 | DOC-12 | Guía de plantillas para diseñadores (geometría, colores) | pendiente |
