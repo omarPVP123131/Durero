@@ -23,6 +23,7 @@ echo "== guía de diseño de plantillas (DOC-12)"; bash tools/check-template-des
 echo "== proyectos iniciales (ECO-14)"; bash tools/check-starter-templates.sh
 echo "== extensión VS Code (HER-16)"; bash tools/check-vscode-extension.sh
 echo "== servidor local (HER-11)"; bash tools/check-serve.sh
+echo "== configuración de contenedor (ECO-05)"; python3 tools/test-container-config.py
 echo "== guía de contribución (DOC-13)"; bash tools/check-contributing.sh
 echo "== línea de congelación (GOB-07)"; bash tools/check-freeze-policy.sh
 echo "== plantilla de notas de versión (GOB-10)"; bash tools/check-release-template.sh

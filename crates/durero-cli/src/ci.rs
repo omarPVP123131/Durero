@@ -20,6 +20,7 @@ pub fn ci_has_steps(yaml: &str) -> bool {
         "bench-release.sh",
         "check-quickstart.sh",
         "check-diagnostics-doc.sh",
+        "bash tools/check-container.sh",
     ];
     need.iter().all(|n| yaml.contains(n))
 }
@@ -57,6 +58,9 @@ mod tests {
     const VSCODE_EXTENSION_CHECK: &str = include_str!("../../../tools/check-vscode-extension.sh");
     const SERVE_CHECK: &str = include_str!("../../../tools/check-serve.sh");
     const SERVE_TEST: &str = include_str!("../../../tools/test-durero-serve.py");
+    const CONTAINER_CHECK: &str = include_str!("../../../tools/check-container.sh");
+    const CONTAINER_TEST: &str = include_str!("../../../tools/test-container-config.py");
+    const CONTAINER_DOC: &str = include_str!("../../../docs/CONTAINER.md");
     const CONTRIBUTING_CHECK: &str = include_str!("../../../tools/check-contributing.sh");
     const FREEZE_CHECK: &str = include_str!("../../../tools/check-freeze-policy.sh");
     const RELEASE_TEMPLATE: &str = include_str!("../../../docs/RELEASE_NOTES_TEMPLATE.md");
@@ -152,6 +156,10 @@ mod tests {
         assert!(SERVE_CHECK.contains("test-durero-serve.py"));
         assert!(SERVE_TEST.contains("loopback HTTP"));
         assert!(SERVE_TEST.contains("No se pudo compilar el documento"));
+        assert!(CHECK_ALL.contains("test-container-config.py"));
+        assert!(CONTAINER_CHECK.contains("--network=none"));
+        assert!(CONTAINER_TEST.contains("durero check plantillas/informe/main.dur"));
+        assert!(CONTAINER_DOC.contains("ECO-05"));
         assert!(CHECK_ALL.contains("check-contributing.sh"));
         assert!(CONTRIBUTING_CHECK.contains("CONTRIBUTING.md"));
         assert!(CHECK_ALL.contains("check-freeze-policy.sh"));

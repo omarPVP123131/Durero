@@ -395,7 +395,7 @@
 | ECO-02 | Paquete estándar `std.doc` (utilidades de formato) | pendiente |
 | ECO-03 | Registro de plantillas de terceros (índice en JSON) | pendiente |
 | ECO-04 | Tema oscuro/claro en HTML | pendiente |
-| ECO-05 | `durero` en contenedor (Docker) reproducible | pendiente |
+| ECO-05 | `durero` en contenedor (Docker) reproducible | en curso: imagen fijada por digests, compilación offline y smoke de plantilla en CI |
 | ECO-06 | Empaquetado nix/brew/deb | pendiente |
 | ECO-07 | WASM playground (`durero.wasm` en el navegador) | pendiente |
 | ECO-08 | Publicación en GitHub Pages desde book | pendiente |
