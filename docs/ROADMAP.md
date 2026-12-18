@@ -1,6 +1,6 @@
 # Durero — roadmap maestro
 
-> **Estado base**: v0.0.9 publicada (Sprint 7 cerrado; tag y GitHub Release con fuentes/checksum; CI de `main` y del tag en verde) / lenguaje `.dur` v1.1 (v1.0 congelada + RFC-0004). RFC 0001–0005, 0007–0011 implementadas.
+> **Estado base**: Sprint 8 cerrado en el commit de preparación `v0.0.10` (tag y GitHub Release sujetos a CI verde) / lenguaje `.dur` v1.1 (v1.0 congelada + RFC-0004). Sprint 7 `v0.0.9` conserva su release con fuentes/checksum y gates verdes. RFC 0001–0005, 0007–0011 implementadas.
 > **Sprints y criterios de aceptación**: `docs/SPRINTS.md`.
 > **Objetivo**: de prototipo sólido a proyecto maduro y funcional — compilador de
 > documentos verificables con calidad de producción, tipografía de oficio y un
@@ -489,7 +489,8 @@
   cobertura y validación robusta, docs, corpus inválido y políticas GOB; [release
   publicada](https://github.com/omarPVP123131/Durero/releases/tag/v0.0.9) después
   de CI verde en `main` y en el tag.
-- **v0.0.10 — Sprint 8 en curso**: adopción y experiencia de autoría; alcance
-  aprobado en `docs/SPRINT-8.md`, con una fase por commit y cierre/versionado aparte.
+- **v0.0.10 — «adopción y experiencia de autoría»** (Sprint 8): materiales,
+  starters, VS Code/LSP, preview local y contenedor reproducible; ocho fases
+  independientes y cierre/versionado separado, gates verdes antes del tag.
 - **v0.1.0 — «maduro»**: meta posterior; fases restantes seleccionadas con CI
   verde y cobertura ≥ 80 %.

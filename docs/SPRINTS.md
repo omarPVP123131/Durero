@@ -271,12 +271,12 @@ se publicó automáticamente con tarball de fuentes y checksum SHA-256.
 
 ---
 
-## Sprint 8 — «Adopción y experiencia de autoría» (8 fases) · en curso · objetivo v0.0.10
+## Sprint 8 — «Adopción y experiencia de autoría» (8 fases) · CERRADO · v0.0.10
 
-Alcance aprobado: DOC-08/09/11/12, ECO-14/05 y HER-16/11. Cada fase conserva
-su propio commit. No se cambia la sintaxis ni la semántica congelada de `.dur`
-v1.1; cualquier excepción requiere RFC aprobada. El cierre de versión/tag es
-separado y solo se hará tras CI verde.
+Alcance aprobado: DOC-08/09/11/12, ECO-14/05 y HER-16/11. Las ocho fases están
+implementadas con commits aislados. No se cambia la sintaxis ni la semántica
+congelada de `.dur` v1.1. El commit de cierre prepara `v0.0.10`; el tag y la
+publicación automatizada ocurren solo después de CI verde.
 
 | # | Fase | Qué hace | Criterio de aceptación | Prueba / estado |
 |---|---|---|---|---|

@@ -4,6 +4,71 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 El binario sigue SemVer desde `Cargo.toml`; la especificación del lenguaje `.dur`
 tiene versión independiente según [`docs/VERSIONING.md`](docs/VERSIONING.md).
 
+## [v0.0.10] — 2026-12-17 · Sprint 8 «Adopción y experiencia de autoría»
+
+### Resumen
+
+Cierra Sprint 8 con materiales de onboarding, proyectos iniciales, herramientas de
+edición local y una ruta de contenedor reproducible. La sintaxis y semántica de
+`.dur` v1.1 permanecen sin cambios deliberados.
+
+### Añadido
+
+- Recetario de 30 tareas, guía de estilo, tutorial ejecutable de figuras y tablas
+y guía de diseño de plantillas cotejada con los perfiles del código.
+- Tres proyectos iniciales para informe, artículo académico APA y presupuesto
+verificable, con smoke test de inicialización y salida PDF/HTML.
+- Extensión local de VS Code con gramática y conexión LSP para diagnósticos,
+completado, definición y formato.
+- `durero serve`, preview HTTP limitado a loopback, recompilación al guardar,
+recarga automática y diagnóstico visible al fallar.
+- Imagen Docker reproducible: Rust e imágenes base por digest, Ábada fijada por
+commit, build sin red y smoke de plantilla dentro de la imagen.
+
+### Cambiado
+
+- CI incorpora validación de la extensión, servidor local y configuración/build
+del contenedor; la revisión de Ábada verifica su commit exacto.
+
+### Obsoleto
+
+Sin cambios.
+
+### Eliminado
+
+Sin cambios.
+
+### Corregido
+
+Sin cambios.
+
+### Seguridad
+
+- El servidor de preview escucha solo en `127.0.0.1`, no sirve rutas arbitrarias y
+rechaza `Host` no local. La imagen de runtime se ejecuta como UID no privilegiado.
+- Sin cambios de seguridad conocidos en el lenguaje o en el pipeline de emisión.
+
+### Compatibilidad y migración
+
+- Sintaxis, semántica y versión de SPEC `.dur` v1.1: sin cambios deliberados.
+- CLI: añade `durero serve`; APIs de crates y formatos existentes: sin cambios
+incompatibles deliberados. No se requiere migración.
+- El proyecto continúa en la etapa experimental SemVer `0.0.x`; véase
+[`docs/VERSIONING.md`](docs/VERSIONING.md).
+
+### Validación
+
+- `cargo test --workspace --locked`: **107 pruebas** pasan localmente.
+- `bash tools/check-all.sh`: compuerta completa en verde; incluye ejemplos,
+servidor, extensión, determinismo y verificación estática de contenedor.
+- `cargo clippy --workspace --all-targets --locked -- -D warnings` y formato Rust
+sin errores.
+- CI de ECO-05 construyó la imagen con red deshabilitada y verificó la plantilla;
+la matriz Rust 1.85.1/stable pasó. El tag de esta versión volverá a ejecutar
+los gates y solo publicará la release si todos concluyen en verde.
+- No se publica en crates.io; el workflow de tag adjuntará fuentes reproducibles
+y checksum SHA-256.
+
 ## [v0.0.9] — 2026-12-17 · Sprint 7 «Calidad de contribución»
 
 ### Resumen

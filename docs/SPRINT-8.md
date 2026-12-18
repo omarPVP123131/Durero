@@ -1,8 +1,8 @@
 # Propuesta de Sprint 8 — «Adopción y experiencia de autoría»
 
-> **Estado: Aprobado; en curso.** Alcance de ocho fases, con DOC-08 como primera
-> fase de implementación. El cierre de versión `v0.0.10` será separado, sujeto a
-> la política de versionado y a gates verdes antes del tag.
+> **Estado: Implementado; cierre en `v0.0.10`.** Las ocho fases aprobadas están
+> completas con commits aislados. El commit de cierre, tag y publicación siguen
+> separados de las fases y requieren gates verdes antes del tag.
 
 ## Objetivo
 
