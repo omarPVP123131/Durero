@@ -1,6 +1,6 @@
 # Durero — roadmap maestro
 
-> **Estado base**: v0.0.9 preparado (Sprint 7, 12 fases completas; CI de `main` verde; tag/release automatizada pendientes de validar) / lenguaje `.dur` v1.1 (v1.0 congelada + RFC-0004). RFC 0001–0005, 0007–0011 implementadas.
+> **Estado base**: v0.0.9 publicada (Sprint 7 cerrado; tag y GitHub Release con fuentes/checksum; CI de `main` y del tag en verde) / lenguaje `.dur` v1.1 (v1.0 congelada + RFC-0004). RFC 0001–0005, 0007–0011 implementadas.
 > **Sprints y criterios de aceptación**: `docs/SPRINTS.md`.
 > **Objetivo**: de prototipo sólido a proyecto maduro y funcional — compilador de
 > documentos verificables con calidad de producción, tipografía de oficio y un
@@ -15,26 +15,26 @@
 
 ## Resumen por área
 
-| Área | Prefijo | Fases | Hechas | RFC |
-|---|---|---:|---:|---|
-| Ingeniería y calidad | ING | 24 | 13 | — |
-| Lenguaje `.dur` | LEN | 30 | 12 | — |
-| Verificación y contratos | VER | 24 | 10 | — |
-| Tipografía y composición | TIP | 36 | 15 | 0002, 0003 |
-| Plantillas y sistemas de diseño | PLA | 24 | 18 | — |
-| Matemática | MAT | 20 | 14 | 0009 |
-| Tablas y datos | TAB | 18 | 10 | 0010, 0011 |
-| Figuras e imágenes | FIG | 16 | 5 | 0001 |
-| Citas y bibliografía | BIB | 16 | 5 | 0004 |
-| PDF profesional y accesibilidad | PDF | 22 | 12 | 0007 |
-| Rendimiento | REN | 14 | 6 | 0001 |
-| Otros formatos de salida | OUT | 16 | 7 | 0005, 0008 |
-| Herramientas | HER | 24 | 12 | — |
-| Ecosistema y extensiones | ECO | 14 | 2 | — |
-| QA (fuzz, benchmarks, cobertura) | QA | 16 | 6 | — |
-| Documentación | DOC | 14 | 7 | — |
-| Gobernanza y versionado | GOB | 12 | 6 | — |
-| **Total** | | **340** | **165** | |
+| Área | Prefijo | Fases | Hechas | Parciales | RFC |
+|---|---|---:|---:|---:|---|
+| Ingeniería y calidad | ING | 24 | 20 | 1 | — |
+| Lenguaje `.dur` | LEN | 30 | 11 | 0 | — |
+| Verificación y contratos | VER | 24 | 10 | 0 | — |
+| Tipografía y composición | TIP | 36 | 15 | 0 | 0002, 0003 |
+| Plantillas y sistemas de diseño | PLA | 24 | 12 | 0 | — |
+| Matemática | MAT | 20 | 10 | 0 | 0009 |
+| Tablas y datos | TAB | 18 | 7 | 0 | 0010, 0011 |
+| Figuras e imágenes | FIG | 16 | 5 | 0 | 0001 |
+| Citas y bibliografía | BIB | 16 | 5 | 0 | 0004 |
+| PDF profesional y accesibilidad | PDF | 22 | 12 | 0 | 0007 |
+| Rendimiento | REN | 14 | 6 | 0 | 0001 |
+| Otros formatos de salida | OUT | 16 | 7 | 0 | 0005, 0008 |
+| Herramientas | HER | 24 | 17 | 0 | — |
+| Ecosistema y extensiones | ECO | 14 | 2 | 0 | — |
+| QA (fuzz, benchmarks, cobertura) | QA | 16 | 9 | 0 | — |
+| Documentación | DOC | 14 | 9 | 1 | — |
+| Gobernanza y versionado | GOB | 12 | 9 | 0 | — |
+| **Total** | | **340** | **166** | **1** | |
 
 ---
 
@@ -54,14 +54,14 @@
 | ING-10 | Pruebas unitarias dentro de cada crate (`#[cfg(test)]`) | hecho (Sprint 1, v0.0.3) |
 | ING-11 | `cargo deny` / auditoría de licencias y avisos de seguridad | hecho (Sprint 7, advisories/licencias/fuentes; aclaración Ábada con hashes) |
 | ING-12 | Perfil de release con LTO y `strip`; binario < 5 MB | hecho (Sprint 6, 2.62 MB) |
-| ING-13 | Publicación de releases: script que etiqueta, archiva y sube | pendiente |
+| ING-13 | Publicación de releases: tarball reproducible, checksum y GitHub Release tras CI verde | hecho (Sprint 7; workflow `ci.yml`, release v0.0.9) |
 | ING-14 | `rust-toolchain.toml` fijando la versión de Rust | hecho (Sprint 7, Rust 1.85.1 con rustfmt/Clippy) |
 | ING-15 | Matriz de versiones de Rust soportadas (MSRV) | hecho (Sprint 7, Rust 1.85.1 y stable; metadata MSRV comprobada) |
 | ING-16 | Cobertura de líneas con `llvm-cov` ≥ 80 % | hecho (Sprint 6, 87.50 %) |
 | ING-17 | `cargo doc` limpio y publicado (docs.rs o similar) | parcial: cargo doc limpio Sprint 6; publicar docs.rs pendiente |
 | ING-18 | Tiempo de compilación en frío < 2 min (medir y trocear) | pendiente |
 | ING-19 | Script `tools/check-all.sh` = check+test+arnés+ejemplos | hecho (Sprint 1, v0.0.3) |
-| ING-20 | Pre-commit hook local (o `tools/hooks/`) | pendiente |
+| ING-20 | Pre-commit hook local (o `tools/hooks/`) | hecho (`tools/hooks/pre-commit`; instalación documentada) |
 | ING-21 | Versión única leída de `Cargo.toml` y expuesta en `--version` | hecho (Sprint 1, v0.0.3) |
 | ING-22 | Eliminar `target/` del flujo de trabajo; builds en `CARGO_TARGET_DIR` | pendiente |
 | ING-23 | Registro de decisiones de arquitectura (`docs/adr/`) | pendiente |
@@ -424,7 +424,7 @@
 | QA-12 | Corpus de 50 documentos variados para regresión | hecho (Sprint 6) |
 | QA-13 | Pruebas de rendimiento con 1000 párrafos | hecho (Sprint 7, stress release con mediana y umbral) |
 | QA-14 | Medir cobertura de ramas en `break_lines`/`paginate` | pendiente |
-| QA-15 | Verificación con `qpdf --check` y `mutool info` en CI | CI configurado; ejecución en runner con `qpdf`/`mupdf-tools` pendiente |
+| QA-15 | Verificación con `qpdf --check` y `mutool info` en CI | hecho (Sprint 6; gate ejecutado en Actions, incluida la validación del tag v0.0.9) |
 | QA-16 | Comparación visual PNG (diff de imagen) por página | pendiente |
 
 ## M15 · Documentación (DOC) — 14 fases
@@ -486,6 +486,10 @@
 - **v0.0.8 — «madurez»** (Sprint 6): profile release LTO, corpus QA-12,
   verificación de referencias y política SemVer.
 - **v0.0.9 — «calidad de contribución»** (Sprint 7): gates Rust MSRV/stable,
-  cobertura y validación robusta, docs, corpus inválido y políticas GOB; la release
-  se adjunta automáticamente al tag solo si el CI del tag termina verde.
-- **v0.1.0 — «maduro»**: las fases restantes con CI verde y cobertura ≥ 80 %.
+  cobertura y validación robusta, docs, corpus inválido y políticas GOB; [release
+  publicada](https://github.com/omarPVP123131/Durero/releases/tag/v0.0.9) después
+  de CI verde en `main` y en el tag.
+- **v0.0.10 — propuesta Sprint 8**: adopción y experiencia de autoría; alcance
+  candidato en `docs/SPRINT-8-PROPUESTA.md` (borrador, aún no aprobado).
+- **v0.1.0 — «maduro»**: meta posterior; fases restantes seleccionadas con CI
+  verde y cobertura ≥ 80 %.

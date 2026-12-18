@@ -229,9 +229,9 @@ integra changelog, roadmap, versión y estado de CI, sin mezclar código de fase
 corpus **50 documentos**, cobertura **87.50 %** (8,040/9,189 líneas), `cargo doc`
 sin warnings, release **2,623,920 B** y benchmarks de cinco rondas. El workflow
 instala `qpdf`/`mupdf-tools` y ejecuta todos los gates desde un checkout limpio.
-Limitación actual: el sandbox no tiene esas herramientas y la clave SSH aún no
-está autorizada en GitHub; por eso no se ha ejecutado el gate externo ni se ha
-publicado el tag. El CI remoto queda pendiente de autorización.
+Nota histórica al cierre local: entonces el sandbox no tenía esas herramientas y
+faltaba autorización de publicación. Posteriormente, QA-15 se ejecutó en GitHub
+Actions; la validación externa quedó cubierta en las ejecuciones verdes de Sprint 7.
 
 Commits por fase: 60 `a6d1f90`, 61 `46a487f`, 62 `68f40ef`, 63 `5cc247f`, 64
 `980056e`, 65 `ccd2b88`, 66 `7b8db87`, 67 `2aaf5d0`, 68 `02ae4ec`, 69 `2c56f4f`,
@@ -262,12 +262,12 @@ como MSRV y toolchain reproducible; las versiones futuras se prueban en matriz.
 | 82 | **GOB-10** | Plantilla de notas de versión | plantilla Keep a Changelog con cambios, seguridad, migración, CI y límites honestos | `tools/check-release-template.sh` valida secciones y gates; **hecho** |
 | 83 | **GOB-11** | Registro de decisiones | 5 decisiones relevantes con registro fechado, estado, contexto, consecuencias y referencias | `tools/check-decisions.sh` valida IDs únicos y enlaces locales/RFC; **hecho** |
 
-**Cierre verificado:** `cargo test --workspace --locked` pasó (105 pruebas);
-GitHub Actions pasó los gates de compilación, Clippy, formato, `check-all`,
-cobertura, corpus, benchmarks, documentación y matriz MSRV/stable en la
-[ejecución #7](https://github.com/omarPVP123131/Durero/actions/runs/50222261377).
-El tag `v0.0.9` repetirá esos gates y solo entonces se publicará automáticamente
-la GitHub Release y sus archivos de fuente/checksum.
+**Cierre verificado:** `cargo test --workspace --locked` pasó (105 pruebas).
+La suite de `main` pasó en la [ejecución #11](https://github.com/omarPVP123131/Durero/actions/runs/50226568319)
+y los gates del tag, incluida cobertura y matriz MSRV/stable, pasaron en la
+[ejecución #12](https://github.com/omarPVP123131/Durero/actions/runs/50226867672).
+La [GitHub Release v0.0.9](https://github.com/omarPVP123131/Durero/releases/tag/v0.0.9)
+se publicó automáticamente con tarball de fuentes y checksum SHA-256.
 
 ---
 
