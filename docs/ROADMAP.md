@@ -456,7 +456,7 @@
 | GOB-04 | Licencia doble MIT/Apache-2.0 | hecho |
 | GOB-05 | Proceso RFC documentado (`docs/RFC/README.md`) | hecho (v0.0.2) |
 | GOB-06 | Política de versiones: 0.0.x → 0.1 → 1.0 | hecho (Sprint 6, gates de promoción) |
-| GOB-07 | Línea de congelación: v1.1 y qué puede cambiar | pendiente |
+| GOB-07 | Línea de congelación: v1.1 y qué puede cambiar | hecho (Sprint 7, compatibilidad, RFC y ruptura mayor definidos) |
 | GOB-08 | Revisión de compatibilidad antes de cada minor | pendiente |
 | GOB-09 | Archivo histórico de specs por versión | pendiente |
 | GOB-10 | Plantilla de release notes | pendiente |

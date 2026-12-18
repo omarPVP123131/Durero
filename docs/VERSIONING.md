@@ -50,13 +50,17 @@ tag de versión se hace en el commit de cierre, nunca mezclado con una fase.
 ## Versión del lenguaje `.dur`
 
 La versión de `docs/SPEC.md` describe gramática y comportamiento del lenguaje,
-independientemente del número del binario. Toda ampliación que cambie sintaxis,
-semántica o contrato de salida debe pasar por una RFC en `docs/RFC/`. La
-especificación vigente conserva la congelación de gramática v1.0 y registra sus
-extensiones compatibles (por ejemplo, referencias/citas en la revisión 1.1).
-Un cambio incompatible del lenguaje requiere una revisión explícita de la
-especificación, documentación de migración y cobertura en `grammar.ebnf` y
-pruebas de conformidad.
+independientemente del número del binario. La línea normativa vigente es **v1.1**:
+conserva la base v1.0 y la extensión compatible RFC-0004 (citas/bibliografía).
+`docs/SPEC.md` §13 define con precisión qué permanece congelado y qué extensiones
+compatibles caben en v1.1.
+
+Toda modificación observable de sintaxis, semántica, diagnósticos, plantillas o
+contrato de salida requiere una RFC aceptada en `docs/RFC/`, pruebas de
+compatibilidad y actualización de SPEC, gramática, manuales y changelog. Los
+códigos existentes no cambian de significado; los nuevos son aditivos. Una
+ruptura de sintaxis o semántica requiere una nueva línea mayor (v2.0) y una guía
+de migración: no se introduce bajo v1.1.
 
 ## Antes de publicar
 

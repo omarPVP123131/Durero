@@ -40,7 +40,7 @@ durero informe.dur --out dir  # directorio de salida
 
 ## El marcado `.dur` (sintaxis v1.0, congelada)
 
-Ver [`docs/SPEC.md`](docs/SPEC.md) (v1.0) y [`grammar.ebnf`](grammar.ebnf).
+Ver [`docs/SPEC.md`](docs/SPEC.md) (v1.1; base v1.0 congelada) y [`grammar.ebnf`](grammar.ebnf).
 Keywords en inglés (son sintaxis); prosa en español.
 
 ```

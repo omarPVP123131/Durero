@@ -47,6 +47,7 @@ mod tests {
     const STRESS_CHECK: &str = include_str!("../../../tools/check-stress-1000.sh");
     const TEMPLATE_CHECK: &str = include_str!("../../../tools/check-template-manual.sh");
     const CONTRIBUTING_CHECK: &str = include_str!("../../../tools/check-contributing.sh");
+    const FREEZE_CHECK: &str = include_str!("../../../tools/check-freeze-policy.sh");
     const COVERAGE: &str = include_str!("../../../tools/check-coverage.sh");
     const RELEASE_SIZE: &str = include_str!("../../../tools/check-release-size.sh");
     const DENY: &str = include_str!("../../../deny.toml");
@@ -98,6 +99,9 @@ mod tests {
         assert!(TEMPLATE_CHECK.contains("Template::from_name"));
         assert!(CHECK_ALL.contains("check-contributing.sh"));
         assert!(CONTRIBUTING_CHECK.contains("CONTRIBUTING.md"));
+        assert!(CHECK_ALL.contains("check-freeze-policy.sh"));
+        assert!(FREEZE_CHECK.contains("v1.1"));
+        assert!(FREEZE_CHECK.contains("v2.0"));
         assert!(STRESS_CHECK.contains("range(1, 1001)"));
         assert!(STRESS_CHECK.contains("rounds = 3"));
         assert!(CI.contains("target/qa-13-1000-paragraphs.md"));

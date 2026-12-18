@@ -1,10 +1,13 @@
 # RFC — proceso de cambio de Durero
 
-La v1.0 del lenguaje `.dur` está **congelada** (`docs/SPEC.md` §13). Todo cambio
-que toque el lenguaje, las plantillas o el contrato de salida pasa por una RFC
-(Request for Comments) en esta carpeta. Las mejoras internas que no cambian
-nada observable (rendimiento, refactor, pruebas) no necesitan RFC: van en su
-fase del `docs/ROADMAP.md`.
+La línea vigente del lenguaje `.dur` es **v1.1**, compatible con la base v1.0
+(`docs/SPEC.md` §13). La gramática normativa y los contratos existentes quedan
+congelados salvo extensiones compatibles aprobadas por RFC. Todo cambio observable
+que toque lenguaje, plantillas, diagnósticos o contrato de salida pasa primero
+por una RFC (Request for Comments) en esta carpeta. Un cambio incompatible exige
+una nueva línea normativa y migración; no se introduce bajo v1.1. Las mejoras
+internas que no cambian nada observable (rendimiento, refactor, pruebas) no
+necesitan RFC: van en su fase del `docs/ROADMAP.md`.
 
 ## Ciclo de vida
 
@@ -31,7 +34,7 @@ implementada no se edita: si hay que cambiarla, se abre otra que la supera.
 ## Motivación
 ## Alcance (y lo que queda fuera)
 ## Diseño
-## Compatibilidad con la v1.0 congelada
+## Compatibilidad con la línea v1.1
 ## Alternativas consideradas
 ## Plan de pruebas
 ## Criterios de aceptación

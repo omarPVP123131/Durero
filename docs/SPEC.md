@@ -1,6 +1,6 @@
 # Durero — el lenguaje de documentos `.dur`
 
-**Especificación v1.1 · 2026-12-16 · v1.0 congelada + RFC-0004 (citas y bibliografía)**
+**Especificación v1.1 · 2026-12-17 · línea compatible sobre la base v1.0 congelada**
 
 Gramática normativa: [`grammar.ebnf`](../grammar.ebnf)
 
@@ -509,20 +509,37 @@ sola palabra clave, con diez valores cerrados; no hay más opciones:
 
 ---
 
-## 13. Congelación v1.0
+## 13. Línea de congelación v1.1
 
-La especificación **v1.0** congela:
+La versión **v1.1** es la línea normativa vigente y conserva la compatibilidad con
+`.dur` v1.0. Dentro de esta línea quedan congelados:
 
-1. la lista de palabras clave de línea (§1) — 14 palabras, ninguna más (`footnote` no es palabra clave: la nota al pie es la marca en línea `[^texto]`);
-2. las marcas en línea (§3.2, §6.3): `**`, `*`, `` ` ``, `[...](url)`, `{…}`, `{ref:…}`, `$…$`, `[^…]`;
-3. la gramática de la Parte A de `grammar.ebnf` (imports y `figure` incluidos);
-4. las cinco plantillas (§12) y sus nombres;
-5. los códigos de diagnóstico (§9).
+1. Las 14 palabras clave de v1.0 (§1); v1.1 añade `references` mediante RFC-0004 (15 en total). `footnote` no es keyword: la nota es la marca `[^texto]`.
+2. Las marcas en línea (§3.2, §6.3): `**`, `*`, `` ` ``, `[...](url)`, `{…}`, `{ref:…}`, `$…$`, `[^…]` y la extensión de cita `[@clave]`.
+3. La gramática normativa de la Parte A de `grammar.ebnf`, incluidos los bloques `calc`, `figure` y `references`.
+4. Los nombres y significado publicados de los diez perfiles de §12; `revista`/`libro` y `poster` son alias documentados, no perfiles distintos.
+5. El significado de cada diagnóstico publicado en §9. Un código existente no se reutiliza ni cambia de significado.
 
-**v1.1 (RFC-0004)** añade la palabra clave `references` (bloque) y la marca `[@clave]`: es
-compatible hacia atrás (ningún `.dur` v1.0 usaba `[@`), y queda incluida en la congelación.
+**Origen de v1.1:** RFC-0004 añadió `references` y `[@clave]` de forma compatible; un `.dur`
+v1.0 no podía usar esa sintaxis. El catálogo actual de plantillas se lista en §12 y en
+[`TEMPLATES.md`](TEMPLATES.md).
 
-A partir de aquí, **añadir** una palabra clave, una marca o una plantilla es romper la
-compatibilidad mayor. El `CHANGELOG.md` registra cada cambio sobre esta línea base.
+### Qué puede cambiar dentro de v1.1
+
+- Correcciones editoriales, erratas y aclaraciones que no alteren el comportamiento normativo.
+- Implementación interna, rendimiento, formatos de prueba y mejoras de accesibilidad que
+  mantengan el contrato documentado.
+- Diagnósticos nuevos, siempre con códigos nuevos, pruebas y documentación completa.
+- Extensiones opcionales y compatibles de sintaxis, semántica, plantillas o salida, **solo**
+  tras una RFC aceptada, pruebas de compatibilidad hacia atrás y actualización de SPEC,
+  gramática, manual y changelog. La RFC declara explícitamente lo que queda fuera.
+
+### Qué no puede cambiar sin una nueva versión mayor
+
+Eliminar o reinterpretar sintaxis existente, cambiar silenciosamente el resultado de un
+programa/documento válido, reutilizar diagnósticos con otro significado o romper el contrato
+público de una plantilla/salida publicada. Un cambio incompatible requiere RFC, migración y
+una línea normativa nueva (v2.0); no se introduce bajo el número v1.1.
+
 La conformidad se comprueba con el arnés [`arnes/`](../arnes/): cada ejemplo del SPEC compila
-y cada caso de error da exactamente su diagnóstico.
+y cada caso inválido da el diagnóstico declarado.
