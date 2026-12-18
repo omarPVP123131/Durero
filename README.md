@@ -14,6 +14,7 @@ estar clonado en `../abada-src`; los pasos están en [`docs/QUICKSTART.md`](docs
 
 - `docs/SPEC.md` — especificación v1.1 del lenguaje `.dur` (gramática v1.0 congelada)
 - `docs/QUICKSTART.md` — guía probada desde el clon hasta PDF + HTML
+- `docs/TEMPLATES.md` — manual de usuario para todas las plantillas editoriales
 - `docs/VERSIONING.md` — política SemVer del binario y la especificación
 - `docs/ROADMAP.md` — **roadmap maestro: 340 fases en 17 áreas**
 - `docs/RFC/` — proceso de cambio y las RFC abiertas/implementadas

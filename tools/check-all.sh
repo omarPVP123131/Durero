@@ -15,5 +15,6 @@ echo "== arnés"; ./arnes/arnes.sh | tail -1
 echo "== ejemplos"; for f in ejemplos/*.dur; do ./$BIN "$f" --out /tmp/check-all >/dev/null 2>&1 && echo "  ok $f" || { echo "  FALLA $f"; exit 1; }; done
 echo "== corpus malformado (QA-04)"; bash tools/check-malformed-corpus.sh "$BIN"
 echo "== rendimiento 1000 párrafos (QA-13)"; bash tools/check-stress-1000.sh
+echo "== manual de plantillas (DOC-07)"; bash tools/check-template-manual.sh
 echo "== determinismo (QA-11)"; bash tools/check-determinism.sh | tail -1
 echo "check-all: OK"
