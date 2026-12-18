@@ -87,6 +87,10 @@ mod tests {
         assert!(TOOLCHAIN_CHECK.contains("expected=1.85.1"));
         assert!(CI.contains("bash tools/check-toolchain.sh"));
         assert!(CI.contains("toolchain: [\"1.85.1\", \"stable\"]"));
+        assert!(CI.contains("uses: dtolnay/rust-toolchain@stable"));
+        assert!(
+            CI.contains("rustup toolchain install \"${{ matrix.toolchain }}\" --profile minimal")
+        );
         assert!(CI.contains("cargo +${{ matrix.toolchain }} test --workspace --locked"));
         assert!(CI.contains("bash tools/check-msrv.sh"));
         assert!(ROOT_CARGO.contains("rust-version = \"1.85\""));

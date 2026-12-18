@@ -136,10 +136,11 @@ jobs:
       - name: Clonar dependencia Abada-Lang fijada
         run: git clone --depth 1 --branch v1.0.0-rc.1 https://github.com/omarPVP123131/Abada-Lang.git ../abada-src
 
-      - name: Instalar toolchain de matriz
-        uses: dtolnay/rust-toolchain@${{ matrix.toolchain }}
-        with:
-          components: clippy, rustfmt
+      - name: Instalar Rust stable para utilidades de Actions
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Instalar toolchain seleccionado de la matriz
+        run: rustup toolchain install "${{ matrix.toolchain }}" --profile minimal
 
       - name: Check locked en el toolchain seleccionado
         run: cargo +${{ matrix.toolchain }} check --workspace --locked
