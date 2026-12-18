@@ -2,16 +2,25 @@
   "name": "durero",
   "displayName": "Durero",
   "description": "Sintaxis del lenguaje de documentos verificables .dur (Durero)",
-  "version": "0.0.5",
+  "version": "0.1.0",
   "publisher": "omarPVP123131",
-  "engines": { "vscode": "^1.75.0" },
-  "categories": ["Programming Languages"],
+  "engines": {
+    "vscode": "^1.75.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
   "contributes": {
     "languages": [
       {
         "id": "durero",
-        "aliases": ["Durero", "durero"],
-        "extensions": [".dur"],
+        "aliases": [
+          "Durero",
+          "durero"
+        ],
+        "extensions": [
+          ".dur"
+        ],
         "configuration": "./language-configuration.json"
       }
     ],
@@ -21,6 +30,26 @@
         "scopeName": "source.durero",
         "path": "./durero.tmLanguage.json"
       }
-    ]
-  }
+    ],
+    "commands": [
+      {
+        "command": "durero.restartLanguageServer",
+        "title": "Durero: Restart Language Server"
+      }
+    ],
+    "configuration": {
+      "title": "Durero",
+      "properties": {
+        "durero.serverPath": {
+          "type": "string",
+          "default": "durero",
+          "description": "Ruta del ejecutable de Durero que se iniciará con el subcomando lsp."
+        }
+      }
+    }
+  },
+  "main": "./extension.js",
+  "activationEvents": [
+    "onLanguage:durero"
+  ]
 }

@@ -377,7 +377,7 @@
 | HER-13 | LSP: diagnóstico en línea | hecho (Sprint 4) |
 | HER-14 | LSP: ir a la definición de etiqueta (`{ref:}`) | hecho (Sprint 4) |
 | HER-15 | LSP: formato al guardar | hecho (Sprint 4) |
-| HER-16 | Extensión de VS Code (sintaxis + LSP) | pendiente |
+| HER-16 | Extensión de VS Code (sintaxis + LSP) | hecho (Sprint 8; extensión empaquetada localmente con LSP y smoke test en `check-all`) |
 | HER-17 | Syntax highlighting TextMate (`.tmLanguage`) | hecho (Sprint 4) |
 | HER-18 | Gramática Tree-sitter | hecho (Sprint 4) |
 | HER-19 | Plugin de pandoc (lector `.dur` → AST) | pendiente |
