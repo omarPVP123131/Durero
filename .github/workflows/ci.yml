@@ -109,9 +109,9 @@ jobs:
           if-no-files-found: error
 
       - name: Cobertura de líneas ≥ 80 % (ING-16)
-        run: |
-          cargo install cargo-llvm-cov --locked --version 0.6.21
-          bash tools/check-coverage.sh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: bash tools/ci-run-with-summary.sh "Cobertura ING-16" target/coverage.log bash -c 'cargo install cargo-llvm-cov --locked --version 0.6.21 && bash tools/check-coverage.sh'
 
       - name: Guardar reporte LCOV
         if: always() && hashFiles('lcov.info') != ''
