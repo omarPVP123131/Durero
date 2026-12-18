@@ -289,6 +289,9 @@ publicación automatizada ocurren solo después de CI verde.
 | 90 | **HER-11** | Servidor local con recarga | vista previa de acceso local, recompilación tras cambios y prueba en directorio temporal | `durero serve`; `docs/LOCAL-PREVIEW.md`; `tools/check-serve.sh` prueba recarga, errores y límites de loopback; CI #21 verde; **hecho** |
 | 91 | **ECO-05** | Contenedor reproducible | toolchain/dependencias fijados; CI construye la imagen y compila un ejemplo | `Dockerfile` con digests inmutables y Ábada fijada; `tools/check-container.sh` compila offline y verifica el starter dentro de la imagen; CI #25 verde; **hecho** |
 
+**Cierre de versión:** `v0.0.10` publicada tras CI verde en `main` (#27) y en el
+tag (#28), con tarball y checksum en la [GitHub Release](https://github.com/omarPVP123131/Durero/releases/tag/v0.0.10).
+
 Detalle de alcance y secuencia: [`SPRINT-8.md`](SPRINT-8.md).
 
 ---
