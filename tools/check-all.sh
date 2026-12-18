@@ -19,5 +19,6 @@ echo "== manual de plantillas (DOC-07)"; bash tools/check-template-manual.sh
 echo "== guía de contribución (DOC-13)"; bash tools/check-contributing.sh
 echo "== línea de congelación (GOB-07)"; bash tools/check-freeze-policy.sh
 echo "== plantilla de notas de versión (GOB-10)"; bash tools/check-release-template.sh
+echo "== registro de decisiones (GOB-11)"; bash tools/check-decisions.sh
 echo "== determinismo (QA-11)"; bash tools/check-determinism.sh | tail -1
 echo "check-all: OK"

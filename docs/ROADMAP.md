@@ -460,7 +460,7 @@
 | GOB-08 | Revisión de compatibilidad antes de cada minor | pendiente |
 | GOB-09 | Archivo histórico de specs por versión | pendiente |
 | GOB-10 | Plantilla de release notes | hecho (Sprint 7, Keep a Changelog + compatibilidad y validación) |
-| GOB-11 | Registro de decisiones (`DECISIONS.md`) | pendiente |
+| GOB-11 | Registro de decisiones (`DECISIONS.md`) | hecho (Sprint 7, IDs/estados/fechas y enlaces comprobados) |
 | GOB-12 | Comité de revisión (autorevisión documentada) | pendiente |
 
 ---

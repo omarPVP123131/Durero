@@ -260,7 +260,7 @@ como MSRV y toolchain reproducible; las versiones futuras se prueban en matriz.
 | 80 | **DOC-13** | Guía de contribución | toolchain, dependencias, gates, PR, commits y pruebas documentados | `tools/check-contributing.sh` coteja instrucciones clave con CI; **hecho** |
 | 81 | **GOB-07** | Línea de congelación de lenguaje v1.1 | SPEC §13 fija base v1.0/v1.1, invariantes, extensiones compatibles por RFC y ruptura v2.0 | `tools/check-freeze-policy.sh` coteja SPEC/VERSIONING/RFC; **hecho** |
 | 82 | **GOB-10** | Plantilla de notas de versión | plantilla Keep a Changelog con cambios, seguridad, migración, CI y límites honestos | `tools/check-release-template.sh` valida secciones y gates; **hecho** |
-| 83 | **GOB-11** | Registro de decisiones | decisiones relevantes fechadas, estado y contexto; enlaces a RFC cuando aplique | checker de formato e IDs únicos; pendiente |
+| 83 | **GOB-11** | Registro de decisiones | 5 decisiones relevantes con registro fechado, estado, contexto, consecuencias y referencias | `tools/check-decisions.sh` valida IDs únicos y enlaces locales/RFC; **hecho** |
 
 **Prueba de cierre prevista:** `cargo fmt --all -- --check`, Clippy `-D warnings`,
 `cargo deny check`, matriz Rust, `cargo test --workspace --locked`,

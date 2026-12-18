@@ -50,6 +50,8 @@ mod tests {
     const FREEZE_CHECK: &str = include_str!("../../../tools/check-freeze-policy.sh");
     const RELEASE_TEMPLATE: &str = include_str!("../../../docs/RELEASE_NOTES_TEMPLATE.md");
     const RELEASE_TEMPLATE_CHECK: &str = include_str!("../../../tools/check-release-template.sh");
+    const DECISIONS: &str = include_str!("../../../docs/DECISIONS.md");
+    const DECISIONS_CHECK: &str = include_str!("../../../tools/check-decisions.sh");
     const COVERAGE: &str = include_str!("../../../tools/check-coverage.sh");
     const RELEASE_SIZE: &str = include_str!("../../../tools/check-release-size.sh");
     const DENY: &str = include_str!("../../../deny.toml");
@@ -107,6 +109,9 @@ mod tests {
         assert!(CHECK_ALL.contains("check-release-template.sh"));
         assert!(RELEASE_TEMPLATE.contains("### Seguridad"));
         assert!(RELEASE_TEMPLATE_CHECK.contains("tools/check-all.sh"));
+        assert!(CHECK_ALL.contains("check-decisions.sh"));
+        assert!(DECISIONS.contains("## D-0001") && DECISIONS.contains("## D-0005"));
+        assert!(DECISIONS_CHECK.contains("duplicate decision ID"));
         assert!(STRESS_CHECK.contains("range(1, 1001)"));
         assert!(STRESS_CHECK.contains("rounds = 3"));
         assert!(CI.contains("target/qa-13-1000-paragraphs.md"));
