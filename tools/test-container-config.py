@@ -8,8 +8,9 @@ dockerfile = (root / "Dockerfile").read_text()
 build = (root / "tools/check-container.sh").read_text()
 workflow = (root / ".github/workflows/ci.yml").read_text()
 
-assert re.search(r"FROM --platform=linux/amd64 rust:1\.85\.1-bookworm@sha256:[0-9a-f]{64} AS build", dockerfile)
-assert re.search(r"FROM --platform=linux/amd64 debian:bookworm-slim@sha256:[0-9a-f]{64} AS runtime", dockerfile)
+assert re.search(r"FROM rust:1\.85\.1-bookworm@sha256:[0-9a-f]{64} AS build", dockerfile)
+assert re.search(r"FROM debian:bookworm-slim@sha256:[0-9a-f]{64} AS runtime", dockerfile)
+assert "RUSTUP_TOOLCHAIN=1.85.1" in dockerfile
 assert "cargo build --release --locked --offline -p durero-cli" in dockerfile
 assert "CARGO_NET_OFFLINE=true" in dockerfile
 assert "durero check plantillas/informe/main.dur" in dockerfile
