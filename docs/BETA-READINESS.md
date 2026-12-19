@@ -53,9 +53,12 @@ superficies candidatas en promesas.
 - `bash tools/check-pdf-integrity.sh`: **NO EJECUTADO**. El comando detuvo la
   comprobación al no encontrar `qpdf` (y `mutool` tampoco está instalado). Los
   tests internos que emiten PDF sí pasaron; no sustituyen parsers independientes.
-- CI remoto y publicación: **PENDIENTES**. En el snapshot medido (`d9638bf`),
-  `main` contenía siete commits locales por delante de `origin/main`; no se
-  afirma que el workflow haya ejecutado o que Pages esté configurado.
+- CI remoto y publicación: **PENDIENTES**. El primer push de la revisión disparó
+  [run #31](https://github.com/omarPVP123131/Durero/actions/runs/50530437174),
+  que GitHub rechazó antes de iniciar jobs: `runner.temp` no está disponible en
+  `jobs.<job_id>.env`. La ruta del smoke se corrigió localmente a
+  `/tmp/durero-custom-target`; el commit correctivo y su nuevo run aún están
+  pendientes. Tampoco se confirmó que Pages esté configurado.
 
 ## Condiciones para cambiar la recomendación
 

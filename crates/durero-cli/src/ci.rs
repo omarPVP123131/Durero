@@ -190,6 +190,7 @@ mod tests {
         assert!(PAGES_CHECK.contains("actions/deploy-pages@v4"));
         assert!(CHECK_ALL.contains("check-cold-build-config.py"));
         assert!(COLD_BUILD_CHECK.contains("RUNS = 3"));
+        assert!(CI.contains("CARGO_TARGET_DIR: /tmp/durero-custom-target"));
         assert!(COLD_BUILD_BENCH.contains("CARGO_TARGET_DIR"));
         assert!(COLD_BUILD_DOC.contains("120.000 ms"));
         assert!(ADR_INDEX.contains("ADR-0001") && ADR_INDEX.contains("ADR-0003"));

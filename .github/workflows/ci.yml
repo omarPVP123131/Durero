@@ -184,7 +184,7 @@ jobs:
     permissions:
       contents: read
     env:
-      CARGO_TARGET_DIR: ${{ runner.temp }}/durero-custom-target
+      CARGO_TARGET_DIR: /tmp/durero-custom-target
     timeout-minutes: 60
     steps:
       - name: Clonar Durero
