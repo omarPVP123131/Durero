@@ -63,6 +63,8 @@ mod tests {
     const CONTAINER_DOC: &str = include_str!("../../../docs/CONTAINER.md");
     const COMPATIBILITY_DOC: &str = include_str!("../../../docs/COMPATIBILITY.md");
     const COMPATIBILITY_CHECK: &str = include_str!("../../../tools/check-compatibility-audit.py");
+    const MIGRATION_DOC: &str = include_str!("../../../docs/MIGRATION-0.1.md");
+    const MIGRATION_CHECK: &str = include_str!("../../../tools/check-migration-guide.py");
     const CONTRIBUTING_CHECK: &str = include_str!("../../../tools/check-contributing.sh");
     const FREEZE_CHECK: &str = include_str!("../../../tools/check-freeze-policy.sh");
     const RELEASE_TEMPLATE: &str = include_str!("../../../docs/RELEASE_NOTES_TEMPLATE.md");
@@ -165,6 +167,9 @@ mod tests {
         assert!(CHECK_ALL.contains("check-compatibility-audit.py"));
         assert!(COMPATIBILITY_CHECK.contains("docs/DIAGNOSTICS.md"));
         assert!(COMPATIBILITY_DOC.contains("Auditoría GOB-08"));
+        assert!(CHECK_ALL.contains("check-migration-guide.py"));
+        assert!(MIGRATION_CHECK.contains("COMPATIBILITY.md"));
+        assert!(MIGRATION_DOC.contains("Guía de migración hacia Durero 0.1.0"));
         assert!(CHECK_ALL.contains("check-contributing.sh"));
         assert!(CONTRIBUTING_CHECK.contains("CONTRIBUTING.md"));
         assert!(CHECK_ALL.contains("check-freeze-policy.sh"));

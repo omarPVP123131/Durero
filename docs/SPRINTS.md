@@ -304,8 +304,8 @@ curso. Alcance y supuestos acordados en [`SPRINT-9.md`](SPRINT-9.md). Mantiene
 
 | # | ID | Fase | Entregable / aceptación resumida | Estado |
 |---|---|---|---|---|
-| 92 | **GOB-08** | Auditoría de compatibilidad | `docs/COMPATIBILITY.md` clasifica CLI, API, formatos y diagnósticos | en curso |
-| 93 | **DOC-15** | Guía de migración beta | pasos 0.0.x→0.1.0 basados en cambios reales; enlaces verificados | pendiente |
+| 92 | **GOB-08** | Auditoría de compatibilidad | `docs/COMPATIBILITY.md` clasifica CLI, API, formatos y diagnósticos | hecho (`d4fbb8d`) |
+| 93 | **DOC-15** | Guía de migración beta | pasos 0.0.x→0.1.0 basados en cambios reales; enlaces verificados | en curso |
 | 94 | **DOC-14** | Sitio de documentación | sitio estático generado reproduciblemente con Durero | pendiente |
 | 95 | **ING-17** | Publicar documentación | CI verifica y publica el sitio estático con permisos mínimos | pendiente |
 | 96 | **ING-18** | Build en frío | medir tres builds en `ubuntu-latest` sin caché; meta <2 min | pendiente |

@@ -445,7 +445,7 @@
 | DOC-12 | Guía de plantillas para diseñadores (geometría, colores) | hecho (Sprint 8; métricas cotejadas con `params()` y checker en `check-all`) |
 | DOC-13 | Guía de contribución (`CONTRIBUTING.md`) | hecho (Sprint 7, checker sincroniza gates con CI) |
 | DOC-14 | Sitio de documentación generado con el propio Durero | Sprint 9 aprobado |
-| DOC-15 | Guía de compatibilidad y migración `0.0.x → 0.1.0` | Sprint 9 aprobado; se deriva de GOB-08 |
+| DOC-15 | Guía de compatibilidad y migración `0.0.x → 0.1.0` | en curso (Sprint 9 fase 93; `docs/MIGRATION-0.1.md`) |
 
 ## M16 · Gobernanza y versionado (GOB) — 12 fases
 
