@@ -1,7 +1,7 @@
 # Durero — roadmap maestro
 
 > **Estado base**: `v0.0.10` publicada (Sprint 8 cerrado; CI de `main` #27 y CI del tag #28 verdes; release con fuentes/checksum) / lenguaje `.dur` v1.1 (v1.0 congelada + RFC-0004). RFC 0001–0005, 0007–0011 implementadas.
-> **Sprints y criterios de aceptación**: `docs/SPRINTS.md`.
+> **Sprints y criterios de aceptación**: `docs/SPRINTS.md`. Sprint 9 es solo borrador no aprobado (`docs/SPRINT-9.md`).
 > **Objetivo**: de prototipo sólido a proyecto maduro y funcional — compilador de
 > documentos verificables con calidad de producción, tipografía de oficio y un
 > ecosistema alrededor.
@@ -54,17 +54,17 @@
 | ING-10 | Pruebas unitarias dentro de cada crate (`#[cfg(test)]`) | hecho (Sprint 1, v0.0.3) |
 | ING-11 | `cargo deny` / auditoría de licencias y avisos de seguridad | hecho (Sprint 7, advisories/licencias/fuentes; aclaración Ábada con hashes) |
 | ING-12 | Perfil de release con LTO y `strip`; binario < 5 MB | hecho (Sprint 6, 2.62 MB) |
-| ING-13 | Publicación de releases: tarball reproducible, checksum y GitHub Release tras CI verde | hecho (Sprint 7; workflow `ci.yml`, release v0.0.9) |
+| ING-13 | Publicación de releases: tarball reproducible, checksum y GitHub Release tras CI verde | hecho (Sprint 7/8; workflow `ci.yml`, release v0.0.10) |
 | ING-14 | `rust-toolchain.toml` fijando la versión de Rust | hecho (Sprint 7, Rust 1.85.1 con rustfmt/Clippy) |
 | ING-15 | Matriz de versiones de Rust soportadas (MSRV) | hecho (Sprint 7, Rust 1.85.1 y stable; metadata MSRV comprobada) |
 | ING-16 | Cobertura de líneas con `llvm-cov` ≥ 80 % | hecho (Sprint 6, 87.50 %) |
-| ING-17 | `cargo doc` limpio y publicado (docs.rs o similar) | parcial: cargo doc limpio Sprint 6; publicar docs.rs pendiente |
-| ING-18 | Tiempo de compilación en frío < 2 min (medir y trocear) | pendiente |
+| ING-17 | `cargo doc` limpio y publicado (docs.rs o similar) | parcial; propuesta Sprint 9: publicar el sitio estático (destino pendiente de aprobación) |
+| ING-18 | Tiempo de compilación en frío < 2 min (medir y trocear) | propuesta Sprint 9; umbral y runner por aprobar |
 | ING-19 | Script `tools/check-all.sh` = check+test+arnés+ejemplos | hecho (Sprint 1, v0.0.3) |
 | ING-20 | Pre-commit hook local (o `tools/hooks/`) | hecho (`tools/hooks/pre-commit`; instalación documentada) |
 | ING-21 | Versión única leída de `Cargo.toml` y expuesta en `--version` | hecho (Sprint 1, v0.0.3) |
-| ING-22 | Eliminar `target/` del flujo de trabajo; builds en `CARGO_TARGET_DIR` | pendiente |
-| ING-23 | Registro de decisiones de arquitectura (`docs/adr/`) | pendiente |
+| ING-22 | Eliminar `target/` del flujo de trabajo; builds en `CARGO_TARGET_DIR` | propuesta Sprint 9 |
+| ING-23 | Registro de decisiones de arquitectura (`docs/adr/`) | propuesta Sprint 9 |
 | ING-24 | Política de compatibilidad semántica (SemVer documentado) | hecho (Sprint 6, `docs/VERSIONING.md`) |
 
 ## M1 · Lenguaje `.dur` (LEN) — 30 fases
@@ -438,13 +438,14 @@
 | DOC-05 | Ejemplos `.dur` con figuras | hecho |
 | DOC-06 | Guía de inicio rápido (quickstart) | hecho (Sprint 6, probado de cero a PDF/HTML) |
 | DOC-07 | Manual del usuario por plantilla | hecho (Sprint 7, 10 perfiles + alias verificados) |
-| DOC-08 | Recetario (cookbook) con 30 recetas | pendiente |
+| DOC-08 | Recetario (cookbook) con 30 recetas | hecho (Sprint 8; CI #15) |
 | DOC-09 | Guía de estilos y convenciones del `.dur` | hecho (Sprint 8; `docs/STYLE-GUIDE.md`, checker ejecutable en `check-all`) |
 | DOC-10 | Referencia de diagnósticos `D0xxx` y `E0xxx` | hecho (Sprint 6, cotejado contra fuentes) |
 | DOC-11 | Tutorial de figuras y tablas | hecho (Sprint 8; fuente ejecutable y PDF/HTML verificados en `check-all`) |
 | DOC-12 | Guía de plantillas para diseñadores (geometría, colores) | hecho (Sprint 8; métricas cotejadas con `params()` y checker en `check-all`) |
 | DOC-13 | Guía de contribución (`CONTRIBUTING.md`) | hecho (Sprint 7, checker sincroniza gates con CI) |
-| DOC-14 | Sitio de documentación generado con el propio Durero | pendiente |
+| DOC-14 | Sitio de documentación generado con el propio Durero | propuesta Sprint 9 |
+| DOC-15 | Guía de compatibilidad y migración `0.0.x → 0.1.0` | candidata nueva para Sprint 9; pendiente de aprobación |
 
 ## M16 · Gobernanza y versionado (GOB) — 12 fases
 
@@ -457,11 +458,11 @@
 | GOB-05 | Proceso RFC documentado (`docs/RFC/README.md`) | hecho (v0.0.2) |
 | GOB-06 | Política de versiones: 0.0.x → 0.1 → 1.0 | hecho (Sprint 6, gates de promoción) |
 | GOB-07 | Línea de congelación: v1.1 y qué puede cambiar | hecho (Sprint 7, compatibilidad, RFC y ruptura mayor definidos) |
-| GOB-08 | Revisión de compatibilidad antes de cada minor | pendiente |
+| GOB-08 | Revisión de compatibilidad antes de cada minor | propuesta Sprint 9 (auditoría para posible 0.1.0) |
 | GOB-09 | Archivo histórico de specs por versión | pendiente |
 | GOB-10 | Plantilla de release notes | hecho (Sprint 7, Keep a Changelog + compatibilidad y validación) |
 | GOB-11 | Registro de decisiones (`DECISIONS.md`) | hecho (Sprint 7, IDs/estados/fechas y enlaces comprobados) |
-| GOB-12 | Comité de revisión (autorevisión documentada) | pendiente |
+| GOB-12 | Comité de revisión (autorevisión documentada) | propuesta Sprint 9 (revisión de aptitud beta) |
 
 ---
 
@@ -493,5 +494,7 @@
   starters, VS Code/LSP, preview local y contenedor reproducible; [release
   publicada](https://github.com/omarPVP123131/Durero/releases/tag/v0.0.10) con
   tarball y checksum después de CI verde en `main` (#27) y el tag (#28).
-- **v0.1.0 — «maduro»**: meta posterior; fases restantes seleccionadas con CI
-  verde y cobertura ≥ 80 %.
+- **v0.1.0 — «beta/maduro»**: meta posterior, no aprobada todavía. La propuesta
+  [`Sprint 9`](SPRINT-9.md) plantea auditoría de compatibilidad, migración y gates;
+  la promoción solo se evaluará tras aprobar alcance, completar el sprint y pasar
+  CI/cobertura ≥80 % según `docs/VERSIONING.md`.
