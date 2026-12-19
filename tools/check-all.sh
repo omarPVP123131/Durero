@@ -32,5 +32,6 @@ echo "== auditoría de compatibilidad beta (GOB-08)"; python3 tools/check-compat
 echo "== guía de migración beta (DOC-15)"; python3 tools/check-migration-guide.py
 echo "== sitio documental reproducible (DOC-14)"; python3 tools/build-docs-site.py --output target/docs-site
 echo "== publicación protegida del sitio (ING-17)"; python3 tools/check-pages-workflow.py
+echo "== compuerta de build en frío (ING-18)"; python3 tools/check-cold-build-config.py
 echo "== determinismo (QA-11)"; bash tools/check-determinism.sh | tail -1
 echo "check-all: OK"

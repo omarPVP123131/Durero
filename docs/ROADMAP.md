@@ -59,7 +59,7 @@
 | ING-15 | Matriz de versiones de Rust soportadas (MSRV) | hecho (Sprint 7, Rust 1.85.1 y stable; metadata MSRV comprobada) |
 | ING-16 | Cobertura de líneas con `llvm-cov` ≥ 80 % | hecho (Sprint 6, 87.50 %) |
 | ING-17 | `cargo doc` limpio y publicado (docs.rs o similar) | en curso (Sprint 9 fase 95: GitHub Pages por Actions, deploy con permisos mínimos; falta configurar el origen Pages del repo) |
-| ING-18 | Tiempo de compilación en frío < 2 min (medir y trocear) | Sprint 9 aprobado; tres builds sin caché en `ubuntu-latest`, meta <2 min |
+| ING-18 | Tiempo de compilación en frío < 2 min (medir y trocear) | en curso (fase 96: 3 builds limpios offline en `ubuntu-latest`, gate por máximo <2 min; falta el primer reporte CI) |
 | ING-19 | Script `tools/check-all.sh` = check+test+arnés+ejemplos | hecho (Sprint 1, v0.0.3) |
 | ING-20 | Pre-commit hook local (o `tools/hooks/`) | hecho (`tools/hooks/pre-commit`; instalación documentada) |
 | ING-21 | Versión única leída de `Cargo.toml` y expuesta en `--version` | hecho (Sprint 1, v0.0.3) |

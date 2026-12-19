@@ -307,8 +307,8 @@ curso. Alcance y supuestos acordados en [`SPRINT-9.md`](SPRINT-9.md). Mantiene
 | 92 | **GOB-08** | Auditoría de compatibilidad | `docs/COMPATIBILITY.md` clasifica CLI, API, formatos y diagnósticos | hecho (`d4fbb8d`) |
 | 93 | **DOC-15** | Guía de migración beta | pasos 0.0.x→0.1.0 basados en cambios reales; enlaces verificados | hecho (`60eef40`) |
 | 94 | **DOC-14** | Sitio de documentación | sitio estático generado reproduciblemente con Durero | hecho (`271b222`) |
-| 95 | **ING-17** | Publicar documentación | CI verifica y publica el sitio estático con permisos mínimos | en curso |
-| 96 | **ING-18** | Build en frío | medir tres builds en `ubuntu-latest` sin caché; meta <2 min | pendiente |
+| 95 | **ING-17** | Publicar documentación | CI verifica y publica el sitio estático con permisos mínimos | en curso (requiere push autenticado y Pages activado) |
+| 96 | **ING-18** | Build en frío | tres builds limpios offline en `ubuntu-latest`, mediana/máximo y gate max <2 min | en curso (gate listo; falta resultado CI) |
 | 97 | **ING-22** | Aislar target | workflows/scripts respetan `CARGO_TARGET_DIR` personalizado | pendiente |
 | 98 | **ING-23** | ADRs | registro técnico estructurado, fechado y validado | pendiente |
 | 99 | **GOB-12** | Revisión beta | autorevisión documentada y recomendación apto/no apto; sin tag | pendiente |

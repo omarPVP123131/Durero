@@ -23,7 +23,7 @@ assert "uses: actions/upload-pages-artifact@v4" in test_job
 assert "path: target/docs-site/" in test_job
 assert "pages: write" not in test_job and "id-token: write" not in test_job
 assert "if: github.event_name == 'push' && github.ref == 'refs/heads/main'" in publish
-assert "needs: [test, toolchain-matrix]" in publish
+assert "needs: [test, toolchain-matrix, cold-build]" in publish
 assert "uses: actions/deploy-pages@v4" in publish
 assert "name: github-pages" in publish and "steps.deployment.outputs.page_url" in publish
 assert "cancel-in-progress: false" in publish

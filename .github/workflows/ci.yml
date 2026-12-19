@@ -142,10 +142,43 @@ jobs:
         with:
           path: target/docs-site/
 
+  cold-build:
+    name: Tres builds en frío (<2 min)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 30
+    steps:
+      - name: Clonar Durero
+        uses: actions/checkout@v4
+
+      - name: Clonar dependencia Abada-Lang fijada
+        run: |
+          git clone --depth 1 --branch v1.0.0-rc.1 https://github.com/omarPVP123131/Abada-Lang.git ../abada-src
+          test "$(git -C ../abada-src rev-parse HEAD)" = "4a9d8e1757f57e8d306d6c9ecc8cb60f5c85f6e8"
+
+      - name: Instalar Rust 1.85.1 (toolchain medido)
+        uses: dtolnay/rust-toolchain@1.85.1
+
+      - name: Medir tres builds con Cargo homes y targets limpios
+        env:
+          DURERO_COLD_BUILD_RUNNER: ubuntu-latest
+        run: python3 tools/bench-cold-build.py
+
+      - name: Guardar mediciones, incluso si falla el umbral
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: durero-cold-build-report
+          path: |
+            target/cold-build-report.md
+            target/cold-build-failure.log
+          if-no-files-found: warn
+
   publish-docs:
     name: Publicar documentación en GitHub Pages
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [test, toolchain-matrix]
+    needs: [test, toolchain-matrix, cold-build]
     runs-on: ubuntu-latest
     permissions:
       pages: write
@@ -198,7 +231,7 @@ jobs:
   publish-release:
     name: Publicar GitHub Release tras CI verde
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [test, toolchain-matrix]
+    needs: [test, toolchain-matrix, cold-build]
     runs-on: ubuntu-latest
     permissions:
       contents: write

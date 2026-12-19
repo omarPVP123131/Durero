@@ -69,6 +69,9 @@ mod tests {
     const SITE_BUILDER: &str = include_str!("../../../tools/build-docs-site.py");
     const SITE_INDEX: &str = include_str!("../../../docs/site-src/index.dur");
     const PAGES_CHECK: &str = include_str!("../../../tools/check-pages-workflow.py");
+    const COLD_BUILD_CHECK: &str = include_str!("../../../tools/check-cold-build-config.py");
+    const COLD_BUILD_BENCH: &str = include_str!("../../../tools/bench-cold-build.py");
+    const COLD_BUILD_DOC: &str = include_str!("../../../docs/BUILD-PERFORMANCE.md");
     const CONTRIBUTING_CHECK: &str = include_str!("../../../tools/check-contributing.sh");
     const FREEZE_CHECK: &str = include_str!("../../../tools/check-freeze-policy.sh");
     const RELEASE_TEMPLATE: &str = include_str!("../../../docs/RELEASE_NOTES_TEMPLATE.md");
@@ -117,7 +120,7 @@ mod tests {
         assert!(CI.contains("cargo +${{ matrix.toolchain }} test --workspace --locked"));
         assert!(CI.contains("tags: [\"v*\"]"));
         assert!(CI.contains("publish-release:"));
-        assert!(CI.contains("needs: [test, toolchain-matrix]"));
+        assert!(CI.contains("needs: [test, toolchain-matrix, cold-build]"));
         assert!(CI.contains("contents: write"));
         assert!(CI.contains("git archive --format=tar"));
         assert!(CI.contains("sha256sum"));
@@ -182,6 +185,10 @@ mod tests {
         assert!(CHECK_ALL.contains("check-pages-workflow.py"));
         assert!(PAGES_CHECK.contains("pages: write") && PAGES_CHECK.contains("id-token: write"));
         assert!(PAGES_CHECK.contains("actions/deploy-pages@v4"));
+        assert!(CHECK_ALL.contains("check-cold-build-config.py"));
+        assert!(COLD_BUILD_CHECK.contains("RUNS = 3"));
+        assert!(COLD_BUILD_BENCH.contains("CARGO_TARGET_DIR"));
+        assert!(COLD_BUILD_DOC.contains("120.000 ms"));
         assert!(CHECK_ALL.contains("check-contributing.sh"));
         assert!(CONTRIBUTING_CHECK.contains("CONTRIBUTING.md"));
         assert!(CHECK_ALL.contains("check-freeze-policy.sh"));
