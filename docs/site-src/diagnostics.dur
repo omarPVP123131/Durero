@@ -1,0 +1,25 @@
+title Diagnósticos
+template article
+
+section Interpretación
+
+Los códigos identifican la clase del problema. `D` y `W` los emite Durero; `E` corresponde al verificador Ábada fijado. El CLI puede incluir un código `E0xxx` dentro de un `D0101`: conserva ambos al reportarlo.
+
+section Errores frecuentes
+
+table
+Código | Significado breve
+:----- | :--------------
+D0101 | Ábada rechazó el módulo sintetizado; revisa el código E interior.
+D0120 | Un contrato assert no produjo un Boolean o no pudo evaluarse.
+D0210 | Un contrato editorial assert evaluó a falso; la emisión se bloquea.
+D0900 | Error estructural o de sintaxis en el documento .dur.
+D0901 | Una cita con clave no tiene entrada bibliográfica.
+W0100 | Posible error tipográfico en una palabra clave.
+W0101 | La figura apunta a un archivo inexistente.
+W0200 | durero fmt --check encontró cambios de formato.
+end
+
+section Referencia
+
+Esta página resume los diagnósticos publicados. Consulta también [Compatibilidad](compatibility.html) y [Inicio rápido](quickstart.html).

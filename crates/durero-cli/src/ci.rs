@@ -65,6 +65,9 @@ mod tests {
     const COMPATIBILITY_CHECK: &str = include_str!("../../../tools/check-compatibility-audit.py");
     const MIGRATION_DOC: &str = include_str!("../../../docs/MIGRATION-0.1.md");
     const MIGRATION_CHECK: &str = include_str!("../../../tools/check-migration-guide.py");
+    const SITE_DOC: &str = include_str!("../../../docs/SITE.md");
+    const SITE_BUILDER: &str = include_str!("../../../tools/build-docs-site.py");
+    const SITE_INDEX: &str = include_str!("../../../docs/site-src/index.dur");
     const CONTRIBUTING_CHECK: &str = include_str!("../../../tools/check-contributing.sh");
     const FREEZE_CHECK: &str = include_str!("../../../tools/check-freeze-policy.sh");
     const RELEASE_TEMPLATE: &str = include_str!("../../../docs/RELEASE_NOTES_TEMPLATE.md");
@@ -170,6 +173,11 @@ mod tests {
         assert!(CHECK_ALL.contains("check-migration-guide.py"));
         assert!(MIGRATION_CHECK.contains("COMPATIBILITY.md"));
         assert!(MIGRATION_DOC.contains("Guía de migración hacia Durero 0.1.0"));
+        assert!(CHECK_ALL.contains("build-docs-site.py"));
+        assert!(SITE_BUILDER.contains("el build no es reproducible"));
+        assert!(SITE_BUILDER.contains("recurso o stylesheet remoto no fijado"));
+        assert!(SITE_INDEX.contains("[Inicio rápido](quickstart.html)"));
+        assert!(SITE_DOC.contains("target/docs-site/"));
         assert!(CHECK_ALL.contains("check-contributing.sh"));
         assert!(CONTRIBUTING_CHECK.contains("CONTRIBUTING.md"));
         assert!(CHECK_ALL.contains("check-freeze-policy.sh"));

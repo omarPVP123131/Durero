@@ -1,0 +1,14 @@
+title Documentación de Durero
+template article
+
+section Documentación verificable
+
+Durero compone documentos con cálculos y contratos comprobables. Este sitio es estático, está escrito en fuentes versionadas y sus páginas se generan con Durero.
+
+section Guías y referencias
+
+- [Inicio rápido](quickstart.html) — compila Durero, verifica un documento y genera salidas.
+- [Lenguaje .dur](language.html) — orientación sobre sintaxis y versión normativa.
+- [Compatibilidad](compatibility.html) — alcance observado y límites del contrato.
+- [Migración a 0.1.0](migration.html) — evidencia actual y pasos para actualizar proyectos.
+- [Diagnósticos](diagnostics.html) — cómo interpretar los códigos emitidos.

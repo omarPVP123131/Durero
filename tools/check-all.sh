@@ -30,5 +30,6 @@ echo "== plantilla de notas de versión (GOB-10)"; bash tools/check-release-temp
 echo "== registro de decisiones (GOB-11)"; bash tools/check-decisions.sh
 echo "== auditoría de compatibilidad beta (GOB-08)"; python3 tools/check-compatibility-audit.py
 echo "== guía de migración beta (DOC-15)"; python3 tools/check-migration-guide.py
+echo "== sitio documental reproducible (DOC-14)"; python3 tools/build-docs-site.py --output target/docs-site
 echo "== determinismo (QA-11)"; bash tools/check-determinism.sh | tail -1
 echo "check-all: OK"

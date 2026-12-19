@@ -1,0 +1,18 @@
+title Lenguaje .dur
+template article
+
+section Línea normativa
+
+La especificación vigente es `.dur` v1.1, compatible con la base v1.0 y RFC-0004. La versión del lenguaje es independiente de la versión del ejecutable.
+
+section Estructura típica
+
+Un documento combina metadatos como `title` y `author`, encabezados `section`, prosa, bloques `calc` y contratos `assert`. Los valores interpolados proceden de cálculos verificados; no se transcriben manualmente.
+
+section Reglas de cambio
+
+La gramática y la semántica v1.1 están congeladas. Un cambio observable requiere RFC aceptada, pruebas de compatibilidad y actualización de la especificación, gramática y documentación. Consulta la [referencia de compatibilidad](compatibility.html) para conocer los límites vigentes del contrato.
+
+section Más información
+
+[Inicio rápido](quickstart.html) · [Referencia de compatibilidad](compatibility.html) · [Índice de documentación](index.html)

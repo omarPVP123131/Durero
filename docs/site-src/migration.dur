@@ -1,0 +1,18 @@
+title Migración a 0.1.0
+template article
+
+section Situación actual
+
+`v0.1.0` aún no está etiquetada ni autorizada para publicarse. Desde la base `v0.0.10`, Sprint 9 no ha identificado una edición de fuentes necesaria: `.dur` v1.1 y el uso normal de la CLI permanecen sin cambios deliberados.
+
+section Cómo actualizar
+
+Revisa las secciones de compatibilidad y migración del changelog, compila la revisión deseada con el quickstart, ejecuta `durero check` sobre tus documentos y compara las salidas relevantes. No se promete igualdad de bytes entre versiones.
+
+section Advertencia histórica
+
+El historial de cada `0.0.x` no siempre contiene una declaración uniforme de migración. No infieras compatibilidad histórica completa ni apliques cambios hipotéticos; valida desde tu versión de origen. La API Rust no tiene una migración garantizada.
+
+section Referencias
+
+Consulta la [versión detallada de la guía](migration.html), el [inventario de compatibilidad](compatibility.html) y el [inicio rápido](quickstart.html).
