@@ -39,5 +39,6 @@ echo "== sitio documental reproducible (DOC-14)"; python3 tools/build-docs-site.
 echo "== publicación protegida del sitio (ING-17)"; python3 tools/check-pages-workflow.py
 echo "== compuerta de build en frío (ING-18)"; python3 tools/check-cold-build-config.py
 echo "== CARGO_TARGET_DIR personalizado (ING-22)"; bash tools/check-target-dir-config.sh
+echo "== registro de ADR (ING-23)"; python3 tools/check-adrs.py
 echo "== determinismo (QA-11)"; bash tools/check-determinism.sh | tail -1
 echo "check-all: OK"

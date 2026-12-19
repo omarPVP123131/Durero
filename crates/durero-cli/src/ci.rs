@@ -72,6 +72,9 @@ mod tests {
     const COLD_BUILD_CHECK: &str = include_str!("../../../tools/check-cold-build-config.py");
     const COLD_BUILD_BENCH: &str = include_str!("../../../tools/bench-cold-build.py");
     const COLD_BUILD_DOC: &str = include_str!("../../../docs/BUILD-PERFORMANCE.md");
+    const ADR_INDEX: &str = include_str!("../../../docs/adr/README.md");
+    const ADR_DOC: &str = include_str!("../../../docs/adr/0001-generated-docs-site.md");
+    const ADR_CHECK: &str = include_str!("../../../tools/check-adrs.py");
     const CONTRIBUTING_CHECK: &str = include_str!("../../../tools/check-contributing.sh");
     const FREEZE_CHECK: &str = include_str!("../../../tools/check-freeze-policy.sh");
     const RELEASE_TEMPLATE: &str = include_str!("../../../docs/RELEASE_NOTES_TEMPLATE.md");
@@ -189,6 +192,10 @@ mod tests {
         assert!(COLD_BUILD_CHECK.contains("RUNS = 3"));
         assert!(COLD_BUILD_BENCH.contains("CARGO_TARGET_DIR"));
         assert!(COLD_BUILD_DOC.contains("120.000 ms"));
+        assert!(ADR_INDEX.contains("ADR-0001") && ADR_INDEX.contains("ADR-0003"));
+        assert!(ADR_DOC.contains("Alternativas consideradas"));
+        assert!(ADR_CHECK.contains("ancla inexistente"));
+        assert!(CHECK_ALL.contains("check-adrs.py"));
         assert!(CHECK_ALL.contains("check-contributing.sh"));
         assert!(CONTRIBUTING_CHECK.contains("CONTRIBUTING.md"));
         assert!(CHECK_ALL.contains("check-freeze-policy.sh"));
