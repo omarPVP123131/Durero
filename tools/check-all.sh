@@ -41,5 +41,6 @@ echo "== compuerta de build en frío (ING-18)"; python3 tools/check-cold-build-c
 echo "== CARGO_TARGET_DIR personalizado (ING-22)"; bash tools/check-target-dir-config.sh
 echo "== registro de ADR (ING-23)"; python3 tools/check-adrs.py
 echo "== revisión de preparación beta (GOB-12)"; python3 tools/check-beta-readiness.py
+echo "== CI nativo Windows/macOS"; python3 tools/check-cross-platform-ci.py
 echo "== determinismo (QA-11)"; bash tools/check-determinism.sh | tail -1
 echo "check-all: OK"

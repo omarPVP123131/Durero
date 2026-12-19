@@ -123,7 +123,9 @@ mod tests {
         assert!(CI.contains("cargo +${{ matrix.toolchain }} test --workspace --locked"));
         assert!(CI.contains("tags: [\"v*\"]"));
         assert!(CI.contains("publish-release:"));
-        assert!(CI.contains("needs: [test, toolchain-matrix, cold-build, target-dir-smoke]"));
+        assert!(CI.contains(
+            "needs: [test, toolchain-matrix, cold-build, target-dir-smoke, cross-platform]"
+        ));
         assert!(CI.contains("contents: write"));
         assert!(CI.contains("git archive --format=tar"));
         assert!(CI.contains("sha256sum"));

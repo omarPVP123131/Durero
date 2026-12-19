@@ -35,6 +35,6 @@ assert "120.000 ms" in doc and "mediana, máximo" in doc
 smoke = job("target-dir-smoke")
 assert "CARGO_TARGET_DIR: /tmp/durero-custom-target" in smoke
 assert "runner.temp" not in smoke, "runner context is unavailable in job-level env"
-assert "needs: [test, toolchain-matrix, cold-build, target-dir-smoke]" in job("publish-docs")
-assert "needs: [test, toolchain-matrix, cold-build, target-dir-smoke]" in job("publish-release")
+assert "needs: [test, toolchain-matrix, cold-build, target-dir-smoke, cross-platform]" in job("publish-docs")
+assert "needs: [test, toolchain-matrix, cold-build, target-dir-smoke, cross-platform]" in job("publish-release")
 print("ING-18 cold build: 3 isolated offline builds, max<120s gate and deploy/release dependencies verified")
