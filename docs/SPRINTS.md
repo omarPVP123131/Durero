@@ -296,23 +296,22 @@ Detalle de alcance y secuencia: [`SPRINT-8.md`](SPRINT-8.md).
 
 ---
 
-## Sprint 9 — «Preparación beta y contratos públicos» · PROPUESTA (no aprobada)
+## Sprint 9 — «Preparación beta y contratos públicos» · APROBADO · en curso · objetivo de preparación v0.1.0
 
-Borrador de ocho fases candidatas hacia una posible `0.1.0`; no autoriza cambios
-ni bump de versión. Alcance completo y decisiones por aprobar en
-[`SPRINT-9.md`](SPRINT-9.md). Mantiene `.dur` v1.1 congelado, un commit por fase
-y cierre de versionado/tag separado.
+Sprint aprobado con ocho fases hacia la preparación de `0.1.0`; ejecución en
+curso. Alcance y supuestos acordados en [`SPRINT-9.md`](SPRINT-9.md). Mantiene
+`.dur` v1.1 congelado, un commit por fase y cierre de versionado/tag separado.
 
-| # | ID | Candidata | Entregable / aceptación resumida |
-|---|---|---|---|
-| 92 | **GOB-08** | Auditoría de compatibilidad | `docs/COMPATIBILITY.md` clasifica CLI, API, formatos y diagnósticos |
-| 93 | **DOC-15** | Guía de migración beta | pasos 0.0.x→0.1.0 basados en cambios reales; enlaces verificados |
-| 94 | **DOC-14** | Sitio de documentación | sitio estático generado reproduciblemente con Durero |
-| 95 | **ING-17** | Publicar documentación | CI verifica y publica el sitio estático con permisos mínimos |
-| 96 | **ING-18** | Build en frío | medir tres builds y cumplir el umbral aprobado (<2 min) |
-| 97 | **ING-22** | Aislar target | workflows/scripts respetan `CARGO_TARGET_DIR` personalizado |
-| 98 | **ING-23** | ADRs | registro técnico estructurado, fechado y validado |
-| 99 | **GOB-12** | Revisión beta | autorevisión documentada y recomendación apto/no apto; sin tag |
+| # | ID | Fase | Entregable / aceptación resumida | Estado |
+|---|---|---|---|---|
+| 92 | **GOB-08** | Auditoría de compatibilidad | `docs/COMPATIBILITY.md` clasifica CLI, API, formatos y diagnósticos | en curso |
+| 93 | **DOC-15** | Guía de migración beta | pasos 0.0.x→0.1.0 basados en cambios reales; enlaces verificados | pendiente |
+| 94 | **DOC-14** | Sitio de documentación | sitio estático generado reproduciblemente con Durero | pendiente |
+| 95 | **ING-17** | Publicar documentación | CI verifica y publica el sitio estático con permisos mínimos | pendiente |
+| 96 | **ING-18** | Build en frío | medir tres builds en `ubuntu-latest` sin caché; meta <2 min | pendiente |
+| 97 | **ING-22** | Aislar target | workflows/scripts respetan `CARGO_TARGET_DIR` personalizado | pendiente |
+| 98 | **ING-23** | ADRs | registro técnico estructurado, fechado y validado | pendiente |
+| 99 | **GOB-12** | Revisión beta | autorevisión documentada y recomendación apto/no apto; sin tag | pendiente |
 
 ---
 

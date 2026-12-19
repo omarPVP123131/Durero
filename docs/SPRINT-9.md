@@ -1,8 +1,9 @@
 # Propuesta de Sprint 9 — «Preparación beta y contratos públicos»
 
-> **Estado: BORRADOR; pendiente de aprobación.** No autoriza empezar las fases,
-> cambiar la versión ni crear tags. Objetivo tentativo: preparar, sin prometerlo,
-> una posible transición `0.0.x → 0.1.0` conforme a `docs/VERSIONING.md`.
+> **Estado: APROBADO; implementación en curso.** Aprobada la meta de preparación
+> `0.1.0`, GitHub Pages como destino inicial propuesto, auditoría para fijar las
+> interfaces y ocho fases con commits separados. No autoriza el bump/tag/release:
+> ese cierre sigue separado y requerirá gates verdes.
 
 ## Objetivo
 
@@ -53,10 +54,14 @@ gates y revisión expresa.
 - Fuera de alcance: funciones de lenguaje nuevas, promesas de API que no aparezcan
   en la auditoría, publicación en crates.io y rediseño del formato PDF.
 
-## Decisiones pendientes para aprobación
+## Supuestos aprobados y decisiones de ejecución
 
-1. Confirmar que la meta es preparar la beta `0.1.0`, no una release `0.0.11`.
-2. Elegir destino público del sitio (GitHub Pages es la opción inicial propuesta).
-3. Fijar el alcance exacto de interfaces que se consideran públicas para crates,
-   CLI, diagnósticos y formatos.
-4. Confirmar ocho fases aisladas, sus criterios y el umbral de build frío.
+1. La meta es preparar la elegibilidad para `0.1.0`; la promoción no ocurre dentro
+   de una fase ni se presume automática.
+2. GitHub Pages es el destino inicial del sitio; DOC-14/ING-17 deben verificar
+   que se ajusta al build y a los permisos mínimos antes de publicar.
+3. GOB-08 audita crates, CLI, diagnósticos y formatos; la auditoría documentará
+   límites candidatos, no prometerá estabilidad sin pruebas y decisión final.
+4. Son ocho fases aisladas con commit propio. ING-18 medirá al menos tres builds
+   fríos en `ubuntu-latest` sin caché de Cargo y propone el límite de 2 minutos;
+   GOB-12 informa aptitud, pero no cambia versión ni publica.

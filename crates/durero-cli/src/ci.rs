@@ -61,6 +61,8 @@ mod tests {
     const CONTAINER_CHECK: &str = include_str!("../../../tools/check-container.sh");
     const CONTAINER_TEST: &str = include_str!("../../../tools/test-container-config.py");
     const CONTAINER_DOC: &str = include_str!("../../../docs/CONTAINER.md");
+    const COMPATIBILITY_DOC: &str = include_str!("../../../docs/COMPATIBILITY.md");
+    const COMPATIBILITY_CHECK: &str = include_str!("../../../tools/check-compatibility-audit.py");
     const CONTRIBUTING_CHECK: &str = include_str!("../../../tools/check-contributing.sh");
     const FREEZE_CHECK: &str = include_str!("../../../tools/check-freeze-policy.sh");
     const RELEASE_TEMPLATE: &str = include_str!("../../../docs/RELEASE_NOTES_TEMPLATE.md");
@@ -160,6 +162,9 @@ mod tests {
         assert!(CONTAINER_CHECK.contains("--network=none"));
         assert!(CONTAINER_TEST.contains("durero check plantillas/informe/main.dur"));
         assert!(CONTAINER_DOC.contains("ECO-05"));
+        assert!(CHECK_ALL.contains("check-compatibility-audit.py"));
+        assert!(COMPATIBILITY_CHECK.contains("docs/DIAGNOSTICS.md"));
+        assert!(COMPATIBILITY_DOC.contains("Auditoría GOB-08"));
         assert!(CHECK_ALL.contains("check-contributing.sh"));
         assert!(CONTRIBUTING_CHECK.contains("CONTRIBUTING.md"));
         assert!(CHECK_ALL.contains("check-freeze-policy.sh"));
