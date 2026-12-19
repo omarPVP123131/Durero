@@ -2,8 +2,9 @@
 # QA-04: each malformed .dur must fail with its declared diagnostic and no output.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+source tools/lib/target-dir.sh
 
-BIN="${1:-target/debug/durero}"
+BIN="${1:-$DURERO_TARGET_DIR/debug/durero}"
 if [[ ! -x "$BIN" ]]; then
   cargo build --locked -p durero-cli
 fi

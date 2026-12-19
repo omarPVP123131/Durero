@@ -2,16 +2,17 @@
 # REN-05: capture a measured LTO/strip release profile and its benchmark data.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+source tools/lib/target-dir.sh
 
 cargo build --release --locked -p durero-cli
-BENCHMARK_OUT=target/benchmarks.csv bash tools/benchmarks.sh
-BIN=target/release/durero
+BENCHMARK_OUT="$DURERO_TARGET_DIR/benchmarks.csv" bash tools/benchmarks.sh
+BIN="$DURERO_TARGET_DIR/release/durero"
 bytes=$(wc -c < "$BIN" | tr -d '[:space:]')
 rustc_version=$(rustc --version)
 target_triple=$(rustc -vV | sed -n 's/^host: //p')
 commit=$(git rev-parse --short HEAD)
 version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["workspace"]["package"]["version"])')
-report=target/release-benchmark.md
+report="$DURERO_TARGET_DIR/release-benchmark.md"
 
 {
   echo "# Release benchmark — Durero $version"
@@ -28,7 +29,8 @@ report=target/release-benchmark.md
   echo '|---|---:|---:|---:|---:|---:|'
   python3 - <<'PY'
 import csv
-with open("target/benchmarks.csv", newline="", encoding="utf-8") as source:
+import os
+with open(os.environ["DURERO_TARGET_DIR"] + "/benchmarks.csv", newline="", encoding="utf-8") as source:
     for row in csv.DictReader(source):
         print(f"| {row['document']} | {row['phase']} | {row['rounds']} | {row['median_ms']} | {row['min_ms']} | {row['max_ms']} |")
 PY

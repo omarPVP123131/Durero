@@ -2,11 +2,12 @@
 # ECO-05: assemble a pinned offline build context, build the image and run it.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+source tools/lib/target-dir.sh
 
 ABADA_COMMIT=4a9d8e1757f57e8d306d6c9ecc8cb60f5c85f6e8
 ABADA_URL=https://github.com/omarPVP123131/Abada-Lang.git
-CTX="$PWD/target/eco05-context"
-ABADA_CHECKOUT="$PWD/target/eco05-abada-src"
+CTX="$DURERO_TARGET_DIR/eco05-context"
+ABADA_CHECKOUT="$DURERO_TARGET_DIR/eco05-abada-src"
 IMAGE="${DURERO_CONTAINER_IMAGE:-durero:eco05}"
 
 if ! command -v docker >/dev/null 2>&1; then
@@ -35,7 +36,9 @@ rm -rf "$CTX"
 mkdir -p "$CTX/Durero" "$CTX/abada-src"
 # Stage only tracked project inputs and the pinned dependency tree. Never pass
 # the host target directory, .git, secrets, or unrelated sibling paths to Docker.
-tar --exclude='./.git' --exclude='./target' --exclude='./lcov.info' -cf - . | tar -xf - -C "$CTX/Durero"
+tar_excludes=(--exclude='./.git' --exclude='./lcov.info')
+if [[ -n "${DURERO_TARGET_RELATIVE:-}" ]]; then tar_excludes+=(--exclude="./$DURERO_TARGET_RELATIVE"); fi
+tar "${tar_excludes[@]}" -cf - . | tar -xf - -C "$CTX/Durero"
 git -C "$ABADA_REPO" archive --format=tar "$ABADA_COMMIT" | tar -xf - -C "$CTX/abada-src"
 
 DOCKER_BUILDKIT=1 docker build \

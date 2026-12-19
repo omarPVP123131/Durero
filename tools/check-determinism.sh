@@ -6,7 +6,11 @@
 # SHA-256. Cualquier diferencia (fecha, hash de mapa, orden de iteración…)
 # se reporta con el archivo culpable.
 set -uo pipefail
-BIN=target/debug/durero
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+source tools/lib/target-dir.sh
+BIN=$DURERO_TARGET_DIR/debug/durero
 A=$(mktemp -d /tmp/durero-det-a.XXXXXX)
 B=$(mktemp -d /tmp/durero-det-b.XXXXXX)
 trap 'rm -rf "$A" "$B"' EXIT
@@ -17,8 +21,8 @@ comparar() {
     local name
     name=$(basename "$f" .dur)
     mkdir -p "$A/$name" "$B/$name"
-    if ! ./$BIN "$f" --out "$A/$name" >/dev/null 2>&1; then echo "  (no compone, se salta) $f"; return; fi
-    ./$BIN "$f" --out "$B/$name" >/dev/null 2>&1
+    if ! "$BIN" "$f" --out "$A/$name" >/dev/null 2>&1; then echo "  (no compone, se salta) $f"; return; fi
+    "$BIN" "$f" --out "$B/$name" >/dev/null 2>&1
     for ext in html pdf; do
         local pa="$A/$name/$name.$ext" pb="$B/$name/$name.$ext"
         [ -f "$pa" ] || continue
@@ -34,8 +38,8 @@ for f in ejemplos/*.dur arnes/casos/ok/*.dur; do comparar "$f"; done
 f=$(ls ejemplos/*.dur | head -1)
 if [ -n "${f:-}" ]; then
     mkdir -p "$A/seg" "$B/seg"
-    ./$BIN "$f" --out "$A/seg" >/dev/null 2>&1 && cp "$A/seg"/*.pdf "$A/seg/primero.pdf" 2>/dev/null
-    ./$BIN "$f" --out "$A/seg" >/dev/null 2>&1
+    "$BIN" "$f" --out "$A/seg" >/dev/null 2>&1 && cp "$A/seg"/*.pdf "$A/seg/primero.pdf" 2>/dev/null
+    "$BIN" "$f" --out "$A/seg" >/dev/null 2>&1
     if [ -f "$A/seg/primero.pdf" ] && ! cmp -s "$A/seg/primero.pdf" "$(ls "$A/seg"/*.pdf | grep -v primero | head -1)"; then
         echo "  NO DETERMINISTA: dos corridas seguidas sobre $f"; fallos=$((fallos + 1))
     fi

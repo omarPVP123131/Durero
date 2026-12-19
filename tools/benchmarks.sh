@@ -2,6 +2,7 @@
 # REN-04: dependency-free release benchmark across the canonical documents.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+source tools/lib/target-dir.sh
 
 rounds="${BENCH_ROUNDS:-5}"
 if ! [[ "$rounds" =~ ^[1-9][0-9]*$ ]]; then
@@ -10,7 +11,7 @@ if ! [[ "$rounds" =~ ^[1-9][0-9]*$ ]]; then
 fi
 
 cargo build --release --locked -p durero-cli
-BIN=target/release/durero
+BIN="$DURERO_TARGET_DIR/release/durero"
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 RAW="$WORK/raw.tsv"
@@ -33,7 +34,7 @@ for file in ejemplos/*.dur; do
   done
 done
 
-REPORT="${BENCHMARK_OUT:-target/benchmarks.csv}"
+REPORT="${BENCHMARK_OUT:-$DURERO_TARGET_DIR/benchmarks.csv}"
 mkdir -p "$(dirname "$REPORT")"
 python3 - "$RAW" "$REPORT" "$rounds" <<'PY'
 import csv

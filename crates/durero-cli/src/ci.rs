@@ -120,7 +120,7 @@ mod tests {
         assert!(CI.contains("cargo +${{ matrix.toolchain }} test --workspace --locked"));
         assert!(CI.contains("tags: [\"v*\"]"));
         assert!(CI.contains("publish-release:"));
-        assert!(CI.contains("needs: [test, toolchain-matrix, cold-build]"));
+        assert!(CI.contains("needs: [test, toolchain-matrix, cold-build, target-dir-smoke]"));
         assert!(CI.contains("contents: write"));
         assert!(CI.contains("git archive --format=tar"));
         assert!(CI.contains("sha256sum"));
@@ -202,7 +202,7 @@ mod tests {
         assert!(DECISIONS_CHECK.contains("duplicate decision ID"));
         assert!(STRESS_CHECK.contains("range(1, 1001)"));
         assert!(STRESS_CHECK.contains("rounds = 3"));
-        assert!(CI.contains("target/qa-13-1000-paragraphs.md"));
+        assert!(CI.contains("${{ env.CARGO_TARGET_DIR }}/qa-13-1000-paragraphs.md"));
         assert!(MALFORMED_CHECK.contains("timeout 10s"));
         assert!(MALFORMED_CHECK.contains("expected diagnostics"));
         let p = |s: &str| CHECK_ALL.find(s).unwrap_or(usize::MAX);
@@ -215,7 +215,7 @@ mod tests {
         assert!(PDF_CHECK.contains("mutool info"));
         assert!(BENCH.contains("BENCH_ROUNDS"));
         assert!(BENCH.contains("statistics.median"));
-        assert!(BENCH.contains("target/benchmarks.csv"));
+        assert!(BENCH.contains("$DURERO_TARGET_DIR/benchmarks.csv"));
         assert!(RELEASE_BENCH.contains("wc -c"));
         assert!(RELEASE_BENCH.contains("tools/benchmarks.sh"));
         assert!(RELEASE_BENCH.contains("release-benchmark.md"));

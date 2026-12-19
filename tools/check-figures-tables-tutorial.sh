@@ -2,8 +2,9 @@
 # DOC-11: verify tutorial links, its source, and emitted PDF/HTML artifacts.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+source tools/lib/target-dir.sh
 
-BIN=target/debug/durero
+BIN=$DURERO_TARGET_DIR/debug/durero
 if [ ! -x "$BIN" ]; then
   cargo build --locked -p durero-cli
 fi

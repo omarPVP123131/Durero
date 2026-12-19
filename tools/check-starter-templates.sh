@@ -2,8 +2,9 @@
 # ECO-14: smoke-test each starter by initializing a project and rendering it.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+source tools/lib/target-dir.sh
 
-BIN=target/debug/durero
+BIN=$DURERO_TARGET_DIR/debug/durero
 if [ ! -x "$BIN" ]; then
   cargo build --locked -p durero-cli
 fi

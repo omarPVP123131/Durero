@@ -2,6 +2,7 @@
 # QA-15: validate emitted PDFs with independent qpdf and MuPDF parsers.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+source tools/lib/target-dir.sh
 
 for tool in qpdf mutool; do
   if ! command -v "$tool" >/dev/null 2>&1; then
@@ -10,7 +11,7 @@ for tool in qpdf mutool; do
   fi
 done
 
-BIN="${1:-target/debug/durero}"
+BIN="${1:-$DURERO_TARGET_DIR/debug/durero}"
 if [ ! -x "$BIN" ]; then
   cargo build --locked -p durero-cli
 fi

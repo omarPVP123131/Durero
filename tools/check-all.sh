@@ -6,13 +6,18 @@
 # eslabón; antes, un test rojo pasaba la compuerta si `grep` encontraba
 # «test result» en la salida.
 set -euo pipefail
-BIN=target/debug/durero
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+source tools/lib/target-dir.sh
+BIN="$DURERO_TARGET_DIR/debug/durero"
+echo "== build binario para la compuerta"; cargo build --locked -p durero-cli
 echo "== cargo check --workspace --locked"; cargo check --workspace --locked 2>&1 | tail -1
 echo "== cargo test (todos los crates, --locked)"
 TEST_OUT=$(cargo test --workspace --locked 2>&1) || { echo "$TEST_OUT" | grep -E "FAILED|panicked|error\[" | head -20; echo "check-all: FALLAN TESTS"; exit 1; }
 echo "$TEST_OUT" | grep -E "test result" | tail -8
 echo "== arnés"; ./arnes/arnes.sh | tail -1
-echo "== ejemplos"; for f in ejemplos/*.dur; do ./$BIN "$f" --out /tmp/check-all >/dev/null 2>&1 && echo "  ok $f" || { echo "  FALLA $f"; exit 1; }; done
+echo "== ejemplos"; for f in ejemplos/*.dur; do "$BIN" "$f" --out /tmp/check-all >/dev/null 2>&1 && echo "  ok $f" || { echo "  FALLA $f"; exit 1; }; done
 echo "== corpus malformado (QA-04)"; bash tools/check-malformed-corpus.sh "$BIN"
 echo "== rendimiento 1000 párrafos (QA-13)"; bash tools/check-stress-1000.sh
 echo "== manual de plantillas (DOC-07)"; bash tools/check-template-manual.sh
@@ -30,8 +35,9 @@ echo "== plantilla de notas de versión (GOB-10)"; bash tools/check-release-temp
 echo "== registro de decisiones (GOB-11)"; bash tools/check-decisions.sh
 echo "== auditoría de compatibilidad beta (GOB-08)"; python3 tools/check-compatibility-audit.py
 echo "== guía de migración beta (DOC-15)"; python3 tools/check-migration-guide.py
-echo "== sitio documental reproducible (DOC-14)"; python3 tools/build-docs-site.py --output target/docs-site
+echo "== sitio documental reproducible (DOC-14)"; python3 tools/build-docs-site.py --output "$DURERO_TARGET_DIR/docs-site"
 echo "== publicación protegida del sitio (ING-17)"; python3 tools/check-pages-workflow.py
 echo "== compuerta de build en frío (ING-18)"; python3 tools/check-cold-build-config.py
+echo "== CARGO_TARGET_DIR personalizado (ING-22)"; bash tools/check-target-dir-config.sh
 echo "== determinismo (QA-11)"; bash tools/check-determinism.sh | tail -1
 echo "check-all: OK"

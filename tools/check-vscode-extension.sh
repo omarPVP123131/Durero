@@ -2,8 +2,9 @@
 # HER-16: validate the VS Code extension package and exercise the bundled LSP.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+source tools/lib/target-dir.sh
 
-BIN=target/debug/durero
+BIN=$DURERO_TARGET_DIR/debug/durero
 if [ ! -x "$BIN" ]; then
   cargo build --locked -p durero-cli
 fi

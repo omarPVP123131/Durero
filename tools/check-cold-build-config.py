@@ -32,6 +32,6 @@ assert '"CARGO_INCREMENTAL": "0"' in script
 assert "statistics.median" in script and "max(values)" in script
 assert "rustc" in script and "host" in script and "runner" in script
 assert "120.000 ms" in doc and "mediana, máximo" in doc
-assert "needs: [test, toolchain-matrix, cold-build]" in job("publish-docs")
-assert "needs: [test, toolchain-matrix, cold-build]" in job("publish-release")
+assert "needs: [test, toolchain-matrix, cold-build, target-dir-smoke]" in job("publish-docs")
+assert "needs: [test, toolchain-matrix, cold-build, target-dir-smoke]" in job("publish-release")
 print("ING-18 cold build: 3 isolated offline builds, max<120s gate and deploy/release dependencies verified")

@@ -18,7 +18,9 @@ set -u
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(dirname "$HERE")"
-BIN="${1:-$ROOT/target/debug/durero}"
+cd "$ROOT"
+source tools/lib/target-dir.sh
+BIN="${1:-$DURERO_TARGET_DIR/debug/durero}"
 
 if [ ! -x "$BIN" ]; then
     echo "arnes: no existe el binario $BIN (compila: cargo build -p durero-cli)" >&2

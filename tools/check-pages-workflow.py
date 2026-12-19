@@ -16,14 +16,14 @@ def job(name: str) -> str:
 
 test_job = job("test")
 publish = job("publish-docs")
-assert "python3 tools/build-docs-site.py --output target/docs-site" in (root / "tools/check-all.sh").read_text()
+assert "python3 tools/build-docs-site.py --output \"$DURERO_TARGET_DIR/docs-site\"" in (root / "tools/check-all.sh").read_text()
 assert "cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}" in workflow
 assert "if: github.event_name == 'push' && github.ref == 'refs/heads/main'" in test_job
 assert "uses: actions/upload-pages-artifact@v4" in test_job
-assert "path: target/docs-site/" in test_job
+assert "path: ${{ env.CARGO_TARGET_DIR }}/docs-site/" in test_job
 assert "pages: write" not in test_job and "id-token: write" not in test_job
 assert "if: github.event_name == 'push' && github.ref == 'refs/heads/main'" in publish
-assert "needs: [test, toolchain-matrix, cold-build]" in publish
+assert "needs: [test, toolchain-matrix, cold-build, target-dir-smoke]" in publish
 assert "uses: actions/deploy-pages@v4" in publish
 assert "name: github-pages" in publish and "steps.deployment.outputs.page_url" in publish
 assert "cancel-in-progress: false" in publish

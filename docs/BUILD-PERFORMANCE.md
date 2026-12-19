@@ -8,8 +8,12 @@ El checkout, instalación del toolchain y clon de Ábada quedan fuera del tiempo
 medido; la compilación de todos los crates del workspace queda dentro.
 
 `tools/bench-cold-build.py` registra duración por ejecución, mediana, máximo,
-versión de rustc y host en `target/cold-build-report.md`. CI conserva ese reporte
-como artefacto `durero-cold-build-report`, incluso si se supera el umbral.
+versión de rustc y host en `$CARGO_TARGET_DIR/cold-build-report.md` (por defecto,
+`target/cold-build-report.md`). CI conserva ese reporte como artefacto
+`durero-cold-build-report`, incluso si se supera el umbral. Los scripts y
+workflows admiten un `CARGO_TARGET_DIR` personalizado; el job
+`target-dir-smoke` ejecuta las compuertas con un directorio temporal y verifica
+que binarios y reportes se escriban allí.
 
 ## Criterio aprobado
 

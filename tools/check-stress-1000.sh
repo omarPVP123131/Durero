@@ -2,8 +2,9 @@
 # QA-13: run the full release pipeline on a deterministic 1,000-paragraph doc.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+source tools/lib/target-dir.sh
 
-BIN="${1:-target/release/durero}"
+BIN="${1:-$DURERO_TARGET_DIR/release/durero}"
 if [[ ! -x "$BIN" ]]; then
   cargo build --release --locked -p durero-cli
 fi
@@ -66,7 +67,7 @@ worst = max(timings)
 if worst > max_seconds:
     raise SystemExit(f"slow run: {worst:.2f}s exceeds {max_seconds:.2f}s")
 
-report = Path("target/qa-13-1000-paragraphs.md")
+report = Path(os.environ["DURERO_TARGET_DIR"]) / "qa-13-1000-paragraphs.md"
 report.parent.mkdir(parents=True, exist_ok=True)
 commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], text=True, capture_output=True, check=True).stdout.strip()
 report.write_text(

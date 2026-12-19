@@ -2,6 +2,7 @@
 # DOC-06: execute the init/check/render path documented in QUICKSTART.md.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+source tools/lib/target-dir.sh
 DOC=docs/QUICKSTART.md
 for command in \
   './target/release/durero init mi-documento' \
@@ -10,7 +11,7 @@ for command in \
   grep -Fq "$command" "$DOC" || { echo "quickstart: falta el comando $command en $DOC" >&2; exit 1; }
 done
 
-BIN=target/release/durero
+BIN="$DURERO_TARGET_DIR/release/durero"
 if [ ! -x "$BIN" ]; then
   cargo build --release --locked -p durero-cli
 fi

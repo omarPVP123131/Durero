@@ -10,6 +10,9 @@ on:
 permissions:
   contents: read
 
+env:
+  CARGO_TARGET_DIR: target
+
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   # No cancelar una publicación activa de Pages en main; PR y refs no protegidas
@@ -46,7 +49,7 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             ~/.cargo/bin
-            target
+            ${{ env.CARGO_TARGET_DIR }}
           key: cargo-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'deny.toml') }}
 
       - name: Auditoría de dependencias, licencias y avisos (ING-11)
@@ -76,18 +79,18 @@ jobs:
       - name: Compuerta única de regresión (check, tests, arnés, ejemplos y determinismo)
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: bash tools/ci-run-with-summary.sh "Compuerta completa" target/check-all.log bash tools/check-all.sh
+        run: bash tools/ci-run-with-summary.sh "Compuerta completa" "$CARGO_TARGET_DIR/check-all.log" bash tools/check-all.sh
 
       - name: Construir y probar imagen reproducible (ECO-05)
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: bash tools/ci-run-with-summary.sh "ECO-05 container build" target/eco05-container.log bash tools/check-container.sh
+        run: bash tools/ci-run-with-summary.sh "ECO-05 container build" "$CARGO_TARGET_DIR/eco05-container.log" bash tools/check-container.sh
 
       - name: Guardar reporte de estrés QA-13
         uses: actions/upload-artifact@v4
         with:
           name: durero-qa-13-stress
-          path: target/qa-13-1000-paragraphs.md
+          path: ${{ env.CARGO_TARGET_DIR }}/qa-13-1000-paragraphs.md
           if-no-files-found: error
 
       - name: Tamaño release bajo 5 MB (ING-12)
@@ -113,14 +116,14 @@ jobs:
         with:
           name: durero-release-benchmarks
           path: |
-            target/benchmarks.csv
-            target/release-benchmark.md
+            ${{ env.CARGO_TARGET_DIR }}/benchmarks.csv
+            ${{ env.CARGO_TARGET_DIR }}/release-benchmark.md
           if-no-files-found: error
 
       - name: Cobertura de líneas ≥ 80 % (ING-16)
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: bash tools/ci-run-with-summary.sh "Cobertura ING-16" target/coverage.log bash -c 'if ! cargo llvm-cov --version 2>/dev/null | grep -Fq "0.6.21"; then cargo install cargo-llvm-cov --locked --version 0.6.21; fi; bash tools/check-coverage.sh'
+        run: bash tools/ci-run-with-summary.sh "Cobertura ING-16" "$CARGO_TARGET_DIR/coverage.log" bash -c 'if ! cargo llvm-cov --version 2>/dev/null | grep -Fq "0.6.21"; then cargo install cargo-llvm-cov --locked --version 0.6.21; fi; bash tools/check-coverage.sh'
 
       - name: Guardar reporte LCOV
         if: always() && hashFiles('lcov.info') != ''
@@ -140,7 +143,7 @@ jobs:
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@v4
         with:
-          path: target/docs-site/
+          path: ${{ env.CARGO_TARGET_DIR }}/docs-site/
 
   cold-build:
     name: Tres builds en frío (<2 min)
@@ -171,14 +174,58 @@ jobs:
         with:
           name: durero-cold-build-report
           path: |
-            target/cold-build-report.md
-            target/cold-build-failure.log
+            ${{ env.CARGO_TARGET_DIR }}/cold-build-report.md
+            ${{ env.CARGO_TARGET_DIR }}/cold-build-failure.log
           if-no-files-found: warn
+
+  target-dir-smoke:
+    name: Compuertas con CARGO_TARGET_DIR temporal
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      CARGO_TARGET_DIR: ${{ runner.temp }}/durero-custom-target
+    timeout-minutes: 60
+    steps:
+      - name: Clonar Durero
+        uses: actions/checkout@v4
+
+      - name: Clonar dependencia Abada-Lang fijada
+        run: |
+          git clone --depth 1 --branch v1.0.0-rc.1 https://github.com/omarPVP123131/Abada-Lang.git ../abada-src
+          test "$(git -C ../abada-src rev-parse HEAD)" = "4a9d8e1757f57e8d306d6c9ecc8cb60f5c85f6e8"
+
+      - name: Instalar Rust estable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Compuerta completa en target temporal
+        run: bash tools/ci-run-with-summary.sh "CARGO_TARGET_DIR smoke" "$CARGO_TARGET_DIR/check-all-custom.log" bash tools/check-all.sh
+
+      - name: Verificar resolución del helper para directorios personalizados
+        run: bash tools/check-target-dir-config.sh
+
+      - name: Comprobar reportes en el directorio personalizado
+        run: |
+          test -s "$CARGO_TARGET_DIR/check-all-custom.log"
+          test -s "$CARGO_TARGET_DIR/debug/durero"
+          test -s "$CARGO_TARGET_DIR/release/durero"
+          test -s "$CARGO_TARGET_DIR/qa-13-1000-paragraphs.md"
+          test -s "$CARGO_TARGET_DIR/docs-site/index.html"
+
+      - name: Guardar evidencia del target temporal
+        uses: actions/upload-artifact@v4
+        with:
+          name: durero-custom-target-smoke
+          path: |
+            ${{ env.CARGO_TARGET_DIR }}/check-all-custom.log
+            ${{ env.CARGO_TARGET_DIR }}/qa-13-1000-paragraphs.md
+            ${{ env.CARGO_TARGET_DIR }}/docs-site/index.html
+          if-no-files-found: error
 
   publish-docs:
     name: Publicar documentación en GitHub Pages
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [test, toolchain-matrix, cold-build]
+    needs: [test, toolchain-matrix, cold-build, target-dir-smoke]
     runs-on: ubuntu-latest
     permissions:
       pages: write
@@ -226,12 +273,12 @@ jobs:
       - name: Tests locked en el toolchain seleccionado
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: bash tools/ci-run-with-summary.sh "Matriz Rust ${{ matrix.toolchain }}" target/matrix-tests.log cargo +${{ matrix.toolchain }} test --workspace --locked
+        run: bash tools/ci-run-with-summary.sh "Matriz Rust ${{ matrix.toolchain }}" "$CARGO_TARGET_DIR/matrix-tests.log" cargo +${{ matrix.toolchain }} test --workspace --locked
 
   publish-release:
     name: Publicar GitHub Release tras CI verde
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [test, toolchain-matrix, cold-build]
+    needs: [test, toolchain-matrix, cold-build, target-dir-smoke]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -266,12 +313,14 @@ jobs:
               raise SystemExit(f"las notas de {tag} están incompletas")
           if "[X.Y.Z]" in section or "AAAA-MM-DD" in section or "[completar]" in section:
               raise SystemExit(f"las notas de {tag} contienen marcadores sin completar")
-          pathlib.Path("target").mkdir(exist_ok=True)
-          pathlib.Path("target/release-notes.md").write_text(section.strip() + "\n")
+          import os
+          target = pathlib.Path(os.environ["CARGO_TARGET_DIR"])
+          target.mkdir(parents=True, exist_ok=True)
+          (target / "release-notes.md").write_text(section.strip() + "\n")
           PY
-          mkdir -p target
-          git archive --format=tar --prefix="durero-${RELEASE_TAG}/" "${RELEASE_TAG}" | gzip -n > "target/durero-${RELEASE_TAG}.tar.gz"
-          sha256sum "target/durero-${RELEASE_TAG}.tar.gz" > "target/durero-${RELEASE_TAG}.tar.gz.sha256"
+          mkdir -p "$CARGO_TARGET_DIR"
+          git archive --format=tar --prefix="durero-${RELEASE_TAG}/" "${RELEASE_TAG}" | gzip -n > "$CARGO_TARGET_DIR/durero-${RELEASE_TAG}.tar.gz"
+          sha256sum "$CARGO_TARGET_DIR/durero-${RELEASE_TAG}.tar.gz" > "$CARGO_TARGET_DIR/durero-${RELEASE_TAG}.tar.gz.sha256"
 
       - name: Publicar release y tarball con checksum
         env:
@@ -281,6 +330,6 @@ jobs:
           gh release create "$RELEASE_TAG"
           --verify-tag
           --title "Durero $RELEASE_TAG"
-          --notes-file target/release-notes.md
-          target/durero-"$RELEASE_TAG".tar.gz
-          target/durero-"$RELEASE_TAG".tar.gz.sha256
+          --notes-file "$CARGO_TARGET_DIR/release-notes.md"
+          "$CARGO_TARGET_DIR/durero-$RELEASE_TAG.tar.gz"
+          "$CARGO_TARGET_DIR/durero-$RELEASE_TAG.tar.gz.sha256"

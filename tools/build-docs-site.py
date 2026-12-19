@@ -19,6 +19,10 @@ from urllib.parse import unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "docs/site-src"
+TARGET_DIR = Path(os.environ.get("CARGO_TARGET_DIR", "target"))
+if not TARGET_DIR.is_absolute():
+    TARGET_DIR = ROOT / TARGET_DIR
+TARGET_DIR = TARGET_DIR.resolve()
 CSS = r"""
 .docs-site-nav { border-bottom: 1px solid #d0d7de; margin: 0 auto 2rem; max-width: 58rem; padding: 1rem; }
 .docs-site-nav strong { display: block; font-size: 1.05rem; margin-bottom: .6rem; }
@@ -116,7 +120,7 @@ def compile_cli() -> Path:
                 and binary.stat().st_mtime >= newest_source):
             return binary
 
-    # CI's test/clippy steps usually leave the workspace binary in target/debug.
+    # CI's test/clippy steps usually leave the workspace binary in CARGO_TARGET_DIR/debug.
     # A fresh checkout falls back to a locked workspace build; CARGO_TARGET_DIR is
     # resolved through Cargo metadata rather than assumed to be ./target.
     env.setdefault("CARGO_PROFILE_DEV_DEBUG", "0")
@@ -252,7 +256,7 @@ def tree_digests(directory: Path) -> dict[str, str]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", default="target/docs-site", help="directorio de salida (default: target/docs-site)")
+    parser.add_argument("--output", default=str(TARGET_DIR / "docs-site"), help="directorio de salida (default: CARGO_TARGET_DIR/docs-site)")
     args = parser.parse_args()
     source_files = sorted(SOURCE.glob("*.dur"))
     if not source_files:
@@ -277,17 +281,21 @@ def main() -> int:
                 changed = [p for p in changed if first_digests.get(p) != second_digests.get(p)]
                 raise ValueError("el build no es reproducible; difieren: " + ", ".join(changed))
             destination = (ROOT / args.output).resolve() if not Path(args.output).is_absolute() else Path(args.output).resolve()
-            target_root = (ROOT / "target").resolve()
+            target_root = TARGET_DIR
             try:
                 destination.relative_to(target_root)
             except ValueError as exc:
-                raise ValueError("el directorio de salida debe estar dentro de target/") from exc
+                raise ValueError("el directorio de salida debe estar dentro de CARGO_TARGET_DIR") from exc
             if destination == target_root or SOURCE.resolve() in destination.parents:
-                raise ValueError("el directorio de salida debe ser un subdirectorio seguro de target/")
+                raise ValueError("el directorio de salida debe ser un subdirectorio seguro de CARGO_TARGET_DIR")
             if destination.exists():
                 shutil.rmtree(destination)
             shutil.copytree(first, destination)
-            print(f"DOC-14 site: {len(pages)} páginas Durero, enlaces locales y 2 builds idénticos; salida {destination.relative_to(ROOT)}")
+            try:
+                display_destination = destination.relative_to(ROOT)
+            except ValueError:
+                display_destination = destination
+            print(f"DOC-14 site: {len(pages)} páginas Durero, enlaces locales y 2 builds idénticos; salida {display_destination}")
     except (OSError, RuntimeError, ValueError) as exc:
         print(f"DOC-14 site: {exc}", file=sys.stderr)
         return 1

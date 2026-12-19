@@ -2,8 +2,9 @@
 # DOC-09: validate style-guide structure, local links, and fenced .dur examples.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+source tools/lib/target-dir.sh
 
-BIN=target/debug/durero
+BIN=$DURERO_TARGET_DIR/debug/durero
 if [ ! -x "$BIN" ]; then
   cargo build --locked -p durero-cli
 fi

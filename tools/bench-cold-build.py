@@ -13,7 +13,10 @@ import tempfile
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
-REPORT = Path(os.environ.get("DURERO_COLD_BUILD_REPORT", "target/cold-build-report.md"))
+DEFAULT_TARGET = Path(os.environ.get("CARGO_TARGET_DIR", "target"))
+if not DEFAULT_TARGET.is_absolute():
+    DEFAULT_TARGET = ROOT / DEFAULT_TARGET
+REPORT = Path(os.environ.get("DURERO_COLD_BUILD_REPORT", str(DEFAULT_TARGET / "cold-build-report.md")))
 RUNS = 3
 LIMIT_MS = 120_000
 COMMAND = ["cargo", "build", "--workspace", "--locked", "--offline"]

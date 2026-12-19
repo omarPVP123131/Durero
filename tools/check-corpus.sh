@@ -2,8 +2,9 @@
 # QA-12: run a 50-document regression corpus: arnés cases + generated variants.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+source tools/lib/target-dir.sh
 
-BIN="${1:-target/debug/durero}"
+BIN="${1:-$DURERO_TARGET_DIR/debug/durero}"
 if [ ! -x "$BIN" ]; then
   cargo build --locked -p durero-cli
 fi
