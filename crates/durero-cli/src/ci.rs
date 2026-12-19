@@ -68,6 +68,7 @@ mod tests {
     const SITE_DOC: &str = include_str!("../../../docs/SITE.md");
     const SITE_BUILDER: &str = include_str!("../../../tools/build-docs-site.py");
     const SITE_INDEX: &str = include_str!("../../../docs/site-src/index.dur");
+    const PAGES_CHECK: &str = include_str!("../../../tools/check-pages-workflow.py");
     const CONTRIBUTING_CHECK: &str = include_str!("../../../tools/check-contributing.sh");
     const FREEZE_CHECK: &str = include_str!("../../../tools/check-freeze-policy.sh");
     const RELEASE_TEMPLATE: &str = include_str!("../../../docs/RELEASE_NOTES_TEMPLATE.md");
@@ -178,6 +179,9 @@ mod tests {
         assert!(SITE_BUILDER.contains("recurso o stylesheet remoto no fijado"));
         assert!(SITE_INDEX.contains("[Inicio rápido](quickstart.html)"));
         assert!(SITE_DOC.contains("target/docs-site/"));
+        assert!(CHECK_ALL.contains("check-pages-workflow.py"));
+        assert!(PAGES_CHECK.contains("pages: write") && PAGES_CHECK.contains("id-token: write"));
+        assert!(PAGES_CHECK.contains("actions/deploy-pages@v4"));
         assert!(CHECK_ALL.contains("check-contributing.sh"));
         assert!(CONTRIBUTING_CHECK.contains("CONTRIBUTING.md"));
         assert!(CHECK_ALL.contains("check-freeze-policy.sh"));

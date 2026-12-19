@@ -34,6 +34,21 @@ páginas por título y contenido en el navegador. Las páginas emitidas por Dure
 incluyen CSS embebido y funcionan sin conexión. Para cambiar navegación o
 contenido, edita las fuentes `.dur` y regenera; no edites a mano `target/docs-site/`.
 
+## Publicación con GitHub Pages
+
+En push a `main`, el job de pruebas adjunta `target/docs-site/` como artefacto de
+Pages solo después de las compuertas verdes. Un job separado lo despliega y
+espera tanto `test` como la matriz de toolchains; los pull requests y tags no
+publican el sitio. El enlace de despliegue aparece en el entorno `github-pages`
+de la ejecución de Actions.
+
+El job de despliegue solo recibe `pages: write` e `id-token: write` para OIDC;
+no hace checkout, no usa secretos ni tiene `contents: write`. Para habilitar el
+primer despliegue, una persona con permisos de administración debe seleccionar
+**Settings → Pages → Build and deployment → Source: GitHub Actions** y revisar
+las protecciones del entorno `github-pages`. El workflow no cambia esos ajustes
+remotos.
+
 El contenido es una guía de orientación. Las referencias completas versionadas
 (`SPEC.md`, `VERSIONING.md`, `COMPATIBILITY.md`, `MIGRATION-0.1.md` y
 `DIAGNOSTICS.md`) siguen siendo las fuentes normativas del repositorio.
