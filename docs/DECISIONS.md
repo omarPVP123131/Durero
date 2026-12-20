@@ -68,6 +68,26 @@ recibe un nuevo ID que enlaza a la anterior.
   compatibilidad, manifiestos, matriz y esta decisión.
 - **Referencia:** [`MSRV.md`](MSRV.md), [`rust-toolchain.toml`](../rust-toolchain.toml).
 
+## D-0006 — Alcance de compatibilidad para la beta 0.1.x
+
+- **Fecha de registro:** 2026-12-17 · **Estado:** Aceptada
+- **Contexto:** La auditoría GOB-08 identificó una CLI amplia, APIs internas,
+  salidas documentales, LSP y herramientas de desarrollo sin seleccionar un
+  contrato de beta.
+- **Decisión:** Para `0.1.x`, comprometer toda la CLI documentada, códigos de
+  salida estables `0`–`3`, reportes JSON versionados para `stats`, `timings` y
+  `pdfinfo`, un subconjunto explícito LSP, y preservación semántica del contenido
+  en PDF/HTML/EPUB sin igualdad de bytes o maquetación. Mantener APIs Rust,
+  Docker y extensión VS Code fuera del contrato. `.dur` conserva la línea
+  normativa v1.1.
+- **Consecuencias:** Cambios de parche no deben alterar esas interfaces
+  deliberadamente. Los esquemas, códigos y contenido se cubren con pruebas
+  multiplataforma antes de promover beta; cambios incompatibles requieren
+  siguiente `0.y.0` con migración según `VERSIONING.md`. La decisión no autoriza
+  versión, tag ni release.
+- **Referencia:** [`CLI-CONTRACT-0.1.md`](CLI-CONTRACT-0.1.md),
+  [`COMPATIBILITY.md`](COMPATIBILITY.md), [`VERSIONING.md`](VERSIONING.md).
+
 ## Añadir una decisión
 
 Usa `D-NNNN` correlativo y registra fecha, estado (`Propuesta`, `Aceptada`,

@@ -9,7 +9,7 @@ section Verifica y emite
 
 Usa `durero init mi-documento` para crear un proyecto, y `durero check mi-documento/main.dur` para verificarlo sin emitir archivos. Después ejecuta `durero mi-documento/main.dur --out mi-documento/out` para generar PDF y HTML.
 
-Una condición `assert` falsa bloquea la emisión. Conserva los contratos editoriales y revisa los diagnósticos antes de distribuir los resultados.
+Una condición `assert` falsa bloquea la emisión. Para automatización, `--format json` devuelve el esquema versionado de stats/timings: `durero check mi-documento/main.dur --stats --timings --format json`. Conserva los contratos editoriales y revisa los diagnósticos antes de distribuir los resultados.
 
 section Continúa
 

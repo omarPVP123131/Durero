@@ -5,6 +5,8 @@ section Interpretación
 
 Los códigos identifican la clase del problema. `D` y `W` los emite Durero; `E` corresponde al verificador Ábada fijado. El CLI puede incluir un código `E0xxx` dentro de un `D0101`: conserva ambos al reportarlo.
 
+Los códigos de salida estables del proceso son: 0 para éxito, 1 para documento/PDF inválido o formato pendiente, 2 para uso/opciones inválidas y 3 para error de archivos.
+
 section Errores frecuentes
 
 table

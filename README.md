@@ -39,7 +39,11 @@ durero informe.dur            # verifica → contratos → HTML + PDF
 durero informe.dur --html     # solo HTML
 durero informe.dur --no-pdf   # sin PDF
 durero informe.dur --out dir  # directorio de salida
+durero informe.dur --check --stats --timings --format json  # reportes versionados
 ```
+
+El contrato CLI de la beta, códigos de salida y esquema JSON se documentan en
+[`docs/CLI-CONTRACT-0.1.md`](docs/CLI-CONTRACT-0.1.md).
 
 ## El marcado `.dur` (sintaxis v1.0, congelada)
 

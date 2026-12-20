@@ -9,6 +9,21 @@ El campo de línea apunta al `.dur` cuando existe mapeo de spans. Un diagnóstic
 no siempre implica que Durero haya escrito un artefacto: ante error, no se
 emite un PDF válido ficticio.
 
+## Códigos de salida del CLI
+
+Para la compatibilidad de `0.1.x`, los códigos numéricos son estables:
+
+| Código | Significado |
+|---:|---|
+| `0` | Operación correcta. |
+| `1` | Documento inválido/no verificado, `pdfinfo` recibe un archivo sin cabecera `%PDF-` o `fmt --check` detecta cambios. |
+| `2` | Uso u opciones inválidas, argumento requerido ausente o combinación no soportada. |
+| `3` | Error de lectura, escritura o creación del sistema de archivos. |
+
+El texto de ayuda/diagnóstico no forma parte del contrato. Los códigos `D`/`W`
+identifican diagnósticos y no sustituyen el código de proceso; los `E` se
+asocian a la versión fijada de Ábada.
+
 ## Durero — errores `D0xxx`
 
 | Código | Cuándo aparece | Qué revisar |

@@ -13,6 +13,182 @@ fn tmpdir(name: &str) -> std::path::PathBuf {
     d
 }
 
+struct JsonParser<'a> {
+    bytes: &'a [u8],
+    pos: usize,
+}
+
+impl JsonParser<'_> {
+    fn whitespace(&mut self) {
+        while self.pos < self.bytes.len() && self.bytes[self.pos].is_ascii_whitespace() {
+            self.pos += 1;
+        }
+    }
+
+    fn string(&mut self) -> Result<(), String> {
+        if self.bytes.get(self.pos) != Some(&b'"') {
+            return Err("se esperaba string".into());
+        }
+        self.pos += 1;
+        while self.pos < self.bytes.len() {
+            match self.bytes[self.pos] {
+                b'"' => {
+                    self.pos += 1;
+                    return Ok(());
+                }
+                b'\\' => {
+                    self.pos += 1;
+                    let escaped = *self.bytes.get(self.pos).ok_or("escape incompleto")?;
+                    if escaped == b'u' {
+                        self.pos += 1;
+                        for _ in 0..4 {
+                            if !self.bytes.get(self.pos).is_some_and(u8::is_ascii_hexdigit) {
+                                return Err("escape unicode inválido".into());
+                            }
+                            self.pos += 1;
+                        }
+                    } else if b"\"\\/bfnrt".contains(&escaped) {
+                        self.pos += 1;
+                    } else {
+                        return Err("escape JSON inválido".into());
+                    }
+                }
+                byte if byte < 0x20 => return Err("control sin escapar".into()),
+                _ => self.pos += 1,
+            }
+        }
+        Err("string sin cerrar".into())
+    }
+
+    fn value(&mut self) -> Result<(), String> {
+        self.whitespace();
+        match self.bytes.get(self.pos).copied() {
+            Some(b'{') => {
+                self.pos += 1;
+                self.whitespace();
+                if self.bytes.get(self.pos) == Some(&b'}') {
+                    self.pos += 1;
+                    return Ok(());
+                }
+                loop {
+                    self.string()?;
+                    self.whitespace();
+                    if self.bytes.get(self.pos) != Some(&b':') {
+                        return Err("objeto sin dos puntos".into());
+                    }
+                    self.pos += 1;
+                    self.value()?;
+                    self.whitespace();
+                    match self.bytes.get(self.pos) {
+                        Some(b',') => {
+                            self.pos += 1;
+                            self.whitespace();
+                        }
+                        Some(b'}') => {
+                            self.pos += 1;
+                            return Ok(());
+                        }
+                        _ => return Err("objeto sin separador/cierre".into()),
+                    }
+                }
+            }
+            Some(b'[') => {
+                self.pos += 1;
+                self.whitespace();
+                if self.bytes.get(self.pos) == Some(&b']') {
+                    self.pos += 1;
+                    return Ok(());
+                }
+                loop {
+                    self.value()?;
+                    self.whitespace();
+                    match self.bytes.get(self.pos) {
+                        Some(b',') => self.pos += 1,
+                        Some(b']') => {
+                            self.pos += 1;
+                            return Ok(());
+                        }
+                        _ => return Err("array sin separador/cierre".into()),
+                    }
+                }
+            }
+            Some(b'"') => self.string(),
+            Some(b'-' | b'0'..=b'9') => {
+                let start = self.pos;
+                if self.bytes[self.pos] == b'-' {
+                    self.pos += 1;
+                }
+                match self.bytes.get(self.pos) {
+                    Some(b'0') => self.pos += 1,
+                    Some(b'1'..=b'9') => {
+                        self.pos += 1;
+                        while self.bytes.get(self.pos).is_some_and(u8::is_ascii_digit) {
+                            self.pos += 1;
+                        }
+                    }
+                    _ => return Err("número JSON inválido".into()),
+                }
+                if self.bytes.get(self.pos) == Some(&b'.') {
+                    self.pos += 1;
+                    let digits = self.pos;
+                    while self.bytes.get(self.pos).is_some_and(u8::is_ascii_digit) {
+                        self.pos += 1;
+                    }
+                    if digits == self.pos {
+                        return Err("fracción vacía".into());
+                    }
+                }
+                if matches!(self.bytes.get(self.pos), Some(b'e' | b'E')) {
+                    self.pos += 1;
+                    if matches!(self.bytes.get(self.pos), Some(b'+' | b'-')) {
+                        self.pos += 1;
+                    }
+                    let digits = self.pos;
+                    while self.bytes.get(self.pos).is_some_and(u8::is_ascii_digit) {
+                        self.pos += 1;
+                    }
+                    if digits == self.pos {
+                        return Err("exponente vacío".into());
+                    }
+                }
+                if self.pos == start {
+                    Err("número vacío".into())
+                } else {
+                    Ok(())
+                }
+            }
+            Some(_) => {
+                for literal in [b"true".as_slice(), b"false", b"null"] {
+                    if self.bytes[self.pos..].starts_with(literal) {
+                        self.pos += literal.len();
+                        return Ok(());
+                    }
+                }
+                Err("valor JSON inválido".into())
+            }
+            None => Err("JSON vacío".into()),
+        }
+    }
+}
+
+fn assert_json_object(src: &str) {
+    let mut parser = JsonParser {
+        bytes: src.as_bytes(),
+        pos: 0,
+    };
+    parser.whitespace();
+    assert_eq!(
+        parser.bytes.get(parser.pos),
+        Some(&b'{'),
+        "no es objeto JSON"
+    );
+    parser
+        .value()
+        .unwrap_or_else(|error| panic!("JSON inválido ({error}): {src}"));
+    parser.whitespace();
+    assert_eq!(parser.pos, parser.bytes.len(), "contenido tras JSON: {src}");
+}
+
 const DOC_OK: &str = r#"title Presupuesto
 
 calc
@@ -1104,6 +1280,163 @@ fn check_no_emite_artefactos() {
 }
 
 #[test]
+fn reportes_json_v1_compilacion_check_y_pdfinfo() {
+    let d = tmpdir("json-report");
+    let f = d.join("doc.dur");
+    std::fs::write(&f, DOC_OK).unwrap();
+
+    let compile = bin()
+        .arg(&f)
+        .arg("--format")
+        .arg("json")
+        .arg("--stats")
+        .arg("--timings")
+        .arg("--out")
+        .arg(&d)
+        .output()
+        .unwrap();
+    assert_eq!(compile.status.code(), Some(0));
+    let compile_json = String::from_utf8(compile.stdout).unwrap();
+    assert_json_object(&compile_json);
+    assert!(
+        compile_json.contains("\"schema_version\":1"),
+        "{compile_json}"
+    );
+    assert!(
+        compile_json.contains("\"command\":\"compile\""),
+        "{compile_json}"
+    );
+    assert!(
+        compile_json.contains("\"stats\":{\"words\":"),
+        "{compile_json}"
+    );
+    assert!(compile_json.contains("\"paragraphs\":1"), "{compile_json}");
+    assert!(compile_json.contains("\"pages\":1"), "{compile_json}");
+    assert!(
+        compile_json.contains("\"timings_ms\":{") && compile_json.contains("\"total\":"),
+        "{compile_json}"
+    );
+    assert!(
+        !compile_json.contains("[ok]"),
+        "JSON stdout no mezcla salida humana"
+    );
+
+    let check = bin()
+        .arg("check")
+        .arg(&f)
+        .arg("--format")
+        .arg("json")
+        .arg("--stats")
+        .output()
+        .unwrap();
+    assert_eq!(check.status.code(), Some(0));
+    let check_json = String::from_utf8(check.stdout).unwrap();
+    assert_json_object(&check_json);
+    assert!(check_json.contains("\"command\":\"check\""), "{check_json}");
+    assert!(check_json.contains("\"pages\":0"), "check no genera PDF");
+
+    // El formato se admite antes del path o al final del comando.
+    let pdfinfo = bin()
+        .arg("pdfinfo")
+        .arg("--format")
+        .arg("json")
+        .arg(d.join("doc.pdf"))
+        .arg("--tounicode")
+        .output()
+        .unwrap();
+    assert_eq!(pdfinfo.status.code(), Some(0));
+    let pdf_json = String::from_utf8(pdfinfo.stdout).unwrap();
+    assert_json_object(&pdf_json);
+    for field in [
+        "\"schema_version\":1",
+        "\"command\":\"pdfinfo\"",
+        "\"pdf_version\":\"1.4\"",
+        "\"bytes\":",
+        "\"pages\":1",
+        "\"fonts\":[",
+        "\"images\":",
+        "\"content_streams\":{",
+        "\"tounicode_maps\":[",
+    ] {
+        assert!(pdf_json.contains(field), "missing {field} in {pdf_json}");
+    }
+}
+
+#[test]
+fn codigos_de_salida_cli_tienen_clases_estables() {
+    let missing_arg = bin().arg("check").output().unwrap();
+    assert_eq!(missing_arg.status.code(), Some(2));
+
+    let d = tmpdir("exit-codes");
+    let bad = d.join("bad.dur");
+    std::fs::write(&bad, "title T\n\nauthor\n").unwrap();
+    let invalid_doc = bin().arg(&bad).arg("--check").output().unwrap();
+    assert_eq!(invalid_doc.status.code(), Some(1));
+
+    let invalid_flag = bin()
+        .arg(&bad)
+        .arg("--page-size")
+        .arg("C4")
+        .output()
+        .unwrap();
+    assert_eq!(invalid_flag.status.code(), Some(2));
+    let invalid_format = bin()
+        .arg(&bad)
+        .arg("--format")
+        .arg("yaml")
+        .output()
+        .unwrap();
+    assert_eq!(invalid_format.status.code(), Some(2));
+    let misplaced_format = bin()
+        .arg("--format")
+        .arg("json")
+        .arg("--version")
+        .output()
+        .unwrap();
+    assert_eq!(misplaced_format.status.code(), Some(2));
+    let pdfinfo_usage = bin().arg("pdfinfo").output().unwrap();
+    assert_eq!(pdfinfo_usage.status.code(), Some(2));
+    let not_pdf = d.join("not.pdf");
+    std::fs::write(&not_pdf, "not a PDF").unwrap();
+    let pdfinfo_invalid = bin().arg("pdfinfo").arg(&not_pdf).output().unwrap();
+    assert_eq!(pdfinfo_invalid.status.code(), Some(1));
+
+    let missing_path = d.join("missing.dur");
+    let missing_file = bin().arg(&missing_path).output().unwrap();
+    assert_eq!(missing_file.status.code(), Some(3));
+    let watch_missing = bin()
+        .arg("watch")
+        .arg(&missing_path)
+        .arg("--times")
+        .arg("1")
+        .output()
+        .unwrap();
+    assert_eq!(watch_missing.status.code(), Some(3));
+
+    let dirty_fmt = d.join("dirty.dur");
+    std::fs::write(&dirty_fmt, "title   T  \n\n\n").unwrap();
+    let fmt_check = bin()
+        .arg("fmt")
+        .arg(&dirty_fmt)
+        .arg("--check")
+        .output()
+        .unwrap();
+    assert_eq!(fmt_check.status.code(), Some(1));
+
+    let good = d.join("good.dur");
+    std::fs::write(&good, DOC_OK).unwrap();
+    let not_dir = d.join("not-a-directory");
+    std::fs::write(&not_dir, "file").unwrap();
+    let output_error = bin()
+        .arg(&good)
+        .arg("--out")
+        .arg(&not_dir)
+        .output()
+        .unwrap();
+    assert_eq!(output_error.status.code(), Some(3));
+}
+
+#[test]
 fn stats_y_timings_y_version() {
     let d = tmpdir("stats");
     let f = d.join("doc.dur");
@@ -1300,6 +1633,46 @@ fn pdf_base_declara_tounicode_winansi_y_symbol() {
         .output()
         .unwrap();
     assert!(!String::from_utf8_lossy(&info2.stdout).contains("tounicode:"));
+}
+
+#[test]
+fn contenido_semantico_se_conserva_en_html_pdf_y_epub() {
+    let d = tmpdir("semantic-content");
+    let f = d.join("semantic.dur");
+    let source = "title Semantic proof\n\nsection Result\nlabel result\n\nThis semantic sentence must be present in every emitted format.\n\nSee {ref:result}.\n";
+    std::fs::write(&f, source).unwrap();
+
+    let pdf_html = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
+    assert!(pdf_html.status.success(), "{:?}", pdf_html.stderr);
+    let html = std::fs::read_to_string(d.join("semantic.html")).unwrap();
+    assert!(html.contains("This semantic sentence must be present"));
+    assert!(
+        html.contains("href=\"#result\""),
+        "reference is resolved in HTML"
+    );
+    let pdf = std::fs::read(d.join("semantic.pdf")).unwrap();
+    assert!(pdf.starts_with(b"%PDF-"));
+    let pdf_text = contenido(&pdf);
+    // PDF strings are split into TJ kerning runs; check representative text
+    // fragments rather than relying on one contiguous byte sequence.
+    assert!(pdf_text.contains("(semant)") && pdf_text.contains("(ic)"));
+
+    let epub_out = bin()
+        .arg(&f)
+        .arg("--epub")
+        .arg("--out")
+        .arg(&d)
+        .output()
+        .unwrap();
+    assert!(epub_out.status.success(), "{:?}", epub_out.stderr);
+    let epub = std::fs::read(d.join("semantic-proof.epub")).unwrap();
+    assert!(epub.windows(4).any(|w| w == b"PK\x03\x04"));
+    assert!(epub
+        .windows(b"This semantic sentence must be present".len())
+        .any(|w| w == b"This semantic sentence must be present"));
+    assert!(epub
+        .windows(b"href=\"#result\"".len())
+        .any(|w| w == b"href=\"#result\""));
 }
 
 #[test]

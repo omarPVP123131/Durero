@@ -328,6 +328,10 @@ pub fn handle(body: &str, st: &mut State) -> Vec<String> {
     if method == "textDocument/didClose" {
         if let Some(uri) = json_str(body, "uri") {
             st.docs.remove(&uri);
+            return vec![format!(
+                "{{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/publishDiagnostics\",\"params\":{{\"uri\":{},\"diagnostics\":[]}}}}",
+                json_escape(&uri)
+            )];
         }
         return Vec::new();
     }
@@ -385,6 +389,10 @@ mod tests {
         let reply = handle(init, &mut st).remove(0);
         assert!(reply.contains("\"id\":1"));
         assert!(reply.contains("completionProvider") && reply.contains("definitionProvider"));
+        assert!(
+            reply.contains("documentFormattingProvider")
+                && reply.contains("\"textDocumentSync\":1")
+        );
         assert!(reply.contains("\"name\":\"durero\""));
         let comp = r#"{"jsonrpc":"2.0","id":2,"method":"textDocument/completion","params":{"textDocument":{"uri":"file:///x.dur"},"position":{"line":0,"character":3}}}"#;
         let r = handle(comp, &mut st).remove(0);
@@ -446,6 +454,25 @@ mod tests {
         let def3 = r#"{"jsonrpc":"2.0","id":7,"method":"textDocument/definition","params":{"textDocument":{"uri":"file:///b.dur"},"position":{"line":6,"character":8}}}"#;
         assert!(handle(def3, &mut st2).remove(0).contains("\"result\":null"));
         let _ = def2;
+    }
+
+    #[test]
+    fn did_change_actualiza_diagnosticos_y_did_close_los_limpia() {
+        let mut st = State::default();
+        let open = r#"{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"file:///live.dur","languageId":"durero","version":1,"text":"title T\n\nHola.\n"}}}"#;
+        assert!(handle(open, &mut st)[0].contains("\"diagnostics\":[]"));
+
+        let change = r#"{"jsonrpc":"2.0","method":"textDocument/didChange","params":{"textDocument":{"uri":"file:///live.dur","version":2},"contentChanges":[{"text":"title T\n\nauthor\n"}]}}"#;
+        let changed = handle(change, &mut st);
+        assert_eq!(changed.len(), 1);
+        assert!(changed[0].contains("\"code\":\"D0900\""), "{changed:?}");
+        assert!(st.docs["file:///live.dur"].contains("author"));
+
+        let close = r#"{"jsonrpc":"2.0","method":"textDocument/didClose","params":{"textDocument":{"uri":"file:///live.dur"}}}"#;
+        let closed = handle(close, &mut st);
+        assert_eq!(closed.len(), 1);
+        assert!(closed[0].contains("\"diagnostics\":[]"), "{closed:?}");
+        assert!(!st.docs.contains_key("file:///live.dur"));
     }
 
     #[test]

@@ -13,16 +13,11 @@ en [`VERSIONING.md`](VERSIONING.md), el inventario auditado en
 
 ## Resumen: migración desde la base actual
 
-Para un proyecto que funciona con `v0.0.10`, **no hay una migración de fuente
-identificada por Sprint 9 hasta ahora**: `.dur` continúa en la línea normativa
-v1.1 y no se cambiaron sintaxis, semántica, comandos ni formatos como parte de
-esta preparación. El registro de `v0.0.10` dice explícitamente que no requiere
-migración. Esto describe la base auditada, no una garantía anticipada sobre una
-release futura.
+Para un proyecto que funciona con `v0.0.10`, **no hay una migración de fuente identificada** para `.dur`: la línea normativa v1.1 y su sintaxis/semántica no cambian. La implementación del contrato beta sí delimita la CLI: los scripts pueden usar los códigos de salida `0`–`3` y optar por `--format json` para reportes versionados. Esto describe el cambio candidato hacia 0.1.x, aún no publicado ni autorizado como release; no infieras migraciones de fuente a partir de la versión.
 
 | Desde | Evidencia disponible | Acción conocida hacia la base auditada |
 |---|---|---|
-| `v0.0.10` | Su changelog declara `.dur` v1.1 sin cambios deliberados y CLI/API/formatos sin cambios incompatibles deliberados. | Ninguna edición de fuentes identificada. Recompilar con la versión elegida y ejecutar `durero check` sobre los documentos. |
+| `v0.0.10` | Su changelog declara `.dur` v1.1 sin cambios deliberados. La propuesta de contrato beta estabiliza códigos `0`–`3` y agrega reportes JSON opcionales. | No editar fuentes `.dur`. Si automatizas Durero, maneja los códigos documentados; los scripts que analicen texto humano pueden migrar a `--format json`. Ejecuta `durero check` sobre los documentos. |
 | `v0.0.9` | Su changelog declara CLI/API/formatos sin cambios deliberados y que no requiere migración. | Ninguna migración documentada. |
 | `v0.0.8` y anteriores (`0.0.x`) | La etapa era experimental y el historial no mantiene una declaración de migración uniforme para cada versión. | No se puede afirmar compatibilidad histórica completa. Revisar el changelog de cada versión intermedia y validar los proyectos con la versión de destino; no aplicar cambios hipotéticos en bloque. |
 

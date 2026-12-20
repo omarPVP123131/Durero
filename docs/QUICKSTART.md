@@ -56,8 +56,12 @@ Comandos útiles:
 ```sh
 ./target/release/durero --help
 ./target/release/durero mi-documento/main.dur --check --stats
+./target/release/durero mi-documento/main.dur --check --stats --timings --format json
 ./target/release/durero mi-documento/main.dur --html --out mi-documento/out
 ```
+
+`--format json` emite el esquema versionado para `stats`/`timings`; `pdfinfo`
+también admite este formato. Consulta el [contrato CLI 0.1](CLI-CONTRACT-0.1.md).
 
 Para la sintaxis completa consulta [`SPEC.md`](SPEC.md); para instalar y compilar
 el workspace desde cero, sigue exactamente los pasos de esta guía.

@@ -1,22 +1,25 @@
 # Inventario de compatibilidad de Durero
 
-**Auditoría GOB-08 · instantánea de `v0.0.10` · preparatoria para una posible
-`0.1.0`.** Este inventario no publica por sí solo una promesa beta: las
-superficies siguen bajo la política de [`VERSIONING.md`](VERSIONING.md), y la
-promesa concreta de `0.1.0` necesita aprobarse en el cierre de esa versión.
+**Auditoría GOB-08 · instantánea de `v0.0.10` · base para `0.1.x`.** Este
+inventario describe la superficie observada; el alcance elegido está registrado
+en [`DECISIONS.md` D-0006](DECISIONS.md) y los términos están en
+[`CLI-CONTRACT-0.1.md`](CLI-CONTRACT-0.1.md). La activación de la promesa beta
+requiere implementar y pasar los gates multiplataforma; no implica por sí sola
+un bump, tag o release.
 
 ## Resumen de clasificación
 
-| Superficie | Situación en `v0.0.10` | Candidata para el contrato `0.1.x` | Evidencia / límite |
+| Superficie | Situación en `v0.0.10` | Estado elegido para `0.1.x` | Evidencia / límite |
 |---|---|---|---|
-| Sintaxis y semántica `.dur` | Línea normativa v1.1 congelada por `SPEC.md` §13; cambios observables requieren RFC. | **Candidata a estable**: conservar keywords y significado; cambios incompatibles requieren línea mayor, según política del lenguaje. | `docs/SPEC.md`, `grammar.ebnf`, `docs/VERSIONING.md` |
-| CLI `durero` | Superficie de usuario disponible; etapa 0.0.x experimental. | **Candidata**: comandos y opciones documentados. Falta decidir compatibilidad de códigos de salida, texto exacto de ayuda y nombres/ubicación de artefactos. | `durero --help`, `README.md`, `docs/LOCAL-PREVIEW.md` |
-| API Rust | `durero-doc`, `durero-synth`, `durero-verify` y `durero-pdf` exportan estructuras/funciones públicas; no hay promesa de estabilidad de API ni publicación en crates.io. | **No clasificada todavía**: el inventario del API público se revisará antes de comprometer compatibilidad. | `crates/durero-{doc,synth,verify,pdf}` |
-| Códigos de diagnóstico | `docs/DIAGNOSTICS.md` declara estables los identificadores para logs, arnés y editores; los códigos `E0xxx` proceden de Ábada fijado. | **Candidatos a estables** los IDs ya publicados; mensajes completos, puntuación y presentación visual no se consideran contrato en esta auditoría. | `docs/DIAGNOSTICS.md`, `tools/check-diagnostics-doc.sh` |
-| HTML, PDF y EPUB generados | Durero valida/compone contenido; el PDF tiene test de determinismo para igual fuente/toolchain. | **No se promete** igualdad de bytes entre versiones, DOM/CSS, métricas tipográficas exactas ni estructura EPUB interna. Debe definirse si `0.1.x` garantiza estructura o solo contenido semántico. | `crates/durero-pdf`, `crates/durero-cli/src/epub.rs`, tests PDF |
-| LSP y extensión VS Code | LSP y extensión locales implementan diagnósticos, completion, definición y formato. No se publica la extensión en Marketplace. | **Experimental** hasta definir el subconjunto LSP, su ciclo de soporte y distribución. | `crates/durero-cli/src/lsp.rs`, `editors/vscode/` |
-| Imagen Docker | Build local reproducible en amd64; bases fijadas por digest, toolchain/Ábada por versión/commit y smoke de ejemplo en CI. | **Herramienta de desarrollo**, no artefacto publicado: no existe registry ni política de tags multiplataforma. | `Dockerfile`, `docs/CONTAINER.md` |
-| Tarball de release | La release GitHub adjunta source tarball y SHA-256 después de gates. | **Candidata a proceso estable**; no implica compatibilidad binaria ni publicación en crates.io. | `docs/VERSIONING.md`, workflow `.github/workflows/ci.yml` |
+| Sintaxis y semántica `.dur` | Línea normativa v1.1 congelada por `SPEC.md` §13; cambios observables requieren RFC. | Conservar v1.1 y su significado; incompatibilidades requieren nueva línea mayor y RFC/migración según política. | `docs/SPEC.md`, `grammar.ebnf`, `docs/VERSIONING.md` |
+| CLI `durero` | Superficie de usuario disponible; etapa 0.0.x experimental. | Incluir toda la CLI documentada, con códigos de salida `0`–`3`; salida humana sigue siendo el valor predeterminado. | [`CLI-CONTRACT-0.1.md`](CLI-CONTRACT-0.1.md), `durero --help`, `README.md` |
+| Reportes CLI | `--stats`, `--timings` y `pdfinfo` imprimen texto humano. | Añadir salida JSON v1 con `--format json`; sin congelar los mensajes humanos. | `crates/durero-cli/src/main.rs`, pruebas de integración |
+| API Rust | Los crates exportan estructuras/funciones `pub`; no hay publicación en crates.io. | Interna/experimental; no comprometida como API externa estable. | `crates/durero-{doc,synth,verify,pdf}` |
+| Códigos de diagnóstico | Los D/W de Durero y E de Ábada aparecen en diagnósticos al usuario. | D/W conservan ID y significado; E se vincula a Ábada fijado. El texto de mensajes no es estable. | `docs/DIAGNOSTICS.md`, `tools/check-diagnostics-doc.sh` |
+| HTML, PDF y EPUB generados | Pruebas cubren composición y artefactos en distintos formatos. | Preservar el contenido y las referencias semánticas; no bytes, DOM/CSS, paginación ni maqueta idénticos. | `docs/CLI-CONTRACT-0.1.md`, tests PDF/HTML/EPUB |
+| LSP / VS Code | LSP local implementa diagnóstico, completion, definición y formato; extensión no está publicada en Marketplace. | Fijar el subconjunto descrito en `CLI-CONTRACT-0.1.md`; extensión y distribución fuera. | `crates/durero-cli/src/lsp.rs`, `editors/vscode/` |
+| Imagen Docker | Build local reproducible en amd64; no existe registry. | Herramienta de desarrollo, fuera de la promesa de producto. | `Dockerfile`, `docs/CONTAINER.md` |
+| Tarball de release | Una release GitHub adjunta source tarball y SHA-256 tras gates. | Se mantiene como proceso, si una release se autoriza; no implica ABI ni crate publicado. | `docs/VERSIONING.md`, workflow `.github/workflows/ci.yml` |
 
 ## Inventario concreto de API Rust exportada
 
@@ -32,10 +35,10 @@ crates.io a `v0.0.10`; son crates del workspace y consumidores internos.
 | `durero-pdf` | `render`, `render_with_dir`, `render_with`, `render_with_theme`, `render_with_layout`, `TypographyReport`, `typography_report`; módulos públicos `fonts`, `hyphen`, `img`, `mathset`, `subset`, `tounicode`, `ttf`, `zlib`. | API implementadora, **experimental**; módulos auxiliares públicos no equivalen a contrato soportado. |
 
 La presencia de `pub` permite visibilidad entre crates, no significa que todo
-sea interfaz pública soportada. Antes de considerar una API estable, el cierre
-0.1.0 debe seleccionar explícitamente elementos, establecer semver y añadir
-pruebas de consumidor/documentación. Se excluyen detalles privados y módulos
-privados de `durero-cli`.
+sea interfaz pública soportada. D-0006 mantiene estas APIs fuera del contrato
+0.1.x; una decisión futura de estabilizarlas requiere selección de elementos,
+política semver y pruebas de consumidor/documentación. Se excluyen detalles
+privados y módulos privados de `durero-cli`.
 
 ## Comandos/flags presentes en la CLI
 
@@ -48,32 +51,29 @@ beta.
 | Compilar | `durero <archivo.dur>`; `--html`, `--no-pdf`, `--epub`, `--out <dir>`, `--ttf <fuente>` |
 | Verificar / inspeccionar | `check`, `--check`, `--stats`, `--timings`, `--typography-report`, `pdfinfo [--tounicode]` |
 | Edición | `fmt [--check]`, `watch [--interval] [--times]`, `serve [--port] [--interval]`, `lsp` |
-| Proyectos / presentación | `init [dir]`, `--theme light|dark`, `--page-size A4|A5|B5`, `--margin <pt>`, `--embed`, `--no-color` |
+| Proyectos / presentación | `init [dir]`, `--theme light|dark`, `--page-size A4|A5|B5`, `--margin <pt>`, `--embed`, `--no-color`, `--format human|json` |
 | Ayuda / versión | `--help` / `-h`; `--version` / `-V` |
 
-Códigos de salida, salida estándar/errores, colisiones entre flags globales y
-subcomandos, y nombres exactos de archivos emitidos son temas pendientes para
-DOC-15/decisión de contrato. No se deben inferir garantías de estabilidad de esta
-tabla.
+La matriz define el alcance elegido, no congela el texto completo de ayuda o
+mensajes. Los códigos de salida, los esquemas JSON, los límites de cada comando
+y el comportamiento observable se especifican y prueban según
+[`CLI-CONTRACT-0.1.md`](CLI-CONTRACT-0.1.md).
 
-## Criterios para cerrar la clasificación en 0.1.0
+## Gates antes de una beta
 
-1. Publicar una lista cerrada de APIs Rust garantizadas; marcar módulos helpers y
-   formatos aún experimentales; fijar semver para los crates que realmente se
-   distribuyan.
-2. Definir comandos/flags soportados, comportamiento de `--help`, códigos de
-   salida y ubicación/nombres de artefactos; cada grupo debe tener smoke tests.
-3. Preservar el significado de los diagnósticos D/W; documentar que el texto
-   completo puede variar. Cualquier cambio de un ID existente requiere revisión.
-4. Aclarar contrato de salida: contenido semántico y enlaces frente a bytes,
-   estilos, paginación/maquetación y contenedores internos.
-5. Decidir explícitamente qué se considera experimental: LSP, VS Code, Docker y
-   formatos de salida; no anunciar su estabilidad sin distribución/CI dedicada.
-6. Vincular cada interfaz soportada a tests de compatibilidad y a pasos reales de
-   migración en `docs/SPRINT-9.md` / futura `docs/MIGRATION-0.1.md`.
+El alcance está seleccionado, pero la readiness no se deriva de la selección.
+Antes de declarar apta una beta, la implementación debe demostrar:
+
+1. tests de códigos de salida y de opciones de toda la CLI documentada;
+2. tests de parseo/tipos/campos de esquema JSON v1, incluyendo `pdfinfo` y mapas
+   ToUnicode opcionales;
+3. tests del subconjunto LSP, incluidos cambios y cierre de documentos;
+4. fixtures semánticos para el contenido de HTML, PDF y EPUB;
+5. gates locales y CI multiplataforma completos, y documentación de migración
+   alineada.
 
 ## No incluido
 
-No hay cambios de código ni de sintaxis en GOB-08. Esta instantánea no aprueba
-Sprint 9 completo, no cambia `Cargo.toml` y no crea tag; el estado propuesto para
-`0.1.0` debe ser revisado antes del commit de cierre.
+La auditoría GOB-08 no cambia `.dur` ni convierte APIs Rust, Docker o VS Code en
+superficies estables. La decisión de alcance no cambia `Cargo.toml`, no crea tag
+ni publica release; esos pasos requieren autorización posterior y expresa.

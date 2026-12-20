@@ -23,8 +23,34 @@ use durero_verify as verify;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+const EXIT_OK: i32 = 0;
+const EXIT_DOCUMENT: i32 = 1;
+const EXIT_USAGE: i32 = 2;
+const EXIT_IO: i32 = 3;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum OutputFormat {
+    Human,
+    Json,
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    let output_format = match args.iter().position(|a| a == "--format") {
+        Some(i) => match args.get(i + 1).map(String::as_str) {
+            Some("human") => OutputFormat::Human,
+            Some("json") => OutputFormat::Json,
+            _ => {
+                eprintln!("durero: --format requiere human o json");
+                std::process::exit(EXIT_USAGE);
+            }
+        },
+        None => OutputFormat::Human,
+    };
+    if output_format == OutputFormat::Json && args.iter().any(|a| a == "--typography-report") {
+        eprintln!("durero: --typography-report no se combina con --format json");
+        std::process::exit(EXIT_USAGE);
+    }
     let theme = args
         .iter()
         .position(|a| a == "--theme")
@@ -38,7 +64,7 @@ fn main() {
         .map(|s| s.to_ascii_uppercase());
     if args.iter().any(|a| a == "--page-size") && page_size_arg.is_none() {
         eprintln!("durero: --page-size requiere A4, A5 o B5");
-        std::process::exit(1);
+        std::process::exit(EXIT_USAGE);
     }
     if let Some(size) = &page_size_arg {
         if !["A4", "A5", "B5"].contains(&size.as_str()) {
@@ -46,7 +72,7 @@ fn main() {
                 "durero: tamaño de página desconocido '{}'; usa A4, A5 o B5",
                 size
             );
-            std::process::exit(1);
+            std::process::exit(EXIT_USAGE);
         }
     }
     let page_size = page_size_arg.as_deref();
@@ -57,23 +83,23 @@ fn main() {
         .and_then(|s| s.parse::<f64>().ok());
     if args.iter().any(|a| a == "--margin") && margin.is_none() {
         eprintln!("durero: --margin requiere un número de puntos (entre 1 y 200)");
-        std::process::exit(1);
+        std::process::exit(EXIT_USAGE);
     }
     if let Some(m) = margin {
         if !(1.0..=200.0).contains(&m) {
             eprintln!("durero: margen fuera de rango (usa 1–200 pt)");
-            std::process::exit(1);
+            std::process::exit(EXIT_USAGE);
         }
     }
     if theme != "light" && theme != "dark" {
         eprintln!("durero: tema desconocido '{}'; usa light o dark", theme);
-        std::process::exit(1);
+        std::process::exit(EXIT_USAGE);
     }
     if args.is_empty() || args[0] == "--help" || args[0] == "-h" {
         eprintln!(
             concat!("durero ", env!("CARGO_PKG_VERSION"), " — documentos verificados\n\n\
              uso: durero <archivo.dur> [--html | --no-pdf | --epub] [--out <dir>]\n\
-             flags: --check · --stats · --timings · --typography-report · --embed · --no-color · --theme light|dark · --page-size A4|A5|B5 · --margin <pt>\n\
+             flags: --check · --stats · --timings · --typography-report · --format human|json · --embed · --no-color · --theme light|dark · --page-size A4|A5|B5 · --margin <pt>\n\
              · --ttf <fuente.ttf>   incrusta un subconjunto de la fuente en el PDF\n\
              otros: durero init [dir] · durero check|fmt|watch|serve <archivo.dur> · durero lsp · durero pdfinfo <archivo.pdf> [--tounicode] · durero --version\n\n\
              · calc … end   bloque de cálculo: Ábada literal (RFC-0003), sin azúcar\n\
@@ -88,30 +114,35 @@ fn main() {
              · template article|magazine|apa|ieee|book|slides|poster-a0|poster-a1|letter|memo   plantilla editorial\n\
              La especificación: docs/SPEC.md · la gramática: grammar.ebnf")
         );
-        std::process::exit(if args.is_empty() { 1 } else { 0 });
+        std::process::exit(if args.is_empty() { EXIT_USAGE } else { EXIT_OK });
+    }
+    if args[0] == "--format" {
+        eprintln!("durero: coloca --format después del comando o archivo");
+        std::process::exit(EXIT_USAGE);
+    }
+    if output_format == OutputFormat::Json
+        && ["--version", "-V", "--help", "-h"].contains(&args[0].as_str())
+    {
+        eprintln!("durero: --format json solo aplica a compilación, check y pdfinfo");
+        std::process::exit(EXIT_USAGE);
     }
     if args[0] == "--version" || args[0] == "-V" {
         println!(
             "durero {} — documentos verificados",
             env!("CARGO_PKG_VERSION")
         );
-        std::process::exit(0);
+        std::process::exit(EXIT_OK);
     }
     if args[0] == "pdfinfo" {
         let tounicode = args.iter().any(|a| a == "--tounicode");
-        std::process::exit(cmd_pdfinfo(
-            args.get(1)
-                .map(|s| s.as_str())
-                .filter(|a| !a.starts_with("--")),
-            tounicode,
-        ));
+        std::process::exit(cmd_pdfinfo(pdfinfo_path(&args), tounicode, output_format));
     }
     // HER-03: `durero check x.dur` es alias de `durero x.dur --check` (verifica
     // y no emite artefactos). Sin archivo, error de uso.
     if args[0] == "check" {
         if args.len() < 2 || args[1].starts_with("--") {
             eprintln!("uso: durero check <archivo.dur>");
-            std::process::exit(1);
+            std::process::exit(EXIT_USAGE);
         }
         let mut a: Vec<String> = vec![args[1].clone(), "--check".to_string()];
         a.extend(args[2..].iter().cloned());
@@ -148,8 +179,15 @@ fn main() {
                 .position(|x| x == "--margin")
                 .and_then(|i| a.get(i + 1))
                 .and_then(|s| s.parse::<f64>().ok()),
+            output_format,
         );
         std::process::exit(code);
+    }
+    if output_format == OutputFormat::Json
+        && ["init", "serve", "watch", "fmt", "lsp"].contains(&args[0].as_str())
+    {
+        eprintln!("durero: --format json solo aplica a compilación, check y pdfinfo");
+        std::process::exit(EXIT_USAGE);
     }
     // HER-12..15: `durero lsp` — servidor LSP sobre stdio (JSON-RPC 2.0).
     if args[0] == "lsp" {
@@ -164,12 +202,12 @@ fn main() {
             .unwrap_or_else(|| PathBuf::from("."));
         if let Err(e) = std::fs::create_dir_all(&dir) {
             eprintln!("durero: no se pudo crear {}: {}", dir.display(), e);
-            std::process::exit(1);
+            std::process::exit(EXIT_IO);
         }
         let main = dir.join("main.dur");
         if main.exists() {
             eprintln!("durero: {} ya existe (no se sobrescribe)", main.display());
-            std::process::exit(1);
+            std::process::exit(EXIT_USAGE);
         }
         let doc_src = r#"title Documento sin título
 
@@ -197,7 +235,7 @@ assert total > 0.00
 "#;
         if let Err(e) = std::fs::write(&main, doc_src) {
             eprintln!("durero: no se pudo escribir {}: {}", main.display(), e);
-            std::process::exit(1);
+            std::process::exit(EXIT_IO);
         }
         let readme = dir.join("README.md");
         if !readme.exists() {
@@ -218,7 +256,7 @@ assert total > 0.00
             Some(p) if !p.starts_with("--") => p.clone(),
             _ => {
                 eprintln!("uso: durero serve <archivo.dur> [--port <puerto>] [--interval <ms>] [--out <dir>]");
-                std::process::exit(1);
+                std::process::exit(EXIT_USAGE);
             }
         };
         let port = match args.iter().position(|a| a == "--port") {
@@ -226,7 +264,7 @@ assert total > 0.00
                 Some(port) => port,
                 None => {
                     eprintln!("durero: --port requiere un puerto entre 0 y 65535");
-                    std::process::exit(1);
+                    std::process::exit(EXIT_USAGE);
                 }
             },
             None => 4173,
@@ -240,7 +278,7 @@ assert total > 0.00
                 Some(ms) => ms,
                 None => {
                     eprintln!("durero: --interval requiere un valor entre 50 y 60000 ms");
-                    std::process::exit(1);
+                    std::process::exit(EXIT_USAGE);
                 }
             },
             None => 250,
@@ -270,11 +308,12 @@ assert total > 0.00
                 theme,
                 page_size,
                 margin,
+                OutputFormat::Human,
             )
         });
         if let Err(error) = code {
             eprintln!("durero: {error}");
-            std::process::exit(1);
+            std::process::exit(EXIT_IO);
         }
         std::process::exit(0);
     }
@@ -286,20 +325,33 @@ assert total > 0.00
                 eprintln!(
                     "uso: durero watch <archivo.dur> [--out <dir>] [--interval <ms>] [--times <n>]"
                 );
-                std::process::exit(1);
+                std::process::exit(EXIT_USAGE);
             }
         };
-        let interval = args
-            .iter()
-            .position(|a| a == "--interval")
-            .and_then(|i| args.get(i + 1))
-            .and_then(|v| v.parse::<u64>().ok())
-            .unwrap_or(250);
-        let times = args
-            .iter()
-            .position(|a| a == "--times")
-            .and_then(|i| args.get(i + 1))
-            .and_then(|v| v.parse::<usize>().ok());
+        if !Path::new(&path).is_file() {
+            eprintln!("durero: no se pudo leer {}: no existe", path);
+            std::process::exit(EXIT_IO);
+        }
+        let interval = match args.iter().position(|a| a == "--interval") {
+            Some(i) => match args.get(i + 1).and_then(|v| v.parse::<u64>().ok()) {
+                Some(ms) if (50..=60_000).contains(&ms) => ms,
+                _ => {
+                    eprintln!("durero: --interval requiere un valor entre 50 y 60000 ms");
+                    std::process::exit(EXIT_USAGE);
+                }
+            },
+            None => 250,
+        };
+        let times = match args.iter().position(|a| a == "--times") {
+            Some(i) => match args.get(i + 1).and_then(|v| v.parse::<usize>().ok()) {
+                Some(n) if n > 0 => Some(n),
+                _ => {
+                    eprintln!("durero: --times requiere un entero mayor que cero");
+                    std::process::exit(EXIT_USAGE);
+                }
+            },
+            None => None,
+        };
         let out_dir = args
             .iter()
             .position(|a| a == "--out")
@@ -323,6 +375,7 @@ assert total > 0.00
                 theme,
                 page_size,
                 margin,
+                OutputFormat::Human,
             )
         });
         std::process::exit(0);
@@ -333,31 +386,31 @@ assert total > 0.00
             Some(p) if !p.starts_with("--") => p.clone(),
             _ => {
                 eprintln!("uso: durero fmt <archivo.dur> [--check]");
-                std::process::exit(1);
+                std::process::exit(EXIT_USAGE);
             }
         };
         let src = match std::fs::read_to_string(&path) {
             Ok(s) => s,
             Err(e) => {
                 eprintln!("durero: no se pudo leer {}: {}", path, e);
-                std::process::exit(1);
+                std::process::exit(EXIT_IO);
             }
         };
         let (formatted, n) = fmt::format(&src);
         if args.iter().any(|a| a == "--check") {
             if n == 0 {
                 println!("[ok] {}", path);
-                std::process::exit(0);
+                std::process::exit(EXIT_OK);
             }
             eprintln!(
                 "aviso[W0200]: {} no está formateado ({} línea(s) cambiarían)",
                 path, n
             );
-            std::process::exit(1);
+            std::process::exit(EXIT_DOCUMENT);
         }
         if let Err(e) = std::fs::write(&path, &formatted) {
             eprintln!("durero: no se pudo escribir {}: {}", path, e);
-            std::process::exit(1);
+            std::process::exit(EXIT_IO);
         }
         println!(
             "{} formateado {} ({} línea(s))",
@@ -365,7 +418,7 @@ assert total > 0.00
             path,
             n
         );
-        std::process::exit(0);
+        std::process::exit(EXIT_OK);
     }
     let color = use_color(&args);
     let path = args[0].clone();
@@ -391,12 +444,26 @@ assert total > 0.00
         .map(PathBuf::from);
     if args.iter().any(|a| a == "--ttf") && ttf_path.is_none() {
         eprintln!("durero: --ttf necesita la ruta de una fuente .ttf");
-        std::process::exit(1);
+        std::process::exit(EXIT_USAGE);
     }
 
     std::process::exit(run(
-        &path, only_html, no_pdf, check, timings, stats, typor, embed, color, out_dir, ttf_path,
-        only_epub, theme, page_size, margin,
+        &path,
+        only_html,
+        no_pdf,
+        check,
+        timings,
+        stats,
+        typor,
+        embed,
+        color,
+        out_dir,
+        ttf_path,
+        only_epub,
+        theme,
+        page_size,
+        margin,
+        output_format,
     ));
 }
 
@@ -420,20 +487,33 @@ fn paint(color: bool, code: &str, text: &str) -> String {
     }
 }
 
+fn pdfinfo_path(args: &[String]) -> Option<&str> {
+    let mut i = 1;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--format" => i += 2,
+            "--tounicode" => i += 1,
+            value if value.starts_with('-') => i += 1,
+            value => return Some(value),
+        }
+    }
+    None
+}
+
 /// HER-10: `durero pdfinfo archivo.pdf` — páginas, fuentes, imágenes, tamaño.
-fn cmd_pdfinfo(path: Option<&str>, tounicode: bool) -> i32 {
+fn cmd_pdfinfo(path: Option<&str>, tounicode: bool, format: OutputFormat) -> i32 {
     let path = match path {
         Some(p) => p,
         None => {
             eprintln!("uso: durero pdfinfo <archivo.pdf>");
-            return 1;
+            return EXIT_USAGE;
         }
     };
     let bytes = match std::fs::read(path) {
         Ok(b) => b,
         Err(e) => {
             eprintln!("durero: no se pudo leer {}: {}", path, e);
-            return 1;
+            return EXIT_IO;
         }
     };
     let text = String::from_utf8_lossy(&bytes);
@@ -454,11 +534,11 @@ fn cmd_pdfinfo(path: Option<&str>, tounicode: bool) -> i32 {
         .take_while(|b| **b != b'\n')
         .map(|b| *b as char)
         .collect();
-    println!("archivo: {}", path);
-    println!("versión: {} ({} bytes)", header.trim(), bytes.len());
-    println!("páginas: {}", pages);
-    println!("fuentes: {} ({})", fonts.len(), fonts.join(", "));
-    println!("imágenes: {}", images);
+    if !header.starts_with("%PDF-") {
+        eprintln!("durero: {} no tiene una cabecera PDF válida", path);
+        return EXIT_DOCUMENT;
+    }
+
     // REN-07: cuánto pesan los contenidos de página comprimidos (Flate) frente
     // a lo que pesarían en claro. Se descomprime con el zlib propio.
     let (mut packed, mut plain, mut n_flate) = (0usize, 0usize, 0usize);
@@ -479,16 +559,9 @@ fn cmd_pdfinfo(path: Option<&str>, tounicode: bool) -> i32 {
         }
         i = en + 1;
     }
-    if n_flate > 0 && plain > 0 {
-        let pct = (packed as f64 - plain as f64) / plain as f64 * 100.0;
-        println!(
-            "contenido: {} stream(s) Flate, {} B → {} B ({:+.1} %)",
-            n_flate, plain, packed, pct
-        );
-    }
-    // PDF-12: los mapas /ToUnicode del documento, si los lleva
+
+    let mut maps: Vec<(String, Vec<(u32, u32)>)> = Vec::new();
     if tounicode {
-        let mut maps: Vec<(String, Vec<(u32, u32)>)> = Vec::new();
         let mut j = 0usize;
         while let Some(p) = find_bytes(&bytes, b"/Type /CMap /CMapName /", j) {
             let name: String = String::from_utf8_lossy(&bytes[p + 23..])
@@ -509,6 +582,69 @@ fn cmd_pdfinfo(path: Option<&str>, tounicode: bool) -> i32 {
             }
             j = en + 1;
         }
+    }
+
+    if format == OutputFormat::Json {
+        let fonts_json = fonts
+            .iter()
+            .map(|font| json_string(font))
+            .collect::<Vec<_>>()
+            .join(",");
+        let maps_json = maps
+            .iter()
+            .map(|(name, pairs)| {
+                let pairs_json = pairs
+                    .iter()
+                    .map(|(byte, codepoint)| {
+                        format!("{{\"byte\":{},\"codepoint\":{}}}", byte, codepoint)
+                    })
+                    .collect::<Vec<_>>()
+                    .join(",");
+                format!(
+                    "{{\"name\":{},\"pairs\":[{}]}}",
+                    json_string(name),
+                    pairs_json
+                )
+            })
+            .collect::<Vec<_>>()
+            .join(",");
+        let mut fields = vec![
+            "\"schema_version\":1".to_string(),
+            "\"command\":\"pdfinfo\"".to_string(),
+            format!("\"file\":{}", json_string(path)),
+            format!(
+                "\"pdf_version\":{}",
+                json_string(header.trim().strip_prefix("%PDF-").unwrap_or(header.trim()))
+            ),
+            format!("\"bytes\":{}", bytes.len()),
+            format!("\"pages\":{}", pages),
+            format!("\"fonts\":[{}]", fonts_json),
+            format!("\"images\":{}", images),
+            format!(
+                "\"content_streams\":{{\"count\":{},\"packed_bytes\":{},\"uncompressed_bytes\":{}}}",
+                n_flate, packed, plain
+            ),
+        ];
+        if tounicode {
+            fields.push(format!("\"tounicode_maps\":[{}]", maps_json));
+        }
+        println!("{{{}}}", fields.join(","));
+        return EXIT_OK;
+    }
+
+    println!("archivo: {}", path);
+    println!("versión: {} ({} bytes)", header.trim(), bytes.len());
+    println!("páginas: {}", pages);
+    println!("fuentes: {} ({})", fonts.len(), fonts.join(", "));
+    println!("imágenes: {}", images);
+    if n_flate > 0 && plain > 0 {
+        let pct = (packed as f64 - plain as f64) / plain as f64 * 100.0;
+        println!(
+            "contenido: {} stream(s) Flate, {} B → {} B ({:+.1} %)",
+            n_flate, plain, packed, pct
+        );
+    }
+    if tounicode {
         if maps.is_empty() {
             println!("tounicode: (ninguno)");
         } else {
@@ -527,7 +663,7 @@ fn cmd_pdfinfo(path: Option<&str>, tounicode: bool) -> i32 {
             }
         }
     }
-    0
+    EXIT_OK
 }
 
 fn find_bytes(hay: &[u8], needle: &[u8], from: usize) -> Option<usize> {
@@ -541,23 +677,36 @@ fn find_bytes(hay: &[u8], needle: &[u8], from: usize) -> Option<usize> {
 }
 
 /// HER-08: cuentas de un documento (se llama al final del pipeline con lo ya verificado).
-fn print_stats(
-    path: &str,
+#[derive(Clone, Copy)]
+struct Stats {
+    words: usize,
+    paragraphs: usize,
+    headings: usize,
+    figures: usize,
+    tables: usize,
+    equations: usize,
+    lists: usize,
+    pages: usize,
+    interpolations: usize,
+    contracts: usize,
+}
+
+fn collect_stats(
     parsed: &doc::Document,
     syn: &synth::Synthesis,
     pdf_bytes: Option<&[u8]>,
-) {
+) -> Stats {
     let mut words = 0usize;
-    let mut paras = 0usize;
+    let mut paragraphs = 0usize;
     let mut headings = 0usize;
     let mut figures = 0usize;
     let mut tables = 0usize;
-    let mut mathb = 0usize;
+    let mut equations = 0usize;
     let mut lists = 0usize;
-    for b in &parsed.blocks {
-        match b {
+    for block in &parsed.blocks {
+        match block {
             doc::Block::Paragraph(p) => {
-                paras += 1;
+                paragraphs += 1;
                 words += doc::plain_text_in(&p.content, &BTreeMap::new(), &BTreeMap::new())
                     .split_whitespace()
                     .count();
@@ -570,11 +719,11 @@ fn print_stats(
             }
             doc::Block::Figure(_) => figures += 1,
             doc::Block::Table(_) => tables += 1,
-            doc::Block::Math(_) => mathb += 1,
-            doc::Block::List(l) => {
+            doc::Block::Math(_) => equations += 1,
+            doc::Block::List(list) => {
                 lists += 1;
-                for it in &l.items {
-                    words += doc::plain_text_in(it, &BTreeMap::new(), &BTreeMap::new())
+                for item in &list.items {
+                    words += doc::plain_text_in(item, &BTreeMap::new(), &BTreeMap::new())
                         .split_whitespace()
                         .count();
                 }
@@ -583,14 +732,91 @@ fn print_stats(
         }
     }
     let pages = pdf_bytes
-        .map(|b| String::from_utf8_lossy(b).matches("/Type /Page ").count())
+        .map(|bytes| {
+            String::from_utf8_lossy(bytes)
+                .matches("/Type /Page ")
+                .count()
+        })
         .unwrap_or(0);
+    Stats {
+        words,
+        paragraphs,
+        headings,
+        figures,
+        tables,
+        equations,
+        lists,
+        pages,
+        interpolations: syn.interps.len(),
+        contracts: syn.contracts.len(),
+    }
+}
+
+fn stats_json(stats: Stats) -> String {
+    format!(
+        "{{\"words\":{},\"paragraphs\":{},\"headings\":{},\"figures\":{},\"tables\":{},\"equations\":{},\"lists\":{},\"pages\":{},\"interpolations\":{},\"contracts\":{}}}",
+        stats.words, stats.paragraphs, stats.headings, stats.figures, stats.tables,
+        stats.equations, stats.lists, stats.pages, stats.interpolations, stats.contracts
+    )
+}
+
+fn print_stats(path: &str, stats: Stats) {
     println!(
         "[stats] {}: {} palabras, {} párrafos, {} encabezados, {} figuras, {} tablas, {} ecuaciones, {} listas, {} páginas, {} interpolación(es), {} contrato(s)",
-        path, words, paras, headings, figures, tables, mathb, lists, pages,
-        syn.interps.len(),
-        syn.contracts.len()
+        path, stats.words, stats.paragraphs, stats.headings, stats.figures, stats.tables,
+        stats.equations, stats.lists, stats.pages, stats.interpolations, stats.contracts
     );
+}
+
+fn json_string(value: &str) -> String {
+    let mut out = String::with_capacity(value.len() + 2);
+    out.push('"');
+    for ch in value.chars() {
+        match ch {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
+}
+
+fn emit_report_json(command: &str, path: &str, stats: Option<Stats>, timings_ms: &[(String, f64)]) {
+    let mut fields = vec![
+        "\"schema_version\":1".to_string(),
+        format!("\"command\":{}", json_string(command)),
+        format!("\"document\":{}", json_string(path)),
+    ];
+    if let Some(stats) = stats {
+        fields.push(format!("\"stats\":{}", stats_json(stats)));
+    }
+    if !timings_ms.is_empty() {
+        let timings = timings_ms
+            .iter()
+            .map(|(name, value)| format!("{}:{:.3}", json_string(name), value))
+            .collect::<Vec<_>>()
+            .join(",");
+        fields.push(format!("\"timings_ms\":{{{}}}", timings));
+    }
+    println!("{{{}}}", fields.join(","));
+}
+
+fn report_time(
+    format: OutputFormat,
+    name: &str,
+    elapsed_ms: f64,
+    timings: &mut Vec<(String, f64)>,
+) {
+    if format == OutputFormat::Json {
+        timings.push((name.to_string(), elapsed_ms));
+    } else {
+        println!("[time] {} {:.2} ms", name, elapsed_ms);
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -610,14 +836,16 @@ fn run(
     theme: &str,
     page_size: Option<&str>,
     margin: Option<f64>,
+    format: OutputFormat,
 ) -> i32 {
     use std::time::Instant;
     let t_all = Instant::now();
+    let mut timing_values: Vec<(String, f64)> = Vec::new();
     let src = match std::fs::read_to_string(path) {
         Ok(s) => s,
         Err(e) => {
             eprintln!("durero: no se pudo leer {}: {}", path, e);
-            return 1;
+            return EXIT_IO;
         }
     };
     let t_parse = Instant::now();
@@ -628,7 +856,7 @@ fn run(
                 "error[D0900]: error de sintaxis del documento\n  --> {}:{}:{}\n   |\n   | {}\n",
                 path, e.span.line, e.span.col, e.msg
             );
-            return 1;
+            return EXIT_DOCUMENT;
         }
     };
 
@@ -639,7 +867,7 @@ fn run(
             "error[D0900]: error de sintaxis del documento\n  --> {}:{}:{}\n   |\n   | {}\n",
             path, e.span.line, e.span.col, e.msg
         );
-        return 1;
+        return EXIT_DOCUMENT;
     }
     // LEN-15: avisos de probable errata en palabras clave (no bloquean)
     for (line, word, sug) in doc::keyword_warnings(&src) {
@@ -654,7 +882,7 @@ fn run(
             "error[D0901]: cita sin referencia bibliográfica\n  --> {}:{}:{}\n   |\n   | {}\n",
             path, e.span.line, e.span.col, e.msg
         );
-        return 1;
+        return EXIT_DOCUMENT;
     }
     let numbering = doc::number_document(&mut parsed);
     if let Some(e) = doc::check_refs(&parsed, &numbering) {
@@ -662,13 +890,15 @@ fn run(
             "error[D0900]: error de sintaxis del documento\n  --> {}:{}:{}\n   |\n   | {}\n",
             path, e.span.line, e.span.col, e.msg
         );
-        return 1;
+        return EXIT_DOCUMENT;
     }
 
     if timings {
-        println!(
-            "[time] parse {:.2} ms",
-            t_parse.elapsed().as_secs_f64() * 1000.0
+        report_time(
+            format,
+            "parse",
+            t_parse.elapsed().as_secs_f64() * 1000.0,
+            &mut timing_values,
         );
     }
     // VER-21: aviso si una figura declara `source` y el archivo no está
@@ -697,9 +927,11 @@ fn run(
     let work_dir = std::env::temp_dir().join(format!("durero-work-{}", std::process::id()));
 
     if timings {
-        println!(
-            "[time] synth {:.2} ms",
-            t_synth.elapsed().as_secs_f64() * 1000.0
+        report_time(
+            format,
+            "synth",
+            t_synth.elapsed().as_secs_f64() * 1000.0,
+            &mut timing_values,
         );
     }
     let t_verify = Instant::now();
@@ -726,7 +958,7 @@ fn run(
                 eprintln!();
             }
             eprintln!("El documento NO se emite.");
-            return 1;
+            return EXIT_DOCUMENT;
         }
         verify::VerifyOutcome::ContractViolated { results } => {
             eprintln!("error[D0210]: contrato editorial violado — el documento NO se emite\n");
@@ -741,7 +973,7 @@ fn run(
                 );
             }
             eprintln!("\nCorrige el valor, el cálculo o la aserción. El PDF no se genera.");
-            return 1;
+            return EXIT_DOCUMENT;
         }
         verify::VerifyOutcome::EvalError {
             code,
@@ -752,23 +984,30 @@ fn run(
                 Some(l) => eprintln!("error[{}]: {}\n  --> {}:{}", code, msg, path, l),
                 None => eprintln!("error[{}]: {}", code, msg),
             }
-            return 1;
+            return EXIT_DOCUMENT;
         }
     };
 
     if timings {
-        println!(
-            "[time] verify {:.2} ms",
-            t_verify.elapsed().as_secs_f64() * 1000.0
+        report_time(
+            format,
+            "verify",
+            t_verify.elapsed().as_secs_f64() * 1000.0,
+            &mut timing_values,
         );
     }
     let ok_tag = paint(color, "32", "[ok]");
-    println!(
-        "{} verificado por Ábada ({} funciones en el módulo sintetizado)",
-        ok_tag,
-        syn.source.matches("function ").count()
-    );
+    if format == OutputFormat::Human {
+        println!(
+            "{} verificado por Ábada ({} funciones en el módulo sintetizado)",
+            ok_tag,
+            syn.source.matches("function ").count()
+        );
+    }
     for r in &verified.contract_results {
+        if format == OutputFormat::Json {
+            continue;
+        }
         let label = match &r.name {
             Some(n) => format!("«{n}»"),
             None => format!("{}", r.n),
@@ -792,7 +1031,7 @@ fn run(
             dir.display(),
             e
         );
-        return 1;
+        return EXIT_IO;
     }
     let stem = Path::new(path)
         .file_stem()
@@ -810,20 +1049,32 @@ fn run(
 
     if check {
         // OUT-12: `--check` — verifica y no emite artefactos
-        if stats {
-            print_stats(path, &parsed, &syn, None);
-        }
-        println!(
-            "[ok] comprobado: {} — sin emitir artefactos (--check)",
-            path
-        );
-        if timings {
+        let stats_value = if stats {
+            Some(collect_stats(&parsed, &syn, None))
+        } else {
+            None
+        };
+        if format == OutputFormat::Human {
+            if let Some(stats_value) = stats_value {
+                print_stats(path, stats_value);
+            }
             println!(
-                "[time] total {:.2} ms",
-                t_all.elapsed().as_secs_f64() * 1000.0
+                "[ok] comprobado: {} — sin emitir artefactos (--check)",
+                path
             );
         }
-        return 0;
+        if timings {
+            report_time(
+                format,
+                "total",
+                t_all.elapsed().as_secs_f64() * 1000.0,
+                &mut timing_values,
+            );
+        }
+        if format == OutputFormat::Json {
+            emit_report_json("check", path, stats_value, &timing_values);
+        }
+        return EXIT_OK;
     }
 
     let html_base = Path::new(path).parent().map(|p| p.to_path_buf());
@@ -839,21 +1090,41 @@ fn run(
         let ep = dir.join(&name);
         if let Err(e) = std::fs::write(&ep, &bytes) {
             eprintln!("durero: no se pudo escribir {}: {}", ep.display(), e);
-            return 1;
+            return EXIT_IO;
         }
-        println!(
-            "{} EPUB emitido: {} ({} bytes)",
-            ok_tag,
-            ep.display(),
-            bytes.len()
-        );
-        if timings {
+        if format == OutputFormat::Human {
             println!(
-                "[time] epub {:.2} ms",
-                t_epub.elapsed().as_secs_f64() * 1000.0
+                "{} EPUB emitido: {} ({} bytes)",
+                ok_tag,
+                ep.display(),
+                bytes.len()
             );
         }
-        return 0;
+        if timings {
+            report_time(
+                format,
+                "epub",
+                t_epub.elapsed().as_secs_f64() * 1000.0,
+                &mut timing_values,
+            );
+        }
+        if format == OutputFormat::Json {
+            let stats_value = if stats {
+                Some(collect_stats(&parsed, &syn, None))
+            } else {
+                None
+            };
+            if timings {
+                report_time(
+                    format,
+                    "total",
+                    t_all.elapsed().as_secs_f64() * 1000.0,
+                    &mut timing_values,
+                );
+            }
+            emit_report_json("compile", path, stats_value, &timing_values);
+        }
+        return EXIT_OK;
     }
     let t_html = Instant::now();
     let html = render_html(
@@ -870,13 +1141,17 @@ fn run(
     let html_path = dir.join(format!("{}.html", stem));
     if let Err(e) = std::fs::write(&html_path, &html) {
         eprintln!("durero: no se pudo escribir {}: {}", html_path.display(), e);
-        return 1;
+        return EXIT_IO;
     }
-    println!("{} HTML emitido: {}", ok_tag, html_path.display());
+    if format == OutputFormat::Human {
+        println!("{} HTML emitido: {}", ok_tag, html_path.display());
+    }
     if timings {
-        println!(
-            "[time] html {:.2} ms",
-            t_html.elapsed().as_secs_f64() * 1000.0
+        report_time(
+            format,
+            "html",
+            t_html.elapsed().as_secs_f64() * 1000.0,
+            &mut timing_values,
         );
     }
 
@@ -903,34 +1178,50 @@ fn run(
         let pdf_path = dir.join(format!("{}.pdf", stem));
         if let Err(e) = std::fs::write(&pdf_path, &pdf_bytes) {
             eprintln!("durero: no se pudo escribir {}: {}", pdf_path.display(), e);
-            return 1;
+            return EXIT_IO;
         }
-        println!("{} PDF emitido: {}", ok_tag, pdf_path.display());
+        if format == OutputFormat::Human {
+            println!("{} PDF emitido: {}", ok_tag, pdf_path.display());
+        }
         if timings {
-            println!(
-                "[time] pdf {:.2} ms",
-                t_pdf.elapsed().as_secs_f64() * 1000.0
+            report_time(
+                format,
+                "pdf",
+                t_pdf.elapsed().as_secs_f64() * 1000.0,
+                &mut timing_values,
             );
         }
         pdf_for_stats = Some(pdf_bytes);
     }
 
-    println!(
-        "{} documento verificado: {} interpolación(es), {} contrato(s), 0 transcripciones a mano",
-        ok_tag,
-        syn.interps.len(),
-        syn.contracts.len()
-    );
-    if stats {
-        print_stats(path, &parsed, &syn, pdf_for_stats.as_deref());
-    }
-    if timings {
+    if format == OutputFormat::Human {
         println!(
-            "[time] total {:.2} ms",
-            t_all.elapsed().as_secs_f64() * 1000.0
+            "{} documento verificado: {} interpolación(es), {} contrato(s), 0 transcripciones a mano",
+            ok_tag, syn.interps.len(), syn.contracts.len()
         );
     }
-    0
+    let stats_value = if stats {
+        Some(collect_stats(&parsed, &syn, pdf_for_stats.as_deref()))
+    } else {
+        None
+    };
+    if format == OutputFormat::Human {
+        if let Some(stats_value) = stats_value {
+            print_stats(path, stats_value);
+        }
+    }
+    if timings {
+        report_time(
+            format,
+            "total",
+            t_all.elapsed().as_secs_f64() * 1000.0,
+            &mut timing_values,
+        );
+    }
+    if format == OutputFormat::Json {
+        emit_report_json("compile", path, stats_value, &timing_values);
+    }
+    EXIT_OK
 }
 
 /// En el render de Ábada el encabezado es `--> contexto:línea:col`; se

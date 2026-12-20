@@ -3,7 +3,7 @@ template article
 
 section Estado de las interfaces
 
-Esta referencia describe la base `v0.0.10`; no convierte por sí misma candidatas en promesas de estabilidad. La política de versiones define los compromisos que se adopten para cada etapa.
+Esta referencia parte de `v0.0.10`. El alcance elegido para `0.1.x` está registrado en D-0006; los compromisos se activan para una beta solo tras pasar los gates de CI y compatibilidad.
 
 section Lenguaje y diagnósticos
 
@@ -11,8 +11,8 @@ section Lenguaje y diagnósticos
 
 section CLI, API y salidas
 
-La CLI está en etapa experimental. Los crates Rust del workspace no se publican en crates.io y su API se considera experimental. Para HTML, PDF y EPUB no se promete igualdad byte a byte, DOM/CSS ni paginación entre versiones.
+Se compromete toda la CLI documentada, con códigos de salida estables 0–3. `--format json` emite esquema v1 versionado para stats, timings y pdfinfo; la salida humana sigue por defecto. Las APIs Rust del workspace quedan experimentales. HTML, PDF y EPUB deben conservar contenido y referencias semánticas, sin promesa de igualdad de bytes, DOM/CSS o paginación entre versiones.
 
 section Límites actuales
 
-LSP, extensión local de VS Code y Docker son herramientas experimentales o de desarrollo. Consulta también la [guía de migración](migration.html) y el [inicio rápido](quickstart.html).
+El servidor `durero lsp` ofrece el subconjunto definido en el contrato; la extensión VS Code queda fuera y Docker sigue como herramienta de desarrollo. `.dur` conserva v1.1 sin cambios de sintaxis/semántica. Consulta los [diagnósticos](diagnostics.html), la [guía de migración](migration.html) y el [inicio rápido](quickstart.html).
