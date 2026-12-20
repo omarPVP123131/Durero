@@ -9,7 +9,7 @@ otra.
 Se usa SemVer 2.0.0 en `workspace.package.version`. El número publicado en los
 tags y en el binario se toma de ese único valor.
 
-### Etapa `0.0.x` — prototipo (estado actual)
+### Etapa `0.0.x` — prototipo (histórica; última versión `0.0.10`)
 
 - La interfaz pública todavía es experimental; puede haber cambios incompatibles
   entre entregas, incluso entre parches.
@@ -17,7 +17,7 @@ tags y en el binario se toma de ese único valor.
   `CHANGELOG.md`. Un cambio incompatible no se disfraza de corrección.
 - No se promete estabilidad de CLI, API de crates ni formatos generados.
 
-### Etapa `0.1.x` — beta con compatibilidad de parche
+### Etapa `0.1.x` — beta con compatibilidad de parche (etapa actual desde `0.1.0`)
 
 - Las versiones `0.y.0` pueden introducir cambios incompatibles; deben incluir
   motivo, migración y aviso de deprecación cuando sea viable.

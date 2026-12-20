@@ -1,7 +1,7 @@
 # Durero — roadmap maestro
 
-> **Estado base**: `v0.0.10` publicada (Sprint 8 cerrado; CI de `main` #27 y CI del tag #28 verdes; release con fuentes/checksum) / lenguaje `.dur` v1.1 (v1.0 congelada + RFC-0004). RFC 0001–0005, 0007–0011 implementadas.
-> **Sprints y criterios de aceptación**: `docs/SPRINTS.md`. Sprint 9 está aprobado y en curso (`docs/SPRINT-9.md`).
+> **Estado base**: `v0.1.0` autorizada para promoción; los gates del contrato pasan en CI #35/#36. El commit de cierre y el tag requieren sus propios gates verdes; el workflow adjuntará fuentes/checksum y publicará GitHub Release automáticamente solo al pasar. `.dur` permanece v1.1 (v1.0 congelada + RFC-0004).
+> **Sprints y criterios de aceptación**: `docs/SPRINTS.md`. Sprint 9 cerró su alcance técnico; ver `docs/SPRINT-9.md` y el estado condicional de la promoción.
 > **Objetivo**: de prototipo sólido a proyecto maduro y funcional — compilador de
 > documentos verificables con calidad de producción, tipografía de oficio y un
 > ecosistema alrededor.
@@ -58,13 +58,13 @@
 | ING-14 | `rust-toolchain.toml` fijando la versión de Rust | hecho (Sprint 7, Rust 1.85.1 con rustfmt/Clippy) |
 | ING-15 | Matriz de versiones de Rust soportadas (MSRV) | hecho (Sprint 7, Rust 1.85.1 y stable; metadata MSRV comprobada) |
 | ING-16 | Cobertura de líneas con `llvm-cov` ≥ 80 % | hecho (Sprint 6, 87.50 %) |
-| ING-17 | `cargo doc` limpio y publicado (docs.rs o similar) | en curso (Sprint 9 fase 95: GitHub Pages por Actions, deploy con permisos mínimos; falta configurar el origen Pages del repo) |
-| ING-18 | Tiempo de compilación en frío < 2 min (medir y trocear) | en curso (fase 96: 3 builds limpios offline en `ubuntu-latest`, gate por máximo <2 min; falta el primer reporte CI) |
+| ING-17 | `cargo doc` limpio y publicado (docs.rs o similar) | hecho (Sprint 9; cargo doc y Pages pasan en CI #35/#36, permisos mínimos) |
+| ING-18 | Tiempo de compilación en frío < 2 min (medir y trocear) | hecho (Sprint 9; tres builds aislados pasan el gate en CI #35/#36) |
 | ING-19 | Script `tools/check-all.sh` = check+test+arnés+ejemplos | hecho (Sprint 1, v0.0.3) |
 | ING-20 | Pre-commit hook local (o `tools/hooks/`) | hecho (`tools/hooks/pre-commit`; instalación documentada) |
 | ING-21 | Versión única leída de `Cargo.toml` y expuesta en `--version` | hecho (Sprint 1, v0.0.3) |
-| ING-22 | Eliminar `target/` del flujo de trabajo; builds en `CARGO_TARGET_DIR` | Sprint 9 aprobado |
-| ING-23 | Registro de decisiones de arquitectura (`docs/adr/`) | Sprint 9 aprobado |
+| ING-22 | Eliminar `target/` del flujo de trabajo; builds en `CARGO_TARGET_DIR` | hecho (CI #35/#36, smoke personalizado) |
+| ING-23 | Registro de decisiones de arquitectura (`docs/adr/`) | hecho (Sprint 9; checker de ADR y D-0006) |
 | ING-24 | Política de compatibilidad semántica (SemVer documentado) | hecho (Sprint 6, `docs/VERSIONING.md`) |
 
 ## M1 · Lenguaje `.dur` (LEN) — 30 fases
@@ -444,8 +444,8 @@
 | DOC-11 | Tutorial de figuras y tablas | hecho (Sprint 8; fuente ejecutable y PDF/HTML verificados en `check-all`) |
 | DOC-12 | Guía de plantillas para diseñadores (geometría, colores) | hecho (Sprint 8; métricas cotejadas con `params()` y checker en `check-all`) |
 | DOC-13 | Guía de contribución (`CONTRIBUTING.md`) | hecho (Sprint 7, checker sincroniza gates con CI) |
-| DOC-14 | Sitio de documentación generado con el propio Durero | en curso (Sprint 9 fase 94; `docs/site-src/`, build reproducible) |
-| DOC-15 | Guía de compatibilidad y migración `0.0.x → 0.1.0` | en curso (Sprint 9 fase 93; `docs/MIGRATION-0.1.md`) |
+| DOC-14 | Sitio de documentación generado con el propio Durero | hecho (Sprint 9; build reproducible y Pages publicado en CI) |
+| DOC-15 | Guía de compatibilidad y migración `0.0.x → 0.1.0` | hecho (`docs/MIGRATION-0.1.md`, alineada al contrato beta) |
 
 ## M16 · Gobernanza y versionado (GOB) — 12 fases
 
@@ -458,11 +458,11 @@
 | GOB-05 | Proceso RFC documentado (`docs/RFC/README.md`) | hecho (v0.0.2) |
 | GOB-06 | Política de versiones: 0.0.x → 0.1 → 1.0 | hecho (Sprint 6, gates de promoción) |
 | GOB-07 | Línea de congelación: v1.1 y qué puede cambiar | hecho (Sprint 7, compatibilidad, RFC y ruptura mayor definidos) |
-| GOB-08 | Revisión de compatibilidad antes de cada minor | en curso (Sprint 9 fase 92; inventario inicial y checker) |
+| GOB-08 | Revisión de compatibilidad antes de cada minor | hecho para `0.1.0` (CLI-CONTRACT, auditoría y gates multiplataforma) |
 | GOB-09 | Archivo histórico de specs por versión | pendiente |
 | GOB-10 | Plantilla de release notes | hecho (Sprint 7, Keep a Changelog + compatibilidad y validación) |
 | GOB-11 | Registro de decisiones (`DECISIONS.md`) | hecho (Sprint 7, IDs/estados/fechas y enlaces comprobados) |
-| GOB-12 | Comité de revisión (autorevisión documentada) | Sprint 9 aprobado (revisión de aptitud beta) |
+| GOB-12 | Comité de revisión (autorevisión documentada) | hecho (APTO condicionado a gates del cierre y del tag `v0.1.0`) |
 
 ---
 
@@ -494,7 +494,7 @@
   starters, VS Code/LSP, preview local y contenedor reproducible; [release
   publicada](https://github.com/omarPVP123131/Durero/releases/tag/v0.0.10) con
   tarball y checksum después de CI verde en `main` (#27) y el tag (#28).
-- **v0.1.0 — «beta/maduro»**: meta posterior, no aprobada todavía. La propuesta
-  [`Sprint 9`](SPRINT-9.md) plantea auditoría de compatibilidad, migración y gates;
-  la promoción solo se evaluará tras aprobar alcance, completar el sprint y pasar
-  CI/cobertura ≥80 % según `docs/VERSIONING.md`.
+- **v0.1.0 — «beta/maduro»**: contrato, migración y gates multiplataforma completos
+  y aprobados (CI #35/#36); promoción expresamente autorizada. Falta el commit de
+  cierre versionado, su CI en `main` y el CI del tag `v0.1.0`, que condiciona la
+  publicación automática del GitHub Release con tarball/checksum.

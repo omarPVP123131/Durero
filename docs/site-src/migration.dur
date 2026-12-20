@@ -3,7 +3,7 @@ template article
 
 section Situación actual
 
-`v0.1.0` aún no está etiquetada ni autorizada para publicarse. Desde la base `v0.0.10`, Sprint 9 no ha identificado una edición de fuentes necesaria: `.dur` v1.1 y el uso normal de la CLI permanecen sin cambios deliberados.
+La beta `v0.1.0` conserva `.dur` v1.1 y la invocación ordinaria de la CLI; no se requiere editar fuentes. Las automatizaciones deben revisar los códigos de salida estables 0–3 y pueden optar por `--format json` para obtener reportes versionados.
 
 section Cómo actualizar
 

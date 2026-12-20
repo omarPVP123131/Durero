@@ -1,9 +1,9 @@
 # Propuesta de Sprint 9 — «Preparación beta y contratos públicos»
 
-> **Estado: APROBADO; implementación en curso.** Aprobada la meta de preparación
-> `0.1.0`, GitHub Pages como destino inicial propuesto, auditoría para fijar las
-> interfaces y ocho fases con commits separados. No autoriza el bump/tag/release:
-> ese cierre sigue separado y requerirá gates verdes.
+> **Estado: gates técnicos aprobados; cierre `v0.1.0` autorizado.** Las fases
+> de compatibilidad/documentación y la validación multiplataforma pasaron. El
+> cambio de versión, changelog final y tag se ejecutan como cierre separado; el
+> workflow solo publica el release si el CI del tag queda verde.
 
 ## Objetivo
 
@@ -14,9 +14,9 @@ técnicas rastreables.
 
 El foco es madurez y contratos, no añadir sintaxis. `.dur` v1.1 sigue congelado;
 cualquier cambio de gramática o semántica requiere primero una RFC aprobada.
-Las ocho fases se conservan aisladas, cada una con prueba y commit propio. El
-bump a `0.1.0`, changelog final y tag serían un cierre separado, tras todos los
-gates y revisión expresa.
+Las fases 92–99 se cerraron con pruebas y documentación; el bump a `0.1.0`,
+changelog final y tag son un cierre separado, expresamente autorizado después de
+los gates verdes del código.
 
 ## Fases candidatas
 
@@ -49,8 +49,9 @@ gates y revisión expresa.
 - Mantener `Cargo.lock` y dependencias externas fijadas; documentación y builds
   no descargan recursos sin versión/hash.
 - No cambiar la gramática `.dur`, la semántica ni el contrato de salida sin RFC.
-- El sprint no publica `0.1.0`: el commit de bump/changelog y el tag/release son
-  un cierre posterior, después de aprobar la recomendación y los gates verdes.
+- La implementación del sprint no mezcla el bump/tag con fases de código. El
+  cierre `v0.1.0` tiene autorización expresa; el tag solo se envía tras gates
+  verdes en el commit de versión y la publicación la condiciona el CI del tag.
 - Fuera de alcance: funciones de lenguaje nuevas, promesas de API que no aparezcan
   en la auditoría, publicación en crates.io y rediseño del formato PDF.
 
@@ -62,6 +63,6 @@ gates y revisión expresa.
    que se ajusta al build y a los permisos mínimos antes de publicar.
 3. GOB-08 audita crates, CLI, diagnósticos y formatos; la auditoría documentará
    límites candidatos, no prometerá estabilidad sin pruebas y decisión final.
-4. Son ocho fases aisladas con commit propio. ING-18 medirá al menos tres builds
-   fríos en `ubuntu-latest` sin caché de Cargo y propone el límite de 2 minutos;
-   GOB-12 informa aptitud, pero no cambia versión ni publica.
+4. Las fases de implementación quedaron aisladas con pruebas y commits. ING-18
+   midió tres builds fríos en `ubuntu-latest` sin caché y pasó el límite de 2 min;
+   GOB-12 informa aptitud. El cierre de versión se documenta por separado.

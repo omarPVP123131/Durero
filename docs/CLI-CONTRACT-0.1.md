@@ -1,9 +1,9 @@
-# Contrato público propuesto para Durero 0.1.x
+# Contrato público de Durero 0.1.x
 
-**Estado:** alcance aprobado por el mantenedor; implementación y gates en curso.
-No representa una versión ya publicada ni autoriza tag/release. Las garantías de
-este documento se activan para la línea `0.1.x` solo después de cerrar los gates
-de [`VERSIONING.md`](VERSIONING.md).
+**Estado:** alcance aprobado e implementado; CI multiplataforma y gates de
+compatibilidad pasaron para `v0.1.0`. El contrato rige para la línea `0.1.x`.
+La etiqueta y publicación de cada versión se verifican por el flujo de
+[`VERSIONING.md`](VERSIONING.md).
 
 La auditoría de superficies permanece en [`COMPATIBILITY.md`](COMPATIBILITY.md).
 Esta página concreta el alcance elegido sin alterar la línea normativa `.dur`.

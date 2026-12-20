@@ -4,6 +4,74 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 El binario sigue SemVer desde `Cargo.toml`; la especificación del lenguaje `.dur`
 tiene versión independiente según [`docs/VERSIONING.md`](docs/VERSIONING.md).
 
+## [v0.1.0] — 2026-12-17 · Sprint 9 «Preparación beta y contratos públicos»
+
+### Resumen
+
+Primera beta con compatibilidad de parche para la CLI documentada y contratos
+explícitos de códigos de salida, reportes JSON v1, subconjunto LSP y preservación
+semántica de contenido en PDF, HTML y EPUB. `.dur` conserva v1.1 sin cambios.
+
+### Añadido
+
+- Contrato CLI 0.1.x: `--format json` para compilación, `check` y `pdfinfo`, con
+  esquema `schema_version: 1`, estadísticas y tiempos opcionales y mapas
+  ToUnicode optativos.
+- Cobertura de compatibilidad para el ciclo de documentos LSP, diagnósticos,
+  completion, definición de etiquetas, formatting y cierre/limpieza de
+  diagnósticos.
+- Verificación semántica de texto y referencias en HTML, PDF y EPUB; se documenta
+  expresamente que no se promete igualdad de bytes ni de maquetación.
+
+### Cambiado
+
+- Los códigos de salida se clasifican como `0` éxito, `1` documento no válido o
+  `fmt --check` con cambios, `2` uso/opciones inválidas y `3` error de archivos.
+  Los scripts que dependían de las salidas experimentales de `0.0.x` deben
+  adoptar estas clases; el texto humano permanece fuera del contrato.
+- `pdfinfo` comprueba la cabecera `%PDF-`; `watch` valida ruta y opciones antes
+  de iniciar la vigilancia.
+
+### Obsoleto
+
+Sin cambios.
+
+### Eliminado
+
+Sin cambios.
+
+### Corregido
+
+- El reporte JSON de `pdfinfo` incluye campos coherentes y omite
+  `tounicode_maps` cuando no se solicitó `--tounicode`.
+- Al cerrar un documento LSP se publica una lista vacía de diagnósticos.
+
+### Seguridad
+
+Sin cambios de seguridad conocidos. `serve` mantiene sus límites de loopback y
+validación de rutas/Host.
+
+### Compatibilidad y migración
+
+- `0.1.x` conserva por parches toda la CLI documentada, los códigos publicados,
+  JSON v1, el subconjunto LSP y el contenido semántico acordado.
+- No se cambia sintaxis ni semántica de `.dur` v1.1. Desde `v0.0.10` no se
+  requieren ediciones de fuente; automatizaciones deben revisar códigos `0`–`3`
+  y pueden migrar de salida humana a `--format json`.
+- API Rust, Docker y extensión VS Code siguen fuera del contrato. Véase
+  [`docs/MIGRATION-0.1.md`](docs/MIGRATION-0.1.md).
+
+### Validación
+
+- `CARGO_PROFILE_TEST_DEBUG=0 cargo test -p durero-cli --locked`: **17 unitarias
+  y 61 de integración** pasan; `tools/check-all.sh`: **PASS**.
+- CI #35 (`a67f3e8`) y CI #36 (`c686e04`): **success**, con matriz Linux/Windows/
+  macOS, cobertura ≥80 %, Clippy, formato, `cargo doc`, builds fríos, `CARGO_TARGET_DIR`,
+  qpdf/MuPDF y Pages.
+- El workflow del tag `v0.1.0` volverá a ejecutar los gates completos y solo
+  publicará esta GitHub Release, tarball y checksum SHA-256 si todos pasan.
+- No se publica en crates.io.
+
 ## [v0.0.10] — 2026-12-17 · Sprint 8 «Adopción y experiencia de autoría»
 
 ### Resumen

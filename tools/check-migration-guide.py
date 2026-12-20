@@ -13,8 +13,8 @@ compat = (root / "docs/COMPATIBILITY.md").read_text(encoding="utf-8")
 manifest = tomllib.loads((root / "Cargo.toml").read_text(encoding="utf-8"))
 version = manifest["workspace"]["package"]["version"]
 
-assert version == "0.0.10", f"revisar baseline de la guía: Cargo.toml ahora es {version}"
-assert "base `v0.0.10`" in normalized and "v0.1.0` aún no está etiquetada" in normalized
+assert version == "0.1.0", f"la guía debe cotejarse con la release candidata: Cargo.toml es {version}"
+assert "base `v0.0.10`" in normalized and "guía de migración para `v0.1.0`" in normalized
 assert "## [v0.0.10]" in changelog and "No se requiere migración." in changelog
 assert "## [v0.0.9]" in changelog and "No requiere migración." in changelog
 assert "API Rust" in compat and "experimental" in compat
@@ -48,5 +48,5 @@ fixture = (root / "ejemplos/migracion-0.1-sin-cambios.dur").read_text(encoding="
 assert source == [fixture], "el ejemplo .dur debe coincidir con el fixture verificado por check-all"
 commands = re.findall(r"```sh\n(durero informe\.dur --out salida)\n```", doc)
 assert len(commands) == 2 and commands[0] == commands[1], "ejemplo antes/después debe mostrar el comando sin cambios"
-assert "no cambia versiones, tags ni releases" in doc.lower()
+assert "refleja el alcance de `v0.1.0`" in normalized
 print("DOC-15 migration guide: baseline, no-migration evidence, contract links and before/after example verified")

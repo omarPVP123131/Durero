@@ -1,22 +1,22 @@
-# Revisión de preparación beta — decisión: NO APTO
+# Revisión de preparación beta — APTO CONDICIONAL
 
 **Fecha de revisión:** 2026-12-17  
-**Base revisada:** commit `a67f3e8` (contrato 0.1.x; CI remoto #35 completo)
-**Objetivo:** evaluar la preparación para una posible `0.1.0`; esta revisión no
-promueve ni autoriza una release.
+**Base revisada:** contrato implementado en `a67f3e8`, docs validados en `c686e04`;
+cierre de versión `v0.1.0` en preparación.
+**Objetivo:** verificar los gates de compatibilidad y proceder con la promoción
+`v0.1.0` expresamente autorizada, sujeta al CI del commit de cierre y del tag.
 
 ## Recomendación ejecutiva
 
-> **NO APTO para promover o etiquetar `0.1.0` con la evidencia disponible.**
+> **APTO CONDICIONAL para `v0.1.0`: los gates de compatibilidad pasaron y existe autorización expresa; falta que el commit de cierre y el CI del tag terminen verdes.**
 
-La selección del alcance para `0.1.x` está documentada en D-0006 y
-`CLI-CONTRACT-0.1.md`. El CI remoto #35 del commit `a67f3e8` terminó en **success**:
-matriz Linux/Windows/macOS, MSRV/stable, `CARGO_TARGET_DIR`, builds fríos,
-pruebas, cobertura, Clippy, formato, documentación, validación PDF con qpdf y
-MuPDF, y publicación de Pages. `tools/check-all.sh` y los gates locales también
-pasaron. Esto demuestra que las garantías elegidas superaron los gates, pero no
-autoriza promoción: la recomendación sigue **NO APTO para promover o etiquetar
-`0.1.0`** hasta una autorización expresa para versión/tag/release.
+El alcance está registrado en D-0006 y `CLI-CONTRACT-0.1.md`. El CI remoto #35
+del commit `a67f3e8` terminó en **success**: matriz Linux/Windows/macOS,
+MSRV/stable, `CARGO_TARGET_DIR`, builds fríos, pruebas, cobertura, Clippy,
+formato, documentación, validación PDF con qpdf y MuPDF, y publicación de Pages.
+El CI #36 de `c686e04` también terminó en **success**. `tools/check-all.sh` y los
+gates locales pasaron. La autorización de promoción se recibió; no se publicará
+hasta que los gates del nuevo commit y del tag confirmen el cierre.
 
 ## Revisión de las fases 92–98
 
@@ -54,22 +54,22 @@ autoriza promoción: la recomendación sigue **NO APTO para promover o etiquetar
   Release figura **skipped**, como corresponde: no se solicitó release. El sitio
   está publicado en [omarpvp123131.github.io/Durero](https://omarpvp123131.github.io/Durero/).
 
-## Condiciones para cambiar la recomendación
+## Condiciones de promoción
 
 1. La revisión local del diff, `git diff --check` y `cargo fmt -p durero-cli
    -- --config-path /tmp/durero-rustfmt.toml --check` pasaron. CI #35 pasó el
-   formato remoto. `cargo fmt --all --check` local detecta formato preexistente
-   fuera de Durero en `/home/user/abada-src`; no se modificó por estar fuera del
-   alcance.
-2. Los gates remotos multiplataforma y la validación PDF externa pasaron en CI
-   #35; si cambia el código, repetirlos en un commit posterior.
-3. La evaluación beta registra esos resultados; no quedan gates seleccionados
-   pendientes en el commit revisado.
-4. La promoción requiere autorización posterior y expresa; esta revisión no
-   cambia versión, crea tag ni publica un release.
+   formato remoto. El `cargo fmt --all` local sigue mostrando diferencias
+   preexistentes fuera de Durero en `/home/user/abada-src`, que no se modifica.
+2. CI #35/#36 pasaron multiplataforma y con validación PDF externa; correr de
+   nuevo los gates completos tras cambiar versión y notas.
+3. Crear el tag `v0.1.0` solo después de que CI del commit de cierre pase; el
+   workflow del tag vuelve a validar y publica release/tarball/checksum solo en
+   verde.
+4. `.dur` conserva v1.1 y no cambia. La autorización cubre solo esta promoción
+   `v0.1.0`, no versiones posteriores.
 
 ## Límite de autorización
 
-Esta fase no cambia `Cargo.toml`, no completa un changelog de release, no crea
-un tag, no publica un release y no cambia `.dur`. La eventual promoción exige
-una autorización posterior y expresa.
+Se recibió autorización expresa para actualizar `Cargo.toml`/`Cargo.lock`, cerrar
+`CHANGELOG.md` y migración, crear el tag `v0.1.0` y publicar el GitHub Release
+solo tras gates verdes. No se cambia `.dur`, Abada ni se publica en crates.io.

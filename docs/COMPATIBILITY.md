@@ -1,11 +1,10 @@
 # Inventario de compatibilidad de Durero
 
-**Auditoría GOB-08 · instantánea de `v0.0.10` · base para `0.1.x`.** Este
-inventario describe la superficie observada; el alcance elegido está registrado
-en [`DECISIONS.md` D-0006](DECISIONS.md) y los términos están en
-[`CLI-CONTRACT-0.1.md`](CLI-CONTRACT-0.1.md). La activación de la promesa beta
-requiere implementar y pasar los gates multiplataforma; no implica por sí sola
-un bump, tag o release.
+**Auditoría GOB-08 · instantánea de `v0.1.0` · comparación desde `v0.0.10`.**
+El alcance elegido está registrado en [`DECISIONS.md` D-0006](DECISIONS.md) y los
+términos vigentes en [`CLI-CONTRACT-0.1.md`](CLI-CONTRACT-0.1.md). Los gates
+multiplataforma pasaron para activar el contrato de compatibilidad de la beta;
+la publicación de esta versión se rige por `VERSIONING.md`.
 
 ## Resumen de clasificación
 
@@ -42,9 +41,8 @@ privados y módulos privados de `durero-cli`.
 
 ## Comandos/flags presentes en la CLI
 
-Inventario observado en `durero-cli` v0.0.10. La lista describe lo que existe,
-no es una promesa de que cada flag sea permanente antes de aprobar el contrato
-beta.
+Inventario observado en `durero-cli` v0.1.0, contrastado con la superficie de
+`v0.0.10`. El alcance soportado y sus límites se definen en el contrato beta.
 
 | Grupo | Comandos / opciones |
 |---|---|
@@ -59,21 +57,15 @@ mensajes. Los códigos de salida, los esquemas JSON, los límites de cada comand
 y el comportamiento observable se especifican y prueban según
 [`CLI-CONTRACT-0.1.md`](CLI-CONTRACT-0.1.md).
 
-## Gates antes de una beta
+## Evidencia de activación
 
-El alcance está seleccionado, pero la readiness no se deriva de la selección.
-Antes de declarar apta una beta, la implementación debe demostrar:
-
-1. tests de códigos de salida y de opciones de toda la CLI documentada;
-2. tests de parseo/tipos/campos de esquema JSON v1, incluyendo `pdfinfo` y mapas
-   ToUnicode opcionales;
-3. tests del subconjunto LSP, incluidos cambios y cierre de documentos;
-4. fixtures semánticos para el contenido de HTML, PDF y EPUB;
-5. gates locales y CI multiplataforma completos, y documentación de migración
-   alineada.
+Los tests de códigos/opciones CLI, JSON v1, subconjunto LSP y fixtures semánticos
+PDF/HTML/EPUB pasan en los gates locales y CI multiplataforma del commit de
+implementación. Los cambios de versión y notas de publicación se cotejan en
+`CHANGELOG.md` y `docs/MIGRATION-0.1.md`.
 
 ## No incluido
 
 La auditoría GOB-08 no cambia `.dur` ni convierte APIs Rust, Docker o VS Code en
-superficies estables. La decisión de alcance no cambia `Cargo.toml`, no crea tag
-ni publica release; esos pasos requieren autorización posterior y expresa.
+superficies estables. El cierre `0.1.0` conserva el lenguaje v1.1 y no publica
+crates en crates.io.

@@ -1,10 +1,9 @@
 # Guía de migración hacia Durero 0.1.0
 
-> **Estado:** guía de trabajo basada en la base `v0.0.10`, no notas de una
-> versión publicada. `v0.1.0` aún no está etiquetada ni autorizada para release.
-> Antes del cierre de versión, esta guía y el changelog deben cotejarse con el
-> contrato final aprobado; si aparecen cambios reales, añadir aquí instrucciones
-> antes de promover. No infieras cambios a partir del número de versión.
+> **Estado:** guía de migración para `v0.1.0`, basada en la línea de origen
+> `v0.0.10` y cotejada con el contrato CLI beta. No implica que haya cambios de
+> fuente `.dur`; cualquier automatización debe revisar los códigos de salida y
+> los reportes JSON documentados.
 
 Esta guía cubre proyectos `.dur` y el uso del ejecutable. La política general está
 en [`VERSIONING.md`](VERSIONING.md), el inventario auditado en
@@ -13,11 +12,11 @@ en [`VERSIONING.md`](VERSIONING.md), el inventario auditado en
 
 ## Resumen: migración desde la base actual
 
-Para un proyecto que funciona con `v0.0.10`, **no hay una migración de fuente identificada** para `.dur`: la línea normativa v1.1 y su sintaxis/semántica no cambian. La implementación del contrato beta sí delimita la CLI: los scripts pueden usar los códigos de salida `0`–`3` y optar por `--format json` para reportes versionados. Esto describe el cambio candidato hacia 0.1.x, aún no publicado ni autorizado como release; no infieras migraciones de fuente a partir de la versión.
+Para un proyecto que funciona con `v0.0.10`, **no hay una migración de fuente identificada** para `.dur`: la línea normativa v1.1 y su sintaxis/semántica no cambian. El contrato beta de `v0.1.0` fija códigos de salida `0`–`3` y ofrece `--format json` para reportes versionados. Las automatizaciones que dependían del comportamiento experimental de `0.0.x` deben revisar explícitamente los códigos; no infieras migraciones de fuente a partir del número de versión.
 
 | Desde | Evidencia disponible | Acción conocida hacia la base auditada |
 |---|---|---|
-| `v0.0.10` | Su changelog declara `.dur` v1.1 sin cambios deliberados. La propuesta de contrato beta estabiliza códigos `0`–`3` y agrega reportes JSON opcionales. | No editar fuentes `.dur`. Si automatizas Durero, maneja los códigos documentados; los scripts que analicen texto humano pueden migrar a `--format json`. Ejecuta `durero check` sobre los documentos. |
+| `v0.0.10` | `.dur` v1.1 sin cambios; `v0.1.0` añade el contrato estable de códigos `0`–`3` y reportes JSON optativos. | No editar fuentes `.dur`. Ajusta scripts que distingan fallos de uso/documento/archivos; adopta `--format json` si necesitas reportes parseables. Ejecuta `durero check` sobre los documentos. |
 | `v0.0.9` | Su changelog declara CLI/API/formatos sin cambios deliberados y que no requiere migración. | Ninguna migración documentada. |
 | `v0.0.8` y anteriores (`0.0.x`) | La etapa era experimental y el historial no mantiene una declaración de migración uniforme para cada versión. | No se puede afirmar compatibilidad histórica completa. Revisar el changelog de cada versión intermedia y validar los proyectos con la versión de destino; no aplicar cambios hipotéticos en bloque. |
 
@@ -44,10 +43,9 @@ Para un proyecto que funciona con `v0.0.10`, **no hay una migración de fuente i
 
 ## Ejemplo comprobado: no hay cambio de fuente conocido
 
-La forma de invocar una compilación ordinaria no tiene un cambio de migración
-registrado entre la base `v0.0.10` y el objetivo propuesto. El ejemplo muestra
-la misma fuente y el mismo comando; **no es necesario editar `.dur`** por esta
-transición según la evidencia actual.
+La forma de invocar una compilación ordinaria no cambia entre la base
+`v0.0.10` y `v0.1.0`. El ejemplo muestra la misma fuente y el mismo comando;
+**no es necesario editar `.dur`** por esta transición.
 
 Fuente antes y después (sin cambios):
 
@@ -66,16 +64,15 @@ Antes, con el ejecutable `v0.0.10`:
 durero informe.dur --out salida
 ```
 
-Después, solo cuando exista y se autorice una versión `v0.1.0`, el mismo uso
-continúa siendo:
+Con `v0.1.0`, el mismo uso continúa siendo:
 
 ```sh
 durero informe.dur --out salida
 ```
 
-No se debe ejecutar una instrucción de instalación para `v0.1.0` antes de que
-exista el tag/release. La compilación desde fuentes y la versión fijada de Ábada
-se documentan en el quickstart.
+Durero no se publica en crates.io. Obtén el código desde la GitHub Release
+`v0.1.0` o compílalo desde fuentes con los pasos del quickstart; la dependencia
+Ábada fijada y sus requisitos se detallan allí.
 
 ## Límites y reporte de problemas
 
@@ -95,7 +92,7 @@ se documentan en el quickstart.
 
 ## Cierre de versión
 
-Esta guía debe actualizarse si el alcance aprobado de `0.1.0` identifica cambios
-reales. La promoción no se desprende de esta página: requiere revisión expresa,
-los gates de [`SPRINT-9.md`](SPRINT-9.md) y el procedimiento de
-[`VERSIONING.md`](VERSIONING.md). No cambia versiones, tags ni releases.
+Esta guía refleja el alcance de `v0.1.0`. Las versiones posteriores deben
+actualizarla cuando introduzcan pasos de migración; la política vigente está en
+[`VERSIONING.md`](VERSIONING.md). El historial de alcance y fases está en
+[`SPRINT-9.md`](SPRINT-9.md).

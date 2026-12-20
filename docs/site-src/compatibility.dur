@@ -3,7 +3,7 @@ template article
 
 section Estado de las interfaces
 
-Esta referencia parte de `v0.0.10`. El alcance elegido para `0.1.x` está registrado en D-0006; los compromisos se activan para una beta solo tras pasar los gates de CI y compatibilidad.
+Esta referencia documenta el contrato beta de `v0.1.0`, comparado con la base `v0.0.10`. El alcance está registrado en D-0006 y los gates locales/multiplataforma pasaron.
 
 section Lenguaje y diagnósticos
 
