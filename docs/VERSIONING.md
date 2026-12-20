@@ -71,5 +71,9 @@ de migración: no se introduce bajo v1.1.
    ni mover tags publicados.
 4. CI vuelve a ejecutar todos los gates al recibir `v*`; solo si las pruebas y la
    matriz MSRV/estable terminan en verde publica la GitHub Release. La publicación
-   comprueba que tag, `Cargo.toml` y `CHANGELOG.md` coincidan, y adjunta un archivo
-   fuente reproducible y su checksum SHA-256. El workflow no crea ni mueve tags.
+   comprueba que tag, `Cargo.toml` y `CHANGELOG.md` coincidan y adjunta el archivo
+   fuente reproducible con su checksum SHA-256. Un workflow posterior compila y
+   prueba ejecutables nativos para Linux x86_64, Windows x86_64, macOS Intel
+   x86_64 y macOS Apple Silicon arm64; adjunta cada paquete y checksum, además
+   de `SHA256SUMS.txt`. La release se considera completa cuando ese workflow
+   termina en verde. Ningún workflow crea ni mueve tags.

@@ -42,5 +42,6 @@ echo "== CARGO_TARGET_DIR personalizado (ING-22)"; bash tools/check-target-dir-c
 echo "== registro de ADR (ING-23)"; python3 tools/check-adrs.py
 echo "== revisión de preparación beta (GOB-12)"; python3 tools/check-beta-readiness.py
 echo "== CI nativo Windows/macOS"; python3 tools/check-cross-platform-ci.py
+echo "== binarios de release Linux/Windows/macOS"; python3 tools/check-release-binaries.py
 echo "== determinismo (QA-11)"; bash tools/check-determinism.sh | tail -1
 echo "check-all: OK"

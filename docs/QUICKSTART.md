@@ -25,6 +25,13 @@ cargo build --release --locked -p durero-cli
 El `abada-src` del segundo comando debe quedar al mismo nivel que la carpeta
 `Durero`. El ejecutable queda en `target/release/durero`.
 
+Si prefieres no compilar, la [GitHub Release](https://github.com/omarPVP123131/Durero/releases)
+ofrece paquetes nativos para Linux x86_64, Windows x86_64, macOS Intel x86_64 y
+macOS Apple Silicon arm64, además del tarball de fuentes. Descarga el paquete de
+tu plataforma y verifica su SHA-256 con `SHA256SUMS.txt` adjunto al release.
+Cada paquete incluye el ejecutable, licencias y `LEEME.txt`; comprueba la
+instalación con `durero --version`.
+
 ## 3. Crea un proyecto y verifica los datos
 
 ```sh

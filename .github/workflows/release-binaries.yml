@@ -1,0 +1,209 @@
+name: Adjuntar binarios nativos a GitHub Release
+
+on:
+  # Para v0.1.0 se activa después del CI verde de un commit de main cuyo mensaje
+  # contenga [publish-binaries:v0.1.0]. Para versiones siguientes, tras el CI
+  # verde del tag; el release de fuentes ya debe existir.
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+  # Permite repetir la generación para un tag ya publicado, sin mover/recrear el tag.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag existente, por ejemplo v0.1.0
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-binaries-${{ github.event.workflow_run.head_branch || inputs.tag || github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  resolve-release:
+    name: Resolver y validar tag de release
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (
+        github.event.workflow_run.conclusion == 'success' &&
+        (
+          startsWith(github.event.workflow_run.head_branch, 'v') ||
+          contains(github.event.workflow_run.head_commit.message, '[publish-binaries:')
+        )
+      )
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.resolve.outputs.tag }}
+      version: ${{ steps.resolve.outputs.version }}
+    steps:
+      - name: Resolver tag solicitado
+        id: resolve
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          HEAD_MESSAGE: ${{ github.event.workflow_run.head_commit.message }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import re
+          import sys
+
+          if os.environ["EVENT_NAME"] == "workflow_dispatch":
+              tag = os.environ["INPUT_TAG"].strip()
+          else:
+              branch = os.environ["HEAD_BRANCH"].strip()
+              if branch.startswith("v"):
+                  tag = branch
+              else:
+                  message = os.environ["HEAD_MESSAGE"]
+                  match = re.search(r"\[publish-binaries:(v\d+\.\d+\.\d+)\]", message)
+                  if not match:
+                      raise SystemExit("el commit no incluye [publish-binaries:vX.Y.Z]")
+                  tag = match.group(1)
+
+          if not re.fullmatch(r"v\d+\.\d+\.\d+", tag):
+              raise SystemExit(f"tag inválido: {tag!r}")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write(f"tag={tag}\nversion={tag[1:]}\n")
+          print(f"Tag solicitado: {tag}")
+          PY
+
+  build-test-package:
+    name: Construir, probar y empaquetar ${{ matrix.target }}
+    needs: resolve-release
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-unknown-linux-gnu
+            runner: ubuntu-24.04
+          - target: x86_64-pc-windows-msvc
+            runner: windows-2025
+          - target: x86_64-apple-darwin
+            runner: macos-15-intel
+          - target: aarch64-apple-darwin
+            runner: macos-15
+    steps:
+      - name: Clonar el tag de release
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.resolve-release.outputs.tag }}
+          path: source
+          fetch-depth: 0
+
+      - name: Obtener el empaquetador probado desde el commit de disparo
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          path: tooling
+
+      - name: Instalar el helper en el árbol etiquetado
+        shell: bash
+        run: cp tooling/tools/package-release-binary.py source/tools/package-release-binary.py
+
+      - name: Verificar que el tag y Cargo.toml coincidan
+        working-directory: source
+        env:
+          EXPECTED_VERSION: ${{ needs.resolve-release.outputs.version }}
+        run: |
+          python - <<'PY'
+          import os
+          import pathlib
+          import tomllib
+          version = tomllib.loads(pathlib.Path("Cargo.toml").read_text())["workspace"]["package"]["version"]
+          expected = os.environ["EXPECTED_VERSION"]
+          if version != expected:
+              raise SystemExit(f"tag={expected}, pero Cargo.toml declara {version}")
+          print(f"versión verificada: {version}")
+          PY
+
+      - name: Clonar la versión fijada de Ábada
+        working-directory: source
+        shell: bash
+        run: |
+          git clone --depth 1 --branch v1.0.0-rc.1 https://github.com/omarPVP123131/Abada-Lang.git ../abada-src
+          test "$(git -C ../abada-src rev-parse HEAD)" = "4a9d8e1757f57e8d306d6c9ecc8cb60f5c85f6e8"
+
+      - name: Instalar Rust estable y Python
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Instalar Python 3
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Construir binario nativo
+        working-directory: source
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+        run: cargo build --locked --release --target "$TARGET" -p durero-cli
+
+      - name: Smoke test del ejecutable y empaquetado
+        working-directory: source
+        shell: bash
+        env:
+          VERSION: ${{ needs.resolve-release.outputs.version }}
+          TARGET: ${{ matrix.target }}
+        run: python tools/package-release-binary.py --version "$VERSION" --target "$TARGET"
+
+      - name: Guardar paquete y checksum para publicación
+        uses: actions/upload-artifact@v4
+        with:
+          name: durero-${{ matrix.target }}
+          path: source/dist/*
+          if-no-files-found: error
+          retention-days: 7
+
+  attach-to-release:
+    name: Adjuntar artefactos probados al release
+    needs: [resolve-release, build-test-package]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Descargar paquetes de las cuatro plataformas
+        uses: actions/download-artifact@v4
+        with:
+          pattern: durero-*
+          path: dist
+          merge-multiple: true
+
+      - name: Generar manifiesto SHA-256 agregado
+        run: |
+          cd dist
+          sha256sum durero-v*.tar.gz durero-v*.zip > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Adjuntar binarios y checksums a la release existente
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.resolve-release.outputs.tag }}
+        run: |
+          gh release view "$RELEASE_TAG" >/dev/null
+          gh release upload "$RELEASE_TAG" dist/* --clobber
+
+      - name: Anotar targets incluidos en las notas de la release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.resolve-release.outputs.tag }}
+        run: |
+          gh release view "$RELEASE_TAG" --json body --jq .body > /tmp/release-notes.md
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("/tmp/release-notes.md")
+          body = path.read_text(encoding="utf-8")
+          marker = "<!-- DURERO-NATIVE-BINARIES -->"
+          if marker in body:
+              body = body.split(marker, 1)[0].rstrip()
+          body += "\n\n" + marker + "\n### Binarios nativos probados\n\n"
+          body += "Además del tarball de fuentes, esta release incluye ejecutables probados para Linux x86_64, Windows x86_64, macOS Intel x86_64 y macOS Apple Silicon arm64. Cada paquete tiene checksum SHA-256; `SHA256SUMS.txt` reúne los checksums.\n"
+          path.write_text(body + "\n", encoding="utf-8")
+          PY
+          gh release edit "$RELEASE_TAG" --notes-file /tmp/release-notes.md

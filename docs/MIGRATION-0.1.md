@@ -70,9 +70,12 @@ Con `v0.1.0`, el mismo uso continúa siendo:
 durero informe.dur --out salida
 ```
 
-Durero no se publica en crates.io. Obtén el código desde la GitHub Release
-`v0.1.0` o compílalo desde fuentes con los pasos del quickstart; la dependencia
-Ábada fijada y sus requisitos se detallan allí.
+Durero no se publica en crates.io. Puedes descargar el ejecutable precompilado
+para Linux x86_64, Windows x86_64 o macOS (Intel x86_64 / Apple Silicon arm64)
+desde la [GitHub Release `v0.1.0`](https://github.com/omarPVP123131/Durero/releases/tag/v0.1.0)
+y verificarlo con `SHA256SUMS.txt`; también está disponible el tarball de fuentes.
+Si compilas desde fuentes, sigue los pasos del quickstart; la dependencia Ábada
+fijada y sus requisitos se detallan allí.
 
 ## Límites y reporte de problemas
 
