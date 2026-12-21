@@ -316,7 +316,32 @@ requiere CI verde en el tag. Se conserva `.dur` v1.1 sin cambios.
 
 ---
 
-## Reglas para trabajar un sprint en paralelo
+## Sprint 10 — «Contrato ejecutable de plantillas» (5 fases) · COMPLETADO PARA REVISIÓN
+
+Diseño y seguridad de PLA-24 antes de iniciar implementación. RFC-0012 sigue en
+borrador hasta aprobación expresa; no se agregó soporte `.durt` al binario ni se
+publicó una versión. Cada fase tiene commit aislado:
+
+| # | Fase | Resultado | Commit |
+|---|---|---|---|
+| 100 | Formato `.durt` v1 | Gramática de registros, ejemplo, esquema cerrado y diagnóstico localizado | `6fba4f1` |
+| 101 | Contornos de fuentes | TTF y OTF de outlines TrueType `glyf/loca`; CFF/CFF2, colecciones y variables fuera | `f13ef64` |
+| 102 | Seguridad y límites | Límites concretos, rutas locales contenidas, no ejecución/red y salida sin parciales | `4b17ef4` |
+| 103 | Precedencia y backends | Herencia base → `.durt` → flags explícitos; mapeo compartido PDF/HTML | `8895fa4` |
+| 104 | Pruebas y plan de implementación | Matriz multiplataforma, checker en `check-all` y secuencia de Sprints 11–15 | `1127721` |
+
+**Validación:** `python3 tools/check-template-rfc.py`, `git diff --check` y
+`CARGO_PROFILE_TEST_DEBUG=0 bash tools/check-all.sh` → **check-all: OK**; el
+checker comprueba además el contrato de Sprint 10 durante CI.
+
+**Siguiente paso condicionado:** aprobación del contrato propuesto y del límite
+OTF. Solo después comienza Sprint 11 (fases 105–109: parser/AST `.durt`), con
+un commit por fase. La distribución nativa de `v0.1.0` sigue siendo una tarea
+separada pendiente de push autenticado y CI/Assets verdes.
+
+---
+
+## Reglas para ejecutar las fases
 
 1. **Una fase = un archivo o una función.** Nada de dos fases editando la misma
    función en el mismo sprint.

@@ -2,7 +2,7 @@
 
 **Objetivo:** cerrar las decisiones de diseño que bloquean la implementación de PLA-24 (`.durt`) antes de tocar el pipeline de render. El sprint es de diseño/contrato; no declara implementada la carga ni la composición personalizada.  
 **Versión candidata:** base de v0.2.0.  
-**Estado:** en curso; requiere aprobación del usuario al cerrar antes de iniciar Sprint 11.
+**Estado:** COMPLETADO para revisión; espera aprobación del usuario antes de iniciar Sprint 11.
 
 Cada fase se entrega en un commit separado, con checker/gate documental en verde. Las fases son secuenciales porque refinan el mismo contrato; no se mezclarán entre sí ni se reescribirá el historial de Sprints 1–9.
 
@@ -44,4 +44,4 @@ aprobación entre sprints.
 | 101 | `f13ef64` | hecho |
 | 102 | `4b17ef4` | hecho |
 | 103 | `8895fa4` | hecho |
-| 104 | por registrar al cerrar la fase | hecho |
+| 104 | `1127721` | hecho |
