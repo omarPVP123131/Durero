@@ -371,7 +371,7 @@ CI/Assets verdes.
 | 118 | Herencia de perfil y prioridad de flags | `e47323a` |
 | 119 | Fixture compartido, documentación y gates | `95be22d` |
 
-Sprint 13 fue aprobado. Sprint 14 («Regiones y flujo multipágina», fases 120–124) está en curso; FASE-120 (`a9d2196`) añadió la proyección tipada de layout. Plan: [`SPRINT-14.md`](SPRINT-14.md).
+Sprint 13 fue aprobado. Sprint 14 («Regiones y flujo multipágina», fases 120–124) está en curso; FASE-120 (`a9d2196`) modeló los tokens tipados y FASE-121 (`4b5aced`) aplica región body/columnas en PDF. Plan: [`SPRINT-14.md`](SPRINT-14.md).
 
 ---
 
