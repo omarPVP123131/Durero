@@ -28,6 +28,11 @@ required = (
     "symlinks cuyo destino canónico quede fuera de ella",
     "No hay red, evaluación, macro, plugin",
     "no deja PDF/HTML parciales",
+    "Un default implícito de CLI no borra una personalización",
+    "`palette.ink`, `palette.accent` y paleta declarada",
+    "MediaBox y caja de composición",
+    "regiones de maestro y compositor multipágina",
+    "se rechaza antes de emitir ambos formatos",
 )
 for text in required:
     assert text in flat, f"RFC-0012: falta cláusula o ejemplo: {text}"

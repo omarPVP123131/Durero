@@ -27,6 +27,6 @@ Cada fase se entrega en un commit separado, con checker/gate documental en verde
 |---|---|---|
 | 100 | `6fba4f1` | hecho |
 | 101 | `f13ef64` | hecho |
-| 102 | por registrar al cerrar la fase | hecho |
-| 103 | — | pendiente |
+| 102 | `4b17ef4` | hecho |
+| 103 | por registrar al cerrar la fase | hecho |
 | 104 | — | pendiente |

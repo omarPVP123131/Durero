@@ -154,16 +154,35 @@ código arbitrario del archivo de estilo.
 
 ### Precedencia y renderizado
 
-1. Parámetros del perfil base declarado en `.dur` (o el perfil por defecto).
-2. Tokens definidos por el archivo `.durt`.
-3. Flags de CLI explícitos (`--page-size`, `--margin` y `--theme`) cuando se
-   proporcionen; un valor implícito por defecto no debe borrar una personalización.
+Para cada propiedad, la precedencia es:
 
-El modelo de tokens alimenta ambos renderizadores. HTML genera CSS desde valores
-validados; PDF los traduce a sus primitivas existentes. Un token no puede tener
-semántica distinta según el backend. Si alguna propiedad no puede representarse
-en uno de los dos formatos, el validador debe rechazarla o declarar claramente
-su fallback, nunca ignorarla en silencio.
+1. Perfil base elegido por `template …` en `.dur`; si no está declarado, el
+   perfil integrado por defecto. Si `.durt` contiene `extends`, ese valor define
+   el perfil base de la plantilla cargada y prevalece sobre el perfil del
+   documento; si se omite, conserva el perfil del documento.
+2. Tokens declarados por `.durt`, que solo reemplazan las propiedades que
+   aparecen en el archivo. Los valores ausentes se heredan del perfil base.
+3. Flags explícitos de CLI: `--page-size` reemplaza ancho/alto, `--margin`
+   reemplaza los cuatro márgenes y `--theme` selecciona la paleta incorporada
+   light/dark, sustituyendo los tokens de paleta personalizados. Un default
+   implícito de CLI no borra una personalización; la implementación debe
+   distinguir flag escrito de valor por defecto.
+
+El contrato de paridad inicial es:
+
+| Token `.durt` | PDF | HTML |
+|---|---|---|
+| `page.width_pt`, `page.height_pt`, `page.margin_pt` | MediaBox y caja de composición | regla `@page` en puntos |
+| `palette.ink`, `palette.accent` y paleta declarada | colores de texto, filetes y acentos | propiedades CSS `color`, `background-color`, `border-color` |
+| roles/tamaños/escala tipográfica | fuente y tamaño del compositor; widths y leading comprobables | `@font-face` local y propiedades tipográficas CSS |
+| regiones/columnas/gap/flujo | regiones de maestro y compositor multipágina | contenedores semánticos, CSS de columnas y reglas de salto de página |
+
+El modelo validado es la única entrada compartida a ambos renderizadores. Un
+valor no puede tener semántica distinta según el backend. Si una propiedad no
+puede representarse con el mismo sentido en PDF y HTML, se rechaza antes de
+emitir ambos formatos; no se ignora ni se aplica un fallback silencioso. Las
+excepciones futuras requieren declarar el nombre, alcance y efecto del fallback
+en el esquema y en la documentación.
 
 El contrato cubre composición declarativa y tokens de presentación, pero no
 plantillas de marcado ni código. Las fuentes se resuelven únicamente dentro del
