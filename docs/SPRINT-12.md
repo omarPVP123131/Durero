@@ -28,6 +28,6 @@ parciales. Todavía no se aplican tokens a los renderizadores (Sprint 13).
 |---|---|---|
 | 110 | `5b81517` | hecho |
 | 111 | `a8921fa` | hecho |
-| 112 | `aa3f08b` | hecho |
-| 113 | — | pendiente |
+| 112 | `dffe89a` | hecho |
+| 113 | `4fd5000` | hecho |
 | 114 | — | pendiente |

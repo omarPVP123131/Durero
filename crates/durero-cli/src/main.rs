@@ -14,6 +14,7 @@ mod epub;
 mod fmt;
 mod highlight;
 mod lsp;
+mod output;
 mod serve;
 mod template_assets;
 mod watch;
@@ -1264,14 +1265,8 @@ fn run(
         page_size,
         margin,
     );
-    let html_path = dir.join(format!("{}.html", stem));
-    if let Err(e) = std::fs::write(&html_path, &html) {
-        eprintln!("durero: no se pudo escribir {}: {}", html_path.display(), e);
-        return EXIT_IO;
-    }
-    if format == OutputFormat::Human {
-        println!("{} HTML emitido: {}", ok_tag, html_path.display());
-    }
+    let html_name = format!("{}.html", stem);
+    let html_path = dir.join(&html_name);
     if timings {
         report_time(
             format,
@@ -1282,6 +1277,7 @@ fn run(
     }
 
     let mut pdf_for_stats: Option<Vec<u8>> = None;
+    let mut pdf_name: Option<String> = None;
     if !only_html && !no_pdf {
         let t_pdf = Instant::now();
         let base_dir = Path::new(path).parent().map(|p| p.to_path_buf());
@@ -1301,14 +1297,7 @@ fn run(
             size_pt,
             margin,
         );
-        let pdf_path = dir.join(format!("{}.pdf", stem));
-        if let Err(e) = std::fs::write(&pdf_path, &pdf_bytes) {
-            eprintln!("durero: no se pudo escribir {}: {}", pdf_path.display(), e);
-            return EXIT_IO;
-        }
-        if format == OutputFormat::Human {
-            println!("{} PDF emitido: {}", ok_tag, pdf_path.display());
-        }
+        pdf_name = Some(format!("{}.pdf", stem));
         if timings {
             report_time(
                 format,
@@ -1318,6 +1307,24 @@ fn run(
             );
         }
         pdf_for_stats = Some(pdf_bytes);
+    }
+
+    let mut artifacts = vec![output::Artifact {
+        name: &html_name,
+        bytes: html.as_bytes(),
+    }];
+    if let (Some(name), Some(bytes)) = (&pdf_name, &pdf_for_stats) {
+        artifacts.push(output::Artifact { name, bytes });
+    }
+    if let Err(error) = output::publish(&dir, &artifacts) {
+        eprintln!("durero: no se pudieron publicar las salidas de forma segura: {error}");
+        return EXIT_IO;
+    }
+    if format == OutputFormat::Human {
+        println!("{} HTML emitido: {}", ok_tag, html_path.display());
+        if let Some(name) = &pdf_name {
+            println!("{} PDF emitido: {}", ok_tag, dir.join(name).display());
+        }
     }
 
     if format == OutputFormat::Human {
