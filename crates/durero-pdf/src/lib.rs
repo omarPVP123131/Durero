@@ -585,6 +585,18 @@ pub fn default_page_size(template: Template) -> (f64, f64) {
     (geo.page_w, geo.page_h)
 }
 
+/// Márgenes integrados del perfil, en orden superior, derecho, inferior, izquierdo.
+pub fn default_page_margins(template: Template) -> [f64; 4] {
+    let geo = params(template).geo;
+    [geo.mt, geo.mr, geo.mb, geo.ml]
+}
+
+/// Columnas y separación integradas del perfil.
+pub fn default_body_columns(template: Template) -> (usize, f64) {
+    let geo = params(template).geo;
+    (geo.columns, geo.gutter)
+}
+
 fn resolved_params(
     template: Template,
     dark: bool,

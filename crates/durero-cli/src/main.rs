@@ -1666,9 +1666,17 @@ fn render_html(
         template: docm.template,
     };
     let mut body = String::new();
+    let mut cover = String::new();
+    let has_cover_region = style.is_some_and(|style| {
+        style
+            .layout
+            .regions
+            .values()
+            .any(|region| region.role == Some(template::RegionRole::Cover))
+    });
 
     if let Some(t) = &docm.meta.title {
-        body.push_str(&format!("<h1 class=\"doc\">{}</h1>\n", inline_html(t, &cx)));
+        cover.push_str(&format!("<h1 class=\"doc\">{}</h1>\n", inline_html(t, &cx)));
     }
     let mut by: Vec<String> = Vec::new();
     if let Some(a) = &docm.meta.author {
@@ -1678,13 +1686,13 @@ fn render_html(
         by.push(inline_html(d, &cx));
     }
     if !by.is_empty() {
-        body.push_str(&format!("<p class=\"byline\">{}</p>\n", by.join(" · ")));
+        cover.push_str(&format!("<p class=\"byline\">{}</p>\n", by.join(" · ")));
     }
 
     if numbering.toc.len() >= 2 {
-        body.push_str("<nav class=\"toc\"><div class=\"toc-title\">Índice</div><ol>\n");
+        cover.push_str("<nav class=\"toc\"><div class=\"toc-title\">Índice</div><ol>\n");
         for e in &numbering.toc {
-            body.push_str(&format!(
+            cover.push_str(&format!(
                 "<li class=\"l{}\"><a href=\"#{}\"><span class=\"n\">{}</span> {}</a></li>\n",
                 e.level,
                 html_escape(&e.anchor),
@@ -1692,7 +1700,10 @@ fn render_html(
                 inline_html(&e.title, &cx)
             ));
         }
-        body.push_str("</ol></nav>\n");
+        cover.push_str("</ol></nav>\n");
+    }
+    if !has_cover_region {
+        body.push_str(&cover);
     }
 
     for block in &docm.blocks {
@@ -1919,8 +1930,60 @@ fn render_html(
         .collect();
 
     let style_css = style
-        .map(|style| template_style_css(style, docm.template, theme_explicit))
+        .map(|style| template_style_css(style, docm.template, theme_explicit, page_size, margin))
         .unwrap_or_default();
+    let has_layout = style.is_some_and(|style| {
+        style.layout.body_columns.is_some()
+            || style.layout.body_gap_pt.is_some()
+            || style.layout.flow.is_some()
+            || !style.layout.regions.is_empty()
+    });
+    let header_region = style.and_then(|style| {
+        style
+            .layout
+            .regions
+            .values()
+            .find(|region| region.role == Some(template::RegionRole::Header))
+    });
+    let footer_region = style.and_then(|style| {
+        style
+            .layout
+            .regions
+            .values()
+            .find(|region| region.role == Some(template::RegionRole::Footer))
+    });
+    let mut main_content = String::new();
+    if has_cover_region {
+        main_content.push_str("<section class=\"durt-cover-region\">");
+        main_content.push_str(&cover);
+        main_content.push_str("</section>");
+    }
+    if has_layout {
+        main_content.push_str("<section class=\"durt-body-region\">");
+    }
+    if let Some(region) = header_region {
+        if region.rect_pt.is_some() {
+            let title = docm
+                .meta
+                .title
+                .as_ref()
+                .map(|title| inline_html(title, &cx))
+                .unwrap_or_default();
+            main_content.push_str(&format!(
+                "<div class=\"durt-header-region\">{}<span class=\"durt-page-number\"></span></div>",
+                title
+            ));
+        }
+    }
+    main_content.push_str(&body);
+    if footer_region.is_some_and(|region| region.rect_pt.is_some()) {
+        main_content.push_str(
+            "<div class=\"durt-footer-region\"><span class=\"durt-page-number\"></span></div>",
+        );
+    }
+    if has_layout {
+        main_content.push_str("</section>");
+    }
     format!(
         "<!doctype html>\n<html lang=\"es\">\n<head>\n<meta charset=\"utf-8\">\n\
 <title>Documento verificable</title>\n<style>{}{}{}{}{}{}</style>\n</head>\n<body class=\"template-{} theme-{}\">\n\
@@ -1938,7 +2001,7 @@ fn render_html(
         margin_css(margin),
         docm.template.name(),
         theme,
-        body,
+        main_content,
         env!("CARGO_PKG_VERSION"),
         vars.join("\n"),
         contracts.join("\n"),
@@ -1950,15 +2013,32 @@ fn template_style_css(
     style: &template::StyleOverrides,
     profile: doc::Template,
     theme_explicit: bool,
+    page_size: Option<&str>,
+    margin: Option<f64>,
 ) -> String {
     let mut css = String::new();
+    let (base_width, base_height) = durero_pdf::default_page_size(profile);
+    let (base_columns, base_gap) = durero_pdf::default_body_columns(profile);
+    let default_margins = durero_pdf::default_page_margins(profile);
+    let cli_size = match page_size {
+        Some("A4") => Some((595.28, 841.89)),
+        Some("A5") => Some((419.53, 595.28)),
+        Some("B5") => Some((499.84, 708.66)),
+        _ => None,
+    };
+    let width = cli_size
+        .map(|size| size.0)
+        .or(style.page_width_pt)
+        .unwrap_or(base_width);
+    let height = cli_size
+        .map(|size| size.1)
+        .or(style.page_height_pt)
+        .unwrap_or(base_height);
     if style.page_width_pt.is_some() || style.page_height_pt.is_some() {
-        let (base_width, base_height) = durero_pdf::default_page_size(profile);
-        let width = style.page_width_pt.unwrap_or(base_width);
-        let height = style.page_height_pt.unwrap_or(base_height);
         css.push_str(&format!(
             "@page {{ size: {:.2}pt {:.2}pt; }}",
-            width, height
+            style.page_width_pt.unwrap_or(base_width),
+            style.page_height_pt.unwrap_or(base_height)
         ));
     }
     if let Some([top, right, bottom, left]) = style.margins_pt {
@@ -1967,6 +2047,73 @@ fn template_style_css(
             top, right, bottom, left
         ));
     }
+
+    let region = |role| {
+        style
+            .layout
+            .regions
+            .values()
+            .find(|region| region.role == Some(role))
+    };
+    let body_region = region(template::RegionRole::Body);
+    let cover_region = region(template::RegionRole::Cover);
+    let header_region = region(template::RegionRole::Header);
+    let footer_region = region(template::RegionRole::Footer);
+    let has_layout = style.layout.body_columns.is_some()
+        || style.layout.body_gap_pt.is_some()
+        || style.layout.flow.is_some()
+        || !style.layout.regions.is_empty();
+
+    let margins_for_rect = |[x, y, w, h]: [f64; 4]| [y, width - x - w, height - y - h, x];
+    let body_margins = if let Some(margin) = margin {
+        [margin; 4]
+    } else if let Some(rect) = body_region.and_then(|region| region.rect_pt) {
+        margins_for_rect(rect)
+    } else {
+        style.margins_pt.unwrap_or(default_margins)
+    };
+    if has_layout {
+        css.push_str(&format!(
+            "@page durero-body {{ size: {:.2}pt {:.2}pt; margin: {:.2}pt {:.2}pt {:.2}pt {:.2}pt; }}",
+            width, height, body_margins[0], body_margins[1], body_margins[2], body_margins[3]
+        ));
+        let columns = body_region
+            .and_then(|region| region.columns)
+            .or(style.layout.body_columns)
+            .map(usize::from)
+            .unwrap_or(base_columns);
+        let gap = body_region
+            .and_then(|region| region.gap_pt)
+            .or(style.layout.body_gap_pt)
+            .unwrap_or(base_gap);
+        css.push_str(&format!(
+            ".durt-body-region {{ page: durero-body; column-count: {}; column-gap: {:.2}pt; }}",
+            columns, gap
+        ));
+    }
+    if let Some([x, y, w, h]) = cover_region.and_then(|region| region.rect_pt) {
+        let cover_margins = margins_for_rect([x, y, w, h]);
+        css.push_str(&format!(
+            "@page durero-cover {{ size: {:.2}pt {:.2}pt; margin: {:.2}pt {:.2}pt {:.2}pt {:.2}pt; }}.durt-cover-region {{ page: durero-cover; break-after: page; page-break-after: always; }}",
+            width, height, cover_margins[0], cover_margins[1], cover_margins[2], cover_margins[3]
+        ));
+    }
+    if let Some([x, y, w, h]) = header_region.and_then(|region| region.rect_pt) {
+        css.push_str(&format!(
+            ".durt-body-region .durt-header-region {{ position: fixed; left: {:.2}pt; top: {:.2}pt; width: {:.2}pt; height: {:.2}pt; }}",
+            x, y, w, h
+        ));
+    }
+    if let Some([x, y, w, h]) = footer_region.and_then(|region| region.rect_pt) {
+        css.push_str(&format!(
+            ".durt-body-region .durt-footer-region {{ position: fixed; left: {:.2}pt; top: {:.2}pt; width: {:.2}pt; height: {:.2}pt; text-align: center; }}.durt-page-number::before {{ content: counter(page); }}",
+            x, y, w, h
+        ));
+    }
+    if style.layout.flow == Some(template::LayoutFlow::SectionBreak) {
+        css.push_str(".durt-body-region h2 { break-before: page; page-break-before: always; }");
+    }
+
     // El modo oscuro explícito conserva su paleta de contraste; coincide con PDF.
     if !theme_explicit {
         let scope = format!("body.template-{}", profile.name());
@@ -1988,14 +2135,7 @@ fn template_style_css(
         if let Some(color) = style.palette.accent {
             css.push_str(&format!(
                 "{} h1.doc, {} h1:not(.doc), {} h2, {} h3, {} h4, {} a, {} .figlabel {{ color: {}; }}",
-                scope,
-                scope,
-                scope,
-                scope,
-                scope,
-                scope,
-                scope,
-                css_rgb(color)
+                scope, scope, scope, scope, scope, scope, scope, css_rgb(color)
             ));
         }
         if let Some(color) = style.palette.soft {
@@ -2286,7 +2426,7 @@ mod template_style_tests {
 
     #[test]
     fn css_de_tokens_compartidos_emite_geometria_y_colores_tipados() {
-        let css = template_style_css(&sample_style(), doc::Template::Article, false);
+        let css = template_style_css(&sample_style(), doc::Template::Article, false, None, None);
         assert!(css.contains("size: 420.00pt 700.00pt"));
         assert!(css.contains("margin: 20.00pt 30.00pt 40.00pt 50.00pt"));
         assert!(css.contains("color: #123456"));
@@ -2297,17 +2437,73 @@ mod template_style_tests {
     }
 
     #[test]
+    fn css_de_layout_tipado_emite_regiones_columnas_y_saltos() {
+        let mut style = sample_style();
+        style.layout.body_columns = Some(3);
+        style.layout.body_gap_pt = Some(18.0);
+        style.layout.flow = Some(template::LayoutFlow::SectionBreak);
+        style.layout.regions.insert(
+            "body".into(),
+            template::RegionOverrides {
+                role: Some(template::RegionRole::Body),
+                rect_pt: Some([20.0, 30.0, 360.0, 500.0]),
+                columns: Some(2),
+                gap_pt: Some(12.0),
+            },
+        );
+        style.layout.regions.insert(
+            "cover".into(),
+            template::RegionOverrides {
+                role: Some(template::RegionRole::Cover),
+                rect_pt: Some([10.0, 20.0, 380.0, 500.0]),
+                ..Default::default()
+            },
+        );
+        style.layout.regions.insert(
+            "header".into(),
+            template::RegionOverrides {
+                role: Some(template::RegionRole::Header),
+                rect_pt: Some([5.0, 10.0, 300.0, 20.0]),
+                ..Default::default()
+            },
+        );
+        style.layout.regions.insert(
+            "footer".into(),
+            template::RegionOverrides {
+                role: Some(template::RegionRole::Footer),
+                rect_pt: Some([5.0, 550.0, 300.0, 20.0]),
+                ..Default::default()
+            },
+        );
+        let css = template_style_css(
+            &style,
+            doc::Template::Article,
+            false,
+            Some("A5"),
+            Some(12.0),
+        );
+        assert!(css.contains("@page durero-body { size: 419.53pt 595.28pt; margin: 12.00pt 12.00pt 12.00pt 12.00pt; }"));
+        assert!(css.contains(
+            ".durt-body-region { page: durero-body; column-count: 2; column-gap: 12.00pt; }"
+        ));
+        assert!(css.contains("@page durero-cover { size: 419.53pt 595.28pt; margin: 20.00pt 29.53pt 75.28pt 10.00pt; }"));
+        assert!(css.contains("left: 5.00pt; top: 10.00pt; width: 300.00pt; height: 20.00pt"));
+        assert!(css.contains("content: counter(page)"));
+        assert!(css.contains("break-before: page"));
+    }
+
+    #[test]
     fn flags_de_geometria_se_aplican_despues_de_tokens_y_dark_conserva_contraste() {
         let css = format!(
             "{}{}{}",
-            template_style_css(&sample_style(), doc::Template::Article, false),
+            template_style_css(&sample_style(), doc::Template::Article, false, None, None),
             page_size_css(Some("A4")),
             margin_css(Some(18.0)),
         );
         assert!(css.rfind("size: A4").unwrap() > css.find("size: 420.00pt").unwrap());
         assert!(css.rfind("margin: 18.00pt").unwrap() > css.find("margin: 20.00pt").unwrap());
 
-        let dark = template_style_css(&sample_style(), doc::Template::Article, true);
+        let dark = template_style_css(&sample_style(), doc::Template::Article, true, None, None);
         assert!(!dark.contains("#123456"));
         assert!(!dark.contains("#fafbfc"));
         assert!(dark.contains("size: 420.00pt 700.00pt"));
