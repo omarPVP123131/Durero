@@ -3,7 +3,7 @@
 **Objetivo:** exponer `--template-file`, cargar y validar `.durt` v1 y resolver
 sus activos locales antes de cualquier emisión, con staging que evite resultados
 parciales. Todavía no se aplican tokens a los renderizadores (Sprint 13).
-**Estado:** en curso; Sprint 11 fue aprobado expresamente para continuar.
+**Estado:** completo; entrega para revisión y aprobación expresa antes de Sprint 13.
 **Regla:** cinco fases exactas, secuenciales, cada una en un commit independiente.
 
 | Fase | Entrega | Criterio de aceptación |
@@ -29,5 +29,22 @@ parciales. Todavía no se aplican tokens a los renderizadores (Sprint 13).
 | 110 | `5b81517` | hecho |
 | 111 | `a8921fa` | hecho |
 | 112 | `dffe89a` | hecho |
-| 113 | `4fd5000` | hecho |
-| 114 | — | pendiente |
+| 113 | `19fe7a8` | hecho |
+| 114 | `be580f7` | hecho |
+
+La guía operativa de la opción está en [`DURT-CLI.md`](DURT-CLI.md).
+
+## Cierre y validación
+
+- `cargo test -p durero-template --locked`: **14 pasaron**.
+- `CARGO_PROFILE_TEST_DEBUG=0 cargo test -p durero-cli --locked`: **25 unitarias
+  y 63 de integración pasaron**.
+- `cargo clippy --workspace --all-targets --locked`: pasó sin avisos.
+- `CARGO_PROFILE_TEST_DEBUG=0 bash tools/check-all.sh`: **`check-all: OK`**;
+  arnés 30/30, QA-04 14/14 y determinismo 32/32.
+- Los gates locales verifican la configuración CI nativa Windows/macOS y los
+  cuatro destinos de release; no se ejecutó una acción remota en esta sesión.
+- Se conservó `.dur` v1.1 y la salida sin `--template-file`. La opción solo
+  valida/carga el modelo y los activos; aún no cambia composición ni aplica
+  fuentes a los renderizadores.
+- Sprint 13 no empieza hasta aprobación expresa del usuario.

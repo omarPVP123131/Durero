@@ -288,6 +288,25 @@ mod tests {
     }
 
     #[test]
+    fn reutiliza_una_lectura_para_el_mismo_activo_de_fuente() {
+        let root = temp_root("deduplicated");
+        fs::create_dir_all(root.join("fonts")).unwrap();
+        fs::write(root.join("fonts/shared.ttf"), b"shared font bytes").unwrap();
+        let (template_path, model) = parse_template(
+            &root,
+            "font.body = \"fonts/shared.ttf\"\nfont.heading = \"fonts/shared.ttf\"\n",
+        );
+        let assets = resolve(&template_path, &model).unwrap();
+        assert_eq!(assets.files.len(), 1);
+        assert_eq!(assets.get("font.body").unwrap().bytes, b"shared font bytes");
+        assert_eq!(
+            assets.get("font.heading").unwrap().bytes,
+            b"shared font bytes"
+        );
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
     fn rechaza_activo_ausente_directorio_y_fuera_de_raiz() {
         let root = temp_root("missing");
         let (template_path, model) = parse_template(&root, "font.body = \"missing.ttf\"\n");

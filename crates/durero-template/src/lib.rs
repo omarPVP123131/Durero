@@ -1071,6 +1071,36 @@ region.sidebar.role = "sidebar"
     }
 
     #[test]
+    fn rechaza_fuentes_absolutas_remotas_con_traversal_o_extension_fuera_de_contrato() {
+        for source in [
+            r#"durt_version = 1
+font.body = "https://example.invalid/body.ttf"
+"#,
+            r#"durt_version = 1
+font.body = "/etc/body.ttf"
+"#,
+            r#"durt_version = 1
+font.body = "../body.ttf"
+"#,
+            r#"durt_version = 1
+font.body = "C:\\fonts\\body.ttf"
+"#,
+            r#"durt_version = 1
+font.body = "body.woff"
+"#,
+        ] {
+            let parsed = parse("unsafe-font.durt", source).unwrap();
+            let errors = parsed.validate().unwrap_err();
+            assert!(
+                errors
+                    .iter()
+                    .any(|error| error.key.as_deref() == Some("font.body")),
+                "debió rechazar la ruta: {source}"
+            );
+        }
+    }
+
+    #[test]
     fn fixtures_de_contrato_reflejan_exito_y_diagnosticos() {
         let rfc_example = include_str!("../tests/fixtures/rfc-example.durt");
         assert!(parse("rfc-example.durt", rfc_example)
