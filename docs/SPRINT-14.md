@@ -31,7 +31,7 @@ RFC-0012 y la composición anterior cuando esos tokens estén ausentes.
 
 | Fase | Commit | Estado |
 |---|---|---|
-| 120 | por registrar al cerrar la fase | hecho |
+| 120 | `a9d2196` | hecho |
 | 121 | — | pendiente |
 | 122 | — | pendiente |
 | 123 | — | pendiente |
