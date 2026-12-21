@@ -72,6 +72,7 @@ fn main() {
         eprintln!("durero: --typography-report no se combina con --format json");
         std::process::exit(EXIT_USAGE);
     }
+    let theme_explicit = args.iter().any(|arg| arg == "--theme");
     let theme = args
         .iter()
         .position(|a| a == "--theme")
@@ -199,6 +200,7 @@ fn main() {
                 .and_then(|i| a.get(i + 1))
                 .map(String::as_str)
                 .unwrap_or("light"),
+            a.iter().any(|x| x == "--theme"),
             a.iter()
                 .position(|x| x == "--page-size")
                 .and_then(|i| a.get(i + 1))
@@ -336,6 +338,7 @@ assert total > 0.00
                 template_file.clone(),
                 false,
                 theme,
+                theme_explicit,
                 page_size,
                 margin,
                 OutputFormat::Human,
@@ -404,6 +407,7 @@ assert total > 0.00
                 template_file.clone(),
                 false,
                 theme,
+                theme_explicit,
                 page_size,
                 margin,
                 OutputFormat::Human,
@@ -497,6 +501,7 @@ assert total > 0.00
         template_file,
         only_epub,
         theme,
+        theme_explicit,
         page_size,
         margin,
         output_format,
@@ -871,6 +876,7 @@ fn run(
     template_file: Option<PathBuf>,
     only_epub: bool,
     theme: &str,
+    theme_explicit: bool,
     page_size: Option<&str>,
     margin: Option<f64>,
     format: OutputFormat,
@@ -989,6 +995,15 @@ fn run(
     };
 
     let mut parsed = parsed;
+    if let Some(base_profile) = style_overrides
+        .as_ref()
+        .and_then(|style| style.base_profile.as_deref())
+    {
+        if let Some(profile) = doc::Template::from_name(base_profile) {
+            // La base declarada por `.durt` prevalece sobre `template` del `.dur`.
+            parsed.template = profile;
+        }
+    }
     // VER-20: etiquetas duplicadas
     if let Some(e) = doc::duplicate_labels(&parsed) {
         eprintln!(
@@ -1264,6 +1279,7 @@ fn run(
         embed,
         html_base.as_deref(),
         theme,
+        theme_explicit,
         page_size,
         margin,
         style_overrides.as_ref(),
@@ -1290,7 +1306,11 @@ fn run(
             Some("B5") => Some((499.84, 708.66)),
             _ => None,
         };
-        let pdf_bytes = durero_pdf::render_with_layout(
+        let mut pdf_style = style_overrides.clone().unwrap_or_default();
+        if theme_explicit {
+            pdf_style.palette = template::PaletteOverrides::default();
+        }
+        let pdf_bytes = durero_pdf::render_with_style(
             &parsed,
             &verified.values,
             &numbering,
@@ -1299,6 +1319,7 @@ fn run(
             theme == "dark",
             size_pt,
             margin,
+            &pdf_style,
         );
         pdf_name = Some(format!("{}.pdf", stem));
         if timings {
@@ -1631,6 +1652,7 @@ fn render_html(
     embed: bool,
     base_dir: Option<&Path>,
     theme: &str,
+    theme_explicit: bool,
     page_size: Option<&str>,
     margin: Option<f64>,
     style: Option<&template::StyleOverrides>,
@@ -1897,7 +1919,7 @@ fn render_html(
         .collect();
 
     let style_css = style
-        .map(|style| template_style_css(style, docm.template, theme))
+        .map(|style| template_style_css(style, docm.template, theme_explicit))
         .unwrap_or_default();
     format!(
         "<!doctype html>\n<html lang=\"es\">\n<head>\n<meta charset=\"utf-8\">\n\
@@ -1927,7 +1949,7 @@ fn render_html(
 fn template_style_css(
     style: &template::StyleOverrides,
     profile: doc::Template,
-    theme: &str,
+    theme_explicit: bool,
 ) -> String {
     let mut css = String::new();
     if style.page_width_pt.is_some() || style.page_height_pt.is_some() {
@@ -1946,7 +1968,7 @@ fn template_style_css(
         ));
     }
     // El modo oscuro explícito conserva su paleta de contraste; coincide con PDF.
-    if theme != "dark" {
+    if !theme_explicit {
         let scope = format!("body.template-{}", profile.name());
         if let Some(color) = style.palette.background {
             css.push_str(&format!(
@@ -2264,7 +2286,7 @@ mod template_style_tests {
 
     #[test]
     fn css_de_tokens_compartidos_emite_geometria_y_colores_tipados() {
-        let css = template_style_css(&sample_style(), doc::Template::Article, "light");
+        let css = template_style_css(&sample_style(), doc::Template::Article, false);
         assert!(css.contains("size: 420.00pt 700.00pt"));
         assert!(css.contains("margin: 20.00pt 30.00pt 40.00pt 50.00pt"));
         assert!(css.contains("color: #123456"));
@@ -2278,14 +2300,14 @@ mod template_style_tests {
     fn flags_de_geometria_se_aplican_despues_de_tokens_y_dark_conserva_contraste() {
         let css = format!(
             "{}{}{}",
-            template_style_css(&sample_style(), doc::Template::Article, "light"),
+            template_style_css(&sample_style(), doc::Template::Article, false),
             page_size_css(Some("A4")),
             margin_css(Some(18.0)),
         );
         assert!(css.rfind("size: A4").unwrap() > css.find("size: 420.00pt").unwrap());
         assert!(css.rfind("margin: 18.00pt").unwrap() > css.find("margin: 20.00pt").unwrap());
 
-        let dark = template_style_css(&sample_style(), doc::Template::Article, "dark");
+        let dark = template_style_css(&sample_style(), doc::Template::Article, true);
         assert!(!dark.contains("#123456"));
         assert!(!dark.contains("#fafbfc"));
         assert!(dark.contains("size: 420.00pt 700.00pt"));

@@ -1364,6 +1364,62 @@ palette.rule = "#99aabb"
 }
 
 #[test]
+fn base_profile_durt_prevalece_y_tokens_llegan_a_pdf_y_html() {
+    let d = tmpdir("template-base-profile");
+    let source = d.join("doc.dur");
+    let style = d.join("style.durt");
+    std::fs::write(&source, format!("template magazine\n{}", DOC_OK)).unwrap();
+    std::fs::write(
+        &style,
+        "durt_version = 1\nextends = \"poster-a1\"\npage.width_pt = 500\npage.height_pt = 700\npage.margin_pt = [25, 30, 35, 40]\npalette.ink = \"#123456\"\n",
+    )
+    .unwrap();
+    let result = bin()
+        .arg(&source)
+        .arg("--template-file")
+        .arg(&style)
+        .arg("--out")
+        .arg(&d)
+        .output()
+        .unwrap();
+    assert!(
+        result.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let html = std::fs::read_to_string(d.join("doc.html")).unwrap();
+    assert!(html.contains("body class=\"template-poster-a1 theme-light\""));
+    assert!(html.contains("size: 500.00pt 700.00pt"));
+    assert!(html.contains("color: #123456"));
+    let pdf = std::fs::read(d.join("doc.pdf")).unwrap();
+    let pdf = String::from_utf8_lossy(&pdf);
+    assert!(pdf.contains("/MediaBox [0 0 500.00 700.00]"));
+
+    let explicit_theme = bin()
+        .arg(&source)
+        .arg("--template-file")
+        .arg(&style)
+        .arg("--theme")
+        .arg("light")
+        .arg("--page-size")
+        .arg("A4")
+        .arg("--margin")
+        .arg("12")
+        .arg("--out")
+        .arg(&d)
+        .output()
+        .unwrap();
+    assert!(explicit_theme.status.success());
+    let html = std::fs::read_to_string(d.join("doc.html")).unwrap();
+    assert!(html.contains("size: 500.00pt 700.00pt"));
+    assert!(html.contains("size: A4"));
+    assert!(html.contains("margin: 12.00pt"));
+    assert!(!html.contains("color: #123456"));
+    let pdf = std::fs::read(d.join("doc.pdf")).unwrap();
+    assert!(String::from_utf8_lossy(&pdf).contains("/MediaBox [0 0 595.28 841.89]"));
+}
+
+#[test]
 fn template_preflight_resuelve_activos_y_no_toca_salidas_ante_fallo() {
     let d = tmpdir("template-assets");
     let source = d.join("doc.dur");
