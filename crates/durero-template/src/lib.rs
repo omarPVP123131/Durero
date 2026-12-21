@@ -394,13 +394,10 @@ fn is_base_profile(name: &str) -> bool {
         name,
         "article"
             | "magazine"
-            | "revista"
             | "apa"
             | "ieee"
             | "book"
-            | "libro"
             | "slides"
-            | "poster"
             | "poster-a0"
             | "poster-a1"
             | "letter"
@@ -532,10 +529,14 @@ fn validate_semantics(
     for key in ["font.body", "font.heading", "font.caption", "font.mono"] {
         if let Some(assignment) = entries.get(key) {
             if let Value::String(path) = &assignment.value {
-                if !safe_relative_asset(path) {
+                if !safe_relative_asset(path)
+                    || !(path.to_ascii_lowercase().ends_with(".ttf")
+                        || path.to_ascii_lowercase().ends_with(".otf"))
+                {
                     report(
                         key,
-                        "la fuente debe ser una ruta relativa local sin traversal ni URL".into(),
+                        "la fuente debe ser una ruta relativa local .ttf/.otf sin traversal ni URL"
+                            .into(),
                         diagnostics,
                     );
                 }
@@ -595,10 +596,7 @@ fn validate_semantics(
         };
         let role = match entries.get(&role_key).map(|a| &a.value) {
             Some(Value::String(role))
-                if matches!(
-                    role.as_str(),
-                    "cover" | "header" | "body" | "footer" | "notes" | "sidebar"
-                ) =>
+                if matches!(role.as_str(), "cover" | "header" | "body" | "footer") =>
             {
                 if matches!(role.as_str(), "cover" | "header" | "body" | "footer")
                     && !used_roles.insert(role.clone())
@@ -614,7 +612,7 @@ fn validate_semantics(
             Some(Value::String(_)) => {
                 report(
                     &role_key,
-                    "rol debe ser cover, header, body, footer, notes o sidebar".into(),
+                    "rol debe ser cover, header, body o footer".into(),
                     diagnostics,
                 );
                 None
@@ -1065,6 +1063,70 @@ region.sidebar.role = "sidebar"
         assert!(errors
             .iter()
             .any(|e| e.key.as_deref() == Some("region.sidebar.rect_pt")));
+    }
+
+    #[test]
+    fn fixtures_de_contrato_reflejan_exito_y_diagnosticos() {
+        let rfc_example = include_str!("../tests/fixtures/rfc-example.durt");
+        assert!(parse("rfc-example.durt", rfc_example)
+            .unwrap()
+            .validate()
+            .is_ok());
+
+        let valid = include_str!("../tests/fixtures/custom-layout.durt");
+        let template = parse("custom-layout.durt", valid)
+            .unwrap()
+            .validate()
+            .unwrap();
+        assert_eq!(template.base_profile(), Some("article"));
+        assert_eq!(
+            template.get("palette.accent"),
+            Some(&Value::String("#2676C9".into()))
+        );
+
+        let duplicate = include_str!("../tests/fixtures/invalid-duplicate.durt");
+        let errors = parse("invalid-duplicate.durt", duplicate)
+            .unwrap()
+            .validate()
+            .unwrap_err();
+        assert!(errors.iter().any(|e| e.message == "clave duplicada"));
+
+        let unknown = include_str!("../tests/fixtures/invalid-key.durt");
+        let errors = parse("invalid-key.durt", unknown)
+            .unwrap()
+            .validate()
+            .unwrap_err();
+        assert!(errors
+            .iter()
+            .any(|e| e.message.contains("clave desconocida")));
+
+        let overlap = include_str!("../tests/fixtures/invalid-overlap.durt");
+        let errors = parse("invalid-overlap.durt", overlap)
+            .unwrap()
+            .validate()
+            .unwrap_err();
+        assert!(errors.iter().any(|e| e.message.contains("se solapa")));
+    }
+
+    #[test]
+    fn diagnosticos_textuales_son_deterministas_y_localizados() {
+        let source = include_str!("../tests/fixtures/invalid-key.durt");
+        let errors = parse("invalid-key.durt", source)
+            .unwrap()
+            .validate()
+            .unwrap_err();
+        let render = || {
+            errors
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>()
+                .join("\\n")
+        };
+        let output = render();
+        assert_eq!(output, render());
+        assert!(output.contains("invalid-key.durt:2"));
+        assert!(output.contains("clave desconocida"));
+        assert!(!output.contains("backtrace"));
     }
 
     #[test]

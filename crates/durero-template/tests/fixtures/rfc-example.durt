@@ -1,0 +1,11 @@
+durt_version = 1
+extends = "article"
+page.width_pt = 595.28
+page.height_pt = 841.89
+page.margin_pt = [48, 48, 52, 52]
+palette.ink = "#1A1A1A"
+palette.accent = "#2676C9"
+layout.body.columns = 2
+layout.body.gap_pt = 20
+layout.flow = "continuous"
+font.body = "fonts/Body.ttf"

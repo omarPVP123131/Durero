@@ -1,7 +1,7 @@
 # Sprint 11 — «Parser `.durt` v1» · 5 fases
 
 **Objetivo:** implementar el parser/modelo de datos del contrato aprobado en Sprint 10, sin conectar aún el CLI ni alterar renderizadores.  
-**Estado:** en curso; se espera aprobación al cerrar antes de Sprint 12.  
+**Estado:** completo; entregado para revisión y aprobación antes de Sprint 12.  
 **Regla:** exactamente cinco fases; cada fase tiene un commit independiente, prueba propia y commit aislado.
 
 | Fase | Entrega | Criterio de aceptación |
@@ -25,5 +25,15 @@
 | 105 | `c21b969` | hecho |
 | 106 | `1c3b728` | hecho |
 | 107 | `4acc14a` | hecho |
-| 108 | por registrar al cerrar la fase | hecho |
-| 109 | — | pendiente |
+| 108 | `aaf6a3a` | hecho |
+| 109 | `af45899` | hecho |
+
+## Cierre y validación
+
+- API y límites documentados en `crates/durero-template/README.md`; fixtures
+  válidos e inválidos en `crates/durero-template/tests/fixtures/`.
+- `cargo test -p durero-template --locked`: 13 pruebas pasaron.
+- `CARGO_PROFILE_TEST_DEBUG=0 bash tools/check-all.sh`: `check-all: OK`, incluye
+  pruebas de workspace, corpus malformado, checker RFC-0012 y determinismo.
+- El crate no tiene dependencias de runtime ni está conectado al CLI/renderers.
+- Sprint 12 no inicia sin aprobación expresa del usuario.

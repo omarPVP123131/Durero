@@ -1,0 +1,7 @@
+durt_version = 1
+page.width_pt = 300
+page.height_pt = 400
+region.cover.rect_pt = [0, 0, 200, 200]
+region.cover.role = "cover"
+region.body.rect_pt = [100, 100, 100, 100]
+region.body.role = "body"
