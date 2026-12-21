@@ -19,6 +19,7 @@ mod watch;
 
 use durero_doc as doc;
 use durero_synth as synth;
+use durero_template as template;
 use durero_verify as verify;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -36,6 +37,23 @@ enum OutputFormat {
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    let template_file = args
+        .iter()
+        .position(|a| a == "--template-file")
+        .and_then(|i| args.get(i + 1))
+        .filter(|value| !value.starts_with("--"))
+        .map(PathBuf::from);
+    if args.iter().any(|a| a == "--template-file") && template_file.is_none() {
+        eprintln!("durero: --template-file requiere la ruta de un archivo .durt");
+        std::process::exit(EXIT_USAGE);
+    }
+    if template_file
+        .as_ref()
+        .is_some_and(|path| path.extension().and_then(|ext| ext.to_str()) != Some("durt"))
+    {
+        eprintln!("durero: --template-file solo admite archivos con extensión .durt");
+        std::process::exit(EXIT_USAGE);
+    }
     let output_format = match args.iter().position(|a| a == "--format") {
         Some(i) => match args.get(i + 1).map(String::as_str) {
             Some("human") => OutputFormat::Human,
@@ -98,9 +116,10 @@ fn main() {
     if args.is_empty() || args[0] == "--help" || args[0] == "-h" {
         eprintln!(
             concat!("durero ", env!("CARGO_PKG_VERSION"), " — documentos verificados\n\n\
-             uso: durero <archivo.dur> [--html | --no-pdf | --epub] [--out <dir>]\n\
+             uso: durero <archivo.dur> [--html | --no-pdf | --epub] [--out <dir>] [--template-file <archivo.durt>]\n\
              flags: --check · --stats · --timings · --typography-report · --format human|json · --embed · --no-color · --theme light|dark · --page-size A4|A5|B5 · --margin <pt>\n\
              · --ttf <fuente.ttf>   incrusta un subconjunto de la fuente en el PDF\n\
+             · --template-file <archivo.durt>   valida y carga una plantilla personalizada\n\
              otros: durero init [dir] · durero check|fmt|watch|serve <archivo.dur> · durero lsp · durero pdfinfo <archivo.pdf> [--tounicode] · durero --version\n\n\
              · calc … end   bloque de cálculo: Ábada literal (RFC-0003), sin azúcar\n\
              · assert …     contrato editorial: si es falso NO se emite el documento\n\
@@ -115,6 +134,12 @@ fn main() {
              La especificación: docs/SPEC.md · la gramática: grammar.ebnf")
         );
         std::process::exit(if args.is_empty() { EXIT_USAGE } else { EXIT_OK });
+    }
+    if template_file.is_some()
+        && ["init", "fmt", "pdfinfo", "lsp", "--version", "-V"].contains(&args[0].as_str())
+    {
+        eprintln!("durero: --template-file solo se usa al compilar o verificar un .dur");
+        std::process::exit(EXIT_USAGE);
     }
     if args[0] == "--format" {
         eprintln!("durero: coloca --format después del comando o archivo");
@@ -164,6 +189,7 @@ fn main() {
                 .position(|x| x == "--ttf")
                 .and_then(|i| a.get(i + 1))
                 .map(PathBuf::from),
+            template_file.clone(),
             a.iter().any(|x| x == "--epub"),
             a.iter()
                 .position(|x| x == "--theme")
@@ -304,6 +330,7 @@ assert total > 0.00
                 false,
                 Some(out_dir.clone()),
                 None,
+                template_file.clone(),
                 false,
                 theme,
                 page_size,
@@ -371,6 +398,7 @@ assert total > 0.00
                 false,
                 out_dir.clone(),
                 None,
+                template_file.clone(),
                 false,
                 theme,
                 page_size,
@@ -446,6 +474,10 @@ assert total > 0.00
         eprintln!("durero: --ttf necesita la ruta de una fuente .ttf");
         std::process::exit(EXIT_USAGE);
     }
+    if only_epub && template_file.is_some() {
+        eprintln!("durero: --template-file solo aplica a PDF y HTML; no se combina con --epub");
+        std::process::exit(EXIT_USAGE);
+    }
 
     std::process::exit(run(
         &path,
@@ -459,6 +491,7 @@ assert total > 0.00
         color,
         out_dir,
         ttf_path,
+        template_file,
         only_epub,
         theme,
         page_size,
@@ -832,6 +865,7 @@ fn run(
     color: bool,
     out_dir: Option<PathBuf>,
     ttf_path: Option<PathBuf>,
+    template_file: Option<PathBuf>,
     only_epub: bool,
     theme: &str,
     page_size: Option<&str>,
@@ -841,6 +875,35 @@ fn run(
     use std::time::Instant;
     let t_all = Instant::now();
     let mut timing_values: Vec<(String, f64)> = Vec::new();
+    if let Some(template_path) = &template_file {
+        let bytes = match std::fs::read(template_path) {
+            Ok(bytes) => bytes,
+            Err(error) => {
+                eprintln!(
+                    "durero: no se pudo leer plantilla {}: {}",
+                    template_path.display(),
+                    error
+                );
+                return EXIT_IO;
+            }
+        };
+        let parsed_template =
+            match template::parse_bytes(template_path.display().to_string(), &bytes) {
+                Ok(parsed) => parsed,
+                Err(diagnostics) => {
+                    for diagnostic in diagnostics {
+                        eprintln!("error[PLA-24]: {diagnostic}");
+                    }
+                    return EXIT_DOCUMENT;
+                }
+            };
+        if let Err(diagnostics) = parsed_template.validate() {
+            for diagnostic in diagnostics {
+                eprintln!("error[PLA-24]: {diagnostic}");
+            }
+            return EXIT_DOCUMENT;
+        }
+    }
     let src = match std::fs::read_to_string(path) {
         Ok(s) => s,
         Err(e) => {
@@ -1025,14 +1088,6 @@ fn run(
             .map(|p| p.to_path_buf())
             .unwrap_or_else(|| PathBuf::from("."))
     });
-    if let Err(e) = std::fs::create_dir_all(&dir) {
-        eprintln!(
-            "durero: no se pudo crear el directorio {}: {}",
-            dir.display(),
-            e
-        );
-        return EXIT_IO;
-    }
     let stem = Path::new(path)
         .file_stem()
         .and_then(|s| s.to_str())
@@ -1075,6 +1130,15 @@ fn run(
             emit_report_json("check", path, stats_value, &timing_values);
         }
         return EXIT_OK;
+    }
+
+    if let Err(e) = std::fs::create_dir_all(&dir) {
+        eprintln!(
+            "durero: no se pudo crear el directorio {}: {}",
+            dir.display(),
+            e
+        );
+        return EXIT_IO;
     }
 
     let html_base = Path::new(path).parent().map(|p| p.to_path_buf());

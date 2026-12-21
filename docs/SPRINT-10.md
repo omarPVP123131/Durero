@@ -2,7 +2,7 @@
 
 **Objetivo:** cerrar las decisiones de diseño que bloquean la implementación de PLA-24 (`.durt`) antes de tocar el pipeline de render. El sprint es de diseño/contrato; no declara implementada la carga ni la composición personalizada.  
 **Versión candidata:** base de v0.2.0.  
-**Estado:** COMPLETADO para revisión; espera aprobación del usuario antes de iniciar Sprint 11.
+**Estado:** COMPLETADO y aprobado; RFC-0012 habilitó la ejecución de Sprint 11.
 
 Cada fase se entrega en un commit separado, con checker/gate documental en verde. Las fases son secuenciales porque refinan el mismo contrato; no se mezclarán entre sí ni se reescribirá el historial de Sprints 1–9.
 
@@ -16,7 +16,7 @@ Cada fase se entrega en un commit separado, con checker/gate documental en verde
 
 ## Dependencias, secuencia posterior y límites
 
-- RFC-0012 continúa siendo borrador hasta aprobación; Sprint 10 la hace precisa, no la convierte en funcionalidad.
+- RFC-0012 fue aprobada expresamente antes de Sprint 11; este sprint de diseño no implementó por sí solo la funcionalidad.
 - No se cambia `.dur` v1.1, salida por defecto, API CLI existente ni se publica `v0.2.0`.
 - La promoción de `v0.1.0` sigue pendiente de que el commit local `5608a8a` llegue al remoto, CI/Actions pasen y los assets se verifiquen.
 - La implementación de layout, fuentes y render queda para los siguientes sprints aprobados.

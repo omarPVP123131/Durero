@@ -13,6 +13,7 @@ path = "src/main.rs"
 
 [dependencies]
 durero-doc = { workspace = true }
+durero-template = { workspace = true }
 durero-synth = { workspace = true }
 durero-verify = { workspace = true }
 durero-pdf = { workspace = true }

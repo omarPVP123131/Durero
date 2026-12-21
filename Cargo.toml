@@ -26,6 +26,7 @@ strip = true
 # por path. Cero crates.io.
 abada_checker = { path = "../abada-src/checker" }
 durero-doc = { path = "crates/durero-doc" }
+durero-template = { path = "crates/durero-template" }
 durero-synth = { path = "crates/durero-synth" }
 durero-verify = { path = "crates/durero-verify" }
 durero-pdf = { path = "crates/durero-pdf" }

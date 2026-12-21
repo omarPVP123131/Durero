@@ -68,6 +68,7 @@ dependencies = [
  "durero-doc",
  "durero-pdf",
  "durero-synth",
+ "durero-template",
  "durero-verify",
 ]
 

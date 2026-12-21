@@ -36,4 +36,4 @@
 - `CARGO_PROFILE_TEST_DEBUG=0 bash tools/check-all.sh`: `check-all: OK`, incluye
   pruebas de workspace, corpus malformado, checker RFC-0012 y determinismo.
 - El crate no tiene dependencias de runtime ni está conectado al CLI/renderers.
-- Sprint 12 no inicia sin aprobación expresa del usuario.
+- Sprint 12 inició tras la aprobación expresa del usuario («Sigue»).

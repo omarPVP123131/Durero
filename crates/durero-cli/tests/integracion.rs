@@ -1256,6 +1256,62 @@ fn png_rgb_2x2() -> Vec<u8> {
 }
 
 #[test]
+fn template_file_se_valida_en_check_antes_de_crear_salidas() {
+    let d = tmpdir("template-preflight");
+    let source = d.join("doc.dur");
+    let valid = d.join("valid.durt");
+    let invalid = d.join("invalid.durt");
+    std::fs::write(&source, DOC_OK).unwrap();
+    std::fs::write(&valid, "durt_version = 1\nextends = \"article\"\n").unwrap();
+    std::fs::write(&invalid, "durt_version = 1\nsurprise.key = 2\n").unwrap();
+
+    let good_out = d.join("good-out");
+    let success = bin()
+        .arg("check")
+        .arg(&source)
+        .arg("--template-file")
+        .arg(&valid)
+        .arg("--out")
+        .arg(&good_out)
+        .output()
+        .unwrap();
+    assert!(
+        success.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&success.stderr)
+    );
+    assert!(
+        !good_out.exists(),
+        "check no crea ni el directorio de salida"
+    );
+
+    let bad_out = d.join("bad-out");
+    let failure = bin()
+        .arg(&source)
+        .arg("--template-file")
+        .arg(&invalid)
+        .arg("--out")
+        .arg(&bad_out)
+        .output()
+        .unwrap();
+    assert_eq!(failure.status.code(), Some(1));
+    let stderr = String::from_utf8_lossy(&failure.stderr);
+    assert!(stderr.contains("invalid.durt:2"), "{stderr}");
+    assert!(stderr.contains("clave desconocida"), "{stderr}");
+    assert!(!bad_out.exists(), "un .durt inválido no crea salida");
+
+    let missing_value = bin().arg(&source).arg("--template-file").output().unwrap();
+    assert_eq!(missing_value.status.code(), Some(2));
+    let wrong_extension = bin()
+        .arg(&source)
+        .arg("--template-file")
+        .arg(d.join("template.txt"))
+        .output()
+        .unwrap();
+    assert_eq!(wrong_extension.status.code(), Some(2));
+}
+
+#[test]
 fn check_no_emite_artefactos() {
     // OUT-12: --check verifica y sale 0 sin escribir HTML ni PDF
     let d = tmpdir("check");
