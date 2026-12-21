@@ -1,15 +1,15 @@
 # Durero — plan de sprints
 
-> El roadmap (`docs/ROADMAP.md`) tiene **340 fases** en 17 áreas. Aquí se parte
-> en **sprints de ≥ 10 fases** que se trabajan **en paralelo**: cada fase de un
-> sprint es independiente de las demás *de ese mismo sprint* — toca archivos
-> distintos o funciones distintas, y su prueba no depende de que otra fase esté
-> hecha. Lo que sí depende de algo se deja para otro sprint y se anota en
-> «Dependencias» (nunca dentro del sprint).
+> El roadmap (`docs/ROADMAP.md`) conserva el inventario histórico de fases. Los
+> Sprints 1–9 se documentan tal como se ejecutaron. **Desde Sprint 10**, cada
+> sprint contiene exactamente **5 fases**, se ejecuta fase por fase y cada fase
+> termina en un commit independiente; se entrega el sprint completo para
+> aprobación antes de comenzar el siguiente. Las dependencias se anotan y se
+> respetan; una fase no se marca «hecho» sin su criterio y prueba.
 >
-> **Regla de oro**: un sprint se cierra cuando **todas** las fases tienen su
-> criterio de aceptación cumplido, sus pruebas en verde y el arnés sin fallos.
-> Nada se marca «hecho» sin prueba.
+> **Regla de oro**: un sprint se cierra cuando sus 5 fases tienen criterio de
+> aceptación cumplido, pruebas en verde y arnés sin fallos. Los gates de release
+> siguen siendo independientes y un fallo detiene la promoción.
 >
 > **Leyenda de estado**: `hecho` · `en curso` · `pendiente`.
 

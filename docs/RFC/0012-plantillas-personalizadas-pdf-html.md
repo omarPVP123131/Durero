@@ -49,12 +49,39 @@ código arbitrario del archivo de estilo.
 
 ### Archivo y carga
 
-- Usar un archivo aparte con extensión propuesta `.durt` (Durero Template), no
-  `.dur`, para que no se confunda con una fuente del lenguaje.
-- La primera línea declara la versión de esquema; el resto usa una gramática
-  declarativa pequeña, tipada y estricta, sin dependencia de código ejecutable.
-  Sintaxis concreta y política de fuentes externas quedan pendientes de revisión
-  antes de aceptar la RFC.
+- Usar un archivo aparte con extensión `.durt` (Durero Template), no `.dur`,
+  para que no se confunda con una fuente del lenguaje.
+- `.durt` v1 usa registros de una línea `clave = valor`, UTF-8, con comentarios
+  `#` fuera de cadenas. No admite secciones implícitas, interpolación, referencias
+  a variables, expresiones, escapes distintos de `\\` y `\"`, ni continuación
+  de línea. Las claves son ASCII, sensibles a mayúsculas y pertenecen a un
+  esquema cerrado; claves desconocidas o repetidas son errores.
+- La primera asignación obligatoria es `durt_version = 1`. Valores admitidos:
+  cadenas entre comillas dobles, booleanos `true|false`, números decimales
+  finitos y listas de números entre corchetes. No se admiten `null`, objetos,
+  anchors, tags, macros ni valores ejecutables.
+- Ejemplo inicial del contrato (los campos de layout se afinan en las secciones
+  siguientes):
+
+  ```text
+  durt_version = 1
+  extends = "article"
+  page.width_pt = 595.28
+  page.height_pt = 841.89
+  page.margin_pt = [48, 48, 52, 52]
+  palette.ink = "#1A1A1A"
+  palette.accent = "#2676C9"
+  layout.body.columns = 2
+  layout.body.gap_pt = 20
+  layout.flow = "continuous"
+  font.body = "fonts/Body.ttf"
+  ```
+
+- El orden de asignaciones no cambia la semántica, excepto que el encabezado
+  `durt_version` debe aparecer primero. No se permiten claves repetidas ni
+  valores separados por comas fuera de listas. El parser reporta nombre de
+  archivo y número de línea; valida el documento completo antes de aplicar
+  cualquier token o crear salidas.
 - Cargarlo explícitamente con `durero documento.dur --template-file marca.durt`.
   La ruta se resuelve desde el directorio de trabajo; mensajes y errores
   identifican el archivo de plantilla. No se busca ni carga contenido implícito.
