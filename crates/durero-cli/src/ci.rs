@@ -48,6 +48,7 @@ mod tests {
     const MALFORMED_CHECK: &str = include_str!("../../../tools/check-malformed-corpus.sh");
     const STRESS_CHECK: &str = include_str!("../../../tools/check-stress-1000.sh");
     const TEMPLATE_CHECK: &str = include_str!("../../../tools/check-template-manual.sh");
+    const TEMPLATE_RFC_CHECK: &str = include_str!("../../../tools/check-template-rfc.py");
     const COOKBOOK_CHECK: &str = include_str!("../../../tools/check-cookbook.sh");
     const STYLE_GUIDE_CHECK: &str = include_str!("../../../tools/check-style-guide.sh");
     const FIGURES_TABLES_TUTORIAL_CHECK: &str =
@@ -149,6 +150,9 @@ mod tests {
         assert!(CHECK_ALL.contains("check-malformed-corpus.sh"));
         assert!(CHECK_ALL.contains("check-stress-1000.sh"));
         assert!(CHECK_ALL.contains("check-template-manual.sh"));
+        assert!(CHECK_ALL.contains("check-template-rfc.py"));
+        assert!(TEMPLATE_RFC_CHECK.contains("durt_version = 1"));
+        assert!(TEMPLATE_RFC_CHECK.contains("TrueType outlines"));
         assert!(TEMPLATE_CHECK.contains("Template::from_name"));
         assert!(CHECK_ALL.contains("check-cookbook.sh"));
         assert!(COOKBOOK_CHECK.contains("Receta (\\d{2})"));

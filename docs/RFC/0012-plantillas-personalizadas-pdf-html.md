@@ -221,22 +221,33 @@ local en HTML antes de declarar cualquier formato soportado.
 
 ## Plan de pruebas
 
-- Parser: esquema válido, comentarios/espacios según gramática final, claves
-  desconocidas/duplicadas, valores malformados, tamaños/rangos, archivo truncado,
-  UTF-8 inválido y límites de tamaño.
-- Compatibilidad: compilar los mismos ejemplos sin `.durt` y demostrar que
-  conservan el comportamiento anterior; probar precedencia base → archivo → CLI.
-- PDF/HTML: fixture de marca con layout propio (portada, regiones, columnas y
-  flujo multipágina), paleta, jerarquía tipográfica, encabezados/pies, tablas y
-  figuras; verificar el CSS/DOM y estructura/medidas PDF con los validadores.
-- Fuentes: TTF y OTF soportadas generan texto legible; PDF las incrusta/subconjunta
-  y HTML las resuelve como activos locales. Fuentes corruptas, formatos no
-  soportados, rutas fuera del directorio permitido o archivos excesivos fallan.
-- Rechazo: plantilla inválida produce diagnóstico y no deja PDF/HTML parciales.
-- Determinismo: dos compilaciones con el mismo documento, plantilla y fuentes
-  producen resultados repetibles en el mismo target.
-- Integración nativa Linux, Windows y macOS; `check-all`, cobertura, Clippy,
-  formato, documentación y validación PDF en CI.
+- **Parser/modelo:** fixtures válidos por esquema; `.durt` vacío/truncado, UTF-8
+  inválido, BOM/NUL, sintaxis rota, clave desconocida/duplicada, versión futura,
+  escape inválido, tipo incorrecto, NaN/infinito, valores fuera de rango y cada
+  límite cuantitativo. Cada fallo indica archivo/línea/clave y no entra en panic.
+- **Resolución de activos:** rutas relativas válidas, absolutas, traversal con
+  `..`, prefijo de unidad, URL, symlink interno/externo, archivo ausente,
+  directorio en lugar de archivo, exceso por archivo y exceso acumulado; pruebas
+  con separadores POSIX y Windows.
+- **Fuentes:** TTF TrueType válido; `.otf` con tablas `glyf/loca` válido en cuanto
+  exista fixture real con licencia compatible; `OTTO`/CFF, CFF2, TTC/OTC,
+  variable, tabla requerida truncada, `fsType` restringido/no-subsetting,
+  cmap inválido y fuente >8 MiB deben rechazarse. PDF valida subset y ToUnicode;
+  HTML verifica que `@font-face` apunte a un activo local copiado y sin red.
+- **Compatibilidad:** los fixtures existentes sin `.durt` conservan hash/salida
+  determinista; matriz explícita de herencia base → `.durt` → flags escritos, y
+  comprobación de que los defaults implícitos no borran tokens.
+- **PDF/HTML:** el mismo fixture genera portada, regiones, columnas y flujo de
+  varias páginas; verificar MediaBox, regiones, saltos, DOM semántico y CSS
+  generado. Un token compartido debe tener una aserción por backend.
+- **Atomicidad:** plantilla o activo inválido no crea directorio/artefactos; un
+  error de emisión no expone archivos parciales y conserva los destinos previos.
+- **Determinismo:** dos compilaciones con mismo `.dur`, `.durt` y activos dan
+  idénticos bytes en el mismo target, incluidos archivos copiados y orden de
+  activos.
+- **Integración:** `check-all`, cobertura ≥80 %, formato, Clippy, docs, qpdf/
+  MuPDF, build offline, MSRV y stable en CI; builds/smoke tests nativos Linux
+  x86_64, Windows x86_64, macOS Intel y Apple Silicon.
 
 ## Criterios de aceptación
 
@@ -244,8 +255,9 @@ local en HTML antes de declarar cualquier formato soportado.
   produce ambas salidas con portada, regiones/columnas y flujo de varias páginas.
 - PDF y HTML reflejan la misma intención de composición y estilo para todas las
   propiedades declaradas como compartidas.
-- Una fuente TTF y una OTF de prueba se validan y usan en ambos formatos, o la
-  RFC documenta con precisión cualquier contorno OTF que no se soporte.
+- Una fuente TTF y una fuente `.otf` con contornos TrueType (`glyf/loca`) se
+  validan y usan en ambos formatos; una OTF CFF/CFF2 se rechaza con diagnóstico
+  específico. Los fixtures reales deben tener licencia compatible.
 - Sin archivo personalizado, las plantillas integradas conservan su
   comportamiento; un archivo inválido no produce salida parcial.
 - Se documentan sintaxis, límites, precedencia, errores, instalación de activos
@@ -253,14 +265,29 @@ local en HTML antes de declarar cualquier formato soportado.
 - CI valida fixtures de plantilla en Linux, Windows y macOS y mantiene build
   offline reproducible según la política del proyecto.
 
-## Preguntas abiertas para revisión
+## Decisiones propuestas por Sprint 10 (pendientes de aprobación)
 
-1. ¿Qué gramática concreta usa `.durt` para describir regiones, flujo y
-   propiedades sin convertirla en un lenguaje de programación?
-2. ¿Se mantiene el parser sin dependencias externas o se acepta una dependencia
-   de formato solo si supera los gates offline, MSRV, licencia y seguridad?
-3. ¿Qué subconjunto de contornos OTF (TrueType, CFF/CFF2) pueden incrustar de
-   forma segura los renderizadores PDF/HTML? La RFC no debe prometer formatos que
-   la suite de fuentes no pueda probar.
-4. ¿Las fuentes locales se copian junto a HTML, se incorporan mediante `--embed`
-   o se ofrecen ambas opciones? El comportamiento no debe requerir red.
+1. `.durt` v1 es el formato declarativo de registros `clave = valor`; el parser
+   se implementa sin dependencias de terceros para conservar MSRV y build offline.
+2. El layout usa rectángulos `[x, y, ancho, alto]` en puntos con claves
+   `region.<id>.rect_pt` y un rol enumerado `region.<id>.role`. Identificadores
+   cumplen `[a-z][a-z0-9_-]{0,31}`; las regiones deben quedar dentro de la página
+   y no solaparse. `cover` se usa solo en la primera página; `header` y `footer`
+   se repiten en páginas de contenido; `body` fluye en orden de lectura y puede
+   tener 1–8 columnas. El flujo parte bloques semánticos en orden, de arriba
+   abajo y de izquierda a derecha; una sección puede solicitar salto de página,
+   pero no se permiten coordenadas por bloque ni código de layout.
+3. Se admiten archivos con contornos TrueType `glyf/loca`, tanto TTF como OTF
+   solo cuando el contenido real usa ese contorno. OTF CFF/CFF2, colecciones y
+   fuentes variables se rechazan en la primera versión del formato.
+4. HTML copia las fuentes permitidas a un subdirectorio local determinista y las
+   referencia mediante CSS generado; nunca hace fetch a red. PDF incrusta subset
+   solo si el permiso de embedding y subsetting es compatible.
+5. Los archivos de plantilla y activos son entradas no confiables; los límites
+   de tamaño, claves, rutas, fuentes y salida atómica descritos en esta RFC son
+   requisitos, no optimizaciones opcionales.
+
+Estas decisiones siguen siendo propuestas mientras RFC-0012 esté en borrador.
+La revisión del usuario debe aprobar o corregirlas antes de que Sprint 11
+implemente el parser; la implementación no debe interpretarse como aprobación
+implícita del contrato.

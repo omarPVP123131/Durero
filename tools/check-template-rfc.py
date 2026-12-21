@@ -5,6 +5,7 @@ from pathlib import Path
 root = Path(__file__).resolve().parents[1]
 rfc = (root / "docs/RFC/0012-plantillas-personalizadas-pdf-html.md").read_text(encoding="utf-8")
 flat = " ".join(rfc.split())
+sprint = " ".join((root / "docs/SPRINT-10.md").read_text(encoding="utf-8").split())
 
 required = (
     "# RFC 0012 — Plantillas personalizadas para PDF y HTML",
@@ -33,10 +34,21 @@ required = (
     "MediaBox y caja de composición",
     "regiones de maestro y compositor multipágina",
     "se rechaza antes de emitir ambos formatos",
+    "`region.<id>.rect_pt`",
+    "no solaparse",
+    "de izquierda a derecha",
+    "contornos TrueType `glyf/loca`",
+    "copia las fuentes permitidas a un subdirectorio local determinista",
+    "antes de que Sprint 11 implemente el parser",
 )
 for text in required:
     assert text in flat, f"RFC-0012: falta cláusula o ejemplo: {text}"
 
 assert rfc.index("durt_version = 1") < rfc.index('extends = "article"')
 assert "No se admiten `null`, objetos" in flat
-print("RFC-0012: esquema .durt v1, ejemplo y rechazo estricto verificados")
+for phase in range(100, 105):
+    assert f"| {phase} |" in sprint, f"Sprint 10: falta la fase {phase}"
+for planned_sprint in range(11, 16):
+    assert f"| {planned_sprint} |" in sprint, f"falta el plan candidato del Sprint {planned_sprint}"
+assert "aprobación antes de avanzar" in sprint
+print("RFC-0012: contrato .durt v1, límites, fuentes y sprints de implementación verificados")
