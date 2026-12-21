@@ -597,6 +597,45 @@ pub fn default_body_columns(template: Template) -> (usize, f64) {
     (geo.columns, geo.gutter)
 }
 
+/// Rechaza geometría de `.durt` incompatible con el perfil y flags efectivos antes de emitir.
+pub fn validate_style_layout(
+    template: Template,
+    page_size: Option<(f64, f64)>,
+    margin: Option<f64>,
+    style: &StyleOverrides,
+) -> Result<(), String> {
+    let params = resolved_params(template, false, page_size, margin, style);
+    let geo = params.geo;
+    if !geo.page_w.is_finite() || !geo.page_h.is_finite() || geo.page_w <= 0.0 || geo.page_h <= 0.0
+    {
+        return Err("el tamaño efectivo de página no es válido".into());
+    }
+    for (id, region) in &style.layout.regions {
+        if let Some([x, y, width, height]) = region.rect_pt {
+            if x < 0.0
+                || y < 0.0
+                || width <= 0.0
+                || height <= 0.0
+                || x + width > geo.page_w
+                || y + height > geo.page_h
+            {
+                return Err(format!(
+                    "region.{id}.rect_pt queda fuera del tamaño de página efectivo"
+                ));
+            }
+        }
+    }
+    if [geo.ml, geo.mr, geo.mt, geo.mb]
+        .iter()
+        .any(|value| !value.is_finite() || *value < 0.0)
+        || geo.content_w() <= 0.0
+        || geo.page_h - geo.mt - geo.mb <= 0.0
+    {
+        return Err("la geometría efectiva de la región body no deja área de composición".into());
+    }
+    Ok(())
+}
+
 fn resolved_params(
     template: Template,
     dark: bool,
@@ -3386,8 +3425,8 @@ fn body_els(
         match block {
             Block::Heading(h) => {
                 if h.level == 1 {
-                    if (ctx.template == Template::Slides && slide_heading_seen)
-                        || ctx.p.section_break
+                    if slide_heading_seen
+                        && (ctx.template == Template::Slides || ctx.p.section_break)
                     {
                         out.push(El::PageBreak);
                     }
@@ -3671,7 +3710,12 @@ fn emit(
                 p.geo.page_h - p.geo.mt + 18.0,
             ));
             st.text(Font::Helv, 7.2, p.pal.soft, x, baseline, &head);
-            let rr = format!("{}", pi); // número de página a la derecha
+            let page_number = if p.header_region.is_some() {
+                pi + 1
+            } else {
+                pi
+            };
+            let rr = format!("{}", page_number); // número de página a la derecha
             let w = fonts::text_w(&rr, 7.2, Font::HelvBold);
             st.text(
                 Font::HelvBold,
@@ -4672,6 +4716,28 @@ mod tests {
     }
 
     #[test]
+    fn rechaza_regiones_fuera_de_la_pagina_efectiva_y_marcos_sin_area() {
+        let mut style = StyleOverrides::default();
+        style.layout.regions.insert(
+            "body".into(),
+            durero_template::RegionOverrides {
+                role: Some(RegionRole::Body),
+                rect_pt: Some([100.0, 20.0, 600.0, 500.0]),
+                ..Default::default()
+            },
+        );
+        assert!(validate_style_layout(Template::Article, None, None, &style)
+            .unwrap_err()
+            .contains("region.body.rect_pt"));
+
+        style.layout.regions.clear();
+        style.margins_pt = Some([420.0, 400.0, 420.0, 400.0]);
+        assert!(validate_style_layout(Template::Article, None, None, &style)
+            .unwrap_err()
+            .contains("no deja área"));
+    }
+
+    #[test]
     fn pdf_resuelve_regiones_de_maestro_y_salto_de_seccion() {
         let mut style = StyleOverrides::default();
         style.layout.flow = Some(LayoutFlow::SectionBreak);
@@ -4731,7 +4797,8 @@ mod tests {
                 .iter()
                 .filter(|element| matches!(element, El::PageBreak))
                 .count(),
-            2
+            1,
+            "solo los límites entre secciones fuerzan salto"
         );
         let flow = Flow {
             els: elements,

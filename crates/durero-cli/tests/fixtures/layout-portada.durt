@@ -1,0 +1,7 @@
+durt_version = 1
+extends = "article"
+page.width_pt = 500
+page.height_pt = 700
+layout.flow = "section-break"
+region.cover.rect_pt = [40, 40, 420, 620]
+region.cover.role = "cover"

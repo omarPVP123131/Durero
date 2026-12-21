@@ -37,6 +37,18 @@ Tokens compartidos actualmente aplicados en PDF y HTML:
 | `palette.background` | Fondo de página. |
 | `palette.soft` | Texto secundario, como autoría y pies de figura. |
 | `palette.rule` | Filetes y bordes. |
+| `layout.body.columns` | Número de columnas del cuerpo (1–8); si una región body declara sus columnas, ese valor la refina. |
+| `layout.body.gap_pt` | Separación entre columnas del cuerpo, en puntos (0–144). |
+| `layout.flow` | `continuous` mantiene el flujo; `section-break` fuerza saltos antes de las secciones siguientes (no antes de la primera). |
+| `region.<id>.rect_pt` + `.role` | Rectángulo `[x, y, ancho, alto]` en puntos, con origen superior izquierdo; roles `cover`, `header`, `body`, `footer`. Las regiones deben estar completas, dentro de página y sin solaparse. |
+| `region.<id>.columns` / `.gap_pt` | Overrides de columnas/separación permitidos solo en la región `body`. |
+
+Las regiones se renderizan con páginas maestras nombradas en HTML y geometría
+PDF compartida. `cover` separa una portada; `header` reserva la cabecera con el
+título y folio; `footer` coloca el folio. La región `body` limita la caja de
+composición y puede afinar sus columnas. Si la geometría de una región no cabe
+en el tamaño efectivo del perfil más flags, la compilación falla antes de emitir
+salidas.
 
 Ejemplo:
 

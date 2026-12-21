@@ -1434,6 +1434,127 @@ fn tokens_omitidos_heredan_del_perfil_base_integrado() {
 }
 
 #[test]
+fn layout_compartido_aplica_regiones_columnas_y_section_break_en_pdf_html() {
+    let d = tmpdir("shared-layout");
+    let source = d.join("layout.dur");
+    let template = template_fixture("layout-compartido.durt");
+    std::fs::write(
+        &source,
+        "title Diseño multipágina\nauthor Equipo\n\nsection Primera\n\nTexto de la primera sección.\n\nsection Segunda\n\nTexto de la segunda sección.\n",
+    )
+    .unwrap();
+    let result = bin()
+        .arg(&source)
+        .arg("--template-file")
+        .arg(&template)
+        .arg("--out")
+        .arg(&d)
+        .output()
+        .unwrap();
+    assert!(
+        result.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+
+    let html = std::fs::read_to_string(d.join("layout.html")).unwrap();
+    assert!(html.contains("<section class=\"durt-body-region\">"));
+    assert!(html.contains("class=\"durt-header-region\">Diseño multipágina"));
+    assert!(html.contains("class=\"durt-footer-region\">"));
+    assert!(html.contains(
+        "@page durero-body { size: 500.00pt 700.00pt; margin: 60.00pt 40.00pt 60.00pt 40.00pt; }"
+    ));
+    assert!(html.contains("column-count: 2; column-gap: 18.00pt"));
+    assert!(html.contains("h2:not(:first-of-type) { break-before: page"));
+
+    let pdf = std::fs::read(d.join("layout.pdf")).unwrap();
+    let pdf = String::from_utf8_lossy(&pdf);
+    assert!(pdf.contains("/MediaBox [0 0 500.00 700.00]"));
+    assert_eq!(
+        pdf.matches("/Type /Page ").count(),
+        2,
+        "cada sección en página propia"
+    );
+}
+
+#[test]
+fn template_layout_fuera_de_pagina_efectiva_falla_antes_de_emitir() {
+    let d = tmpdir("template-layout-outside");
+    let source = d.join("layout.dur");
+    let style = d.join("outside.durt");
+    std::fs::write(&source, DOC_OK).unwrap();
+    std::fs::write(
+        &style,
+        "durt_version = 1\nextends = \"article\"\nregion.body.rect_pt = [40, 60, 700, 500]\nregion.body.role = \"body\"\n",
+    )
+    .unwrap();
+    let output_dir = d.join("out");
+    let result = bin()
+        .arg(&source)
+        .arg("--template-file")
+        .arg(&style)
+        .arg("--out")
+        .arg(&output_dir)
+        .output()
+        .unwrap();
+    assert_eq!(result.status.code(), Some(1));
+    let stderr = String::from_utf8_lossy(&result.stderr);
+    assert!(stderr.contains("region.body.rect_pt"), "{stderr}");
+    assert!(!output_dir.exists());
+
+    let flagged = bin()
+        .arg(&source)
+        .arg("--template-file")
+        .arg(template_fixture("layout-compartido.durt"))
+        .arg("--page-size")
+        .arg("A5")
+        .arg("--out")
+        .arg(&output_dir)
+        .output()
+        .unwrap();
+    assert_eq!(flagged.status.code(), Some(1));
+    assert!(!output_dir.exists());
+}
+
+#[test]
+fn region_cover_genera_portada_y_body_en_pdf_html() {
+    let d = tmpdir("shared-cover");
+    let source = d.join("cover.dur");
+    let template = template_fixture("layout-portada.durt");
+    std::fs::write(
+        &source,
+        "title Portada tipada\n\nauthor Equipo\n\nsection Contenido\n\nTexto del cuerpo.\n",
+    )
+    .unwrap();
+    let result = bin()
+        .arg(&source)
+        .arg("--template-file")
+        .arg(&template)
+        .arg("--out")
+        .arg(&d)
+        .output()
+        .unwrap();
+    assert!(
+        result.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let html = std::fs::read_to_string(d.join("cover.html")).unwrap();
+    assert!(html.contains("<section class=\"durt-cover-region\">"));
+    assert!(html.contains("Portada tipada"));
+    assert!(html.contains(
+        "@page durero-cover { size: 500.00pt 700.00pt; margin: 40.00pt 40.00pt 40.00pt 40.00pt; }"
+    ));
+    let pdf = std::fs::read(d.join("cover.pdf")).unwrap();
+    assert_eq!(
+        String::from_utf8_lossy(&pdf)
+            .matches("/Type /Page ")
+            .count(),
+        2
+    );
+}
+
+#[test]
 fn template_preflight_resuelve_activos_y_no_toca_salidas_ante_fallo() {
     let d = tmpdir("template-assets");
     let source = d.join("doc.dur");

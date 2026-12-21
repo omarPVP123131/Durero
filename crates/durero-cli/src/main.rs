@@ -1004,6 +1004,24 @@ fn run(
             parsed.template = profile;
         }
     }
+    if let Some(style) = style_overrides.as_ref() {
+        let explicit_size = match page_size {
+            Some("A4") => Some((595.28, 841.89)),
+            Some("A5") => Some((419.53, 595.28)),
+            Some("B5") => Some((499.84, 708.66)),
+            _ => None,
+        };
+        if let Err(message) =
+            durero_pdf::validate_style_layout(parsed.template, explicit_size, margin, style)
+        {
+            let file = template_file
+                .as_ref()
+                .map(|path| path.display().to_string())
+                .unwrap_or_else(|| "<plantilla>".into());
+            eprintln!("error[PLA-24]: {file}:1: {message}");
+            return EXIT_DOCUMENT;
+        }
+    }
     // VER-20: etiquetas duplicadas
     if let Some(e) = doc::duplicate_labels(&parsed) {
         eprintln!(
@@ -2106,12 +2124,15 @@ fn template_style_css(
     }
     if let Some([x, y, w, h]) = footer_region.and_then(|region| region.rect_pt) {
         css.push_str(&format!(
-            ".durt-body-region .durt-footer-region {{ position: fixed; left: {:.2}pt; top: {:.2}pt; width: {:.2}pt; height: {:.2}pt; text-align: center; }}.durt-page-number::before {{ content: counter(page); }}",
+            ".durt-body-region .durt-footer-region {{ position: fixed; left: {:.2}pt; top: {:.2}pt; width: {:.2}pt; height: {:.2}pt; text-align: center; }}",
             x, y, w, h
         ));
     }
+    if header_region.is_some() || footer_region.is_some() {
+        css.push_str(".durt-page-number::before { content: counter(page); }");
+    }
     if style.layout.flow == Some(template::LayoutFlow::SectionBreak) {
-        css.push_str(".durt-body-region h2 { break-before: page; page-break-before: always; }");
+        css.push_str(".durt-body-region h2:not(:first-of-type) { break-before: page; page-break-before: always; }");
     }
 
     // El modo oscuro explícito conserva su paleta de contraste; coincide con PDF.

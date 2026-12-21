@@ -1,0 +1,15 @@
+durt_version = 1
+extends = "article"
+page.width_pt = 500
+page.height_pt = 700
+layout.body.columns = 2
+layout.body.gap_pt = 18
+layout.flow = "section-break"
+region.header.rect_pt = [40, 20, 420, 24]
+region.header.role = "header"
+region.body.rect_pt = [40, 60, 420, 580]
+region.body.role = "body"
+region.body.columns = 2
+region.body.gap_pt = 18
+region.footer.rect_pt = [40, 650, 420, 24]
+region.footer.role = "footer"

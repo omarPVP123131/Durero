@@ -35,4 +35,13 @@ RFC-0012 y la composición anterior cuando esos tokens estén ausentes.
 | 121 | `4b5aced` | hecho |
 | 122 | `ddc0edd` | hecho |
 | 123 | `24c926e` | hecho |
-| 124 | — | pendiente |
+| 124 | por registrar al cerrar la fase | hecho |
+
+**Validación final:** fixtures `layout-compartido.durt` y `layout-portada.durt`
+se ejecutan contra PDF y HTML; geometría fuera del perfil/tamaño de página
+falla antes de crear salidas. `CARGO_PROFILE_TEST_DEBUG=0 cargo test -p durero-cli
+--locked` (28 unitarias, 69 integración), `cargo test -p durero-template --locked`
+(17), `cargo test -p durero-pdf --locked` (22), Clippy del workspace y
+`CARGO_PROFILE_TEST_DEBUG=0 bash tools/check-all.sh` → **check-all: OK**.
+
+No se inicia Sprint 15 sin presentar el cierre de Sprint 14 y recibir aprobación expresa.
