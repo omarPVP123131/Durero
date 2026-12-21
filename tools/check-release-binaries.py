@@ -26,7 +26,8 @@ assert "cargo build --locked --release --target" in workflow
 assert "tools/package-release-binary.py" in workflow
 assert "actions/upload-artifact@v4" in workflow
 assert "actions/download-artifact@v4" in workflow
-assert "gh release upload \"$RELEASE_TAG\" dist/* --clobber" in workflow
+assert 'gh release upload "$RELEASE_TAG" dist/* --clobber --repo "$GITHUB_REPOSITORY"' in workflow
+assert workflow.count('--repo "$GITHUB_REPOSITORY"') == 4, "all gh release commands must select the repository explicitly"
 assert "contents: write" in workflow
 
 for required in (

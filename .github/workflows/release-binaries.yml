@@ -187,15 +187,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ needs.resolve-release.outputs.tag }}
         run: |
-          gh release view "$RELEASE_TAG" >/dev/null
-          gh release upload "$RELEASE_TAG" dist/* --clobber
+          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null
+          gh release upload "$RELEASE_TAG" dist/* --clobber --repo "$GITHUB_REPOSITORY"
 
       - name: Anotar targets incluidos en las notas de la release
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ needs.resolve-release.outputs.tag }}
         run: |
-          gh release view "$RELEASE_TAG" --json body --jq .body > /tmp/release-notes.md
+          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body > /tmp/release-notes.md
           python3 - <<'PY'
           from pathlib import Path
           path = Path("/tmp/release-notes.md")
@@ -207,4 +207,4 @@ jobs:
           body += "Además del tarball de fuentes, esta release incluye ejecutables probados para Linux x86_64, Windows x86_64, macOS Intel x86_64 y macOS Apple Silicon arm64. Cada paquete tiene checksum SHA-256; `SHA256SUMS.txt` reúne los checksums.\n"
           path.write_text(body + "\n", encoding="utf-8")
           PY
-          gh release edit "$RELEASE_TAG" --notes-file /tmp/release-notes.md
+          gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --notes-file /tmp/release-notes.md
