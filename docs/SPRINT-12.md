@@ -47,4 +47,4 @@ La guía operativa de la opción está en [`DURT-CLI.md`](DURT-CLI.md).
 - Se conservó `.dur` v1.1 y la salida sin `--template-file`. La opción solo
   valida/carga el modelo y los activos; aún no cambia composición ni aplica
   fuentes a los renderizadores.
-- Sprint 13 no empieza hasta aprobación expresa del usuario.
+- Sprint 13 inició tras la aprobación expresa posterior del usuario («Sigue»).

@@ -47,6 +47,37 @@ pub struct Template {
 }
 
 impl Template {
+    /// Tokens compartidos de composición de página y paleta ya normalizados.
+    pub fn style_overrides(&self) -> StyleOverrides {
+        let number = |key: &str| match self.get(key) {
+            Some(Value::Number(value)) => Some(*value),
+            _ => None,
+        };
+        let color = |key: &str| match self.get(key) {
+            Some(Value::String(value)) => parse_rgb(value),
+            _ => None,
+        };
+        let margins_pt = match self.get("page.margin_pt") {
+            Some(Value::NumberList(values)) if values.len() == 4 => {
+                Some([values[0], values[1], values[2], values[3]])
+            }
+            _ => None,
+        };
+        StyleOverrides {
+            base_profile: self.base_profile().map(str::to_owned),
+            page_width_pt: number("page.width_pt"),
+            page_height_pt: number("page.height_pt"),
+            margins_pt,
+            palette: PaletteOverrides {
+                ink: color("palette.ink"),
+                accent: color("palette.accent"),
+                background: color("palette.background"),
+                soft: color("palette.soft"),
+                rule: color("palette.rule"),
+            },
+        }
+    }
+
     /// Valor validado para una clave conocida.
     pub fn get(&self, key: &str) -> Option<&Value> {
         self.entries.get(key).map(|assignment| &assignment.value)
@@ -64,6 +95,36 @@ impl Template {
     pub fn line(&self, key: &str) -> Option<usize> {
         self.entries.get(key).map(|assignment| assignment.line)
     }
+}
+
+/// Color RGB sin texto arbitrario: todos sus componentes son bytes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Rgb {
+    pub red: u8,
+    pub green: u8,
+    pub blue: u8,
+}
+
+/// Tokens de paleta declarados; `None` significa heredar del perfil base.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct PaletteOverrides {
+    pub ink: Option<Rgb>,
+    pub accent: Option<Rgb>,
+    pub background: Option<Rgb>,
+    pub soft: Option<Rgb>,
+    pub rule: Option<Rgb>,
+}
+
+/// Overrides de estilo declarativos extraídos de un `Template` validado.
+/// Los campos ausentes se heredan del perfil base.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct StyleOverrides {
+    pub base_profile: Option<String>,
+    pub page_width_pt: Option<f64>,
+    pub page_height_pt: Option<f64>,
+    /// Orden: superior, derecho, inferior, izquierdo.
+    pub margins_pt: Option<[f64; 4]>,
+    pub palette: PaletteOverrides,
 }
 
 /// Error localizado en el archivo de plantilla.
@@ -383,6 +444,18 @@ fn value_kind(key: &str) -> Option<ValueKind> {
             }
         }
     }
+}
+
+fn parse_rgb(value: &str) -> Option<Rgb> {
+    let hex = value.strip_prefix('#')?;
+    if hex.len() != 6 || !hex.as_bytes().iter().all(u8::is_ascii_hexdigit) {
+        return None;
+    }
+    Some(Rgb {
+        red: u8::from_str_radix(&hex[0..2], 16).ok()?,
+        green: u8::from_str_radix(&hex[2..4], 16).ok()?,
+        blue: u8::from_str_radix(&hex[4..6], 16).ok()?,
+    })
 }
 
 fn matches_kind(value: &Value, expected: ValueKind) -> bool {
@@ -1068,6 +1141,60 @@ region.sidebar.role = "sidebar"
         assert!(errors
             .iter()
             .any(|e| e.key.as_deref() == Some("region.sidebar.rect_pt")));
+    }
+
+    #[test]
+    fn proyecta_tokens_validados_a_overrides_de_pagina_y_paleta() {
+        let source = r##"durt_version = 1
+extends = "article"
+page.width_pt = 595.28
+page.height_pt = 841.89
+page.margin_pt = [48, 48, 52, 52]
+palette.ink = "#1A1A1A"
+palette.accent = "#2676C9"
+"##;
+        let template = parse("tokens.durt", source).unwrap().validate().unwrap();
+        let style = template.style_overrides();
+        assert_eq!(style.base_profile.as_deref(), Some("article"));
+        assert_eq!(style.page_width_pt, Some(595.28));
+        assert_eq!(style.page_height_pt, Some(841.89));
+        assert_eq!(style.margins_pt, Some([48.0, 48.0, 52.0, 52.0]));
+        assert_eq!(
+            style.palette.ink,
+            Some(Rgb {
+                red: 0x1a,
+                green: 0x1a,
+                blue: 0x1a,
+            })
+        );
+        assert_eq!(
+            style.palette.accent,
+            Some(Rgb {
+                red: 0x26,
+                green: 0x76,
+                blue: 0xc9,
+            })
+        );
+        assert_eq!(style.palette.background, None);
+    }
+
+    #[test]
+    fn los_tokens_omitidos_se_conservan_como_herencia() {
+        let template = parse(
+            "partial.durt",
+            r#"durt_version = 1
+extends = "book"
+"#,
+        )
+        .unwrap()
+        .validate()
+        .unwrap();
+        let style = template.style_overrides();
+        assert_eq!(style.base_profile.as_deref(), Some("book"));
+        assert_eq!(style.page_width_pt, None);
+        assert_eq!(style.page_height_pt, None);
+        assert_eq!(style.margins_pt, None);
+        assert_eq!(style.palette, PaletteOverrides::default());
     }
 
     #[test]
