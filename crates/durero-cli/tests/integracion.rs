@@ -13,6 +13,12 @@ fn tmpdir(name: &str) -> std::path::PathBuf {
     d
 }
 
+fn template_fixture(name: &str) -> std::path::PathBuf {
+    std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures")
+        .join(name)
+}
+
 struct JsonParser<'a> {
     bytes: &'a [u8],
     pos: usize,
@@ -1315,23 +1321,8 @@ fn template_file_se_valida_en_check_antes_de_crear_salidas() {
 fn template_file_aplica_tokens_tipados_al_html_y_flags_de_geometria_al_final() {
     let d = tmpdir("template-style-html");
     let source = d.join("doc.dur");
-    let style = d.join("style.durt");
+    let style = template_fixture("tokens-compartidos.durt");
     std::fs::write(&source, DOC_OK).unwrap();
-    std::fs::write(
-        &style,
-        r##"durt_version = 1
-extends = "article"
-page.width_pt = 420
-page.height_pt = 700
-page.margin_pt = [20, 30, 40, 50]
-palette.ink = "#123456"
-palette.accent = "#abcdef"
-palette.background = "#fafbfc"
-palette.soft = "#667788"
-palette.rule = "#99aabb"
-"##,
-    )
-    .unwrap();
     let result = bin()
         .arg(&source)
         .arg("--html")
@@ -1351,29 +1342,25 @@ palette.rule = "#99aabb"
         String::from_utf8_lossy(&result.stderr)
     );
     let html = std::fs::read_to_string(d.join("doc.html")).unwrap();
-    assert!(html.contains("size: 420.00pt 700.00pt"), "{html}");
+    assert!(html.contains("body class=\"template-poster-a1 theme-light\""));
+    assert!(html.contains("size: 500.00pt 700.00pt"), "{html}");
     assert!(
-        html.contains("margin: 20.00pt 30.00pt 40.00pt 50.00pt"),
+        html.contains("margin: 25.00pt 30.00pt 35.00pt 40.00pt"),
         "{html}"
     );
     for color in ["#123456", "#abcdef", "#fafbfc", "#667788", "#99aabb"] {
         assert!(html.contains(color), "missing {color}");
     }
-    assert!(html.rfind("size: A4").unwrap() > html.find("size: 420.00pt").unwrap());
-    assert!(html.rfind("margin: 12.00pt").unwrap() > html.find("margin: 20.00pt").unwrap());
+    assert!(html.rfind("size: A4").unwrap() > html.find("size: 500.00pt").unwrap());
+    assert!(html.rfind("margin: 12.00pt").unwrap() > html.find("margin: 25.00pt").unwrap());
 }
 
 #[test]
 fn base_profile_durt_prevalece_y_tokens_llegan_a_pdf_y_html() {
     let d = tmpdir("template-base-profile");
     let source = d.join("doc.dur");
-    let style = d.join("style.durt");
+    let style = template_fixture("tokens-compartidos.durt");
     std::fs::write(&source, format!("template magazine\n{}", DOC_OK)).unwrap();
-    std::fs::write(
-        &style,
-        "durt_version = 1\nextends = \"poster-a1\"\npage.width_pt = 500\npage.height_pt = 700\npage.margin_pt = [25, 30, 35, 40]\npalette.ink = \"#123456\"\n",
-    )
-    .unwrap();
     let result = bin()
         .arg(&source)
         .arg("--template-file")
@@ -1415,6 +1402,33 @@ fn base_profile_durt_prevalece_y_tokens_llegan_a_pdf_y_html() {
     assert!(html.contains("size: A4"));
     assert!(html.contains("margin: 12.00pt"));
     assert!(!html.contains("color: #123456"));
+    let pdf = std::fs::read(d.join("doc.pdf")).unwrap();
+    assert!(String::from_utf8_lossy(&pdf).contains("/MediaBox [0 0 595.28 841.89]"));
+}
+
+#[test]
+fn tokens_omitidos_heredan_del_perfil_base_integrado() {
+    let d = tmpdir("template-base-defaults");
+    let source = d.join("doc.dur");
+    let style = template_fixture("perfil-base.durt");
+    std::fs::write(&source, format!("template magazine\n{}", DOC_OK)).unwrap();
+    let result = bin()
+        .arg(&source)
+        .arg("--template-file")
+        .arg(&style)
+        .arg("--out")
+        .arg(&d)
+        .output()
+        .unwrap();
+    assert!(
+        result.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let html = std::fs::read_to_string(d.join("doc.html")).unwrap();
+    assert!(html.contains("body class=\"template-letter theme-light\""));
+    assert!(html.contains("@page { size: A4; margin: 25mm 28mm; }"));
+    assert!(!html.contains("size: 500.00pt"));
     let pdf = std::fs::read(d.join("doc.pdf")).unwrap();
     assert!(String::from_utf8_lossy(&pdf).contains("/MediaBox [0 0 595.28 841.89]"));
 }

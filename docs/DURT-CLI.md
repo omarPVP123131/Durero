@@ -1,9 +1,10 @@
-# Preflight de plantillas `.durt` desde la CLI
+# Plantillas `.durt` desde la CLI
 
-> Alcance implementado en Sprint 12. El archivo se carga y valida, pero sus
-> tokens todavía no cambian la composición HTML/PDF; esa aplicación se implementa
-> en los Sprints 13–14. La validación binaria/subconjunto de fuentes y la copia
-> final a los activos HTML quedan para Sprint 15.
+`--template-file` carga y valida un archivo `.durt` v1. La geometría, los
+márgenes y la paleta tipados se aplican a las salidas PDF y HTML. Las fuentes
+locales declaradas se prevalidan, pero todavía no se consumen por los
+renderizadores; su validación binaria/subconjunto PDF y disponibilidad como
+activos HTML corresponden a Sprint 15.
 
 ## Uso
 
@@ -13,34 +14,73 @@ durero informe.dur --template-file marca.durt --out salida
 durero check informe.dur --template-file marca.durt --out salida
 ```
 
-`--template-file` acepta un archivo `.durt` y es opcional. Sin la opción se
-conserva el comportamiento de las plantillas integradas. No cambia la fuente
-`.dur`, no activa una carga implícita y no se combina con `--epub`.
+`--template-file` es opcional. Sin la opción se conserva el comportamiento de
+las plantillas integradas. No cambia la fuente `.dur`, no activa una carga
+implícita y no se combina con `--epub`.
 
-La ruta de `marca.durt` se resuelve desde el directorio de trabajo actual. Las
-rutas declaradas en claves `font.*` se resuelven desde el directorio canónico que
-contiene el archivo `.durt`. Los separadores `/` y `\\` se normalizan. Los
-activos deben quedar dentro de esa raíz; symlinks que resuelven fuera se
-rechazan.
+## Perfil, tokens y flags
 
-## Preflight y errores
+La precedencia de composición es: perfil integrado, tokens presentes en `.durt`
+y, finalmente, flags de CLI escritos explícitamente. Si `.durt` declara
+`extends`, ese perfil prevalece sobre la directiva `template` del `.dur`; si no
+la declara, se conserva el perfil del documento. Los campos omitidos heredan
+las métricas y la paleta de ese perfil.
+
+Tokens compartidos actualmente aplicados en PDF y HTML:
+
+| Token | Efecto |
+|---|---|
+| `page.width_pt`, `page.height_pt` | Ancho y alto en puntos; un campo omitido conserva el valor del perfil base. |
+| `page.margin_pt` | Lista de cuatro puntos en orden superior, derecho, inferior, izquierdo. |
+| `palette.ink` | Color principal de texto. |
+| `palette.accent` | Títulos, enlaces y acentos de figuras. |
+| `palette.background` | Fondo de página. |
+| `palette.soft` | Texto secundario, como autoría y pies de figura. |
+| `palette.rule` | Filetes y bordes. |
+
+Ejemplo:
+
+```text
+durt_version = 1
+extends = "article"
+page.width_pt = 500
+page.height_pt = 700
+page.margin_pt = [25, 30, 35, 40]
+palette.ink = "#123456"
+palette.accent = "#abcdef"
+palette.background = "#fafbfc"
+palette.soft = "#667788"
+palette.rule = "#99aabb"
+```
+
+`--page-size A4|A5|B5` sustituye ancho y alto del `.durt`; `--margin <pt>`
+sustituye los cuatro márgenes. Si se escribe `--theme light|dark`, la paleta
+integrada del tema sustituye los colores del `.durt`. Un valor por defecto
+implícito de la CLI no elimina tokens. El CSS solo se genera desde valores
+validados y tipados: `.durt` no admite reglas CSS, HTML ni código arbitrario.
+
+## Preflight, seguridad y errores
+
+La ruta del `.durt` se resuelve desde el directorio de trabajo actual. Las rutas
+de `font.*` se resuelven desde el directorio canónico que contiene el `.durt`;
+los separadores `/` y `\\` se normalizan. Los activos deben quedar dentro de esa
+raíz y se rechazan symlinks que resuelven fuera.
 
 La CLI lee el `.durt` con un máximo de 64 KiB, exige UTF-8 y aplica el esquema,
-los rangos y diagnósticos localizados del crate `durero-template`. Antes de
+los rangos y diagnósticos localizados de `durero-template`. Antes de
 parsear/sintetizar/verificar el `.dur` o crear el destino, resuelve los activos
 locales declarados. Solo admite rutas relativas locales `.ttf`/`.otf`, archivos
 regulares, hasta 8 MiB por activo y hasta 32 MiB acumulados. Activos repetidos
-se leen una sola vez. No sigue una referencia de activo a una URL ni permite
-traversal fuera de la raíz.
+se leen una sola vez. No sigue referencias a URLs ni permite traversal fuera de
+la raíz.
 
 Un `.durt` o activo inválido devuelve error y conserva los artefactos previos;
 no deja HTML/PDF nuevos ni crea el directorio de salida. `--check` ejecuta el
-mismo preflight completo y no crea el directorio de salida. Los destinos HTML y
-PDF se preparan en un directorio de staging antes de publicarse; ante errores de
-preparación se restaura el contenido anterior.
+mismo preflight completo y no crea el destino. Los destinos HTML y PDF se
+preparan en staging antes de publicarse; ante errores de preparación se restaura
+el contenido anterior.
 
-**Límite deliberado:** en Sprint 12 no se inspeccionan firmas/tablas de fuentes,
+**Límite deliberado:** el preflight no inspecciona firmas/tablas de fuentes,
 `OS/2.fsType`, licencia, symlinks internos tras la carga ni permiso de
-embedding. El parser y el preflight solo verifican la ruta local, tipo de archivo
-y límites de lectura; no uses esta etapa como garantía de que una fuente sea
-válida o utilizable. Esa validación corresponde a Sprint 15.
+embedding. Solo verifica ruta local, tipo de archivo y límites de lectura; no
+garantiza que una fuente sea válida o utilizable.

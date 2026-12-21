@@ -1,0 +1,10 @@
+durt_version = 1
+extends = "poster-a1"
+page.width_pt = 500
+page.height_pt = 700
+page.margin_pt = [25, 30, 35, 40]
+palette.ink = "#123456"
+palette.accent = "#abcdef"
+palette.background = "#fafbfc"
+palette.soft = "#667788"
+palette.rule = "#99aabb"

@@ -334,10 +334,44 @@ publicó una versión. Cada fase tiene commit aislado:
 `CARGO_PROFILE_TEST_DEBUG=0 bash tools/check-all.sh` → **check-all: OK**; el
 checker comprueba además el contrato de Sprint 10 durante CI.
 
-**Siguiente paso condicionado:** aprobación del contrato propuesto y del límite
-OTF. Solo después comienza Sprint 11 (fases 105–109: parser/AST `.durt`), con
-un commit por fase. La distribución nativa de `v0.1.0` sigue siendo una tarea
-separada pendiente de push autenticado y CI/Assets verdes.
+**Continuidad:** el contrato aprobado se implementó en los Sprints 11–13,
+con cinco fases y commits independientes por sprint. La distribución nativa de
+`v0.1.0` sigue siendo una tarea separada pendiente de push autenticado y
+CI/Assets verdes.
+
+---
+
+## Sprint 11 — «Parser `.durt` v1» · COMPLETADO
+
+| Fase | Entrega | Commit |
+|---|---|---|
+| 105 | AST y diagnósticos localizados | `c21b969` |
+| 106 | Parser `.durt` sin dependencias | `1c3b728` |
+| 107 | Esquema cerrado y validación de tokens | `4acc14a` |
+| 108 | Límites y rechazo de contenido no permitido | `aaf6a3a` |
+| 109 | Fixtures, documentación y gates | `659eb1c` |
+
+## Sprint 12 — «Carga segura y preflight `.durt`» · COMPLETADO
+
+| Fase | Entrega | Commit |
+|---|---|---|
+| 110 | Opción `--template-file` y validación inicial | `5b81517` |
+| 111 | Resolución segura de activos locales | `a8921fa` |
+| 112 | Orden del preflight y pruebas de fallos | `dffe89a` |
+| 113 | Staging y publicación con rollback | `19fe7a8` |
+| 114 | Documentación y gates | `4f0f7e1` |
+
+## Sprint 13 — «Tokens compartidos de plantilla» · COMPLETADO PARA REVISIÓN
+
+| Fase | Entrega | Commit |
+|---|---|---|
+| 115 | Modelo compartido de overrides | `87b4a04` |
+| 116 | Geometría y paleta PDF | `cd0b906` |
+| 117 | Geometría y paleta HTML | `8ae626d` |
+| 118 | Herencia de perfil y prioridad de flags | `e47323a` |
+| 119 | Fixture compartido, documentación y gates | `c44f7ee` |
+
+El cierre de Sprint 13 se presenta para aprobación antes de iniciar Sprint 14.
 
 ---
 

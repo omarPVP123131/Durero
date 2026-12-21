@@ -2,7 +2,8 @@
 
 **Objetivo:** aplicar en PDF y HTML la geometría de página, los márgenes y la
 paleta validados por `.durt`, respetando herencia de perfil y flags explícitos.
-**Estado:** en curso, tras aprobación expresa del cierre de Sprint 12.
+**Estado:** completado; pendiente de revisión/aprobación del usuario antes
+de Sprint 14.
 **Regla:** cinco fases secuenciales, un commit independiente por fase.
 
 | Fase | Entrega | Criterio de aceptación |
@@ -27,7 +28,18 @@ paleta validados por `.durt`, respetando herencia de perfil y flags explícitos.
 | Fase | Commit | Estado |
 |---|---|---|
 | 115 | `87b4a04` | hecho |
-| 116 | `fcecf83` | hecho |
-| 117 | `c30e942` | hecho |
-| 118 | `fd259e8` | hecho |
-| 119 | — | pendiente |
+| 116 | `cd0b906` | hecho |
+| 117 | `8ae626d` | hecho |
+| 118 | `e47323a` | hecho |
+| 119 | `c44f7ee` | hecho |
+
+**Validación final:** el fixture compartido
+`crates/durero-cli/tests/fixtures/tokens-compartidos.durt` se verifica en PDF y
+HTML, con herencia, flags explícitos y tokens omitidos.
+`CARGO_PROFILE_TEST_DEBUG=0 cargo test -p durero-cli --locked` (27 unitarias,
+66 de integración), `cargo test -p durero-template --locked` (16),
+`cargo test -p durero-pdf --locked` (19),
+`cargo clippy --workspace --all-targets --locked` y
+`CARGO_PROFILE_TEST_DEBUG=0 bash tools/check-all.sh` → **check-all: OK**.
+
+No se inicia Sprint 14 hasta presentar este cierre y recibir aprobación expresa.
