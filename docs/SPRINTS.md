@@ -371,7 +371,7 @@ CI/Assets verdes.
 | 118 | Herencia de perfil y prioridad de flags | `e47323a` |
 | 119 | Fixture compartido, documentación y gates | `95be22d` |
 
-El cierre de Sprint 13 se presenta para aprobación antes de iniciar Sprint 14.
+Sprint 13 fue aprobado; Sprint 14 («Regiones y flujo multipágina», fases 120–124) está en curso. Plan: [`SPRINT-14.md`](SPRINT-14.md).
 
 ---
 

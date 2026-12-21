@@ -2,8 +2,7 @@
 
 **Objetivo:** aplicar en PDF y HTML la geometría de página, los márgenes y la
 paleta validados por `.durt`, respetando herencia de perfil y flags explícitos.
-**Estado:** completado; pendiente de revisión/aprobación del usuario antes
-de Sprint 14.
+**Estado:** completado y aprobado expresamente; Sprint 14 está en curso.
 **Regla:** cinco fases secuenciales, un commit independiente por fase.
 
 | Fase | Entrega | Criterio de aceptación |
@@ -42,4 +41,4 @@ HTML, con herencia, flags explícitos y tokens omitidos.
 `cargo clippy --workspace --all-targets --locked` y
 `CARGO_PROFILE_TEST_DEBUG=0 bash tools/check-all.sh` → **check-all: OK**.
 
-No se inicia Sprint 14 hasta presentar este cierre y recibir aprobación expresa.
+Cierre presentado y aprobado expresamente; Sprint 14 iniciado en `docs/SPRINT-14.md`.

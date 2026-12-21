@@ -63,11 +63,42 @@ impl Template {
             }
             _ => None,
         };
+        let mut regions = BTreeMap::new();
+        for (key, assignment) in &self.entries {
+            let parts: Vec<_> = key.split('.').collect();
+            if parts.len() != 3 || parts[0] != "region" {
+                continue;
+            }
+            let region = regions
+                .entry(parts[1].to_owned())
+                .or_insert_with(RegionOverrides::default);
+            match (parts[2], &assignment.value) {
+                ("rect_pt", Value::NumberList(values)) if values.len() == 4 => {
+                    region.rect_pt = Some([values[0], values[1], values[2], values[3]]);
+                }
+                ("role", Value::String(role)) => {
+                    region.role = RegionRole::from_name(role);
+                }
+                ("columns", Value::Number(value)) => region.columns = Some(*value as u8),
+                ("gap_pt", Value::Number(value)) => region.gap_pt = Some(*value),
+                _ => {}
+            }
+        }
+        let flow = match self.get("layout.flow") {
+            Some(Value::String(value)) => LayoutFlow::from_name(value),
+            _ => None,
+        };
         StyleOverrides {
             base_profile: self.base_profile().map(str::to_owned),
             page_width_pt: number("page.width_pt"),
             page_height_pt: number("page.height_pt"),
             margins_pt,
+            layout: LayoutOverrides {
+                body_columns: number("layout.body.columns").map(|value| value as u8),
+                body_gap_pt: number("layout.body.gap_pt"),
+                flow,
+                regions,
+            },
             palette: PaletteOverrides {
                 ink: color("palette.ink"),
                 accent: color("palette.accent"),
@@ -115,6 +146,63 @@ pub struct PaletteOverrides {
     pub rule: Option<Rgb>,
 }
 
+/// Flujo de contenido definido por el esquema `.durt` v1.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LayoutFlow {
+    Continuous,
+    SectionBreak,
+}
+
+impl LayoutFlow {
+    fn from_name(value: &str) -> Option<Self> {
+        match value {
+            "continuous" => Some(Self::Continuous),
+            "section-break" => Some(Self::SectionBreak),
+            _ => None,
+        }
+    }
+}
+
+/// Rol semántico de una región de página.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RegionRole {
+    Cover,
+    Header,
+    Body,
+    Footer,
+}
+
+impl RegionRole {
+    fn from_name(value: &str) -> Option<Self> {
+        match value {
+            "cover" => Some(Self::Cover),
+            "header" => Some(Self::Header),
+            "body" => Some(Self::Body),
+            "footer" => Some(Self::Footer),
+            _ => None,
+        }
+    }
+}
+
+/// Geometría tipada de una región `.durt`; el parser valida completitud y rango.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct RegionOverrides {
+    pub role: Option<RegionRole>,
+    /// Coordenadas [x, y, ancho, alto], en puntos PDF/CSS.
+    pub rect_pt: Option<[f64; 4]>,
+    pub columns: Option<u8>,
+    pub gap_pt: Option<f64>,
+}
+
+/// Overrides de layout presentes en `.durt`; `None` representa herencia.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct LayoutOverrides {
+    pub body_columns: Option<u8>,
+    pub body_gap_pt: Option<f64>,
+    pub flow: Option<LayoutFlow>,
+    pub regions: BTreeMap<String, RegionOverrides>,
+}
+
 /// Overrides de estilo declarativos extraídos de un `Template` validado.
 /// Los campos ausentes se heredan del perfil base.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -124,6 +212,7 @@ pub struct StyleOverrides {
     pub page_height_pt: Option<f64>,
     /// Orden: superior, derecho, inferior, izquierdo.
     pub margins_pt: Option<[f64; 4]>,
+    pub layout: LayoutOverrides,
     pub palette: PaletteOverrides,
 }
 
@@ -1179,6 +1268,46 @@ palette.accent = "#2676C9"
     }
 
     #[test]
+    fn extrae_layout_tipado_y_regiones_en_orden_determinista() {
+        let template = parse(
+            "layout.durt",
+            r#"durt_version = 1
+layout.body.columns = 3
+layout.body.gap_pt = 18
+layout.flow = "section-break"
+region.body.rect_pt = [50, 60, 500, 700]
+region.body.role = "body"
+region.body.columns = 2
+region.body.gap_pt = 14
+region.header.rect_pt = [50, 20, 500, 30]
+region.header.role = "header"
+"#,
+        )
+        .unwrap()
+        .validate()
+        .unwrap();
+        let style = template.style_overrides();
+        assert_eq!(style.layout.body_columns, Some(3));
+        assert_eq!(style.layout.body_gap_pt, Some(18.0));
+        assert_eq!(style.layout.flow, Some(LayoutFlow::SectionBreak));
+        assert_eq!(style.layout.regions.len(), 2);
+        let body = &style.layout.regions["body"];
+        assert_eq!(body.role, Some(RegionRole::Body));
+        assert_eq!(body.rect_pt, Some([50.0, 60.0, 500.0, 700.0]));
+        assert_eq!(body.columns, Some(2));
+        assert_eq!(body.gap_pt, Some(14.0));
+        assert_eq!(
+            style
+                .layout
+                .regions
+                .keys()
+                .map(String::as_str)
+                .collect::<Vec<_>>(),
+            vec!["body", "header"]
+        );
+    }
+
+    #[test]
     fn los_tokens_omitidos_se_conservan_como_herencia() {
         let template = parse(
             "partial.durt",
@@ -1194,6 +1323,7 @@ extends = "book"
         assert_eq!(style.page_width_pt, None);
         assert_eq!(style.page_height_pt, None);
         assert_eq!(style.margins_pt, None);
+        assert_eq!(style.layout, LayoutOverrides::default());
         assert_eq!(style.palette, PaletteOverrides::default());
     }
 
