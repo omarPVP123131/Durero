@@ -2,6 +2,7 @@
 resolver = "2"
 members = [
     "crates/durero-doc",
+    "crates/durero-template",
     "crates/durero-synth",
     "crates/durero-verify",
     "crates/durero-pdf",
