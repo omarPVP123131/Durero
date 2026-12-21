@@ -124,6 +124,34 @@ código arbitrario del archivo de estilo.
   formato/capacidad no enumerada se rechaza claramente, nunca se degrada en
   silencio.
 
+### Límites y resolución segura
+
+- Límite `.durt`: 64 KiB en UTF-8, 512 líneas físicas, 1.024 bytes por línea,
+  256 asignaciones únicas, 64 bytes por clave y 256 bytes por valor de texto.
+  Se rechaza UTF-8 inválido, NUL, BOM no permitido, línea duplicada o cualquier
+  límite excedido antes de construir el modelo.
+- Límites numéricos iniciales: ancho/alto de página entre 72 y 14.400 pt;
+  márgenes no negativos y suma menor que el tamaño de página; 1–8 columnas;
+  separación de columnas entre 0 y 144 pt; hasta 32 regiones declaradas. Los
+  números deben ser finitos; NaN, infinitos, desbordamiento y valores fuera de
+  rango son error. El esquema puede reducir límites por campo, nunca ampliarlos
+  por un valor aportado por el archivo.
+- Hasta 16 activos declarados, 8 MiB por fuente y 32 MiB acumulados por
+  plantilla. Solo se aceptan archivos regulares. La raíz de activos es el
+  directorio canónico que contiene el `.durt`: se rechazan rutas absolutas,
+  prefijos de unidad, URL/esquemas, segmentos `..` que salgan de la raíz y
+  symlinks cuyo destino canónico quede fuera de ella. Los separadores se
+  normalizan según la plataforma antes de comprobar contención.
+- Ninguna clave puede insertar CSS, HTML, JavaScript, comandos de shell o una
+  ruta de salida. Los valores de color, alineación, región, columna y flujo son
+  tokens tipados/enumerados; los backends generan el CSS/estructura a partir del
+  modelo validado. No hay red, evaluación, macro, plugin ni escritura de archivos
+  indicada por la plantilla.
+- La CLI lee y valida el `.durt` y todos sus activos antes de crear el directorio
+  de salida. Un error de sintaxis, rango, formato, licencia o ruta termina con
+  diagnóstico ligado al archivo/línea y no deja PDF/HTML parciales. La escritura
+  de resultados usa staging y publicación final solo tras éxito.
+
 ### Precedencia y renderizado
 
 1. Parámetros del perfil base declarado en `.dur` (o el perfil por defecto).

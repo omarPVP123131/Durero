@@ -21,6 +21,13 @@ required = (
     "`OS/2.fsType`",
     "embedding restringido (`0x0002`)",
     "8 MiB",
+    "64 KiB en UTF-8",
+    "512 líneas físicas",
+    "256 asignaciones únicas",
+    "1–8 columnas",
+    "symlinks cuyo destino canónico quede fuera de ella",
+    "No hay red, evaluación, macro, plugin",
+    "no deja PDF/HTML parciales",
 )
 for text in required:
     assert text in flat, f"RFC-0012: falta cláusula o ejemplo: {text}"
