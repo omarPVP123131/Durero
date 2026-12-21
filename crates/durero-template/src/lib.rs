@@ -4,6 +4,15 @@
 use std::collections::{BTreeMap, HashSet};
 use std::fmt;
 
+pub const MAX_TEMPLATE_BYTES: usize = 64 * 1024;
+pub const MAX_PHYSICAL_LINES: usize = 512;
+pub const MAX_LINE_BYTES: usize = 1024;
+pub const MAX_ASSIGNMENTS: usize = 256;
+pub const MAX_KEY_BYTES: usize = 64;
+pub const MAX_TEXT_BYTES: usize = 256;
+pub const MAX_REGIONS: usize = 32;
+pub const MAX_FONT_BYTES: usize = 8 * 1024 * 1024;
+
 /// Valores escalares permitidos por la gramática `.durt` v1.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Value {
@@ -76,13 +85,84 @@ impl std::error::Error for Diagnostic {}
 /// Parsea `clave = valor` y exige `durt_version = 1` como primera asignación.
 /// Los valores se convierten a escalares tipados; comentarios `#` fuera de
 /// strings y líneas vacías se ignoran.
+pub fn parse_bytes(
+    file: impl Into<String>,
+    bytes: &[u8],
+) -> Result<ParsedTemplate, Vec<Diagnostic>> {
+    let file = file.into();
+    if bytes.len() > MAX_TEMPLATE_BYTES {
+        return Err(vec![Diagnostic {
+            file,
+            line: 1,
+            key: None,
+            message: format!("plantilla excede el límite de {MAX_TEMPLATE_BYTES} bytes"),
+        }]);
+    }
+    let source = std::str::from_utf8(bytes).map_err(|error| {
+        let line = bytes[..error.valid_up_to()]
+            .iter()
+            .filter(|b| **b == b'\n')
+            .count()
+            + 1;
+        vec![Diagnostic {
+            file: file.clone(),
+            line,
+            key: None,
+            message: "el archivo no es UTF-8 válido".into(),
+        }]
+    })?;
+    parse(file, source)
+}
+
 pub fn parse(file: impl Into<String>, source: &str) -> Result<ParsedTemplate, Vec<Diagnostic>> {
     let file = file.into();
+    if source.len() > MAX_TEMPLATE_BYTES {
+        return Err(vec![Diagnostic {
+            file,
+            line: 1,
+            key: None,
+            message: format!("plantilla excede el límite de {MAX_TEMPLATE_BYTES} bytes"),
+        }]);
+    }
+    if source.starts_with('\u{feff}') {
+        return Err(vec![Diagnostic {
+            file,
+            line: 1,
+            key: None,
+            message: "BOM UTF-8 no permitido".into(),
+        }]);
+    }
+    if let Some(index) = source.find('\0') {
+        let line = source[..index].bytes().filter(|b| *b == b'\n').count() + 1;
+        return Err(vec![Diagnostic {
+            file,
+            line,
+            key: None,
+            message: "byte NUL no permitido".into(),
+        }]);
+    }
+    if source.lines().count() > MAX_PHYSICAL_LINES {
+        return Err(vec![Diagnostic {
+            file,
+            line: MAX_PHYSICAL_LINES + 1,
+            key: None,
+            message: format!("la plantilla excede {MAX_PHYSICAL_LINES} líneas físicas"),
+        }]);
+    }
     let mut assignments = Vec::new();
     let mut diagnostics = Vec::new();
 
     for (index, raw_line) in source.lines().enumerate() {
         let line_no = index + 1;
+        if raw_line.trim_end_matches('\r').len() > MAX_LINE_BYTES {
+            diagnostics.push(Diagnostic {
+                file: file.clone(),
+                line: line_no,
+                key: None,
+                message: format!("la línea excede {MAX_LINE_BYTES} bytes"),
+            });
+            continue;
+        }
         let line = strip_comment(raw_line).trim();
         if line.is_empty() {
             continue;
@@ -97,6 +177,24 @@ pub fn parse(file: impl Into<String>, source: &str) -> Result<ParsedTemplate, Ve
             continue;
         };
         let key = raw_key.trim();
+        if key.len() > MAX_KEY_BYTES {
+            diagnostics.push(Diagnostic {
+                file: file.clone(),
+                line: line_no,
+                key: None,
+                message: format!("la clave excede {MAX_KEY_BYTES} bytes"),
+            });
+            continue;
+        }
+        if assignments.len() >= MAX_ASSIGNMENTS {
+            diagnostics.push(Diagnostic {
+                file: file.clone(),
+                line: line_no,
+                key: Some(key.to_owned()),
+                message: format!("la plantilla excede {MAX_ASSIGNMENTS} asignaciones"),
+            });
+            continue;
+        }
         if key.is_empty() || !key.is_ascii() {
             diagnostics.push(Diagnostic {
                 file: file.clone(),
@@ -128,6 +226,17 @@ pub fn parse(file: impl Into<String>, source: &str) -> Result<ParsedTemplate, Ve
                 continue;
             }
         };
+        if let Value::String(text) = &parsed_value {
+            if text.len() > MAX_TEXT_BYTES {
+                diagnostics.push(Diagnostic {
+                    file: file.clone(),
+                    line: line_no,
+                    key: Some(key.to_owned()),
+                    message: format!("el texto excede {MAX_TEXT_BYTES} bytes"),
+                });
+                continue;
+            }
+        }
         assignments.push(Assignment {
             key: key.to_owned(),
             raw_value: value.to_owned(),
@@ -214,6 +323,8 @@ impl ParsedTemplate {
             entries.insert(assignment.key.clone(), assignment);
         }
 
+        validate_semantics(&self.file, &entries, &mut diagnostics);
+
         if diagnostics.is_empty() {
             Ok(Template {
                 file: self.file,
@@ -295,6 +406,323 @@ fn is_base_profile(name: &str) -> bool {
             | "letter"
             | "memo"
     )
+}
+
+fn validate_semantics(
+    file: &str,
+    entries: &BTreeMap<String, Assignment>,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    let number = |key: &str| match entries.get(key).map(|a| &a.value) {
+        Some(Value::Number(n)) => Some(*n),
+        _ => None,
+    };
+    let report = |key: &str, message: String, diagnostics: &mut Vec<Diagnostic>| {
+        diagnostics.push(Diagnostic {
+            file: file.to_owned(),
+            line: entries.get(key).map(|a| a.line).unwrap_or(1),
+            key: Some(key.to_owned()),
+            message,
+        });
+    };
+
+    let width = number("page.width_pt");
+    let height = number("page.height_pt");
+    for (key, value) in [("page.width_pt", width), ("page.height_pt", height)] {
+        if let Some(value) = value {
+            if !(72.0..=14_400.0).contains(&value) {
+                report(
+                    key,
+                    "dimensión debe estar entre 72 y 14400 pt".into(),
+                    diagnostics,
+                );
+            }
+        }
+    }
+
+    if let Some(assignment) = entries.get("page.margin_pt") {
+        if let Value::NumberList(margins) = &assignment.value {
+            if margins.len() != 4 || margins.iter().any(|m| *m < 0.0 || *m > 14_400.0) {
+                report(
+                    "page.margin_pt",
+                    "se requieren cuatro márgenes no negativos en puntos".into(),
+                    diagnostics,
+                );
+            } else {
+                if let Some(height) = height {
+                    if margins[0] + margins[2] >= height {
+                        report(
+                            "page.margin_pt",
+                            "márgenes superior e inferior deben dejar área de página".into(),
+                            diagnostics,
+                        );
+                    }
+                }
+                if let Some(width) = width {
+                    if margins[1] + margins[3] >= width {
+                        report(
+                            "page.margin_pt",
+                            "márgenes derecho e izquierdo deben dejar área de página".into(),
+                            diagnostics,
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    for key in [
+        "palette.ink",
+        "palette.accent",
+        "palette.background",
+        "palette.soft",
+        "palette.rule",
+    ] {
+        if let Some(assignment) = entries.get(key) {
+            if let Value::String(color) = &assignment.value {
+                let bytes = color.as_bytes();
+                if bytes.len() != 7
+                    || bytes[0] != b'#'
+                    || !bytes[1..].iter().all(u8::is_ascii_hexdigit)
+                {
+                    report(
+                        key,
+                        "color debe usar el formato hexadecimal #RRGGBB".into(),
+                        diagnostics,
+                    );
+                }
+            }
+        }
+    }
+
+    for key in ["layout.body.columns"] {
+        if let Some(value) = number(key) {
+            if value.fract() != 0.0 || !(1.0..=8.0).contains(&value) {
+                report(
+                    key,
+                    "el número de columnas debe ser un entero entre 1 y 8".into(),
+                    diagnostics,
+                );
+            }
+        }
+    }
+    for key in ["layout.body.gap_pt"] {
+        if let Some(value) = number(key) {
+            if !(0.0..=144.0).contains(&value) {
+                report(
+                    key,
+                    "la separación debe estar entre 0 y 144 pt".into(),
+                    diagnostics,
+                );
+            }
+        }
+    }
+    if let Some(assignment) = entries.get("layout.flow") {
+        if let Value::String(flow) = &assignment.value {
+            if !matches!(flow.as_str(), "continuous" | "section-break") {
+                report(
+                    "layout.flow",
+                    "flujo debe ser `continuous` o `section-break`".into(),
+                    diagnostics,
+                );
+            }
+        }
+    }
+
+    for key in ["font.body", "font.heading", "font.caption", "font.mono"] {
+        if let Some(assignment) = entries.get(key) {
+            if let Value::String(path) = &assignment.value {
+                if !safe_relative_asset(path) {
+                    report(
+                        key,
+                        "la fuente debe ser una ruta relativa local sin traversal ni URL".into(),
+                        diagnostics,
+                    );
+                }
+            }
+        }
+    }
+
+    let mut region_ids = std::collections::BTreeSet::new();
+    for key in entries.keys() {
+        let parts: Vec<&str> = key.split('.').collect();
+        if parts.len() == 3 && parts[0] == "region" {
+            region_ids.insert(parts[1].to_owned());
+        }
+    }
+    if region_ids.len() > MAX_REGIONS {
+        report(
+            "region",
+            format!("no se permiten más de {MAX_REGIONS} regiones"),
+            diagnostics,
+        );
+    }
+
+    let mut rectangles: Vec<(String, [f64; 4], String, usize)> = Vec::new();
+    let mut used_roles = std::collections::BTreeSet::new();
+    for id in region_ids {
+        let prefix = format!("region.{id}");
+        let rect_key = format!("{prefix}.rect_pt");
+        let role_key = format!("{prefix}.role");
+        let first_key = entries
+            .keys()
+            .find(|key| key.starts_with(&format!("{prefix}.")))
+            .cloned()
+            .unwrap_or_else(|| prefix.clone());
+        if !valid_region_id(&id) {
+            report(&first_key, "id de región inválido".into(), diagnostics);
+        }
+        let rect = match entries.get(&rect_key).map(|a| &a.value) {
+            Some(Value::NumberList(values)) if values.len() == 4 => {
+                Some([values[0], values[1], values[2], values[3]])
+            }
+            Some(Value::NumberList(_)) => {
+                report(
+                    &rect_key,
+                    "el rectángulo requiere [x, y, ancho, alto]".into(),
+                    diagnostics,
+                );
+                None
+            }
+            _ => {
+                report(
+                    &rect_key,
+                    "cada región requiere `rect_pt`".into(),
+                    diagnostics,
+                );
+                None
+            }
+        };
+        let role = match entries.get(&role_key).map(|a| &a.value) {
+            Some(Value::String(role))
+                if matches!(
+                    role.as_str(),
+                    "cover" | "header" | "body" | "footer" | "notes" | "sidebar"
+                ) =>
+            {
+                if matches!(role.as_str(), "cover" | "header" | "body" | "footer")
+                    && !used_roles.insert(role.clone())
+                {
+                    report(
+                        &role_key,
+                        format!("el rol {role:?} solo puede declararse una vez"),
+                        diagnostics,
+                    );
+                }
+                Some(role.clone())
+            }
+            Some(Value::String(_)) => {
+                report(
+                    &role_key,
+                    "rol debe ser cover, header, body, footer, notes o sidebar".into(),
+                    diagnostics,
+                );
+                None
+            }
+            _ => {
+                report(&role_key, "cada región requiere `role`".into(), diagnostics);
+                None
+            }
+        };
+        if let Some(rect) = rect {
+            let [x, y, w, h] = rect;
+            if x < 0.0 || y < 0.0 || w <= 0.0 || h <= 0.0 {
+                report(
+                    &rect_key,
+                    "x/y no pueden ser negativos y ancho/alto deben ser positivos".into(),
+                    diagnostics,
+                );
+            }
+            if x + w > 14_400.0 || y + h > 14_400.0 {
+                report(
+                    &rect_key,
+                    "el rectángulo excede el máximo de página de 14400 pt".into(),
+                    diagnostics,
+                );
+            }
+            if width.is_some_and(|page_w| x + w > page_w)
+                || height.is_some_and(|page_h| y + h > page_h)
+            {
+                report(
+                    &rect_key,
+                    "la región debe quedar dentro de la página".into(),
+                    diagnostics,
+                );
+            }
+            let columns_key = format!("{prefix}.columns");
+            if let Some(value) = number(&columns_key) {
+                if value.fract() != 0.0 || !(1.0..=8.0).contains(&value) {
+                    report(
+                        &columns_key,
+                        "columnas debe ser un entero entre 1 y 8".into(),
+                        diagnostics,
+                    );
+                }
+                if role.as_deref() != Some("body") {
+                    report(
+                        &columns_key,
+                        "solo el rol body admite columnas".into(),
+                        diagnostics,
+                    );
+                }
+            }
+            let gap_key = format!("{prefix}.gap_pt");
+            if let Some(value) = number(&gap_key) {
+                if !(0.0..=144.0).contains(&value) {
+                    report(
+                        &gap_key,
+                        "gap debe estar entre 0 y 144 pt".into(),
+                        diagnostics,
+                    );
+                }
+                if role.as_deref() != Some("body") {
+                    report(&gap_key, "solo el rol body admite gap".into(), diagnostics);
+                }
+            }
+            if let Some(role) = role {
+                let line = entries.get(&rect_key).map(|a| a.line).unwrap_or(1);
+                rectangles.push((id, rect, role, line));
+            }
+        }
+    }
+
+    for i in 0..rectangles.len() {
+        for j in (i + 1)..rectangles.len() {
+            let (id_a, a, _, _) = &rectangles[i];
+            let (id_b, b, _, line) = &rectangles[j];
+            if a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3]
+            {
+                diagnostics.push(Diagnostic {
+                    file: file.to_owned(),
+                    line: *line,
+                    key: Some(format!("region.{id_b}.rect_pt")),
+                    message: format!("la región se solapa con {id_a:?}"),
+                });
+            }
+        }
+    }
+}
+
+fn valid_region_id(id: &str) -> bool {
+    let mut bytes = id.bytes();
+    matches!(bytes.next(), Some(b'a'..=b'z'))
+        && id.len() <= 32
+        && bytes.all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_' || b == b'-')
+}
+
+fn safe_relative_asset(path: &str) -> bool {
+    if path.is_empty()
+        || path.len() > MAX_TEXT_BYTES
+        || path.starts_with('/')
+        || path.starts_with('\\')
+        || path.starts_with('~')
+        || path.contains(':')
+    {
+        return false;
+    }
+    path.as_bytes()
+        .split(|byte| *byte == b'/' || *byte == 92)
+        .all(|part| !part.is_empty() && part != b"." && part != b"..")
 }
 
 fn strip_comment(line: &str) -> &str {
@@ -512,6 +940,131 @@ extends = "unknown"
         assert!(base
             .iter()
             .any(|e| e.message.contains("perfil base desconocido")));
+    }
+
+    #[test]
+    fn aplica_limites_de_codificacion_y_tamano() {
+        let too_large = vec![b'a'; MAX_TEMPLATE_BYTES + 1];
+        assert!(parse_bytes("large.durt", &too_large).unwrap_err()[0]
+            .message
+            .contains("excede el límite"));
+        let invalid_utf8 = b"durt_version = 1\n\xff";
+        let utf8_error = parse_bytes("utf8.durt", invalid_utf8).unwrap_err();
+        assert_eq!(utf8_error[0].line, 2);
+        assert!(parse("bom.durt", "\u{feff}durt_version = 1").is_err());
+        assert!(parse("nul.durt", "durt_version = 1\nvalue = \"\0\"\n").is_err());
+
+        let long_line = format!("durt_version = 1\n#{}\n", "x".repeat(MAX_LINE_BYTES));
+        assert!(parse("line.durt", &long_line)
+            .unwrap_err()
+            .iter()
+            .any(|e| e.message.contains("línea excede")));
+        let at_line_limit = format!(
+            "durt_version = 1\n{}",
+            "#x\n".repeat(MAX_PHYSICAL_LINES - 1)
+        );
+        assert!(parse("line-limit.durt", &at_line_limit).is_ok());
+        let many_lines = format!("durt_version = 1\n{}", "#x\n".repeat(MAX_PHYSICAL_LINES));
+        assert!(parse("lines.durt", &many_lines)
+            .unwrap_err()
+            .iter()
+            .any(|e| e.message.contains("líneas físicas")));
+
+        let mut many_assignments = String::from("durt_version = 1\n");
+        for i in 0..MAX_ASSIGNMENTS {
+            many_assignments.push_str(&format!("key{i} = 1\n"));
+        }
+        assert!(parse("assignments.durt", &many_assignments)
+            .unwrap_err()
+            .iter()
+            .any(|e| e.message.contains("asignaciones")));
+        let too_long_text = format!(
+            "durt_version = 1\nfont.body = \"{}\"\n",
+            "a".repeat(MAX_TEXT_BYTES + 1)
+        );
+        assert!(parse("text.durt", &too_long_text)
+            .unwrap_err()
+            .iter()
+            .any(|e| e.message.contains("texto excede")));
+    }
+
+    #[test]
+    fn valida_geometria_regiones_fuentes_y_tokens() {
+        let source = r##"durt_version = 1
+page.width_pt = 612
+page.height_pt = 792
+page.margin_pt = [40, 40, 40, 40]
+palette.ink = "#112233"
+font.body = "fonts/Body.ttf"
+layout.body.columns = 2
+layout.body.gap_pt = 18
+layout.flow = "continuous"
+region.cover.rect_pt = [0, 0, 612, 100]
+region.cover.role = "cover"
+region.body.rect_pt = [0, 100, 612, 692]
+region.body.role = "body"
+region.body.columns = 2
+region.body.gap_pt = 18
+"##;
+        let template = parse("layout.durt", source).unwrap().validate().unwrap();
+        assert_eq!(template.base_profile(), None);
+
+        let invalid = r##"durt_version = 1
+page.width_pt = 71
+page.height_pt = 792
+page.margin_pt = [40, 40, 40, 40]
+palette.ink = "red"
+font.body = "../private.ttf"
+layout.body.columns = 9
+layout.body.gap_pt = 145
+layout.flow = "float"
+region.Body.rect_pt = [0, 0, 90, 800]
+region.Body.role = "body"
+"##;
+        let errors = parse("bad-layout.durt", invalid)
+            .unwrap()
+            .validate()
+            .unwrap_err();
+        assert!(errors
+            .iter()
+            .any(|e| e.key.as_deref() == Some("page.width_pt")));
+        assert!(errors
+            .iter()
+            .any(|e| e.key.as_deref() == Some("page.margin_pt")));
+        assert!(errors
+            .iter()
+            .any(|e| e.key.as_deref() == Some("palette.ink")));
+        assert!(errors.iter().any(|e| e.key.as_deref() == Some("font.body")));
+        assert!(errors
+            .iter()
+            .any(|e| e.key.as_deref() == Some("layout.body.columns")));
+        assert!(errors
+            .iter()
+            .any(|e| e.key.as_deref() == Some("layout.flow")));
+        assert!(errors
+            .iter()
+            .any(|e| e.key.as_deref() == Some("region.Body.rect_pt")));
+    }
+
+    #[test]
+    fn requiere_regiones_completas_y_sin_solapamiento() {
+        let source = r##"durt_version = 1
+page.width_pt = 300
+page.height_pt = 400
+region.cover.rect_pt = [0, 0, 200, 200]
+region.cover.role = "cover"
+region.body.rect_pt = [100, 100, 100, 100]
+region.body.role = "body"
+region.sidebar.role = "sidebar"
+"##;
+        let errors = parse("regions.durt", source)
+            .unwrap()
+            .validate()
+            .unwrap_err();
+        assert!(errors.iter().any(|e| e.message.contains("se solapa")));
+        assert!(errors
+            .iter()
+            .any(|e| e.key.as_deref() == Some("region.sidebar.rect_pt")));
     }
 
     #[test]

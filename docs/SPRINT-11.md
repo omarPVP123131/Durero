@@ -24,6 +24,6 @@
 |---|---|---|
 | 105 | `c21b969` | hecho |
 | 106 | `1c3b728` | hecho |
-| 107 | por registrar al cerrar la fase | hecho |
-| 108 | — | pendiente |
+| 107 | `4acc14a` | hecho |
+| 108 | por registrar al cerrar la fase | hecho |
 | 109 | — | pendiente |
