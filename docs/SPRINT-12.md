@@ -30,7 +30,7 @@ parciales. Todavía no se aplican tokens a los renderizadores (Sprint 13).
 | 111 | `a8921fa` | hecho |
 | 112 | `dffe89a` | hecho |
 | 113 | `19fe7a8` | hecho |
-| 114 | `be580f7` | hecho |
+| 114 | `4f0f7e1` | hecho |
 
 La guía operativa de la opción está en [`DURT-CLI.md`](DURT-CLI.md).
 

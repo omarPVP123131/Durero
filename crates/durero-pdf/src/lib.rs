@@ -22,6 +22,7 @@ pub mod ttf;
 pub mod zlib;
 
 use durero_doc::{self as doc, Align, Block, Document, Inline, Numbering, Template};
+use durero_template::{Rgb, StyleOverrides};
 use fonts::Font;
 use mathset::MathFonts;
 use std::collections::BTreeMap;
@@ -31,6 +32,14 @@ const PAGE_W: f64 = 595.28; // A4
 const PAGE_H: f64 = 841.89;
 
 type Color = (f64, f64, f64);
+
+fn pdf_color(color: Rgb) -> Color {
+    (
+        f64::from(color.red) / 255.0,
+        f64::from(color.green) / 255.0,
+        f64::from(color.blue) / 255.0,
+    )
+}
 
 // ============================================================================
 // plantillas: parámetros de composición
@@ -98,6 +107,7 @@ struct P {
     ieee: bool,
     drop_color: Option<Color>,
     dark: bool,
+    background_override: Option<Color>,
 }
 
 fn params(t: Template) -> P {
@@ -142,6 +152,7 @@ fn params(t: Template) -> P {
             ieee: false,
             drop_color: None,
             dark: false,
+            background_override: None,
         },
         Template::Magazine => P {
             geo: Geo {
@@ -183,6 +194,7 @@ fn params(t: Template) -> P {
             ieee: false,
             drop_color: Some((0.69, 0.13, 0.13)),
             dark: false,
+            background_override: None,
         },
         Template::Apa => P {
             geo: Geo {
@@ -224,6 +236,7 @@ fn params(t: Template) -> P {
             ieee: false,
             drop_color: None,
             dark: false,
+            background_override: None,
         },
         Template::Ieee => P {
             geo: Geo {
@@ -265,6 +278,7 @@ fn params(t: Template) -> P {
             ieee: true,
             drop_color: None,
             dark: false,
+            background_override: None,
         },
         Template::Book => P {
             geo: Geo {
@@ -306,6 +320,7 @@ fn params(t: Template) -> P {
             ieee: false,
             drop_color: None,
             dark: false,
+            background_override: None,
         },
         Template::Slides => P {
             geo: Geo {
@@ -347,6 +362,7 @@ fn params(t: Template) -> P {
             ieee: false,
             drop_color: None,
             dark: false,
+            background_override: None,
         },
         Template::PosterA0 => P {
             geo: Geo {
@@ -388,6 +404,7 @@ fn params(t: Template) -> P {
             ieee: false,
             drop_color: None,
             dark: false,
+            background_override: None,
         },
         Template::PosterA1 => P {
             geo: Geo {
@@ -429,6 +446,7 @@ fn params(t: Template) -> P {
             ieee: false,
             drop_color: None,
             dark: false,
+            background_override: None,
         },
         Template::Letter => P {
             geo: Geo {
@@ -470,6 +488,7 @@ fn params(t: Template) -> P {
             ieee: false,
             drop_color: None,
             dark: false,
+            background_override: None,
         },
         Template::Memo => P {
             geo: Geo {
@@ -511,8 +530,66 @@ fn params(t: Template) -> P {
             ieee: false,
             drop_color: None,
             dark: false,
+            background_override: None,
         },
     }
+}
+
+fn resolved_params(
+    template: Template,
+    dark: bool,
+    page_size: Option<(f64, f64)>,
+    margin: Option<f64>,
+    style: &StyleOverrides,
+) -> P {
+    let mut params = params(template);
+    if let Some(width) = style.page_width_pt {
+        params.geo.page_w = width;
+    }
+    if let Some(height) = style.page_height_pt {
+        params.geo.page_h = height;
+    }
+    if let Some([top, right, bottom, left]) = style.margins_pt {
+        params.geo.mt = top;
+        params.geo.mr = right;
+        params.geo.mb = bottom;
+        params.geo.ml = left;
+    }
+    if let Some(color) = style.palette.ink {
+        params.pal.ink = pdf_color(color);
+    }
+    if let Some(color) = style.palette.accent {
+        params.pal.accent = pdf_color(color);
+    }
+    if let Some(color) = style.palette.soft {
+        params.pal.soft = pdf_color(color);
+    }
+    if let Some(color) = style.palette.rule {
+        params.pal.rule = pdf_color(color);
+    }
+    params.background_override = style.palette.background.map(pdf_color);
+
+    // Flags escritos tienen prioridad sobre las dimensiones y márgenes `.durt`.
+    if let Some((width, height)) = page_size {
+        params.geo.page_w = width;
+        params.geo.page_h = height;
+    }
+    if let Some(margin) = margin {
+        params.geo.ml = margin;
+        params.geo.mr = margin;
+        params.geo.mt = margin;
+        params.geo.mb = margin;
+    }
+    if dark {
+        params.dark = true;
+        params.pal = Pal {
+            ink: (0.90, 0.93, 0.97),
+            accent: (0.36, 0.67, 0.98),
+            soft: (0.69, 0.75, 0.83),
+            rule: (0.34, 0.42, 0.52),
+        };
+    }
+    params
 }
 
 fn hex_of(c: Color) -> String {
@@ -2901,26 +2978,33 @@ pub fn render_with_layout(
     page_size: Option<(f64, f64)>,
     margin: Option<f64>,
 ) -> Vec<u8> {
-    let mut p = params(doc.template);
-    if let Some((w, h)) = page_size {
-        p.geo.page_w = w;
-        p.geo.page_h = h;
-    }
-    if let Some(m) = margin {
-        p.geo.ml = m;
-        p.geo.mr = m;
-        p.geo.mt = m;
-        p.geo.mb = m;
-    }
-    if dark {
-        p.dark = true;
-        p.pal = Pal {
-            ink: (0.90, 0.93, 0.97),
-            accent: (0.36, 0.67, 0.98),
-            soft: (0.69, 0.75, 0.83),
-            rule: (0.34, 0.42, 0.52),
-        };
-    }
+    render_with_style(
+        doc,
+        values,
+        numbering,
+        base_dir,
+        ttf_path,
+        dark,
+        page_size,
+        margin,
+        &StyleOverrides::default(),
+    )
+}
+
+/// Como [`render_with_layout`], aplicando tokens de página y paleta ya validados.
+#[allow(clippy::too_many_arguments)]
+pub fn render_with_style(
+    doc: &Document,
+    values: &BTreeMap<String, String>,
+    numbering: &Numbering,
+    base_dir: Option<&Path>,
+    ttf_path: Option<&Path>,
+    dark: bool,
+    page_size: Option<(f64, f64)>,
+    margin: Option<f64>,
+    style: &StyleOverrides,
+) -> Vec<u8> {
+    let p = resolved_params(doc.template, dark, page_size, margin, style);
     let mf = if p.body_font.family_regular() == Font::Helv {
         MathFonts::sans()
     } else {
@@ -3453,6 +3537,8 @@ fn emit(
         // fondo
         if p.dark {
             st.rect(0.0, 0.0, p.geo.page_w, p.geo.page_h, (0.055, 0.075, 0.105));
+        } else if let Some(bg) = p.background_override {
+            st.rect(0.0, 0.0, p.geo.page_w, p.geo.page_h, bg);
         } else if let Some(bg) = page.bg {
             st.rect(0.0, 0.0, p.geo.page_w, p.geo.page_h, bg);
         }
@@ -4380,6 +4466,69 @@ mod tests {
 
     /// TIP-11: ninguna línea final queda con una sola palabra si la anterior
     /// tiene tres o más y la palabra cabe en la última línea.
+    #[test]
+    fn plantilla_aplica_geometria_paleta_y_prioridad_de_flags_en_pdf() {
+        let style = StyleOverrides {
+            page_width_pt: Some(420.0),
+            page_height_pt: Some(700.0),
+            margins_pt: Some([30.0, 40.0, 50.0, 60.0]),
+            palette: durero_template::PaletteOverrides {
+                ink: Some(Rgb {
+                    red: 0x11,
+                    green: 0x22,
+                    blue: 0x33,
+                }),
+                accent: Some(Rgb {
+                    red: 0xaa,
+                    green: 0xbb,
+                    blue: 0xcc,
+                }),
+                background: Some(Rgb {
+                    red: 0xff,
+                    green: 0xee,
+                    blue: 0xdd,
+                }),
+                soft: None,
+                rule: None,
+            },
+            ..StyleOverrides::default()
+        };
+        let p = resolved_params(Template::Article, false, None, None, &style);
+        assert_eq!((p.geo.page_w, p.geo.page_h), (420.0, 700.0));
+        assert_eq!(
+            (p.geo.mt, p.geo.mr, p.geo.mb, p.geo.ml),
+            (30.0, 40.0, 50.0, 60.0)
+        );
+        assert_eq!(p.pal.ink, pdf_color(style.palette.ink.unwrap()));
+        assert_eq!(p.pal.accent, pdf_color(style.palette.accent.unwrap()));
+        assert_eq!(
+            p.background_override,
+            Some(pdf_color(style.palette.background.unwrap()))
+        );
+
+        let flagged = resolved_params(
+            Template::Article,
+            false,
+            Some((300.0, 500.0)),
+            Some(18.0),
+            &style,
+        );
+        assert_eq!((flagged.geo.page_w, flagged.geo.page_h), (300.0, 500.0));
+        assert_eq!(
+            (
+                flagged.geo.mt,
+                flagged.geo.mr,
+                flagged.geo.mb,
+                flagged.geo.ml
+            ),
+            (18.0, 18.0, 18.0, 18.0)
+        );
+
+        let dark = resolved_params(Template::Article, true, None, None, &style);
+        assert!(dark.dark);
+        assert_eq!(dark.pal.accent, (0.36, 0.67, 0.98));
+    }
+
     #[test]
     fn tip11_evita_la_linea_final_con_una_palabra() {
         let p = params(Template::Article);

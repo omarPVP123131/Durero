@@ -26,8 +26,8 @@ paleta validados por `.durt`, respetando herencia de perfil y flags explícitos.
 
 | Fase | Commit | Estado |
 |---|---|---|
-| 115 | `0d0bc6f` | hecho |
-| 116 | — | pendiente |
+| 115 | `87b4a04` | hecho |
+| 116 | `fcecf83` | hecho |
 | 117 | — | pendiente |
 | 118 | — | pendiente |
 | 119 | — | pendiente |

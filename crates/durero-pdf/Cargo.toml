@@ -9,3 +9,4 @@ description = "Durero · emisor PDF mínimo propio: A4, Helvetica/WinAnsi, multi
 
 [dependencies]
 durero-doc = { workspace = true }
+durero-template = { workspace = true }
