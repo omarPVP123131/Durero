@@ -10,7 +10,7 @@ RFC-0012 y la composición anterior cuando esos tokens estén ausentes.
 |---|---|---|
 | 120 | Modelo compartido de layout desde tokens validados. | Extrae `layout.body.columns`, `layout.body.gap_pt`, `layout.flow` y hasta 32 regiones (rol, rectángulo, columnas/gap opcionales) en tipos; campos ausentes heredan; no amplía `.durt` v1 ni acepta contenido arbitrario. |
 | 121 | Región body, columnas y separación en PDF. | PDF usa `region.*` con rol `body` para su caja de composición, y aplica `layout.body.columns/gap_pt` o los overrides de la región; sin tokens conserva el resultado existente. |
-| 122 | Regiones de maestro y flujo en PDF. | `cover/header/body/footer` se posicionan según rectángulos tipados; `continuous` conserva el flujo y `section-break` inicia cada sección en página nueva, determinísticamente. |
+| 122 | Regiones de maestro y flujo en PDF. | `cover/header/body/footer` se posicionan según rectángulos tipados; `continuous` conserva el flujo y `section-break` inicia cada sección posterior a la primera en página nueva, determinísticamente. |
 | 123 | Regiones, columnas y flujo en HTML. | HTML produce geometría/CSS tipado equivalente a PDF: regiones en puntos, columnas/gap y saltos por sección; ningún valor de `.durt` se trata como CSS libre. |
 | 124 | Fixture común, documentación y gates. | Fixtures prueban ambos backends, herencia y ausencia de tokens; documentos reflejan el soporte real; `check-all`, Clippy, pruebas y determinismo pasan. |
 
@@ -35,7 +35,7 @@ RFC-0012 y la composición anterior cuando esos tokens estén ausentes.
 | 121 | `4b5aced` | hecho |
 | 122 | `ddc0edd` | hecho |
 | 123 | `24c926e` | hecho |
-| 124 | por registrar al cerrar la fase | hecho |
+| 124 | `5e0e88e` | hecho |
 
 **Validación final:** fixtures `layout-compartido.durt` y `layout-portada.durt`
 se ejecutan contra PDF y HTML; geometría fuera del perfil/tamaño de página
