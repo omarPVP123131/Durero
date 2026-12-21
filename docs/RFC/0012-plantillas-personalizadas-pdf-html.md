@@ -23,10 +23,12 @@ código arbitrario del archivo de estilo.
   externo al documento `.dur`.
 - Aplicarla a las salidas PDF y HTML usando el mismo conjunto de tokens y reglas
   de precedencia.
-- Permitir una personalización amplia: geometría y márgenes; paleta; tipografía
-  y escala; espaciado; títulos y encabezados; párrafos y listas; tablas, figuras,
-  captions, notas y elementos de página como folios/cornisas, dentro de lo que
-  soportan los renderizadores.
+- Permitir plantillas declarativas propias para PDF y HTML: geometría y
+  márgenes; paleta; tipografía y escala; espaciado; títulos, encabezados y pies;
+  párrafos, listas, tablas, figuras, captions y notas; además de composición con
+  portadas, regiones, columnas y reglas de flujo entre páginas.
+- Permitir fuentes TTF/OTF del usuario cuando pasen validación y puedan
+  incrustarse en PDF y exponerse en HTML con una política de activos segura.
 - Conservar las plantillas integradas como perfiles base y opción de respaldo.
 - Rechazar campos desconocidos, duplicados, inválidos o fuera de rango con un
   diagnóstico localizado; no emitir archivos parciales si la plantilla falla.
@@ -35,13 +37,13 @@ código arbitrario del archivo de estilo.
 ### Fuera
 
 - Código ejecutable, macros, plugins, JavaScript o plantillas HTML arbitrarias.
+  Las estructuras de diseño se limitan a primitivas declarativas permitidas y
+  validadas; el archivo no implementa lógica de programación.
 - Cambios a la gramática `.dur` v1.1 o una sintaxis de estilos incrustada en sus
   fuentes. La carga se propone desde la CLI para no cambiar el lenguaje.
 - Prometer igualdad de bytes o maquetación entre PDF y HTML; se comparte la
   intención visual y los tokens, no los motores de composición.
-- Diseñar libremente nuevos algoritmos de paginación o estructuras de documento;
-  la plantilla ajusta la presentación de los elementos semánticos existentes.
-- EPub en esta primera entrega; se puede añadir después usando el mismo contrato.
+- EPUB en esta primera entrega; se puede añadir después usando el mismo contrato.
 
 ## Diseño propuesto
 
@@ -56,10 +58,19 @@ código arbitrario del archivo de estilo.
 - Cargarlo explícitamente con `durero documento.dur --template-file marca.durt`.
   La ruta se resuelve desde el directorio de trabajo; mensajes y errores
   identifican el archivo de plantilla. No se busca ni carga contenido implícito.
-- La plantilla elige un perfil base (`article`, `magazine`, `apa`, `ieee`,
-  `book`, `slides`, `poster-a0`, `poster-a1`, `letter` o `memo`) y sobreescribe
-  tokens de presentación permitidos. Si no se indica archivo, las salidas y
-  defaults actuales permanecen sin cambios.
+- El archivo puede extender un perfil base (`article`, `magazine`, `apa`,
+  `ieee`, `book`, `slides`, `poster-a0`, `poster-a1`, `letter` o `memo`) o
+  declarar un layout propio usando primitivas admitidas. Si no se indica archivo,
+  las salidas y defaults actuales permanecen sin cambios.
+- El modelo de layout declara maestros de página, regiones de portada/cabecera/
+  cuerpo/pie, columnas y reglas de flujo para los elementos semánticos `.dur`.
+  Los mismos conceptos deben mapearse a composición PDF y a estructura/CSS HTML;
+  no se permite ejecutar lógica ni insertar marcado arbitrario.
+- Roles de fuente (cuerpo, títulos, captions y monoespaciada) pueden apuntar a
+  archivos `.ttf`/`.otf` relativos al `.durt`. La implementación debe validar
+  formato, tamaño y ruta, incrustar fuentes permitidas en PDF y hacerlas
+  disponibles localmente en HTML sin llamadas de red. La compatibilidad de
+  contornos OTF se debe comprobar; formatos no soportados se rechazan claramente.
 
 ### Precedencia y renderizado
 
@@ -74,10 +85,11 @@ semántica distinta según el backend. Si alguna propiedad no puede representars
 en uno de los dos formatos, el validador debe rechazarla o declarar claramente
 su fallback, nunca ignorarla en silencio.
 
-El contrato inicial cubre propiedades de diseño, no plantillas de marcado. El
-uso de fuentes TTF/OTF suministradas por el usuario requiere cerrar primero cómo
-se validan, incrustan en PDF y referencian de forma segura en HTML; no se asume
-soporte hasta que las pruebas lo demuestren.
+El contrato cubre composición declarativa y tokens de presentación, pero no
+plantillas de marcado ni código. Las fuentes se resuelven únicamente dentro del
+árbol permitido del archivo `.durt`, con límites de tamaño y formatos explícitos;
+la implementación debe demostrar incrustación/subconjunto en PDF y disponibilidad
+local en HTML antes de declarar cualquier formato soportado.
 
 ## Compatibilidad
 
@@ -115,9 +127,12 @@ soporte hasta que las pruebas lo demuestren.
   UTF-8 inválido y límites de tamaño.
 - Compatibilidad: compilar los mismos ejemplos sin `.durt` y demostrar que
   conservan el comportamiento anterior; probar precedencia base → archivo → CLI.
-- PDF/HTML: fixture de marca con paleta, jerarquía tipográfica, geometría,
-  encabezados/pies, tablas y figuras; verificar tokens semánticos en el CSS y
-  estructuras/medidas de PDF mediante los validadores del proyecto.
+- PDF/HTML: fixture de marca con layout propio (portada, regiones, columnas y
+  flujo multipágina), paleta, jerarquía tipográfica, encabezados/pies, tablas y
+  figuras; verificar el CSS/DOM y estructura/medidas PDF con los validadores.
+- Fuentes: TTF y OTF soportadas generan texto legible; PDF las incrusta/subconjunta
+  y HTML las resuelve como activos locales. Fuentes corruptas, formatos no
+  soportados, rutas fuera del directorio permitido o archivos excesivos fallan.
 - Rechazo: plantilla inválida produce diagnóstico y no deja PDF/HTML parciales.
 - Determinismo: dos compilaciones con el mismo documento, plantilla y fuentes
   producen resultados repetibles en el mismo target.
@@ -126,10 +141,12 @@ soporte hasta que las pruebas lo demuestren.
 
 ## Criterios de aceptación
 
-- Un ejemplo documentado crea un estilo propio en un archivo externo y lo aplica
-  explícitamente al mismo `.dur`.
-- PDF y HTML reflejan la misma intención visual para todas las propiedades
-  declaradas como compartidas.
+- Un ejemplo documentado crea un layout propio, lo aplica a un mismo `.dur` y
+  produce ambas salidas con portada, regiones/columnas y flujo de varias páginas.
+- PDF y HTML reflejan la misma intención de composición y estilo para todas las
+  propiedades declaradas como compartidas.
+- Una fuente TTF y una OTF de prueba se validan y usan en ambos formatos, o la
+  RFC documenta con precisión cualquier contorno OTF que no se soporte.
 - Sin archivo personalizado, las plantillas integradas conservan su
   comportamiento; un archivo inválido no produce salida parcial.
 - Se documentan sintaxis, límites, precedencia, errores, instalación de activos
@@ -139,10 +156,12 @@ soporte hasta que las pruebas lo demuestren.
 
 ## Preguntas abiertas para revisión
 
-1. ¿Debe `.durt` permitir cargar archivos TTF/OTF en `v0.2.0`, o se limita
-   inicialmente a las familias de fuente que ya soporta el PDF?
-2. ¿La primera versión debe incluir plantillas de portada/columnas propias, o
-   personaliza exhaustivamente los tokens de un perfil base sin inventar nuevos
-   algoritmos de composición?
-3. ¿Se mantiene el parser sin dependencias externas o se acepta una dependencia
+1. ¿Qué gramática concreta usa `.durt` para describir regiones, flujo y
+   propiedades sin convertirla en un lenguaje de programación?
+2. ¿Se mantiene el parser sin dependencias externas o se acepta una dependencia
    de formato solo si supera los gates offline, MSRV, licencia y seguridad?
+3. ¿Qué subconjunto de contornos OTF (TrueType, CFF/CFF2) pueden incrustar de
+   forma segura los renderizadores PDF/HTML? La RFC no debe prometer formatos que
+   la suite de fuentes no pueda probar.
+4. ¿Las fuentes locales se copian junto a HTML, se incorporan mediante `--embed`
+   o se ofrecen ambas opciones? El comportamiento no debe requerir red.

@@ -107,6 +107,11 @@ jobs:
         shell: bash
         run: cp tooling/tools/package-release-binary.py source/tools/package-release-binary.py
 
+      - name: Instalar Python 3
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
       - name: Verificar que el tag y Cargo.toml coincidan
         shell: bash
         working-directory: source
@@ -133,11 +138,6 @@ jobs:
 
       - name: Instalar Rust estable y Python
         uses: dtolnay/rust-toolchain@stable
-
-      - name: Instalar Python 3
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.x"
 
       - name: Construir binario nativo
         working-directory: source

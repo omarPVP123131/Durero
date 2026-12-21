@@ -199,7 +199,7 @@
 | PLA-21 | Galería de plantillas (`docs/plantillas/`) con PDF de muestra | pendiente |
 | PLA-22 | Compatibilidad LaTeX: mapear `\documentclass` y entornos básicos | pendiente |
 | PLA-23 | Derivación de plantilla desde un `.dur` (diseño inverso) | pendiente |
-| PLA-24 | Plantillas de usuario cargables para PDF + HTML (`.durt`) | RFC-0012 Borrador para v0.2.0 |
+| PLA-24 | Plantillas cargables PDF + HTML, layouts propios y fuentes TTF/OTF (`.durt`) | RFC-0012 Borrador para v0.2.0 |
 
 ## M5 · Matemática (MAT) — 20 fases
 

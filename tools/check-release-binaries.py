@@ -5,8 +5,8 @@ from pathlib import Path
 root = Path(__file__).resolve().parents[1]
 workflow = (root / ".github/workflows/release-binaries.yml").read_text(encoding="utf-8")
 packager = (root / "tools/package-release-binary.py").read_text(encoding="utf-8")
-versioning = (root / "docs/VERSIONING.md").read_text(encoding="utf-8")
-quickstart = (root / "docs/QUICKSTART.md").read_text(encoding="utf-8")
+versioning = " ".join((root / "docs/VERSIONING.md").read_text(encoding="utf-8").split())
+quickstart = " ".join((root / "docs/QUICKSTART.md").read_text(encoding="utf-8").split())
 
 for target in (
     "x86_64-unknown-linux-gnu",
@@ -19,6 +19,7 @@ assert "workflow_run:" in workflow and "workflow_dispatch:" in workflow
 assert "github.event.workflow_run.conclusion == 'success'" in workflow
 assert "[publish-binaries:" in workflow
 assert "ref: ${{ needs.resolve-release.outputs.tag }}" in workflow
+assert workflow.index("actions/setup-python@v5") < workflow.index("Verificar que el tag y Cargo.toml coincidan")
 assert "cp tooling/tools/package-release-binary.py source/tools/package-release-binary.py" in workflow
 assert "path: source/dist/*" in workflow
 assert "cargo build --locked --release --target" in workflow
