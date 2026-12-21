@@ -22,7 +22,7 @@ pub mod ttf;
 pub mod zlib;
 
 use durero_doc::{self as doc, Align, Block, Document, Inline, Numbering, Template};
-use durero_template::{Rgb, StyleOverrides};
+use durero_template::{RegionRole, Rgb, StyleOverrides};
 use fonts::Font;
 use mathset::MathFonts;
 use std::collections::BTreeMap;
@@ -560,6 +560,31 @@ fn resolved_params(
         params.geo.mr = right;
         params.geo.mb = bottom;
         params.geo.ml = left;
+    }
+    params.geo.columns = style
+        .layout
+        .body_columns
+        .map(usize::from)
+        .unwrap_or(params.geo.columns);
+    params.geo.gutter = style.layout.body_gap_pt.unwrap_or(params.geo.gutter);
+    if let Some(body) = style
+        .layout
+        .regions
+        .values()
+        .find(|region| region.role == Some(RegionRole::Body))
+    {
+        if let Some([x, y, width, height]) = body.rect_pt {
+            params.geo.ml = x;
+            params.geo.mr = params.geo.page_w - x - width;
+            params.geo.mt = y;
+            params.geo.mb = params.geo.page_h - y - height;
+        }
+        if let Some(columns) = body.columns {
+            params.geo.columns = usize::from(columns);
+        }
+        if let Some(gap) = body.gap_pt {
+            params.geo.gutter = gap;
+        }
     }
     if let Some(color) = style.palette.ink {
         params.pal.ink = pdf_color(color);
@@ -4533,6 +4558,40 @@ mod tests {
         let dark = resolved_params(Template::Article, true, None, None, &style);
         assert!(dark.dark);
         assert_eq!(dark.pal.accent, (0.36, 0.67, 0.98));
+    }
+
+    #[test]
+    fn pdf_usa_region_body_columnas_y_gutter_tipados() {
+        let mut style = StyleOverrides::default();
+        style.layout.body_columns = Some(3);
+        style.layout.body_gap_pt = Some(17.0);
+        style.layout.regions.insert(
+            "body".into(),
+            durero_template::RegionOverrides {
+                role: Some(RegionRole::Body),
+                rect_pt: Some([60.0, 70.0, 400.0, 650.0]),
+                columns: Some(2),
+                gap_pt: Some(11.0),
+            },
+        );
+        let p = resolved_params(Template::Article, false, None, None, &style);
+        assert!((p.geo.ml - 60.0).abs() < 0.01);
+        assert!((p.geo.mr - 135.28).abs() < 0.01);
+        assert!((p.geo.mt - 70.0).abs() < 0.01);
+        assert!((p.geo.mb - 121.89).abs() < 0.01);
+        assert_eq!((p.geo.columns, p.geo.gutter), (2, 11.0));
+        assert_eq!(p.geo.col_w(), (400.0 - 11.0) / 2.0);
+
+        let cli_margin = resolved_params(Template::Article, false, None, Some(24.0), &style);
+        assert_eq!(
+            (
+                cli_margin.geo.ml,
+                cli_margin.geo.mr,
+                cli_margin.geo.mt,
+                cli_margin.geo.mb
+            ),
+            (24.0, 24.0, 24.0, 24.0)
+        );
     }
 
     #[test]
