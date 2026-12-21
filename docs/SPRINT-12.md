@@ -26,8 +26,8 @@ parciales. Todavía no se aplican tokens a los renderizadores (Sprint 13).
 
 | Fase | Commit | Estado |
 |---|---|---|
-| 110 | `dfb4857` | hecho |
-| 111 | — | pendiente |
+| 110 | `5b81517` | hecho |
+| 111 | `e1baafb` | hecho |
 | 112 | — | pendiente |
 | 113 | — | pendiente |
 | 114 | — | pendiente |

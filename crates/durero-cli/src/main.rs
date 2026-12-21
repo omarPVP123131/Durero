@@ -15,6 +15,7 @@ mod fmt;
 mod highlight;
 mod lsp;
 mod serve;
+mod template_assets;
 mod watch;
 
 use durero_doc as doc;
@@ -22,6 +23,7 @@ use durero_synth as synth;
 use durero_template as template;
 use durero_verify as verify;
 use std::collections::BTreeMap;
+use std::io::Read;
 use std::path::{Path, PathBuf};
 
 const EXIT_OK: i32 = 0;
@@ -875,9 +877,10 @@ fn run(
     use std::time::Instant;
     let t_all = Instant::now();
     let mut timing_values: Vec<(String, f64)> = Vec::new();
+    let mut resolved_assets = None;
     if let Some(template_path) = &template_file {
-        let bytes = match std::fs::read(template_path) {
-            Ok(bytes) => bytes,
+        let file = match std::fs::File::open(template_path) {
+            Ok(file) => file,
             Err(error) => {
                 eprintln!(
                     "durero: no se pudo leer plantilla {}: {}",
@@ -887,6 +890,43 @@ fn run(
                 return EXIT_IO;
             }
         };
+        let declared_size = match file.metadata() {
+            Ok(metadata) => metadata.len(),
+            Err(error) => {
+                eprintln!(
+                    "durero: no se pudo inspeccionar plantilla {}: {}",
+                    template_path.display(),
+                    error
+                );
+                return EXIT_IO;
+            }
+        };
+        if declared_size > template::MAX_TEMPLATE_BYTES as u64 {
+            eprintln!(
+                "error[PLA-24]: {}:1: plantilla excede el límite de {} bytes",
+                template_path.display(),
+                template::MAX_TEMPLATE_BYTES
+            );
+            return EXIT_DOCUMENT;
+        }
+        let mut bytes = Vec::with_capacity(declared_size as usize);
+        let mut bounded = file.take(template::MAX_TEMPLATE_BYTES as u64 + 1);
+        if let Err(error) = bounded.read_to_end(&mut bytes) {
+            eprintln!(
+                "durero: no se pudo leer plantilla {}: {}",
+                template_path.display(),
+                error
+            );
+            return EXIT_IO;
+        }
+        if bytes.len() > template::MAX_TEMPLATE_BYTES {
+            eprintln!(
+                "error[PLA-24]: {}:1: plantilla excede el límite de {} bytes",
+                template_path.display(),
+                template::MAX_TEMPLATE_BYTES
+            );
+            return EXIT_DOCUMENT;
+        }
         let parsed_template =
             match template::parse_bytes(template_path.display().to_string(), &bytes) {
                 Ok(parsed) => parsed,
@@ -897,13 +937,35 @@ fn run(
                     return EXIT_DOCUMENT;
                 }
             };
-        if let Err(diagnostics) = parsed_template.validate() {
-            for diagnostic in diagnostics {
-                eprintln!("error[PLA-24]: {diagnostic}");
+        let template_model = match parsed_template.validate() {
+            Ok(model) => model,
+            Err(diagnostics) => {
+                for diagnostic in diagnostics {
+                    eprintln!("error[PLA-24]: {diagnostic}");
+                }
+                return EXIT_DOCUMENT;
             }
-            return EXIT_DOCUMENT;
-        }
+        };
+        resolved_assets = Some(
+            match template_assets::resolve(template_path, &template_model) {
+                Ok(assets) => {
+                    debug_assert!(assets.all_paths_are_canonical());
+                    debug_assert!(assets.total_bytes() <= template_assets::MAX_TOTAL_ASSET_BYTES);
+                    debug_assert!(["font.body", "font.heading", "font.caption", "font.mono"]
+                        .iter()
+                        .all(|key| assets.get(key).is_some() == template_model.get(key).is_some()));
+                    assets
+                }
+                Err(diagnostics) => {
+                    for diagnostic in diagnostics {
+                        eprintln!("error[PLA-24]: {diagnostic}");
+                    }
+                    return EXIT_DOCUMENT;
+                }
+            },
+        );
     }
+    let _resolved_assets = resolved_assets;
     let src = match std::fs::read_to_string(path) {
         Ok(s) => s,
         Err(e) => {

@@ -59,6 +59,11 @@ impl Template {
             _ => None,
         }
     }
+
+    /// Línea fuente de una clave validada, para errores del preflight de activos.
+    pub fn line(&self, key: &str) -> Option<usize> {
+        self.entries.get(key).map(|assignment| assignment.line)
+    }
 }
 
 /// Error localizado en el archivo de plantilla.
