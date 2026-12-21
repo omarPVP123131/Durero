@@ -33,6 +33,6 @@ RFC-0012 y la composición anterior cuando esos tokens estén ausentes.
 |---|---|---|
 | 120 | `a9d2196` | hecho |
 | 121 | `4b5aced` | hecho |
-| 122 | — | pendiente |
+| 122 | por registrar al cerrar la fase | hecho |
 | 123 | — | pendiente |
 | 124 | — | pendiente |

@@ -22,7 +22,7 @@ pub mod ttf;
 pub mod zlib;
 
 use durero_doc::{self as doc, Align, Block, Document, Inline, Numbering, Template};
-use durero_template::{RegionRole, Rgb, StyleOverrides};
+use durero_template::{LayoutFlow, RegionRole, Rgb, StyleOverrides};
 use fonts::Font;
 use mathset::MathFonts;
 use std::collections::BTreeMap;
@@ -108,6 +108,10 @@ struct P {
     drop_color: Option<Color>,
     dark: bool,
     background_override: Option<Color>,
+    section_break: bool,
+    cover_region: Option<[f64; 4]>,
+    header_region: Option<[f64; 4]>,
+    footer_region: Option<[f64; 4]>,
 }
 
 fn params(t: Template) -> P {
@@ -153,6 +157,10 @@ fn params(t: Template) -> P {
             drop_color: None,
             dark: false,
             background_override: None,
+            section_break: false,
+            cover_region: None,
+            header_region: None,
+            footer_region: None,
         },
         Template::Magazine => P {
             geo: Geo {
@@ -195,6 +203,10 @@ fn params(t: Template) -> P {
             drop_color: Some((0.69, 0.13, 0.13)),
             dark: false,
             background_override: None,
+            section_break: false,
+            cover_region: None,
+            header_region: None,
+            footer_region: None,
         },
         Template::Apa => P {
             geo: Geo {
@@ -237,6 +249,10 @@ fn params(t: Template) -> P {
             drop_color: None,
             dark: false,
             background_override: None,
+            section_break: false,
+            cover_region: None,
+            header_region: None,
+            footer_region: None,
         },
         Template::Ieee => P {
             geo: Geo {
@@ -279,6 +295,10 @@ fn params(t: Template) -> P {
             drop_color: None,
             dark: false,
             background_override: None,
+            section_break: false,
+            cover_region: None,
+            header_region: None,
+            footer_region: None,
         },
         Template::Book => P {
             geo: Geo {
@@ -321,6 +341,10 @@ fn params(t: Template) -> P {
             drop_color: None,
             dark: false,
             background_override: None,
+            section_break: false,
+            cover_region: None,
+            header_region: None,
+            footer_region: None,
         },
         Template::Slides => P {
             geo: Geo {
@@ -363,6 +387,10 @@ fn params(t: Template) -> P {
             drop_color: None,
             dark: false,
             background_override: None,
+            section_break: false,
+            cover_region: None,
+            header_region: None,
+            footer_region: None,
         },
         Template::PosterA0 => P {
             geo: Geo {
@@ -405,6 +433,10 @@ fn params(t: Template) -> P {
             drop_color: None,
             dark: false,
             background_override: None,
+            section_break: false,
+            cover_region: None,
+            header_region: None,
+            footer_region: None,
         },
         Template::PosterA1 => P {
             geo: Geo {
@@ -447,6 +479,10 @@ fn params(t: Template) -> P {
             drop_color: None,
             dark: false,
             background_override: None,
+            section_break: false,
+            cover_region: None,
+            header_region: None,
+            footer_region: None,
         },
         Template::Letter => P {
             geo: Geo {
@@ -489,6 +525,10 @@ fn params(t: Template) -> P {
             drop_color: None,
             dark: false,
             background_override: None,
+            section_break: false,
+            cover_region: None,
+            header_region: None,
+            footer_region: None,
         },
         Template::Memo => P {
             geo: Geo {
@@ -531,6 +571,10 @@ fn params(t: Template) -> P {
             drop_color: None,
             dark: false,
             background_override: None,
+            section_break: false,
+            cover_region: None,
+            header_region: None,
+            footer_region: None,
         },
     }
 }
@@ -599,6 +643,19 @@ fn resolved_params(
         params.pal.rule = pdf_color(color);
     }
     params.background_override = style.palette.background.map(pdf_color);
+    params.section_break = style.layout.flow == Some(LayoutFlow::SectionBreak);
+    for region in style.layout.regions.values() {
+        let Some(rect) = region.rect_pt else { continue };
+        match region.role {
+            Some(RegionRole::Cover) => params.cover_region = Some(rect),
+            Some(RegionRole::Header) => params.header_region = Some(rect),
+            Some(RegionRole::Footer) => params.footer_region = Some(rect),
+            Some(RegionRole::Body) | None => {}
+        }
+    }
+    if params.cover_region.is_some() {
+        params.cover = true;
+    }
 
     // Flags escritos tienen prioridad sobre las dimensiones y márgenes `.durt`.
     if let Some((width, height)) = page_size {
@@ -621,6 +678,32 @@ fn resolved_params(
         };
     }
     params
+}
+
+fn cover_geo(params: &P) -> Geo {
+    if let Some([x, y, width, height]) = params.cover_region {
+        Geo {
+            page_w: params.geo.page_w,
+            page_h: params.geo.page_h,
+            columns: 1,
+            gutter: 0.0,
+            ml: x,
+            mr: params.geo.page_w - x - width,
+            mt: y,
+            mb: params.geo.page_h - y - height,
+        }
+    } else {
+        Geo {
+            page_w: params.geo.page_w,
+            page_h: params.geo.page_h,
+            columns: 1,
+            gutter: 0.0,
+            ml: params.geo.ml,
+            mr: params.geo.mr,
+            mt: params.geo.mt,
+            mb: params.geo.mb,
+        }
+    }
 }
 
 fn hex_of(c: Color) -> String {
@@ -3057,16 +3140,7 @@ pub fn render_with_style(
     let body_geo = p.geo;
     let mut flows: Vec<Flow> = Vec::new();
     if p.cover {
-        let cgeo = Geo {
-            page_w: p.geo.page_w,
-            page_h: p.geo.page_h,
-            columns: 1,
-            gutter: 0.0,
-            ml: p.geo.ml,
-            mr: p.geo.mr,
-            mt: p.geo.mt,
-            mb: p.geo.mb,
-        };
+        let cgeo = cover_geo(&p);
         flows.push(Flow {
             els: cover_els(doc, &ctx, numbering),
             geo: cgeo,
@@ -3299,8 +3373,10 @@ fn body_els(
     for block in &doc.blocks {
         match block {
             Block::Heading(h) => {
-                if ctx.template == Template::Slides && h.level == 1 {
-                    if slide_heading_seen {
+                if h.level == 1 {
+                    if (ctx.template == Template::Slides && slide_heading_seen)
+                        || ctx.p.section_break
+                    {
                         out.push(El::PageBreak);
                     }
                     slide_heading_seen = true;
@@ -3421,16 +3497,7 @@ pub fn typography_report(
     let mut images: Vec<img::Image> = Vec::new();
     let body_geo = p.geo;
     let pages: Vec<Page> = if p.cover {
-        let cgeo = Geo {
-            page_w: p.geo.page_w,
-            page_h: p.geo.page_h,
-            columns: 1,
-            gutter: 0.0,
-            ml: p.geo.ml,
-            mr: p.geo.mr,
-            mt: p.geo.mt,
-            mb: p.geo.mb,
-        };
+        let cgeo = cover_geo(&p);
         paginate(
             &[
                 Flow {
@@ -3559,7 +3626,7 @@ fn emit(
         .as_ref()
         .map(|t| doc::plain_text_in(t, ctx.values, ctx.labels))
         .unwrap_or_default();
-    let show_running = doc.template == Template::Magazine;
+    let show_running = doc.template == Template::Magazine || p.header_region.is_some();
     let show_head_rule = p.head_rule;
 
     for (pi, page) in pages.iter().enumerate() {
@@ -3573,43 +3640,36 @@ fn emit(
         } else if let Some(bg) = page.bg {
             st.rect(0.0, 0.0, p.geo.page_w, p.geo.page_h, bg);
         }
-        // cabecera de página (filete de libro / cornisas de revista)
+        // Cabecera posicionada por su región declarada, si existe.
+        let header_box = p
+            .header_region
+            .map(|[x, y, w, h]| (x, p.geo.page_h - y - h * 0.5, w, p.geo.page_h - y - h));
         if show_head_rule && !page.cover {
-            st.rect(
-                p.geo.ml,
-                p.geo.page_h - p.geo.mt + 18.0,
-                p.geo.content_w(),
-                0.5,
-                p.pal.rule,
-            );
+            let (x, rule_y, width) = header_box
+                .map(|(x, _, width, rule_y)| (x, rule_y, width))
+                .unwrap_or((p.geo.ml, p.geo.page_h - p.geo.mt + 18.0, p.geo.content_w()));
+            st.rect(x, rule_y, width, 0.5, p.pal.rule);
         }
         if show_running && !page.cover {
             let head = title_txt.to_uppercase();
-            st.text(
-                Font::Helv,
-                7.2,
-                p.pal.soft,
+            let (x, baseline, width, rule_y) = header_box.unwrap_or((
                 p.geo.ml,
                 p.geo.page_h - p.geo.mt + 22.0,
-                &head,
-            );
+                p.geo.content_w(),
+                p.geo.page_h - p.geo.mt + 18.0,
+            ));
+            st.text(Font::Helv, 7.2, p.pal.soft, x, baseline, &head);
             let rr = format!("{}", pi); // número de página a la derecha
             let w = fonts::text_w(&rr, 7.2, Font::HelvBold);
             st.text(
                 Font::HelvBold,
                 7.2,
                 p.pal.accent,
-                p.geo.page_w - p.geo.mr - w,
-                p.geo.page_h - p.geo.mt + 22.0,
+                x + width - w,
+                baseline,
                 &rr,
             );
-            st.rect(
-                p.geo.ml,
-                p.geo.page_h - p.geo.mt + 18.0,
-                p.geo.content_w(),
-                0.4,
-                p.pal.rule,
-            );
+            st.rect(x, rule_y, width, 0.4, p.pal.rule);
         }
         // cuerpo colocado
         for pl in &page.placed {
@@ -3757,11 +3817,16 @@ fn emit(
             }
         }
         // folio (en magazine vive en la cornisa: no se duplica abajo)
-        if !page.cover && !show_running {
+        if !page.cover && (!show_running || p.footer_region.is_some()) {
             let folio = format!("{} / {}", pi + 1, n_pages);
             let fw = fonts::text_w(&folio, 8.0, Font::Helv);
-            let fx = (p.geo.page_w - fw) / 2.0;
-            st.text(Font::Helv, 8.0, p.pal.soft, fx, p.geo.mb / 2.0, &folio);
+            let (fx, fy) = p
+                .footer_region
+                .map(|[x, y, width, height]| {
+                    (x + (width - fw) / 2.0, p.geo.page_h - y - height * 0.5)
+                })
+                .unwrap_or(((p.geo.page_w - fw) / 2.0, p.geo.mb / 2.0));
+            st.text(Font::Helv, 8.0, p.pal.soft, fx, fy, &folio);
         }
         used_chars.extend(st.used.iter().copied());
         contents.push(st.buf);
@@ -4592,6 +4657,94 @@ mod tests {
             ),
             (24.0, 24.0, 24.0, 24.0)
         );
+    }
+
+    #[test]
+    fn pdf_resuelve_regiones_de_maestro_y_salto_de_seccion() {
+        let mut style = StyleOverrides::default();
+        style.layout.flow = Some(LayoutFlow::SectionBreak);
+        style.layout.regions.insert(
+            "cover".into(),
+            durero_template::RegionOverrides {
+                role: Some(RegionRole::Cover),
+                rect_pt: Some([20.0, 30.0, 500.0, 700.0]),
+                ..Default::default()
+            },
+        );
+        style.layout.regions.insert(
+            "header".into(),
+            durero_template::RegionOverrides {
+                role: Some(RegionRole::Header),
+                rect_pt: Some([40.0, 25.0, 510.0, 24.0]),
+                ..Default::default()
+            },
+        );
+        style.layout.regions.insert(
+            "footer".into(),
+            durero_template::RegionOverrides {
+                role: Some(RegionRole::Footer),
+                rect_pt: Some([40.0, 800.0, 510.0, 20.0]),
+                ..Default::default()
+            },
+        );
+        let p = resolved_params(Template::Article, false, None, None, &style);
+        assert!(p.section_break && p.cover);
+        assert_eq!(p.cover_region, Some([20.0, 30.0, 500.0, 700.0]));
+        assert_eq!(p.header_region, Some([40.0, 25.0, 510.0, 24.0]));
+        assert_eq!(p.footer_region, Some([40.0, 800.0, 510.0, 20.0]));
+        let cover = cover_geo(&p);
+        assert_eq!((cover.ml, cover.mt), (20.0, 30.0));
+        assert!((cover.mr - 75.28).abs() < 0.01);
+        assert!((cover.mb - 111.89).abs() < 0.01);
+
+        let mut document =
+            doc::parse("title Flujo\n\nsection Una\n\nTexto uno.\n\nsection Dos\n\nTexto dos.\n")
+                .unwrap();
+        let numbering = doc::number_document(&mut document);
+        let values = BTreeMap::new();
+        let ctx = Ctx {
+            values: &values,
+            labels: &numbering.labels,
+            p: &p,
+            mf: MathFonts::sans(),
+            refs: doc::reference_map(&document),
+            numbering: &numbering,
+            template: document.template,
+        };
+        let mut notes = Vec::new();
+        let mut images = Vec::new();
+        let elements = body_els(&document, &ctx, &mut notes, &mut images, None);
+        assert_eq!(
+            elements
+                .iter()
+                .filter(|element| matches!(element, El::PageBreak))
+                .count(),
+            2
+        );
+        let flow = Flow {
+            els: elements,
+            geo: p.geo,
+            bg: None,
+            new_page_before: true,
+            top: None,
+            cover: false,
+        };
+        let mut note_page = BTreeMap::new();
+        let mut anchors = BTreeMap::new();
+        assert_eq!(
+            paginate(&[flow], &BTreeMap::new(), &mut note_page, &mut anchors).len(),
+            2,
+            "dos secciones deben empezar en páginas distintas"
+        );
+
+        let continuous = resolved_params(
+            Template::Article,
+            false,
+            None,
+            None,
+            &StyleOverrides::default(),
+        );
+        assert!(!continuous.section_break);
     }
 
     #[test]
