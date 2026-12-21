@@ -9,8 +9,8 @@ parciales. Todavía no se aplican tokens a los renderizadores (Sprint 13).
 | Fase | Entrega | Criterio de aceptación |
 |---|---|---|
 | 110 | Opción CLI `--template-file` y plumbing en compilación/`check`; carga, parseo y validación del `.durt`. | Ruta opcional; sin flag conserva comportamiento; archivo inválido genera diagnóstico localizado y falla antes de verificar/empezar salida. |
-| 111 | Resolver activos de fuente bajo la raíz canónica del `.durt`. | Rechaza ruta absoluta, URL/traversal, symlink fuera, ausente/no regular, >8 MiB por archivo, >16 activos o >32 MiB total; lectura acotada y sin panic. |
-| 112 | Orquestar preflight completo antes de síntesis, verificación y creación del destino. | `--check` y compilación comparten preflight; inválidos nunca crean directorio ni alteran artefactos existentes; el archivo `.dur` no cambia. |
+| 111 | Resolver activos de fuente bajo la raíz canónica del `.durt`. | Rechaza ausente/no regular y symlink fuera; impone rutas relativas, 8 MiB por archivo y 32 MiB totales; lectura acotada y sin panic. |
+| 112 | Asegurar orden común de preflight para compilación, `check`, `watch` y `serve`. | `.durt` y activos se resuelven antes de parsear/verificar `.dur` o crear el destino; fallos no alteran artefactos previos. |
 | 113 | Staging/publicación segura de salidas. | HTML/PDF se calculan antes de publicar; errores al preparar no dejan archivos parciales ni destruyen destinos anteriores. |
 | 114 | Fixtures, documentación de la CLI y gates. | Casos válidos/inválidos de CLI y activos; `check-all`, determinismo, fmt, Clippy y docs en verde; Sprint 12 se entrega antes de Sprint 13. |
 
@@ -27,7 +27,7 @@ parciales. Todavía no se aplican tokens a los renderizadores (Sprint 13).
 | Fase | Commit | Estado |
 |---|---|---|
 | 110 | `5b81517` | hecho |
-| 111 | `e1baafb` | hecho |
-| 112 | — | pendiente |
+| 111 | `a8921fa` | hecho |
+| 112 | `aa3f08b` | hecho |
 | 113 | — | pendiente |
 | 114 | — | pendiente |

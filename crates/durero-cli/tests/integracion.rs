@@ -1312,6 +1312,93 @@ fn template_file_se_valida_en_check_antes_de_crear_salidas() {
 }
 
 #[test]
+fn template_preflight_resuelve_activos_y_no_toca_salidas_ante_fallo() {
+    let d = tmpdir("template-assets");
+    let source = d.join("doc.dur");
+    let template = d.join("with-font.durt");
+    std::fs::write(&source, DOC_OK).unwrap();
+    std::fs::create_dir(d.join("fonts")).unwrap();
+    std::fs::write(d.join("fonts/body.ttf"), b"bounded test font bytes").unwrap();
+    std::fs::write(
+        &template,
+        "durt_version = 1\nfont.body = \"fonts/body.ttf\"\n",
+    )
+    .unwrap();
+
+    let out_dir = d.join("out");
+    let valid = bin()
+        .arg("check")
+        .arg(&source)
+        .arg("--template-file")
+        .arg(&template)
+        .arg("--out")
+        .arg(&out_dir)
+        .output()
+        .unwrap();
+    assert!(
+        valid.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&valid.stderr)
+    );
+    assert!(!out_dir.exists(), "preflight check no crea el destino");
+
+    let existing = d.join("existing");
+    std::fs::create_dir_all(&existing).unwrap();
+    std::fs::write(existing.join("doc.pdf"), b"old-pdf").unwrap();
+    std::fs::write(existing.join("doc.html"), b"old-html").unwrap();
+    std::fs::write(
+        &template,
+        "durt_version = 1\nfont.body = \"missing/body.ttf\"\n",
+    )
+    .unwrap();
+    let invalid = bin()
+        .arg(&source)
+        .arg("--template-file")
+        .arg(&template)
+        .arg("--out")
+        .arg(&existing)
+        .output()
+        .unwrap();
+    assert_eq!(invalid.status.code(), Some(1));
+    let stderr = String::from_utf8_lossy(&invalid.stderr);
+    assert!(stderr.contains("no se pudo resolver"), "{stderr}");
+    assert_eq!(std::fs::read(existing.join("doc.pdf")).unwrap(), b"old-pdf");
+    assert_eq!(
+        std::fs::read(existing.join("doc.html")).unwrap(),
+        b"old-html"
+    );
+
+    std::fs::write(&source, "calc\n1 +\nend\n").unwrap();
+    let order = bin()
+        .arg(&source)
+        .arg("--template-file")
+        .arg(&template)
+        .arg("--out")
+        .arg(&existing)
+        .output()
+        .unwrap();
+    let order_stderr = String::from_utf8_lossy(&order.stderr);
+    assert!(order_stderr.contains("error[PLA-24]"), "{order_stderr}");
+    assert!(!order_stderr.contains("error[D0900]"), "{order_stderr}");
+    assert_eq!(std::fs::read(existing.join("doc.pdf")).unwrap(), b"old-pdf");
+
+    let oversized = d.join("oversized.durt");
+    std::fs::write(&oversized, vec![b'x'; 64 * 1024 + 1]).unwrap();
+    let oversized_out = d.join("oversized-out");
+    let rejected = bin()
+        .arg(&source)
+        .arg("--template-file")
+        .arg(&oversized)
+        .arg("--out")
+        .arg(&oversized_out)
+        .output()
+        .unwrap();
+    assert_eq!(rejected.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&rejected.stderr).contains("excede el límite"));
+    assert!(!oversized_out.exists());
+}
+
+#[test]
 fn check_no_emite_artefactos() {
     // OUT-12: --check verifica y sale 0 sin escribir HTML ni PDF
     let d = tmpdir("check");
