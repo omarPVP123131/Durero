@@ -23,7 +23,7 @@
 | Fase | Commit | Estado |
 |---|---|---|
 | 105 | `c21b969` | hecho |
-| 106 | por registrar al cerrar la fase | hecho |
-| 107 | — | pendiente |
+| 106 | `1c3b728` | hecho |
+| 107 | por registrar al cerrar la fase | hecho |
 | 108 | — | pendiente |
 | 109 | — | pendiente |

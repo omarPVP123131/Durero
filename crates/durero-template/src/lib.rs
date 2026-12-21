@@ -1,6 +1,7 @@
 //! Parser base para `.durt` v1. Este crate es deliberadamente independiente:
 //! no evalúa código ni introduce dependencias de runtime.
 
+use std::collections::{BTreeMap, HashSet};
 use std::fmt;
 
 /// Valores escalares permitidos por la gramática `.durt` v1.
@@ -27,6 +28,28 @@ pub struct Assignment {
 pub struct ParsedTemplate {
     pub file: String,
     pub assignments: Vec<Assignment>,
+}
+
+/// Modelo que ha superado el esquema de claves y tipos de `.durt` v1.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Template {
+    pub file: String,
+    entries: BTreeMap<String, Assignment>,
+}
+
+impl Template {
+    /// Valor validado para una clave conocida.
+    pub fn get(&self, key: &str) -> Option<&Value> {
+        self.entries.get(key).map(|assignment| &assignment.value)
+    }
+
+    /// Perfil integrado heredado, si `extends` estaba declarado.
+    pub fn base_profile(&self) -> Option<&str> {
+        match self.get("extends") {
+            Some(Value::String(name)) => Some(name),
+            _ => None,
+        }
+    }
 }
 
 /// Error localizado en el archivo de plantilla.
@@ -113,11 +136,7 @@ pub fn parse(file: impl Into<String>, source: &str) -> Result<ParsedTemplate, Ve
         });
     }
 
-    if assignments
-        .first()
-        .map(|a| (a.key.as_str(), a.raw_value.as_str()))
-        != Some(("durt_version", "1"))
-    {
+    if assignments.first().map(|a| a.key.as_str()) != Some("durt_version") {
         diagnostics.push(Diagnostic {
             file: file.clone(),
             line: assignments.first().map(|a| a.line).unwrap_or(1),
@@ -131,6 +150,151 @@ pub fn parse(file: impl Into<String>, source: &str) -> Result<ParsedTemplate, Ve
     } else {
         Err(diagnostics)
     }
+}
+
+impl ParsedTemplate {
+    /// Valida claves, unicidad y tipos; conserva asignaciones fuente para
+    /// diagnósticos posteriores y acceso al modelo ya tipado.
+    pub fn validate(self) -> Result<Template, Vec<Diagnostic>> {
+        let mut diagnostics = Vec::new();
+        let mut seen = HashSet::new();
+        let mut entries = BTreeMap::new();
+
+        for assignment in self.assignments {
+            if !seen.insert(assignment.key.clone()) {
+                diagnostics.push(Diagnostic {
+                    file: self.file.clone(),
+                    line: assignment.line,
+                    key: Some(assignment.key.clone()),
+                    message: "clave duplicada".into(),
+                });
+                continue;
+            }
+            let Some(expected) = value_kind(&assignment.key) else {
+                diagnostics.push(Diagnostic {
+                    file: self.file.clone(),
+                    line: assignment.line,
+                    key: Some(assignment.key.clone()),
+                    message: "clave desconocida para el esquema `.durt` v1".into(),
+                });
+                continue;
+            };
+            if !matches_kind(&assignment.value, expected) {
+                diagnostics.push(Diagnostic {
+                    file: self.file.clone(),
+                    line: assignment.line,
+                    key: Some(assignment.key.clone()),
+                    message: format!("tipo incorrecto; se esperaba {expected}"),
+                });
+                continue;
+            }
+            if assignment.key == "durt_version" && assignment.value != Value::Number(1.0) {
+                diagnostics.push(Diagnostic {
+                    file: self.file.clone(),
+                    line: assignment.line,
+                    key: Some(assignment.key.clone()),
+                    message: "versión de esquema no soportada (se requiere 1)".into(),
+                });
+                continue;
+            }
+            if assignment.key == "extends" {
+                let Value::String(name) = &assignment.value else {
+                    unreachable!("el tipo ya se validó")
+                };
+                if !is_base_profile(name) {
+                    diagnostics.push(Diagnostic {
+                        file: self.file.clone(),
+                        line: assignment.line,
+                        key: Some(assignment.key.clone()),
+                        message: format!("perfil base desconocido: {name:?}"),
+                    });
+                    continue;
+                }
+            }
+            entries.insert(assignment.key.clone(), assignment);
+        }
+
+        if diagnostics.is_empty() {
+            Ok(Template {
+                file: self.file,
+                entries,
+            })
+        } else {
+            Err(diagnostics)
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+enum ValueKind {
+    String,
+    Number,
+    NumberList,
+}
+
+impl fmt::Display for ValueKind {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            ValueKind::String => "cadena",
+            ValueKind::Number => "número",
+            ValueKind::NumberList => "lista numérica",
+        })
+    }
+}
+
+fn value_kind(key: &str) -> Option<ValueKind> {
+    match key {
+        "durt_version"
+        | "page.width_pt"
+        | "page.height_pt"
+        | "layout.body.columns"
+        | "layout.body.gap_pt" => Some(ValueKind::Number),
+        "extends" | "palette.ink" | "palette.accent" | "palette.background" | "palette.soft"
+        | "palette.rule" | "layout.flow" | "font.body" | "font.heading" | "font.caption"
+        | "font.mono" => Some(ValueKind::String),
+        "page.margin_pt" => Some(ValueKind::NumberList),
+        _ => {
+            let parts: Vec<&str> = key.split('.').collect();
+            if parts.len() == 3 && parts[0] == "region" {
+                match parts[2] {
+                    "rect_pt" => Some(ValueKind::NumberList),
+                    "role" => Some(ValueKind::String),
+                    "columns" | "gap_pt" => Some(ValueKind::Number),
+                    _ => None,
+                }
+            } else {
+                None
+            }
+        }
+    }
+}
+
+fn matches_kind(value: &Value, expected: ValueKind) -> bool {
+    matches!(
+        (value, expected),
+        (Value::String(_), ValueKind::String)
+            | (Value::Number(_), ValueKind::Number)
+            | (Value::NumberList(_), ValueKind::NumberList)
+    )
+}
+
+fn is_base_profile(name: &str) -> bool {
+    matches!(
+        name,
+        "article"
+            | "magazine"
+            | "revista"
+            | "apa"
+            | "ieee"
+            | "book"
+            | "libro"
+            | "slides"
+            | "poster"
+            | "poster-a0"
+            | "poster-a1"
+            | "letter"
+            | "memo"
+    )
 }
 
 fn strip_comment(line: &str) -> &str {
@@ -281,6 +445,73 @@ page.margin_pt = [1, 2.5, -3, 4]
         }
         let unescaped_quote = "durt_version = 1\nvalue = \"unescaped \" quote\"\n";
         assert!(parse("bad.durt", unescaped_quote).is_err());
+    }
+
+    #[test]
+    fn valida_esquema_y_expone_tokens_tipados() {
+        let source = r##"durt_version = 1
+extends = "article"
+page.width_pt = 612
+palette.ink = "#112233"
+layout.body.columns = 2
+"##;
+        let template = parse("valida.durt", source).unwrap().validate().unwrap();
+        assert_eq!(template.base_profile(), Some("article"));
+        assert_eq!(template.get("page.width_pt"), Some(&Value::Number(612.0)));
+        assert_eq!(
+            template.get("layout.body.columns"),
+            Some(&Value::Number(2.0))
+        );
+    }
+
+    #[test]
+    fn rechaza_claves_desconocidas_duplicadas_y_tipos_incorrectos() {
+        let source = r#"durt_version = 1
+page.width_pt = 612
+page.width_pt = 600
+surprise.key = true
+palette.ink = 7
+"#;
+        let errors = parse("schema.durt", source)
+            .unwrap()
+            .validate()
+            .unwrap_err();
+        assert_eq!(errors.len(), 3);
+        assert!(errors
+            .iter()
+            .any(|e| e.message == "clave duplicada" && e.line == 3));
+        assert!(errors
+            .iter()
+            .any(|e| e.message.contains("clave desconocida") && e.line == 4));
+        assert!(errors
+            .iter()
+            .any(|e| e.message.contains("tipo incorrecto") && e.line == 5));
+    }
+
+    #[test]
+    fn version_y_perfil_base_desconocidos_se_rechazan() {
+        let version = parse(
+            "future.durt",
+            r#"durt_version = 2
+extends = "article"
+"#,
+        )
+        .unwrap()
+        .validate()
+        .unwrap_err();
+        assert!(version.iter().any(|e| e.message.contains("no soportada")));
+        let base = parse(
+            "base.durt",
+            r#"durt_version = 1
+extends = "unknown"
+"#,
+        )
+        .unwrap()
+        .validate()
+        .unwrap_err();
+        assert!(base
+            .iter()
+            .any(|e| e.message.contains("perfil base desconocido")));
     }
 
     #[test]
