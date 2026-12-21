@@ -535,6 +535,12 @@ fn params(t: Template) -> P {
     }
 }
 
+/// Dimensiones de lienzo del perfil integrado, en puntos PDF.
+pub fn default_page_size(template: Template) -> (f64, f64) {
+    let geo = params(template).geo;
+    (geo.page_w, geo.page_h)
+}
+
 fn resolved_params(
     template: Template,
     dark: bool,

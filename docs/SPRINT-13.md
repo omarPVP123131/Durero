@@ -28,6 +28,6 @@ paleta validados por `.durt`, respetando herencia de perfil y flags explícitos.
 |---|---|---|
 | 115 | `87b4a04` | hecho |
 | 116 | `fcecf83` | hecho |
-| 117 | — | pendiente |
+| 117 | `c30e942` | hecho |
 | 118 | — | pendiente |
 | 119 | — | pendiente |

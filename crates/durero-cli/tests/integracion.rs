@@ -1312,6 +1312,58 @@ fn template_file_se_valida_en_check_antes_de_crear_salidas() {
 }
 
 #[test]
+fn template_file_aplica_tokens_tipados_al_html_y_flags_de_geometria_al_final() {
+    let d = tmpdir("template-style-html");
+    let source = d.join("doc.dur");
+    let style = d.join("style.durt");
+    std::fs::write(&source, DOC_OK).unwrap();
+    std::fs::write(
+        &style,
+        r##"durt_version = 1
+extends = "article"
+page.width_pt = 420
+page.height_pt = 700
+page.margin_pt = [20, 30, 40, 50]
+palette.ink = "#123456"
+palette.accent = "#abcdef"
+palette.background = "#fafbfc"
+palette.soft = "#667788"
+palette.rule = "#99aabb"
+"##,
+    )
+    .unwrap();
+    let result = bin()
+        .arg(&source)
+        .arg("--html")
+        .arg("--template-file")
+        .arg(&style)
+        .arg("--page-size")
+        .arg("A4")
+        .arg("--margin")
+        .arg("12")
+        .arg("--out")
+        .arg(&d)
+        .output()
+        .unwrap();
+    assert!(
+        result.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let html = std::fs::read_to_string(d.join("doc.html")).unwrap();
+    assert!(html.contains("size: 420.00pt 700.00pt"), "{html}");
+    assert!(
+        html.contains("margin: 20.00pt 30.00pt 40.00pt 50.00pt"),
+        "{html}"
+    );
+    for color in ["#123456", "#abcdef", "#fafbfc", "#667788", "#99aabb"] {
+        assert!(html.contains(color), "missing {color}");
+    }
+    assert!(html.rfind("size: A4").unwrap() > html.find("size: 420.00pt").unwrap());
+    assert!(html.rfind("margin: 12.00pt").unwrap() > html.find("margin: 20.00pt").unwrap());
+}
+
+#[test]
 fn template_preflight_resuelve_activos_y_no_toca_salidas_ante_fallo() {
     let d = tmpdir("template-assets");
     let source = d.join("doc.dur");

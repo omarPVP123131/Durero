@@ -879,6 +879,7 @@ fn run(
     let t_all = Instant::now();
     let mut timing_values: Vec<(String, f64)> = Vec::new();
     let mut resolved_assets = None;
+    let mut style_overrides = None;
     if let Some(template_path) = &template_file {
         let file = match std::fs::File::open(template_path) {
             Ok(file) => file,
@@ -947,6 +948,7 @@ fn run(
                 return EXIT_DOCUMENT;
             }
         };
+        style_overrides = Some(template_model.style_overrides());
         resolved_assets = Some(
             match template_assets::resolve(template_path, &template_model) {
                 Ok(assets) => {
@@ -1264,6 +1266,7 @@ fn run(
         theme,
         page_size,
         margin,
+        style_overrides.as_ref(),
     );
     let html_name = format!("{}.html", stem);
     let html_path = dir.join(&html_name);
@@ -1630,6 +1633,7 @@ fn render_html(
     theme: &str,
     page_size: Option<&str>,
     margin: Option<f64>,
+    style: Option<&template::StyleOverrides>,
 ) -> String {
     let cx = Ctx {
         values,
@@ -1892,9 +1896,12 @@ fn render_html(
         })
         .collect();
 
+    let style_css = style
+        .map(|style| template_style_css(style, docm.template, theme))
+        .unwrap_or_default();
     format!(
         "<!doctype html>\n<html lang=\"es\">\n<head>\n<meta charset=\"utf-8\">\n\
-<title>Documento verificable</title>\n<style>{}{}{}{}{}</style>\n</head>\n<body class=\"template-{} theme-{}\">\n\
+<title>Documento verificable</title>\n<style>{}{}{}{}{}{}</style>\n</head>\n<body class=\"template-{} theme-{}\">\n\
 <main>\n{}</main>\n\
 <footer>\n<details><summary>Verificación (Durero {}, Ábada rc.1)</summary>\n\
 <p>Los valores de este documento no se transcribieron: fueron calculados y verificados por Ábada antes de componerse.</p>\n\
@@ -1904,6 +1911,7 @@ fn render_html(
         CSS,
         template_css(docm.template),
         theme_css(theme),
+        style_css,
         page_size_css(page_size),
         margin_css(margin),
         docm.template.name(),
@@ -1913,6 +1921,82 @@ fn render_html(
         vars.join("\n"),
         contracts.join("\n"),
     )
+}
+
+/// Genera CSS solo desde tokens tipados; no evalúa ni interpola texto del `.durt`.
+fn template_style_css(
+    style: &template::StyleOverrides,
+    profile: doc::Template,
+    theme: &str,
+) -> String {
+    let mut css = String::new();
+    if style.page_width_pt.is_some() || style.page_height_pt.is_some() {
+        let (base_width, base_height) = durero_pdf::default_page_size(profile);
+        let width = style.page_width_pt.unwrap_or(base_width);
+        let height = style.page_height_pt.unwrap_or(base_height);
+        css.push_str(&format!(
+            "@page {{ size: {:.2}pt {:.2}pt; }}",
+            width, height
+        ));
+    }
+    if let Some([top, right, bottom, left]) = style.margins_pt {
+        css.push_str(&format!(
+            "@page {{ margin: {:.2}pt {:.2}pt {:.2}pt {:.2}pt; }}",
+            top, right, bottom, left
+        ));
+    }
+    // El modo oscuro explícito conserva su paleta de contraste; coincide con PDF.
+    if theme != "dark" {
+        let scope = format!("body.template-{}", profile.name());
+        if let Some(color) = style.palette.background {
+            css.push_str(&format!(
+                "{} {{ background-color: {}; }}",
+                scope,
+                css_rgb(color)
+            ));
+        }
+        if let Some(color) = style.palette.ink {
+            css.push_str(&format!(
+                "{}, {} main {{ color: {}; }}",
+                scope,
+                scope,
+                css_rgb(color)
+            ));
+        }
+        if let Some(color) = style.palette.accent {
+            css.push_str(&format!(
+                "{} h1.doc, {} h1:not(.doc), {} h2, {} h3, {} h4, {} a, {} .figlabel {{ color: {}; }}",
+                scope,
+                scope,
+                scope,
+                scope,
+                scope,
+                scope,
+                scope,
+                css_rgb(color)
+            ));
+        }
+        if let Some(color) = style.palette.soft {
+            css.push_str(&format!(
+                "{} .byline, {} figcaption {{ color: {}; }}",
+                scope,
+                scope,
+                css_rgb(color)
+            ));
+        }
+        if let Some(color) = style.palette.rule {
+            let color = css_rgb(color);
+            css.push_str(&format!(
+                "{} h1.doc, {} h2, {} figure, {} table, {} th, {} td, {} blockquote {{ border-color: {}; }}",
+                scope, scope, scope, scope, scope, scope, scope, color
+            ));
+        }
+    }
+    css
+}
+
+fn css_rgb(color: template::Rgb) -> String {
+    format!("#{:02x}{:02x}{:02x}", color.red, color.green, color.blue)
 }
 
 /// Tema oscuro común para las plantillas; la paleta PDF se configura por separado.
@@ -2137,3 +2221,73 @@ footer { max-width: 700px; margin: 2rem auto 0; padding: 0 1.5rem 4rem; font-siz
 details { border-top: 1px solid #ddd; padding: 1rem 0; }
 summary { cursor: pointer; font-weight: 600; }
 "#;
+
+#[cfg(test)]
+mod template_style_tests {
+    use super::*;
+
+    fn sample_style() -> template::StyleOverrides {
+        template::StyleOverrides {
+            page_width_pt: Some(420.0),
+            page_height_pt: Some(700.0),
+            margins_pt: Some([20.0, 30.0, 40.0, 50.0]),
+            palette: template::PaletteOverrides {
+                ink: Some(template::Rgb {
+                    red: 0x12,
+                    green: 0x34,
+                    blue: 0x56,
+                }),
+                accent: Some(template::Rgb {
+                    red: 0xab,
+                    green: 0xcd,
+                    blue: 0xef,
+                }),
+                background: Some(template::Rgb {
+                    red: 0xfa,
+                    green: 0xfb,
+                    blue: 0xfc,
+                }),
+                soft: Some(template::Rgb {
+                    red: 0x66,
+                    green: 0x77,
+                    blue: 0x88,
+                }),
+                rule: Some(template::Rgb {
+                    red: 0x99,
+                    green: 0xaa,
+                    blue: 0xbb,
+                }),
+            },
+            ..template::StyleOverrides::default()
+        }
+    }
+
+    #[test]
+    fn css_de_tokens_compartidos_emite_geometria_y_colores_tipados() {
+        let css = template_style_css(&sample_style(), doc::Template::Article, "light");
+        assert!(css.contains("size: 420.00pt 700.00pt"));
+        assert!(css.contains("margin: 20.00pt 30.00pt 40.00pt 50.00pt"));
+        assert!(css.contains("color: #123456"));
+        assert!(css.contains("color: #abcdef"));
+        assert!(css.contains("background-color: #fafbfc"));
+        assert!(css.contains("color: #667788"));
+        assert!(css.contains("border-color: #99aabb"));
+    }
+
+    #[test]
+    fn flags_de_geometria_se_aplican_despues_de_tokens_y_dark_conserva_contraste() {
+        let css = format!(
+            "{}{}{}",
+            template_style_css(&sample_style(), doc::Template::Article, "light"),
+            page_size_css(Some("A4")),
+            margin_css(Some(18.0)),
+        );
+        assert!(css.rfind("size: A4").unwrap() > css.find("size: 420.00pt").unwrap());
+        assert!(css.rfind("margin: 18.00pt").unwrap() > css.find("margin: 20.00pt").unwrap());
+
+        let dark = template_style_css(&sample_style(), doc::Template::Article, "dark");
+        assert!(!dark.contains("#123456"));
+        assert!(!dark.contains("#fafbfc"));
+        assert!(dark.contains("size: 420.00pt 700.00pt"));
+    }
+}
