@@ -88,11 +88,21 @@ impl Template {
             Some(Value::String(value)) => LayoutFlow::from_name(value),
             _ => None,
         };
+        let font_path = |key: &str| match self.get(key) {
+            Some(Value::String(value)) => Some(value.clone()),
+            _ => None,
+        };
         StyleOverrides {
             base_profile: self.base_profile().map(str::to_owned),
             page_width_pt: number("page.width_pt"),
             page_height_pt: number("page.height_pt"),
             margins_pt,
+            fonts: FontOverrides {
+                body: font_path("font.body"),
+                heading: font_path("font.heading"),
+                caption: font_path("font.caption"),
+                mono: font_path("font.mono"),
+            },
             layout: LayoutOverrides {
                 body_columns: number("layout.body.columns").map(|value| value as u8),
                 body_gap_pt: number("layout.body.gap_pt"),
@@ -203,6 +213,15 @@ pub struct LayoutOverrides {
     pub regions: BTreeMap<String, RegionOverrides>,
 }
 
+/// Rutas locales declaradas para roles de fuente; ausencia significa heredar.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct FontOverrides {
+    pub body: Option<String>,
+    pub heading: Option<String>,
+    pub caption: Option<String>,
+    pub mono: Option<String>,
+}
+
 /// Overrides de estilo declarativos extraídos de un `Template` validado.
 /// Los campos ausentes se heredan del perfil base.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -212,6 +231,7 @@ pub struct StyleOverrides {
     pub page_height_pt: Option<f64>,
     /// Orden: superior, derecho, inferior, izquierdo.
     pub margins_pt: Option<[f64; 4]>,
+    pub fonts: FontOverrides,
     pub layout: LayoutOverrides,
     pub palette: PaletteOverrides,
 }
@@ -1265,6 +1285,34 @@ palette.accent = "#2676C9"
             })
         );
         assert_eq!(style.palette.background, None);
+    }
+
+    #[test]
+    fn proyecta_roles_de_fuente_tipados_sin_interpretar_rutas() {
+        let template = parse(
+            "fonts.durt",
+            r#"durt_version = 1
+font.body = "fonts/body.ttf"
+font.heading = "fonts/head.otf"
+font.caption = "captions.ttf"
+font.mono = "code.ttf"
+"#,
+        )
+        .unwrap()
+        .validate()
+        .unwrap();
+        let fonts = template.style_overrides().fonts;
+        assert_eq!(fonts.body.as_deref(), Some("fonts/body.ttf"));
+        assert_eq!(fonts.heading.as_deref(), Some("fonts/head.otf"));
+        assert_eq!(fonts.caption.as_deref(), Some("captions.ttf"));
+        assert_eq!(fonts.mono.as_deref(), Some("code.ttf"));
+
+        let inherited = parse("empty.durt", "durt_version = 1\n")
+            .unwrap()
+            .validate()
+            .unwrap()
+            .style_overrides();
+        assert_eq!(inherited.fonts, FontOverrides::default());
     }
 
     #[test]

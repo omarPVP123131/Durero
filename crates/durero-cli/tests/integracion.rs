@@ -19,6 +19,12 @@ fn template_fixture(name: &str) -> std::path::PathBuf {
         .join(name)
 }
 
+fn font_fixture(name: &str) -> std::path::PathBuf {
+    std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../test-assets/fonts")
+        .join(name)
+}
+
 struct JsonParser<'a> {
     bytes: &'a [u8],
     pos: usize,
@@ -1561,7 +1567,11 @@ fn template_preflight_resuelve_activos_y_no_toca_salidas_ante_fallo() {
     let template = d.join("with-font.durt");
     std::fs::write(&source, DOC_OK).unwrap();
     std::fs::create_dir(d.join("fonts")).unwrap();
-    std::fs::write(d.join("fonts/body.ttf"), b"bounded test font bytes").unwrap();
+    std::fs::copy(
+        font_fixture("LiberationSans-Regular.ttf"),
+        d.join("fonts/body.ttf"),
+    )
+    .unwrap();
     std::fs::write(
         &template,
         "durt_version = 1\nfont.body = \"fonts/body.ttf\"\n",

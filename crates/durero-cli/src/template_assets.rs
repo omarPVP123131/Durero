@@ -207,6 +207,14 @@ pub fn resolve(
                 format!("el activo excede el límite de {MAX_ASSET_BYTES} bytes"),
             )]);
         }
+        durero_pdf::ttf::Ttf::parse(&bytes).map_err(|error| {
+            vec![diagnostic(
+                template,
+                line,
+                key,
+                format!("fuente TrueType no utilizable: {error}"),
+            )]
+        })?;
         total_bytes = total_bytes.checked_add(bytes.len()).ok_or_else(|| {
             vec![diagnostic(
                 template,
@@ -249,6 +257,9 @@ fn diagnostic(template: &Template, line: usize, key: &str, message: String) -> D
 mod tests {
     use super::*;
 
+    const TEST_FONT: &[u8] =
+        include_bytes!("../../../test-assets/fonts/LiberationSans-Regular.ttf");
+
     fn temp_root(label: &str) -> PathBuf {
         let path = std::env::temp_dir().join(format!(
             "durero-assets-{label}-{}-{}",
@@ -275,12 +286,12 @@ mod tests {
     fn resuelve_activo_relativo_y_normaliza_separadores() {
         let root = temp_root("relative");
         fs::create_dir_all(root.join("fonts")).unwrap();
-        fs::write(root.join("fonts/body.ttf"), b"font bytes").unwrap();
+        fs::write(root.join("fonts/body.ttf"), TEST_FONT).unwrap();
         let (template_path, model) = parse_template(&root, "font.body = \"fonts\\\\body.ttf\"\n");
         let assets = resolve(&template_path, &model).unwrap();
         assert_eq!(assets.files.len(), 1);
         let asset = assets.get("font.body").unwrap();
-        assert_eq!(asset.bytes, b"font bytes");
+        assert_eq!(asset.bytes, TEST_FONT);
         assert!(asset
             .canonical_path
             .starts_with(root.canonicalize().unwrap()));
@@ -291,18 +302,15 @@ mod tests {
     fn reutiliza_una_lectura_para_el_mismo_activo_de_fuente() {
         let root = temp_root("deduplicated");
         fs::create_dir_all(root.join("fonts")).unwrap();
-        fs::write(root.join("fonts/shared.ttf"), b"shared font bytes").unwrap();
+        fs::write(root.join("fonts/shared.ttf"), TEST_FONT).unwrap();
         let (template_path, model) = parse_template(
             &root,
             "font.body = \"fonts/shared.ttf\"\nfont.heading = \"fonts/shared.ttf\"\n",
         );
         let assets = resolve(&template_path, &model).unwrap();
         assert_eq!(assets.files.len(), 1);
-        assert_eq!(assets.get("font.body").unwrap().bytes, b"shared font bytes");
-        assert_eq!(
-            assets.get("font.heading").unwrap().bytes,
-            b"shared font bytes"
-        );
+        assert_eq!(assets.get("font.body").unwrap().bytes, TEST_FONT);
+        assert_eq!(assets.get("font.heading").unwrap().bytes, TEST_FONT);
         let _ = fs::remove_dir_all(root);
     }
 
@@ -333,6 +341,17 @@ mod tests {
         assert!(errors[0].message.contains("fuera del directorio"));
         let _ = fs::remove_dir_all(root);
         let _ = fs::remove_dir_all(outside);
+    }
+
+    #[test]
+    fn rechaza_fuente_no_true_type_durante_el_preflight() {
+        let root = temp_root("invalid-font-binary");
+        fs::write(root.join("bad.ttf"), b"not a font").unwrap();
+        let (template_path, model) = parse_template(&root, "font.body = \"bad.ttf\"\n");
+        let errors = resolve(&template_path, &model).unwrap_err();
+        assert_eq!(errors[0].key.as_deref(), Some("font.body"));
+        assert!(errors[0].message.contains("TrueType no utilizable"));
+        let _ = fs::remove_dir_all(root);
     }
 
     #[test]

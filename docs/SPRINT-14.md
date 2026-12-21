@@ -44,4 +44,4 @@ falla antes de crear salidas. `CARGO_PROFILE_TEST_DEBUG=0 cargo test -p durero-c
 (17), `cargo test -p durero-pdf --locked` (22), Clippy del workspace y
 `CARGO_PROFILE_TEST_DEBUG=0 bash tools/check-all.sh` → **check-all: OK**.
 
-No se inicia Sprint 15 sin presentar el cierre de Sprint 14 y recibir aprobación expresa.
+Cierre presentado y aprobado expresamente; Sprint 15 inició en `docs/SPRINT-15.md`.
