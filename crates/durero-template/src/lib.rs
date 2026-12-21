@@ -3,17 +3,27 @@
 
 use std::fmt;
 
-/// Asignación sin interpretar, conservada con su ubicación de origen.
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// Valores escalares permitidos por la gramática `.durt` v1.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Value {
+    String(String),
+    Bool(bool),
+    Number(f64),
+    NumberList(Vec<f64>),
+}
+
+/// Asignación tipada, conservada con su texto y ubicación de origen.
+#[derive(Clone, Debug, PartialEq)]
 pub struct Assignment {
     pub key: String,
     pub raw_value: String,
+    pub value: Value,
     pub line: usize,
 }
 
 /// Resultado sintáctico del archivo. La validación tipada del esquema se añade
 /// en capas posteriores; las asignaciones conservan el orden de entrada.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct ParsedTemplate {
     pub file: String,
     pub assignments: Vec<Assignment>,
@@ -40,9 +50,9 @@ impl fmt::Display for Diagnostic {
 
 impl std::error::Error for Diagnostic {}
 
-/// Parsea la forma básica `clave = valor` y exige `durt_version = 1` como
-/// primera asignación. Los comentarios completos `# ...` y líneas vacías se
-/// ignoran. En esta fase los valores permanecen como texto crudo.
+/// Parsea `clave = valor` y exige `durt_version = 1` como primera asignación.
+/// Los valores se convierten a escalares tipados; comentarios `#` fuera de
+/// strings y líneas vacías se ignoran.
 pub fn parse(file: impl Into<String>, source: &str) -> Result<ParsedTemplate, Vec<Diagnostic>> {
     let file = file.into();
     let mut assignments = Vec::new();
@@ -50,8 +60,8 @@ pub fn parse(file: impl Into<String>, source: &str) -> Result<ParsedTemplate, Ve
 
     for (index, raw_line) in source.lines().enumerate() {
         let line_no = index + 1;
-        let line = raw_line.trim();
-        if line.is_empty() || line.starts_with('#') {
+        let line = strip_comment(raw_line).trim();
+        if line.is_empty() {
             continue;
         }
         let Some((raw_key, raw_value)) = line.split_once('=') else {
@@ -83,9 +93,22 @@ pub fn parse(file: impl Into<String>, source: &str) -> Result<ParsedTemplate, Ve
             });
             continue;
         }
+        let parsed_value = match parse_value(value) {
+            Ok(value) => value,
+            Err(message) => {
+                diagnostics.push(Diagnostic {
+                    file: file.clone(),
+                    line: line_no,
+                    key: Some(key.to_owned()),
+                    message,
+                });
+                continue;
+            }
+        };
         assignments.push(Assignment {
             key: key.to_owned(),
             raw_value: value.to_owned(),
+            value: parsed_value,
             line: line_no,
         });
     }
@@ -110,6 +133,106 @@ pub fn parse(file: impl Into<String>, source: &str) -> Result<ParsedTemplate, Ve
     }
 }
 
+fn strip_comment(line: &str) -> &str {
+    let mut quoted = false;
+    let mut escaped = false;
+    for (index, ch) in line.char_indices() {
+        if quoted {
+            if escaped {
+                escaped = false;
+            } else if ch == '\\' {
+                escaped = true;
+            } else if ch == '"' {
+                quoted = false;
+            }
+        } else if ch == '"' {
+            quoted = true;
+        } else if ch == '#' {
+            return &line[..index];
+        }
+    }
+    line
+}
+
+fn parse_value(raw: &str) -> Result<Value, String> {
+    if raw.starts_with('"') {
+        return parse_string(raw).map(Value::String);
+    }
+    match raw {
+        "true" => return Ok(Value::Bool(true)),
+        "false" => return Ok(Value::Bool(false)),
+        _ => {}
+    }
+    if raw.starts_with('[') || raw.ends_with(']') {
+        if !(raw.starts_with('[') && raw.ends_with(']')) {
+            return Err("lista numérica sin corchete de cierre/apertura".into());
+        }
+        let inner = &raw[1..raw.len() - 1];
+        if inner.trim().is_empty() {
+            return Ok(Value::NumberList(Vec::new()));
+        }
+        let mut values = Vec::new();
+        for item in inner.split(',') {
+            let item = item.trim();
+            if item.is_empty() {
+                return Err("elemento vacío en lista numérica".into());
+            }
+            values.push(parse_number(item)?);
+        }
+        return Ok(Value::NumberList(values));
+    }
+    parse_number(raw).map(Value::Number)
+}
+
+fn parse_string(raw: &str) -> Result<String, String> {
+    if raw.len() < 2 || !raw.ends_with('"') {
+        return Err("cadena sin comilla doble de cierre".into());
+    }
+    let body = &raw[1..raw.len() - 1];
+    let mut chars = body.chars();
+    let mut out = String::with_capacity(body.len());
+    while let Some(ch) = chars.next() {
+        if ch == '\\' {
+            match chars.next() {
+                Some('\\') => out.push('\\'),
+                Some('"') => out.push('"'),
+                _ => return Err("escape no permitido; solo se admiten `\\\\` y `\\\"`".into()),
+            }
+        } else if ch == '"' {
+            return Err("comilla interior sin escape en cadena".into());
+        } else if ch.is_control() {
+            return Err("carácter de control no permitido en cadena".into());
+        } else {
+            out.push(ch);
+        }
+    }
+    Ok(out)
+}
+
+fn parse_number(raw: &str) -> Result<f64, String> {
+    let bytes = raw.as_bytes();
+    let mut digits = 0usize;
+    let mut dots = 0usize;
+    for (index, byte) in bytes.iter().enumerate() {
+        match byte {
+            b'+' | b'-' if index == 0 => {}
+            b'0'..=b'9' => digits += 1,
+            b'.' => dots += 1,
+            _ => return Err(format!("número decimal inválido: {raw:?}")),
+        }
+    }
+    if digits == 0 || dots > 1 {
+        return Err(format!("número decimal inválido: {raw:?}"));
+    }
+    let number = raw
+        .parse::<f64>()
+        .map_err(|_| format!("número decimal inválido: {raw:?}"))?;
+    if !number.is_finite() {
+        return Err("el número debe ser finito".into());
+    }
+    Ok(number)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -126,6 +249,38 @@ mod tests {
         assert_eq!(parsed.assignments[0].key, "durt_version");
         assert_eq!(parsed.assignments[1].line, 3);
         assert_eq!(parsed.assignments[1].raw_value, "\"article\"");
+        assert_eq!(parsed.assignments[1].value, Value::String("article".into()));
+    }
+
+    #[test]
+    fn tipa_strings_booleanos_numeros_y_listas_y_respeta_comentarios() {
+        let source = r#"durt_version = 1
+note = "quote: \" and slash: \\ # inside" # outside
+flag = true
+page.width_pt = 612.5
+page.margin_pt = [1, 2.5, -3, 4]
+"#;
+        let parsed = parse("tipos.durt", source).unwrap();
+        assert_eq!(
+            parsed.assignments[1].value,
+            Value::String("quote: \" and slash: \\ # inside".into())
+        );
+        assert_eq!(parsed.assignments[2].value, Value::Bool(true));
+        assert_eq!(parsed.assignments[3].value, Value::Number(612.5));
+        assert_eq!(
+            parsed.assignments[4].value,
+            Value::NumberList(vec![1.0, 2.5, -3.0, 4.0])
+        );
+    }
+
+    #[test]
+    fn rechaza_escapes_y_numeros_no_decimales_o_no_finitos() {
+        for value in [r#""bad\n""#, "NaN", "1e3", "[1,]"] {
+            let source = format!("durt_version = 1\nvalue = {value}\n");
+            assert!(parse("bad.durt", &source).is_err(), "aceptó {value}");
+        }
+        let unescaped_quote = "durt_version = 1\nvalue = \"unescaped \" quote\"\n";
+        assert!(parse("bad.durt", unescaped_quote).is_err());
     }
 
     #[test]
