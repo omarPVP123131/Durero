@@ -15,6 +15,12 @@ required = (
     "layout.body.columns = 2",
     'layout.flow = "continuous"',
     'font.body = "fonts/Body.ttf"',
+    "TrueType outlines",
+    "firma y tablas corresponden a ese mismo formato TrueType con `glyf/loca`",
+    "OpenType con firma `OTTO` y contornos CFF (`CFF `) o CFF2 no está soportado",
+    "`OS/2.fsType`",
+    "embedding restringido (`0x0002`)",
+    "8 MiB",
 )
 for text in required:
     assert text in flat, f"RFC-0012: falta cláusula o ejemplo: {text}"

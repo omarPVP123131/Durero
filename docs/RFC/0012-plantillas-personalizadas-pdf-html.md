@@ -94,10 +94,35 @@ código arbitrario del archivo de estilo.
   Los mismos conceptos deben mapearse a composición PDF y a estructura/CSS HTML;
   no se permite ejecutar lógica ni insertar marcado arbitrario.
 - Roles de fuente (cuerpo, títulos, captions y monoespaciada) pueden apuntar a
-  archivos `.ttf`/`.otf` relativos al `.durt`. La implementación debe validar
-  formato, tamaño y ruta, incrustar fuentes permitidas en PDF y hacerlas
-  disponibles localmente en HTML sin llamadas de red. La compatibilidad de
-  contornos OTF se debe comprobar; formatos no soportados se rechazan claramente.
+  archivos `.ttf`/`.otf` relativos al `.durt`, sujetos al contrato de contornos
+  siguiente. Se valida el contenido binario, no solo la extensión.
+
+### Contornos de fuente admitidos
+
+- El lector/subset actual de PDF requiere las tablas `head`, `hhea`, `hmtx`,
+  `maxp`, `cmap`, `loca` y `glyf`; acepta sfnt `0x00010000` o `true`. Por tanto,
+  el contrato inicial admite **TrueType outlines**. La extensión `.ttf` es la
+  forma recomendada; un archivo con extensión `.otf` se acepta únicamente si su
+  firma y tablas corresponden a ese mismo formato TrueType con `glyf/loca` y
+  pasa las mismas validaciones. La extensión por sí sola no habilita el archivo.
+- OpenType con firma `OTTO` y contornos CFF (`CFF `) o CFF2 no está soportado:
+  no se convierte ni se interpreta como TrueType y se rechaza con diagnóstico
+  que identifique formato/tabla no compatible. Tampoco se declaran soportadas
+  fuentes variables, colecciones TTC/OTC, color, bitmap-only ni outlines
+  variables hasta contar con lector, subsetter y fixtures específicos.
+- Antes de incrustar un subset PDF se valida `OS/2.fsType`: se rechaza embedding
+  restringido (`0x0002`), bitmap-only (`0x0200`) y no-subsetting (`0x0100`), ya que
+  Durero produce subset TrueType. La falta de `OS/2` o una tabla truncada produce
+  error, no una suposición permisiva. La persona usuaria debe tener derecho a
+  redistribuir cada fuente; los bits de `fsType` no reemplazan la licencia.
+- HTML solo referencia un activo local validado dentro del paquete de salida;
+  no usa URL externa ni `data:` para fuentes. Se registra su ruta relativa y se
+  copia junto al HTML; la licencia de la fuente debe acompañar el activo cuando
+  lo exija. En PDF el subset permitido se incrusta en el documento.
+- Cada archivo fuente queda sujeto al límite de 8 MiB, a verificación de límites
+  de todas las tablas y a una lista de Unicode usada por el subset. Cualquier
+  formato/capacidad no enumerada se rechaza claramente, nunca se degrada en
+  silencio.
 
 ### Precedencia y renderizado
 
