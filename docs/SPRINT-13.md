@@ -31,7 +31,7 @@ de Sprint 14.
 | 116 | `cd0b906` | hecho |
 | 117 | `8ae626d` | hecho |
 | 118 | `e47323a` | hecho |
-| 119 | `c44f7ee` | hecho |
+| 119 | `95be22d` | hecho |
 
 **Validación final:** el fixture compartido
 `crates/durero-cli/tests/fixtures/tokens-compartidos.durt` se verifica en PDF y

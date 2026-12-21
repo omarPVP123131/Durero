@@ -369,7 +369,7 @@ CI/Assets verdes.
 | 116 | Geometría y paleta PDF | `cd0b906` |
 | 117 | Geometría y paleta HTML | `8ae626d` |
 | 118 | Herencia de perfil y prioridad de flags | `e47323a` |
-| 119 | Fixture compartido, documentación y gates | `c44f7ee` |
+| 119 | Fixture compartido, documentación y gates | `95be22d` |
 
 El cierre de Sprint 13 se presenta para aprobación antes de iniciar Sprint 14.
 
