@@ -1,6 +1,7 @@
 //! `durero-pdf::tounicode` — mapas `/ToUnicode` para las fuentes base (PDF-12).
 //!
-//! Las 9 fuentes base (Helvetica ×4, Times ×4 con `WinAnsiEncoding`, y Symbol)
+//! Las 9 fuentes editoriales (Helvetica ×4, Times ×4 con `WinAnsiEncoding`, y
+//! Symbol), más Courier para código literal,
 //! no se incrustan: el lector usa su tabla de glifos. Sin `/ToUnicode`, copiar
 //! texto de un PDF saca `—`, `–`, `«»`, `€` y las letras griegas/matemáticas de
 //! Symbol mal o como `?`. Aquí se generan los CMap que mapean cada byte usado

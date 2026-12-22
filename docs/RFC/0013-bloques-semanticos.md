@@ -1,6 +1,6 @@
 # RFC 0013 — Bloques semánticos `quote`, `note` y `code`
 
-- Estado: Aceptada · Fecha: 2026-12-17 · Autor: mantenedor · Fase(s): 130–134
+- Estado: Implementada · Fecha: 2026-12-17 · Autor: mantenedor · Fase(s): 130–134
 - Versión objetivo: v0.3.0
 
 ## Motivación
@@ -57,10 +57,12 @@ end
   soportadas. No admiten directivas ni bloques dentro; una palabra clave de
   bloque en columna 1 antes del terminador produce error localizado, no abre un
   bloque anidado.
-- `code` conserva cada línea literalmente, incluidos espacios iniciales y
-  signos de puntuación; no interpreta interpolaciones, enlaces, math ni marcas
-  en línea. Se normalizan terminadores CRLF/LF como ya hace el lector de
-  documentos; no se agrega una línea final sintética.
+- `code` conserva cada línea literalmente en el AST, incluidos espacios
+  iniciales y signos de puntuación; no interpreta interpolaciones, enlaces,
+  math ni marcas en línea. Se normalizan terminadores CRLF/LF como ya hace el
+  lector; no se agrega una línea final sintética. PDF expande cada tab a cuatro
+  espacios para su composición monoespaciada; HTML/EPUB preservan el tab dentro
+  de `<pre>`.
 - Los bloques vacíos son válidos. `note` con título vacío tras espacios se
   trata como nota sin título. Un identificador de lenguaje inválido, argumento
   extra o `end` ausente genera `D0900` en la línea del problema. No hay cierres

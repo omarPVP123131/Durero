@@ -15,6 +15,9 @@
 (kw_table) @keyword
 (kw_figure) @keyword
 (kw_references) @keyword
+(kw_quote) @keyword
+(kw_note) @keyword
+(kw_code) @keyword
 (kw_end) @keyword
 
 (heading_line) @markup.heading
@@ -30,3 +33,6 @@
 (cite) @function.cite
 (math_inline) @string.special
 (footnote) @markup.quote
+(quote_block) @markup.quote
+(note_block) @markup.note
+(code_block) @markup.raw

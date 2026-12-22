@@ -4218,7 +4218,7 @@ fn emit(
     // Sin roles personalizados se conserva el layout histórico de objetos.
     // Cada subset de rol agrega fuente, descriptor, FontFile2 y ToUnicode.
     let n_font_objs = if sub_opt.is_some() {
-        6
+        7
     } else if role_subsets.is_empty() {
         FONT_OBJS.len() + 2
     } else {
@@ -4330,9 +4330,23 @@ fn emit(
         tu2.extend_from_slice(&packed_cm);
         tu2.extend_from_slice(b"\nendstream");
         objs.push(tu2);
-        // 8: Courier Type 1 para bloques de código incluso con --ttf explícito.
+        // 8: ToUnicode de WinAnsi para el texto Courier.
+        let courier_cmap = tounicode::winansi_cmap();
+        let packed_courier_cmap = zlib::compress(courier_cmap.as_bytes());
+        let mut courier_unicode = Vec::new();
+        courier_unicode.extend_from_slice(
+            format!(
+                "<</Type /CMap /CMapName /Durero-WinAnsi-UCS /Filter /FlateDecode /Length {}>>\nstream\n",
+                packed_courier_cmap.len()
+            )
+            .as_bytes(),
+        );
+        courier_unicode.extend_from_slice(&packed_courier_cmap);
+        courier_unicode.extend_from_slice(b"\nendstream");
+        objs.push(courier_unicode);
+        // 9: Courier Type 1 para bloques de código incluso con --ttf explícito.
         objs.push(
-            b"<</Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding>>"
+            b"<</Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding /ToUnicode 8 0 R>>"
                 .to_vec(),
         );
     } else {
@@ -4456,14 +4470,14 @@ fn emit(
     let mut annot_cursor = annot_base;
     for (pi, _page) in pages.iter().enumerate() {
         let mut res = if sub_opt.is_some() {
-            String::from("/Font << /F1 3 0 R /F2 3 0 R /F3 3 0 R /F4 3 0 R /F5 3 0 R /F6 3 0 R /F7 3 0 R /F8 3 0 R /F9 4 0 R /F14 8 0 R >>")
+            String::from("/Font << /F1 3 0 R /F2 3 0 R /F3 3 0 R /F4 3 0 R /F5 3 0 R /F6 3 0 R /F7 3 0 R /F8 3 0 R /F9 4 0 R /F14 9 0 R >>")
         } else {
             String::from("/Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R /F4 6 0 R /F5 7 0 R /F6 8 0 R /F7 9 0 R /F8 10 0 R /F9 11 0 R /F14 12 0 R >>")
         };
         if !role_subsets.is_empty() && sub_opt.is_none() {
             res.pop();
             for (index, (role, _)) in role_subsets.iter().enumerate() {
-                res.push_str(&format!(" {} {} 0 R", role.res(), 14 + 4 * index));
+                res.push_str(&format!(" {} {} 0 R", role.res(), 15 + 4 * index));
             }
             res.push_str(" >>");
         }

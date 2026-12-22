@@ -23,7 +23,7 @@
 |---|---|---|
 | **0.1.0** | Base beta y contrato público | Completar/verificar la distribución nativa de cuatro plataformas, checksums y tarball de fuentes; confirmar CI, binarios y assets de release. No iniciar la siguiente promoción con esta pendiente. |
 | **0.2.0** | Plantillas personalizadas (`PLA-24`) | Resolver RFC-0012; diseñar e implementar formato declarativo `.durt` para PDF/HTML, layouts y fuentes locales; validación, límites de recursos, rechazo de código/markup ejecutable y pruebas de seguridad. Precisar soporte real de TTF/OTF y contornos aceptados. |
-| **0.3.0** | Flujo de contenido y estructura | RFC para bloques `quote`, `note`, `code`, columnas e inclusiones; diagnósticos, render PDF/HTML y pruebas de compatibilidad. |
+| **0.3.0** | Flujo de contenido y estructura | Sprint 16 entrega `quote`, `note` y `code` literal mediante RFC-0013; columnas e inclusiones siguen diferidas y requieren RFC/fases adicionales antes de considerar completo este hito. |
 | **0.4.0** | Sintaxis y diagnósticos | Escapes uniformes, columnas reales en spans, listas y sugerencias; actualizar EBNF, spec y golden tests. |
 | **0.5.0** | Contratos y reportes verificables | Ampliar `--json` con spans/valores estables, códigos de diagnóstico y tiempos por capa; publicar esquema y compatibilidad del reporte. |
 | **0.6.0** | Tablas y datos | Completar semántica compartida PDF/HTML para tablas multipágina, celdas y totales; métricas de tablas grandes y casos límite. |

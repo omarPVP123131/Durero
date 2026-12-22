@@ -42,6 +42,9 @@ module.exports = grammar({
         $.table_block,
         $.figure_block,
         $.references_block,
+        $.quote_block,
+        $.note_block,
+        $.code_block,
         $.list_block,
         $.paragraph
       ),
@@ -68,6 +71,12 @@ module.exports = grammar({
     table_block: ($) => seq($.kw_table, /\n/, repeat($.prose_line), $.kw_end, /\n/),
     figure_block: ($) => seq($.kw_figure, /\n/, repeat($.prose_line), $.kw_end, /\n/),
     references_block: ($) => seq($.kw_references, /\n/, repeat($.prose_line), $.kw_end, /\n/),
+    quote_block: ($) => seq($.kw_quote, /\n/, repeat($.semantic_line), $.kw_end, /\n/),
+    note_block: ($) => seq($.kw_note, optional(seq(/[ \t]+/, $.inline_text)), /\n/, repeat($.semantic_line), $.kw_end, /\n/),
+    code_block: ($) => seq($.kw_code, optional(seq(/[ \t]+/, $.language_id)), /\n/, repeat(choice($.code_line, $.blank_line)), $.kw_end, /\n/),
+    semantic_line: ($) => choice($.blank_line, $.prose_line),
+    code_line: ($) => seq(/[^\n]+/, /\n/),
+    language_id: ($) => /[A-Za-z0-9_+#.-]{1,32}/,
 
     list_block: ($) => repeat1(choice($.unordered_item, $.ordered_item)),
     unordered_item: ($) => seq('-', /[ \t]+/, $.inline_text, /\n/),
@@ -106,6 +115,9 @@ module.exports = grammar({
     kw_table: ($) => token(prec(1, 'table')),
     kw_figure: ($) => token(prec(1, 'figure')),
     kw_references: ($) => token(prec(1, 'references')),
+    kw_quote: ($) => token(prec(1, 'quote')),
+    kw_note: ($) => token(prec(1, 'note')),
+    kw_code: ($) => token(prec(1, 'code')),
     kw_end: ($) => token(prec(1, 'end')),
   },
 });

@@ -26,6 +26,9 @@ pub fn completion_items() -> Vec<(&'static str, &'static str)> {
         ("table", "tabla"),
         ("figure", "flotante con leyenda"),
         ("references", "bibliografía"),
+        ("quote", "cita en bloque (RFC-0013)"),
+        ("note", "aviso editorial con título opcional (RFC-0013)"),
+        ("code", "código literal, sin ejecución ni resaltado (RFC-0013)"),
         ("caption", "leyenda de figura"),
         ("source", "ruta de la imagen de una figura"),
         ("alt", "texto alternativo de una figura"),
@@ -397,7 +400,7 @@ mod tests {
         let comp = r#"{"jsonrpc":"2.0","id":2,"method":"textDocument/completion","params":{"textDocument":{"uri":"file:///x.dur"},"position":{"line":0,"character":3}}}"#;
         let r = handle(comp, &mut st).remove(0);
         assert!(r.contains("\"label\":\"section\"") && r.contains("\"label\":\"calc\""));
-        assert_eq!(r.matches("\"label\":").count(), 18);
+        assert_eq!(r.matches("\"label\":").count(), 21);
         // notificación sin efecto: sin respuesta
         let notif = r#"{"jsonrpc":"2.0","method":"initialized","params":{}}"#;
         assert!(handle(notif, &mut st).is_empty());

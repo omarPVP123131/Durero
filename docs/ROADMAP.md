@@ -18,7 +18,7 @@
 | Área | Prefijo | Fases | Hechas | Parciales | RFC |
 |---|---|---:|---:|---:|---|
 | Ingeniería y calidad | ING | 24 | 20 | 1 | — |
-| Lenguaje `.dur` | LEN | 30 | 11 | 0 | — |
+| Lenguaje `.dur` | LEN | 30 | 13 | 1 | — |
 | Verificación y contratos | VER | 24 | 10 | 0 | — |
 | Tipografía y composición | TIP | 36 | 15 | 0 | 0002, 0003 |
 | Plantillas y sistemas de diseño | PLA | 24 | 12 | 0 | — |
@@ -34,7 +34,7 @@
 | QA (fuzz, benchmarks, cobertura) | QA | 16 | 9 | 0 | — |
 | Documentación | DOC | 14 | 9 | 1 | — |
 | Gobernanza y versionado | GOB | 12 | 9 | 0 | — |
-| **Total** | | **340** | **166** | **1** | |
+| **Total** | | **340** | **168** | **2** | |
 
 ---
 
@@ -86,9 +86,9 @@
 | LEN-13 | Escapes uniformes en todo el texto (`\*`, `\{`, `\\`) | pendiente |
 | LEN-14 | Columna real en `Span` (hoy siempre 1) | pendiente |
 | LEN-15 | Errores de sintaxis con subrayado y sugerencias («¿quisiste decir `section`?») | hecho (Sprint 1, v0.0.3) |
-| LEN-16 | Bloque `quote`/cita en bloque | pendiente |
-| LEN-17 | Bloque `note`/aviso (callout) con estilos por plantilla | pendiente |
-| LEN-18 | Bloque `code` con resaltado básico y lenguaje | pendiente |
+| LEN-16 | Bloque `quote`/cita en bloque | hecho (RFC-0013, Sprint 16) |
+| LEN-17 | Bloque `note`/aviso (callout) con estilos en PDF/HTML | hecho (RFC-0013, Sprint 16) |
+| LEN-18 | Bloque `code` con resaltado básico y lenguaje | parcial (Sprint 16: código literal por lenguaje; resaltado sigue pendiente) |
 | LEN-19 | `columns`/`span` de bloque en dos columnas | pendiente |
 | LEN-20 | `title`/`author` múltiples y afiliación | pendiente |
 | LEN-21 | Metadatos: `keywords`, `abstract`, `license` | pendiente |
@@ -297,7 +297,7 @@
 |---|---|---|
 | PDF-01 | Emisor PDF propio sin dependencias | hecho |
 | PDF-02 | Determinismo y compatibilidad con visores | hecho |
-| PDF-03 | 9 fuentes base con WinAnsi | hecho |
+| PDF-03 | Fuentes PDF base con WinAnsi; Courier fijo para bloques `code` (RFC-0013) | hecho |
 | PDF-04 | Compresión Flate de streams de contenido (zlib propio) | hecho (Sprint 3, PDF-04a/b) |
 | PDF-05 | Hipervínculos internos (anclas, `{ref}` clicables) | hecho (v0.0.4) |
 | PDF-06 | Outlines/bookmarks (árbol de secciones) | hecho (v0.0.4) |

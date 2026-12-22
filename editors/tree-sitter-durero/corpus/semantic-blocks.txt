@@ -1,0 +1,22 @@
+==================
+Bloques semánticos
+==================
+
+quote
+Texto citado.
+end
+
+note Aviso
+Texto del aviso.
+end
+
+code rust
+  println!("literal");
+end
+
+---
+
+(source_file
+  (item (quote_block (kw_quote) (semantic_line (prose_line)) (kw_end)))
+  (item (note_block (kw_note) (inline_text) (semantic_line (prose_line)) (kw_end)))
+  (item (code_block (kw_code) (language_id) (code_line) (kw_end))))

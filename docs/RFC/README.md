@@ -56,4 +56,4 @@ implementada no se edita: si hay que cambiarla, se abre otra que la supera.
 | [0010](0010-caption-tablas.md) | Caption y fuente en tablas | Implementada | v0.0.7 |
 | [0011](0011-tablas-paginacion-decimales.md) | Cabecera paginada y alineación decimal | Implementada | v0.0.7 |
 | [0012](0012-plantillas-personalizadas-pdf-html.md) | Plantillas personalizadas para PDF y HTML | Implementada | v0.2.0 |
-| [0013](0013-bloques-semanticos.md) | Bloques semánticos `quote`, `note` y `code` | Aceptada | v0.3.0 |
+| [0013](0013-bloques-semanticos.md) | Bloques semánticos `quote`, `note` y `code` | Implementada | v0.3.0 |

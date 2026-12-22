@@ -5,12 +5,20 @@
   "fileTypes": ["dur"],
   "patterns": [
     { "include": "#comments" },
+    { "include": "#semantic-blocks" },
     { "include": "#blocks" },
     { "include": "#headings" },
     { "include": "#info" },
     { "include": "#inline" }
   ],
   "repository": {
+    "semantic-blocks": {
+      "patterns": [
+        { "name": "markup.quote.block.durero", "begin": "^quote\\s*$", "end": "^end\\s*$", "patterns": [{ "include": "#inline" }] },
+        { "name": "markup.note.block.durero", "begin": "^note(?:\\s+.*)?$", "end": "^end\\s*$", "patterns": [{ "include": "#inline" }] },
+        { "name": "markup.raw.block.durero", "begin": "^code(?:\\s+[A-Za-z0-9_+#.-]{1,32})?\\s*$", "end": "^end\\s*$" }
+      ]
+    },
     "comments": {
       "patterns": [
         { "name": "comment.line.percent.durero", "match": "^%.*$" }
@@ -18,7 +26,7 @@
     },
     "blocks": {
       "patterns": [
-        { "name": "keyword.control.durero", "match": "^(calc|assert|math|table|figure|references)\\b" },
+        { "name": "keyword.control.durero", "match": "^(calc|assert|math|table|figure|references|quote|note|code)\\b" },
         { "name": "keyword.control.end.durero", "match": "^end\\b" },
         { "name": "keyword.other.property.durero", "match": "^(caption|source|alt|width)\\b" }
       ]

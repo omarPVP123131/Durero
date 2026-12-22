@@ -365,6 +365,28 @@ end
 
 **Comprueba:** `durero check cita.dur` no informa una cita sin referencia; el estilo de cita lo determina la plantilla.
 
+## Bloques semánticos
+
+### Citas, avisos y código literal
+
+El ejemplo completo está en [`ejemplos/bloques-semanticos.dur`](../ejemplos/bloques-semanticos.dur).
+
+```dur
+quote
+Una cita en bloque admite marcas en línea como **énfasis**.
+end
+
+note Importante
+El aviso tiene un título opcional y no ejecuta contenido.
+end
+
+code rust
+fn main() { println!("<texto literal>"); }
+end
+```
+
+**Comprueba:** `durero check ejemplos/bloques-semanticos.dur` acepta los bloques. `quote` y `note` admiten párrafos y marcas ya existentes; `code` es literal, seguro y sin resaltado/ejecución. El terminador exacto `end` cierra cada bloque.
+
 ## Revisar y emitir
 
 ### Receta 25 — Probar una plantilla APA

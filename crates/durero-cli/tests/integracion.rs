@@ -1664,6 +1664,12 @@ fn template_local_fonts_se_incrustan_por_rol_y_ttf_explicito_prevalece() {
     }
     assert_eq!(pdf_text.matches("/FontFile2").count(), 4);
     assert_eq!(pdf_text.matches("/ToUnicode").count(), 14);
+    for resource in ["/F10 15 0 R", "/F11 19 0 R", "/F12 23 0 R", "/F13 27 0 R"] {
+        assert!(
+            pdf_text.contains(resource),
+            "role resource is bound to its object: {resource}"
+        );
+    }
 
     let output_override = d.join("out-explicit");
     let explicit = bin()
@@ -2054,7 +2060,7 @@ fn pdfinfo_cuenta_paginas_y_fuentes() {
     let s = String::from_utf8_lossy(&info.stdout);
     assert!(s.contains("páginas: 1"), "{s}");
     assert!(s.contains("Helvetica"), "{s}");
-    assert!(s.contains("fuentes: 9"), "{s}");
+    assert!(s.contains("fuentes: 10"), "{s}");
 }
 
 #[test]
@@ -2150,12 +2156,12 @@ fn pdf_base_declara_tounicode_winansi_y_symbol() {
         String::from_utf8_lossy(&out.stderr)
     );
     let pdf = std::fs::read(d.join("doc.pdf")).unwrap();
-    // las 9 fuentes base referencian un /ToUnicode
+    // Las nueve fuentes editoriales y Courier para bloques literales referencian ToUnicode.
     let text = String::from_utf8_lossy(&pdf);
     assert_eq!(
         text.matches("/ToUnicode ").count(),
-        9,
-        "cada fuente base con su ToUnicode"
+        10,
+        "cada recurso base con su ToUnicode"
     );
     assert!(text.contains("/Type /CMap /CMapName /Durero-WinAnsi-UCS"));
     assert!(text.contains("/Type /CMap /CMapName /Durero-Symbol-UCS"));
@@ -2309,6 +2315,31 @@ fn code_block_es_literal_monospace_escapado_y_sin_ejecucion() {
         pdf_text.contains("let x =") && pdf_text.contains("/F14 9.90 Tf"),
         "{pdf_text}"
     );
+
+    let explicit_dir = d.join("explicit-ttf");
+    let explicit = bin()
+        .arg(&f)
+        .arg("--ttf")
+        .arg(font_fixture("LiberationSans-Regular.ttf"))
+        .arg("--out")
+        .arg(&explicit_dir)
+        .output()
+        .unwrap();
+    assert!(
+        explicit.status.success(),
+        "{}",
+        String::from_utf8_lossy(&explicit.stderr)
+    );
+    let explicit_pdf = std::fs::read(explicit_dir.join("code.pdf")).unwrap();
+    assert!(explicit_pdf
+        .windows(b"/BaseFont /Courier".len())
+        .any(|w| w == b"/BaseFont /Courier"));
+    assert!(explicit_pdf
+        .windows(b"/F14 9 0 R".len())
+        .any(|w| w == b"/F14 9 0 R"));
+    assert!(explicit_pdf
+        .windows(b"/ToUnicode 8 0 R".len())
+        .any(|w| w == b"/ToUnicode 8 0 R"));
 
     let epub_output = bin()
         .arg(&f)
@@ -2678,7 +2709,10 @@ fn lsp_completion_devuelve_palabras_clave() {
     assert!(
         out.contains("\"id\":2")
             && out.contains("\"label\":\"section\"")
-            && out.contains("\"label\":\"label\""),
+            && out.contains("\"label\":\"label\"")
+            && out.contains("\"label\":\"quote\"")
+            && out.contains("\"label\":\"note\"")
+            && out.contains("\"label\":\"code\""),
         "{out}"
     );
     assert!(

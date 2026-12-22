@@ -1,0 +1,29 @@
+title Bloques semánticos
+
+author Equipo Durero
+date 2026-12-17
+
+template article
+
+section Citar con contexto
+
+quote
+Una cita puede conservar énfasis **sin perder** su estructura de bloque.
+
+Su segundo párrafo sigue siendo parte de la misma cita.
+end
+
+note Aviso editorial
+Los avisos se representan como notas semánticas y mantienen su contenido en PDF, HTML y EPUB.
+end
+
+section Mostrar código literal
+
+El bloque siguiente solo se muestra: Durero no lo ejecuta ni lo resalta.
+
+code rust
+fn main() {
+    let payload = "<script>alert(1)</script>";
+    println!("{payload}");
+}
+end

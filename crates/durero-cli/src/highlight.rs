@@ -102,6 +102,9 @@ mod tests {
             "table",
             "figure",
             "references",
+            "quote",
+            "note",
+            "code",
             "label",
             "end",
         ] {
@@ -133,6 +136,9 @@ mod tests {
             "table_block",
             "figure_block",
             "references_block",
+            "quote_block",
+            "note_block",
+            "code_block",
             "info_line",
             "paragraph",
             "interp",
@@ -161,6 +167,9 @@ mod tests {
             "kw_table",
             "kw_figure",
             "kw_references",
+            "kw_quote",
+            "kw_note",
+            "kw_code",
             "kw_end",
         ] {
             assert!(TS.contains(kw), "falta {} en grammar.js", kw);
