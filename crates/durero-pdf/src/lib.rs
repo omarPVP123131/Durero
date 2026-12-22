@@ -12,6 +12,7 @@
 //! Las notas al pie `[^texto]` se numeran solas y caen al pie de la página
 //! donde se citan.
 
+pub mod cid;
 pub mod fonts;
 pub mod hyphen;
 pub mod img;

@@ -375,7 +375,7 @@ Sprint 13 fue aprobado. Sprint 14 («Regiones y flujo multipágina», fases 120�
 
 ---
 
-## Sprint 17 — «Unicode base y sistema de diseño `.durt`» · AUTORIZADO · FASE-135 EN REVISIÓN
+## Sprint 17 — «Unicode base y sistema de diseño `.durt`» · AUTORIZADO · FASE-137 EN CURSO
 
 El usuario aprobó cinco fases con esta división: `.durt` v2 rico y texto Unicode
 base en Sprint 17; shaping de escrituras complejas queda para Sprint 18 futuro,

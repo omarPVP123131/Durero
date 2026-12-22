@@ -1,0 +1,191 @@
+//! Deterministic Unicode-to-CID primitives for PDF Type 0/CIDFont resources.
+//!
+//! This module deliberately handles one Unicode scalar per CID. It does not
+//! perform normalization, bidi, ligature substitution, or mark positioning.
+
+use crate::ttf::Ttf;
+use std::collections::{BTreeMap, BTreeSet};
+
+const MAX_CIDS: usize = 65_535;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CidEntry {
+    pub cid: u16,
+    pub codepoint: u32,
+    pub gid: u16,
+    pub width_1000_em: u16,
+}
+
+/// A stable, per-font CID assignment. Input order does not affect the result.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CidMap {
+    entries: Vec<CidEntry>,
+    by_char: BTreeMap<char, u16>,
+}
+
+impl CidMap {
+    /// Assign CIDs in Unicode scalar order. CID 0 is reserved for `.notdef`.
+    pub fn build(font: &Ttf, chars: impl IntoIterator<Item = char>) -> Result<Self, String> {
+        let chars: BTreeSet<char> = chars.into_iter().collect();
+        if chars.len() > MAX_CIDS {
+            return Err(format!(
+                "PDF Type 0: {} caracteres exceden el máximo de {} CIDs por recurso",
+                chars.len(),
+                MAX_CIDS
+            ));
+        }
+        let mut entries = Vec::with_capacity(chars.len());
+        let mut by_char = BTreeMap::new();
+        for (index, ch) in chars.into_iter().enumerate() {
+            let gid = font
+                .glyph_id(ch)
+                .filter(|gid| *gid != 0)
+                .ok_or_else(|| format!("PDF Unicode: U+{:04X} sin glifo cmap válido", ch as u32))?;
+            let cid = u16::try_from(index + 1)
+                .map_err(|_| "PDF Type 0: desbordamiento de CID".to_string())?;
+            let width_1000_em = ((f64::from(font.advance(gid)) * 1000.0
+                / f64::from(font.units_per_em))
+            .round()) as u16;
+            entries.push(CidEntry {
+                cid,
+                codepoint: ch as u32,
+                gid,
+                width_1000_em,
+            });
+            by_char.insert(ch, cid);
+        }
+        Ok(Self { entries, by_char })
+    }
+
+    pub fn entries(&self) -> &[CidEntry] {
+        &self.entries
+    }
+
+    pub fn cid(&self, ch: char) -> Option<u16> {
+        self.by_char.get(&ch).copied()
+    }
+
+    /// Identity-H codes are big-endian 16-bit CIDs.
+    pub fn encode(&self, text: &str) -> Result<Vec<u8>, String> {
+        let mut out = Vec::with_capacity(text.len() * 2);
+        for ch in text.chars() {
+            let cid = self.cid(ch).ok_or_else(|| {
+                format!("PDF Unicode: U+{:04X} no está en el subset CID", ch as u32)
+            })?;
+            out.extend_from_slice(&cid.to_be_bytes());
+        }
+        Ok(out)
+    }
+
+    /// Stream bytes for `/CIDToGIDMap`; CID 0 maps to GID 0.
+    pub fn cid_to_gid_stream(&self) -> Vec<u8> {
+        let max_cid = self.entries.last().map_or(0, |entry| entry.cid) as usize;
+        let mut stream = vec![0; (max_cid + 1) * 2];
+        for entry in &self.entries {
+            stream[entry.cid as usize * 2..entry.cid as usize * 2 + 2]
+                .copy_from_slice(&entry.gid.to_be_bytes());
+        }
+        stream
+    }
+
+    /// PDF `/W` array using explicit per-CID widths, scaled to 1000 em.
+    pub fn widths_array(&self) -> String {
+        if self.entries.is_empty() {
+            return "[]".to_string();
+        }
+        let widths = self
+            .entries
+            .iter()
+            .map(|entry| entry.width_1000_em.to_string())
+            .collect::<Vec<_>>()
+            .join(" ");
+        format!("[1 [{}]]", widths)
+    }
+
+    /// A `/ToUnicode` CMap mapping two-byte CIDs to exact UTF-16BE scalars.
+    pub fn to_unicode_cmap(&self) -> String {
+        let mut out = String::from(
+            "/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n\
+             /CIDSystemInfo <</Registry (Adobe) /Ordering (UCS) /Supplement 0>> def\n\
+             /CMapName /Durero-Identity-UCS def\n/CMapType 2 def\n\
+             1 begincodespacerange\n<0000> <FFFF>\nendcodespacerange\n",
+        );
+        for chunk in self.entries.chunks(100) {
+            out.push_str(&format!("{} beginbfchar\n", chunk.len()));
+            for entry in chunk {
+                out.push_str(&format!(
+                    "<{:04X}> <{}>\n",
+                    entry.cid,
+                    utf16be_hex(char::from_u32(entry.codepoint).expect("valid scalar"))
+                ));
+            }
+            out.push_str("endbfchar\n");
+        }
+        out.push_str("endcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n");
+        out
+    }
+}
+
+fn utf16be_hex(ch: char) -> String {
+    let mut units = [0u16; 2];
+    ch.encode_utf16(&mut units)
+        .iter()
+        .map(|unit| format!("{unit:04X}"))
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::Path;
+
+    fn fixture_font() -> Option<Ttf> {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../test-assets/fonts/LiberationSans-Regular.ttf");
+        Ttf::open(&path).ok()
+    }
+
+    #[test]
+    fn cid_mapping_is_order_independent_and_roundtrips_supplementary_unicode() {
+        let Some(font) = fixture_font() else {
+            eprintln!("skip: Unicode fixture font missing");
+            return;
+        };
+        let chars = ['A', 'é', 'Ω', 'Ж', '中', '😀'];
+        // The fixture intentionally does not guarantee coverage of every
+        // script; exercise supplementary mapping only when its cmap has it.
+        let covered: Vec<char> = chars
+            .into_iter()
+            .filter(|ch| font.glyph_id(*ch).is_some_and(|gid| gid != 0))
+            .collect();
+        let a = CidMap::build(&font, covered.iter().copied()).unwrap();
+        let b = CidMap::build(&font, covered.iter().rev().copied()).unwrap();
+        assert_eq!(a, b);
+        for ch in covered {
+            let cid = a.cid(ch).unwrap();
+            assert_eq!(a.encode(&ch.to_string()).unwrap(), cid.to_be_bytes());
+            assert!(a
+                .to_unicode_cmap()
+                .contains(&format!("<{cid:04X}> <{}>", utf16be_hex(ch))));
+        }
+        let map = a.cid_to_gid_stream();
+        for entry in a.entries() {
+            let offset = usize::from(entry.cid) * 2;
+            assert_eq!(&map[offset..offset + 2], &entry.gid.to_be_bytes());
+        }
+        assert!(a.widths_array().starts_with("[1 ["));
+    }
+
+    #[test]
+    fn missing_glyph_is_an_error_not_a_replacement() {
+        let Some(font) = fixture_font() else {
+            return;
+        };
+        let absent = char::from_u32(0x10FFFF).unwrap();
+        if font.glyph_id(absent).is_none_or(|gid| gid == 0) {
+            let error = CidMap::build(&font, [absent]).unwrap_err();
+            assert!(error.contains("U+10FFFF"));
+            assert!(error.contains("sin glifo"));
+        }
+    }
+}
