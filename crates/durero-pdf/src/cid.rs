@@ -177,6 +177,12 @@ mod tests {
     }
 
     #[test]
+    fn supplementary_scalars_use_a_valid_utf16_surrogate_pair() {
+        assert_eq!(utf16be_hex('😀'), "D83DDE00");
+        assert_eq!(utf16be_hex('𐐷'), "D801DC37");
+    }
+
+    #[test]
     fn missing_glyph_is_an_error_not_a_replacement() {
         let Some(font) = fixture_font() else {
             return;
