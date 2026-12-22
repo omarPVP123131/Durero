@@ -1,6 +1,6 @@
 # Sprint 16 — «Bloques semánticos básicos» · COMPLETADO PARA REVISIÓN
 
-**Estado:** implementación completa; gates finales en verde. Sprint 16 se entrega para revisión y aprobación expresa. No se inicia Sprint 17 ni se publica versión.
+**Estado:** completado y listo para revisión; gates finales en verde. No se inicia Sprint 17 ni se publica versión antes de aprobación expresa.
 **Objetivo:** ampliar `.dur` v1.1 de forma compatible con bloques `quote`, `note`
 y `code`, con semántica equivalente en PDF y HTML. La sintaxis normativa y las
 reglas de compatibilidad se fijan primero mediante RFC-0013.
@@ -43,4 +43,4 @@ propias; no se amplía silenciosamente la gramática.
 | 131 | `4192c58` | AST, parser, gramática, SPEC, referencias y diagnósticos |
 | 132 | `6b012ad` | render semántico de `quote`/`note` en PDF, HTML y EPUB |
 | 133 | `66cc282` | código literal, Courier PDF, escape HTML/EPUB y pruebas |
-| 134 | — | fixtures, manuales, highlighters/LSP y checker RFC-0013; `check-all: OK`, Clippy, fmt y diff-check en verde |
+| 134 | `9d8450e` | fixtures, manuales, highlighters/LSP y checker RFC-0013; `check-all: OK`, Clippy, fmt y diff-check en verde |
