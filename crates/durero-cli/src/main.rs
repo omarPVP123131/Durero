@@ -1947,7 +1947,7 @@ fn render_html(
                 body.push_str("</ol>\n</section>\n");
             }
             doc::Block::Quote(q) => {
-                body.push_str("<blockquote>\n");
+                body.push_str("<blockquote class=\"quote\">\n");
                 for paragraph in &q.paragraphs {
                     body.push_str(&format!("<p>{}</p>\n", inline_html(paragraph, &cx)));
                 }
@@ -2498,6 +2498,10 @@ a.ref { text-decoration: none; border-bottom: 1px dotted #1a4d8f; }
 .frac > span:last-child { padding: 0 .25em; }
 .sqrt { white-space: nowrap; }
 .theorem { border-left: 3px solid #8aa0bb; padding: .45em .8em; background: #f5f7fa; }
+blockquote.quote { border-left: 3px solid #8aa0bb; margin: 1rem 0; padding: .15em 0 .15em 1rem; color: #424b55; }
+aside.note { display: block; border-left: 4px solid #2676c9; background: #f3f6fa; margin: 1.2rem 0; padding: .7rem 1rem; }
+aside.note > strong { display: block; margin-bottom: .35rem; color: #174f91; font-family: ui-sans-serif, system-ui, sans-serif; }
+aside.note > p:last-child { margin-bottom: 0; }
 table caption { caption-side: top; text-align: left; font-weight: 400; margin-bottom: .35em; }
 .table-source { font-size: .86em; color: #626b76; margin-top: .3em; }
 .theorem strong { color: #174f91; }

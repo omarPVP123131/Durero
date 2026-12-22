@@ -2223,6 +2223,61 @@ fn contenido_semantico_se_conserva_en_html_pdf_y_epub() {
 }
 
 #[test]
+fn quote_y_note_tienen_render_semantico_y_estilo_en_pdf_html_epub() {
+    let d = tmpdir("semantic-blocks");
+    let f = d.join("blocks.dur");
+    std::fs::write(
+        &f,
+        "title Bloques\n\nsection Contenido\n\nquote\nUna cita distinguible y multilínea.\nend\n\nnote Atención\nAviso editorial importante.\nend\n",
+    )
+    .unwrap();
+
+    let output = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let html = std::fs::read_to_string(d.join("blocks.html")).unwrap();
+    assert!(html.contains("<blockquote class=\"quote\">"));
+    assert!(html.contains("<aside class=\"note\" role=\"note\">"));
+    assert!(html.contains("blockquote.quote { border-left"));
+    assert!(html.contains("aside.note { display: block; border-left"));
+
+    let pdf = std::fs::read(d.join("blocks.pdf")).unwrap();
+    assert!(pdf.starts_with(b"%PDF-"));
+    let pdf_text = contenido(&pdf);
+    assert!(
+        pdf_text.contains("[(U) 7(na)]") && pdf_text.contains("[(cit) 11(a)]"),
+        "{pdf_text}"
+    );
+    assert!(
+        pdf_text.contains("(viso)") && pdf_text.contains("[(edit) 12(or)"),
+        "{pdf_text}"
+    );
+
+    let epub_output = bin()
+        .arg(&f)
+        .arg("--epub")
+        .arg("--out")
+        .arg(&d)
+        .output()
+        .unwrap();
+    assert!(
+        epub_output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&epub_output.stderr)
+    );
+    let epub = std::fs::read(d.join("bloques.epub")).unwrap();
+    assert!(epub
+        .windows(b"<blockquote class=\"quote\">".len())
+        .any(|w| w == b"<blockquote class=\"quote\">"));
+    assert!(epub
+        .windows(b"<aside class=\"note\" role=\"note\">".len())
+        .any(|w| w == b"<aside class=\"note\" role=\"note\">"));
+}
+
+#[test]
 fn epub_tres_archivos_minimos() {
     let d = tmpdir("epub");
     let f = d.join("libro.dur");

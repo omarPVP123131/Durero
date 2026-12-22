@@ -429,7 +429,7 @@ pub fn build(
                 cur_body.push_str("</ol>\n</section>\n");
             }
             Block::Quote(q) => {
-                cur_body.push_str("<blockquote>\n");
+                cur_body.push_str("<blockquote class=\"quote\">\n");
                 for paragraph in &q.paragraphs {
                     cur_body.push_str(&format!("<p>{}</p>\n", inline_html(paragraph, &cx)));
                 }

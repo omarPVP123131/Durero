@@ -1761,8 +1761,31 @@ fn paragraph_els(
     drop_cap: bool,
     font_override: Option<Font>,
 ) {
+    paragraph_els_in_region(
+        out,
+        ctx,
+        notes,
+        para,
+        drop_cap,
+        font_override,
+        0.0,
+        ctx.p.geo.col_w(),
+    );
+}
+
+#[allow(clippy::too_many_arguments)]
+fn paragraph_els_in_region(
+    out: &mut Out,
+    ctx: &Ctx,
+    notes: &mut Vec<FootNote>,
+    para: &doc::Paragraph,
+    drop_cap: bool,
+    font_override: Option<Font>,
+    x_offset: f64,
+    width: f64,
+) {
     let p = ctx.p;
-    let col_w = p.geo.col_w();
+    let col_w = width;
     let body_font = font_override.unwrap_or(p.body_font);
     let is_refs = starts_with_refs(&para.content);
     let mut words = words_of(ctx, &para.content, body_font, p.body_size, notes);
@@ -1844,7 +1867,56 @@ fn paragraph_els(
     } else {
         p.lead * 0.35
     };
-    push_lines(out, lines, p.body_size, 0.0, last_gap, None, drop, first_x);
+    push_lines(
+        out,
+        lines,
+        p.body_size,
+        x_offset,
+        last_gap,
+        None,
+        drop,
+        first_x,
+    );
+}
+
+fn semantic_text_box_els(
+    out: &mut Out,
+    ctx: &Ctx,
+    notes: &mut Vec<FootNote>,
+    title: Option<&[Inline]>,
+    paragraphs: &[Vec<Inline>],
+    span: &doc::Span,
+    quote: bool,
+) {
+    let width = ctx.p.geo.col_w();
+    let indent = 12.0;
+    out.vspace(3.0);
+    out.rule(0.0, width, 0.7, ctx.p.pal.accent);
+    out.vspace(3.0);
+    if let Some(title) = title {
+        let para = doc::Paragraph {
+            content: vec![Inline::Bold(title.to_vec())],
+            theorem: None,
+            span: span.clone(),
+        };
+        paragraph_els_in_region(out, ctx, notes, &para, false, None, indent, width - indent);
+    }
+    for content in paragraphs {
+        let content = if quote {
+            vec![Inline::Italic(content.clone())]
+        } else {
+            content.clone()
+        };
+        let para = doc::Paragraph {
+            content,
+            theorem: None,
+            span: span.clone(),
+        };
+        paragraph_els_in_region(out, ctx, notes, &para, false, None, indent, width - indent);
+    }
+    out.vspace(2.0);
+    out.rule(0.0, width, 0.7, ctx.p.pal.accent);
+    out.vspace(5.0);
 }
 
 fn list_els(out: &mut Out, ctx: &Ctx, notes: &mut Vec<FootNote>, l: &doc::ListBlock) {
@@ -3628,33 +3700,19 @@ fn body_els(
                 cap_pending = false;
             }
             Block::Quote(q) => {
-                for content in &q.paragraphs {
-                    let p = durero_doc::Paragraph {
-                        content: content.clone(),
-                        theorem: None,
-                        span: q.span.clone(),
-                    };
-                    paragraph_els(&mut out, ctx, notes, &p, false, None);
-                }
+                semantic_text_box_els(&mut out, ctx, notes, None, &q.paragraphs, &q.span, true);
                 cap_pending = false;
             }
             Block::Note(n) => {
-                if let Some(title) = &n.title {
-                    let p = durero_doc::Paragraph {
-                        content: title.clone(),
-                        theorem: None,
-                        span: n.span.clone(),
-                    };
-                    paragraph_els(&mut out, ctx, notes, &p, false, None);
-                }
-                for content in &n.paragraphs {
-                    let p = durero_doc::Paragraph {
-                        content: content.clone(),
-                        theorem: None,
-                        span: n.span.clone(),
-                    };
-                    paragraph_els(&mut out, ctx, notes, &p, false, None);
-                }
+                semantic_text_box_els(
+                    &mut out,
+                    ctx,
+                    notes,
+                    n.title.as_deref(),
+                    &n.paragraphs,
+                    &n.span,
+                    false,
+                );
                 cap_pending = false;
             }
             Block::Code(c) => {
