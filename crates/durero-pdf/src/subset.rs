@@ -5,7 +5,9 @@
 //! compuestos — `á`, `ñ`, `ü`… — siguen apuntando a sus componentes sin
 //! reescribir nada) y se recorta lo que ocupa: `glyf` solo lleva los glifos
 //! usados y sus componentes, `loca` se regenera en formato largo, `cmap` se
-//! rehace minima (un segmento por carácter) y `post` queda en formato 3.
+//! rehace mínima (un segmento por carácter) y conserva `post` original para
+//! que la codificación simple WinAnsi pueda resolver nombres de glifo (incluidas
+//! las tildes) al renderizar el TrueType incrustado.
 //! `head`, `hhea`, `maxp`, `hmtx` y `name` se copian tal cual.
 //!
 //! La salida es un TTF válido (directorio, checksums y `checkSumAdjustment`
@@ -234,10 +236,21 @@ pub fn build(ttf: &Ttf, used: &std::collections::BTreeSet<char>, ps_fallback: &s
         .to_vec();
     let hmtx_range = tab(b"hmtx").unwrap();
     let hmtx = raw[hmtx_range.0..hmtx_range.0 + hmtx_range.1].to_vec();
-    let mut post = vec![0u8; 32];
-    post[0..4].copy_from_slice(&0x0003_0000u32.to_be_bytes());
-    post[8..10].copy_from_slice(&(-100i16).to_be_bytes());
-    post[10..12].copy_from_slice(&50i16.to_be_bytes());
+    // Simple TrueType fonts in PDF resolve WinAnsi bytes through glyph names.
+    // A synthetic `post` format 3 drops those names, so readers render common
+    // accented characters as missing-glyph boxes even though `cmap` contains
+    // the right Unicode→GID entries. Preserve the source post table: GIDs are
+    // intentionally stable in this subset, including composite glyph parts.
+    let post = ttf
+        .table_range(b"post")
+        .map(|(off, len)| ttf.raw()[off..off + len].to_vec())
+        .unwrap_or_else(|| {
+            let mut post = vec![0u8; 32];
+            post[0..4].copy_from_slice(&0x0003_0000u32.to_be_bytes());
+            post[8..10].copy_from_slice(&(-100i16).to_be_bytes());
+            post[10..12].copy_from_slice(&50i16.to_be_bytes());
+            post
+        });
 
     let mut tables: Vec<([u8; 4], Vec<u8>)> = vec![
         (*b"cmap", cmap),
@@ -409,7 +422,7 @@ mod tests {
             return;
         }
         let ttf = Ttf::open(std::path::Path::new(LIB)).unwrap();
-        let mut used: BTreeSet<char> = "Hola, mundo. ¿Qué tal? áéíóú ñ—«»… 2026 A"
+        let mut used: BTreeSet<char> = "Hola, mundo. ¿Qué tal? áéíóú ñ—«»… üÜ ÁÉÍÓÚÑ ¡2026 A"
             .chars()
             .collect();
         used.insert('€');
@@ -417,6 +430,13 @@ mod tests {
         // es un TTF parseable, mucho menor que el original
         let back = Ttf::parse(&sub.bytes).expect("el subset se vuelve a leer");
         assert!(sub.bytes.len() < 300_000, "tamaño {}", sub.bytes.len());
+        let (source_post, source_post_len) = ttf.table_range(b"post").unwrap();
+        let (subset_post, subset_post_len) = back.table_range(b"post").unwrap();
+        assert_eq!(
+            &back.raw()[subset_post..subset_post + subset_post_len],
+            &ttf.raw()[source_post..source_post + source_post_len],
+            "preservar nombres PostScript de los glifos WinAnsi"
+        );
         assert!(back.glyph_id('A').is_some(), "cmap conserva 'A'");
         // un carácter no usado ya no está en el cmap del subconjunto
         assert!(
@@ -424,11 +444,14 @@ mod tests {
             "solo lo usado viaja en el cmap"
         );
         // los glyph ids son los mismos que en el original (compuestos intactos)
-        for c in ['H', 'o', 'l', 'a', 'á', 'ñ', '—', '€'] {
+        for c in [
+            'H', 'o', 'l', 'a', 'á', 'é', 'í', 'ó', 'ú', 'ñ', 'ü', 'Á', 'É', 'Í', 'Ó', 'Ú', 'Ñ',
+            'Ü', '¿', '¡', '—', '€',
+        ] {
             assert_eq!(back.glyph_id(c), ttf.glyph_id(c), "gid de {:?}", c);
         }
         // el contorno de 'A' es idéntico byte a byte; el de 'á' también (compuesto)
-        for c in ['A', 'á'] {
+        for c in ['A', 'á', 'É', '¿', '¡'] {
             let g = back.glyph_id(c).unwrap();
             let d1 = ttf.glyph_data(g).unwrap_or(&[]);
             let d2 = back.glyph_data(g).unwrap_or(&[]);

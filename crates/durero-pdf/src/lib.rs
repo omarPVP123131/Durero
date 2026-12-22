@@ -4475,7 +4475,11 @@ fn emit(
             String::from("/Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R /F4 6 0 R /F5 7 0 R /F6 8 0 R /F7 9 0 R /F8 10 0 R /F9 11 0 R /F14 12 0 R >>")
         };
         if !role_subsets.is_empty() && sub_opt.is_none() {
-            res.pop();
+            // Remove both closing angle brackets from `/Font << ... >>` so
+            // role resources remain inside that dictionary. Removing only the
+            // last `>` emits an invalid token before `/F10` and corrupts every
+            // page when a `.durt` declares local font roles.
+            res.truncate(res.len() - 2);
             for (index, (role, _)) in role_subsets.iter().enumerate() {
                 res.push_str(&format!(" {} {} 0 R", role.res(), 15 + 4 * index));
             }

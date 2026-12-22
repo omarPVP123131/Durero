@@ -1670,6 +1670,14 @@ fn template_local_fonts_se_incrustan_por_rol_y_ttf_explicito_prevalece() {
             "role resource is bound to its object: {resource}"
         );
     }
+    assert!(
+        pdf_text.contains("/F13 27 0 R >> >> /StructParents"),
+        "all local font resources must remain inside the page /Font dictionary"
+    );
+    assert!(
+        !pdf_text.contains("/F13 27 0 R > >>"),
+        "no unmatched dictionary closer before the last local font"
+    );
 
     let output_override = d.join("out-explicit");
     let explicit = bin()
