@@ -1599,6 +1599,24 @@ fn template_local_fonts_se_incrustan_por_rol_y_ttf_explicito_prevalece() {
         "stderr: {}",
         String::from_utf8_lossy(&result.stderr)
     );
+    let html = std::fs::read_to_string(output_dir.join("doc.html")).unwrap();
+    for (role, output_name, family) in [
+        ("body", "durero-font-body.ttf", "DureroBody"),
+        ("heading", "durero-font-heading.ttf", "DureroHeading"),
+        ("caption", "durero-font-caption.ttf", "DureroCaption"),
+        ("mono", "durero-font-mono.ttf", "DureroMono"),
+    ] {
+        assert!(html.contains(&format!("font-family: '{family}'")));
+        assert!(html.contains(&format!("url('{output_name}')")));
+        assert_eq!(
+            std::fs::read(output_dir.join(output_name)).unwrap(),
+            std::fs::read(font_dir.join(format!("{role}.ttf"))).unwrap()
+        );
+    }
+    assert!(!html.contains("data:font/"));
+    assert!(!html.contains("https://"));
+    assert!(!html.contains("fonts/body.ttf"));
+
     let pdf = std::fs::read(output_dir.join("doc.pdf")).unwrap();
     let pdf_text = String::from_utf8_lossy(&pdf);
     for resource in ["/F10 ", "/F11 ", "/F12 ", "/F13 "] {

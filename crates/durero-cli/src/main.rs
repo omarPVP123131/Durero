@@ -31,6 +31,12 @@ const EXIT_OK: i32 = 0;
 const EXIT_DOCUMENT: i32 = 1;
 const EXIT_USAGE: i32 = 2;
 const EXIT_IO: i32 = 3;
+const TEMPLATE_FONT_OUTPUTS: [(&str, &str, &str); 4] = [
+    ("font.body", "durero-font-body.ttf", "DureroBody"),
+    ("font.heading", "durero-font-heading.ttf", "DureroHeading"),
+    ("font.caption", "durero-font-caption.ttf", "DureroCaption"),
+    ("font.mono", "durero-font-mono.ttf", "DureroMono"),
+];
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum OutputFormat {
@@ -1370,10 +1376,21 @@ fn run(
         pdf_for_stats = Some(pdf_bytes);
     }
 
+    let font_artifacts: Vec<output::Artifact<'_>> = TEMPLATE_FONT_OUTPUTS
+        .iter()
+        .filter_map(|(role, name, _)| {
+            let asset = resolved_assets.as_ref()?.get(role)?;
+            Some(output::Artifact {
+                name,
+                bytes: asset.bytes.as_slice(),
+            })
+        })
+        .collect();
     let mut artifacts = vec![output::Artifact {
         name: &html_name,
         bytes: html.as_bytes(),
     }];
+    artifacts.extend(font_artifacts);
     if let (Some(name), Some(bytes)) = (&pdf_name, &pdf_for_stats) {
         artifacts.push(output::Artifact { name, bytes });
     }
@@ -2054,6 +2071,46 @@ fn template_style_css(
     margin: Option<f64>,
 ) -> String {
     let mut css = String::new();
+    let scope = format!("body.template-{}", profile.name());
+    for (key, output_name, family) in TEMPLATE_FONT_OUTPUTS {
+        let source = match key {
+            "font.body" => style.fonts.body.as_ref(),
+            "font.heading" => style.fonts.heading.as_ref(),
+            "font.caption" => style.fonts.caption.as_ref(),
+            "font.mono" => style.fonts.mono.as_ref(),
+            _ => None,
+        };
+        if source.is_some() {
+            css.push_str(&format!(
+                "@font-face {{ font-family: '{}'; src: url('{}') format('truetype'); font-weight: normal; font-style: normal; font-display: swap; }}",
+                family, output_name
+            ));
+        }
+    }
+    if style.fonts.body.is_some() {
+        css.push_str(&format!(
+            "{} main {{ font-family: 'DureroBody', sans-serif; }}",
+            scope
+        ));
+    }
+    if style.fonts.heading.is_some() {
+        css.push_str(&format!(
+            "{} h1.doc, {} h1:not(.doc), {} h2, {} h3, {} h4, {} .refhead {{ font-family: 'DureroHeading', sans-serif; }}",
+            scope, scope, scope, scope, scope, scope
+        ));
+    }
+    if style.fonts.caption.is_some() {
+        css.push_str(&format!(
+            "{} figure figcaption, {} table caption {{ font-family: 'DureroCaption', sans-serif; }}",
+            scope, scope
+        ));
+    }
+    if style.fonts.mono.is_some() {
+        css.push_str(&format!(
+            "{} code, {} pre {{ font-family: 'DureroMono', monospace; }}",
+            scope, scope
+        ));
+    }
     let (base_width, base_height) = durero_pdf::default_page_size(profile);
     let (base_columns, base_gap) = durero_pdf::default_body_columns(profile);
     let default_margins = durero_pdf::default_page_margins(profile);
