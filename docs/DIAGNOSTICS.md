@@ -36,6 +36,8 @@ asocian a la versión fijada de Ábada.
 | `D0210` | Un contrato editorial `assert` evaluó a falso. | Corrige los datos o la condición; Durero bloquea la emisión por diseño. |
 | `D0900` | Error de sintaxis, bloque, plantilla o referencia estructural del `.dur`. | Usa el contexto y la línea señalados; consulta `SPEC.md` y `grammar.ebnf`. |
 | `D0901` | `[@clave]` no tiene entrada `clave: …` en un bloque `references`. | Añade la entrada bibliográfica correspondiente. |
+| `D0902` | Un carácter o secuencia requiere shaping/posicionamiento Unicode aún no soportado (RTL, escritura compleja, marcas combinantes, selectores o secuencias emoji). | El PDF no se emite; usa una secuencia base compatible o espera el soporte de shaping previsto para Sprint 18. |
+| `D0903` | No hay un recurso PDF Unicode con cmap→GID utilizable para el carácter; incluye el perfil base WinAnsi sin TTF explícita. | Añade una fuente con cobertura real para `U+XXXX` a la fuente o fallback del rol. |
 
 ## Durero — avisos `W0xxx`
 

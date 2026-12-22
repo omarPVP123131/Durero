@@ -2096,10 +2096,18 @@ fn ttf_incrusta_subconjunto_con_tounicode() {
     );
     let pdf = std::fs::read(d.join("doc.pdf")).unwrap();
     let has = |needle: &[u8]| pdf.windows(needle.len()).any(|w| w == needle);
-    assert!(has(b"/Subtype /TrueType"), "fuente TrueType declarada");
+    assert!(has(b"/Subtype /Type0"), "fuente compuesta Type 0 declarada");
+    assert!(
+        has(b"/Subtype /CIDFontType2"),
+        "descendiente CIDFontType2 declarado"
+    );
     assert!(has(b"/FontFile2 6 0 R"), "FontFile2 referenciado");
     assert!(has(b"/ToUnicode 7 0 R"), "ToUnicode referenciado");
-    assert!(has(b"/Encoding /WinAnsiEncoding"), "WinAnsiEncoding");
+    assert!(
+        has(b"/Encoding /Identity-H"),
+        "encoding Identity-H declarado"
+    );
+    assert!(has(b"/CIDToGIDMap 8 0 R"), "mapa CID a GID referenciado");
     assert!(
         has(b"+LiberationSans"),
         "nombre PostScript con prefijo de subset"
@@ -2145,6 +2153,141 @@ fn ttf_incrusta_subconjunto_con_tounicode() {
         !pdf2.windows(10).any(|w| w == b"/FontFile2"),
         "sin --ttf no se incrusta"
     );
+}
+
+#[test]
+fn ttf_type0_mapea_y_conserva_texto_unicode_no_winansi() {
+    let font = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../test-assets/fonts/LiberationSans-Regular.ttf");
+    if !font.exists() {
+        return;
+    }
+    let d = tmpdir("ttf-type0-unicode");
+    let source = d.join("doc.dur");
+    let line = "Texto: á Ω Ж y Latin Extended Ā.";
+    std::fs::write(&source, format!("title Unicode\n\n{line}\n")).unwrap();
+    let out = bin()
+        .arg(&source)
+        .arg("--ttf")
+        .arg(font)
+        .arg("--out")
+        .arg(&d)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let pdf = std::fs::read(d.join("doc.pdf")).unwrap();
+    for expected in [
+        b"/Subtype /Type0".as_slice(),
+        b"/Encoding /Identity-H".as_slice(),
+        b"/Subtype /CIDFontType2".as_slice(),
+        b"/CIDToGIDMap 8 0 R".as_slice(),
+    ] {
+        assert!(pdf.windows(expected.len()).any(|window| window == expected));
+    }
+    let decoded = contenido(&pdf);
+    for unicode in ["<00E1>", "<03A9>", "<0416>", "<0100>"] {
+        assert!(decoded.contains(unicode), "falta mapeo Unicode {unicode}");
+    }
+    let mut actual_text = String::from("FEFF");
+    for unit in line.encode_utf16() {
+        actual_text.push_str(&format!("{unit:04X}"));
+    }
+    assert!(
+        decoded.contains(&format!("/ActualText <{actual_text}>")),
+        "ActualText UTF-16BE no preserva la secuencia: {decoded}"
+    );
+}
+
+#[test]
+fn ttf_unicode_emite_d0903_si_falta_un_glifo_y_no_publica_pdf() {
+    let font = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../test-assets/fonts/LiberationSans-Regular.ttf");
+    if !font.exists() {
+        eprintln!("(se salta: no está {})", font.display());
+        return;
+    }
+    let d = tmpdir("ttf-d0903");
+    let source = d.join("doc.dur");
+    std::fs::write(&source, "title Missing glyph\n\nTexto CJK: 中\n").unwrap();
+    let out = bin()
+        .arg(&source)
+        .arg("--ttf")
+        .arg(font)
+        .arg("--out")
+        .arg(&d)
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        !out.status.success(),
+        "un glifo ausente debe bloquear emisión"
+    );
+    assert!(
+        stderr.contains("D0903") && stderr.contains("U+4E2D"),
+        "{stderr}"
+    );
+    assert!(
+        stderr.contains("doc.dur:3:1"),
+        "diagnóstico localizado: {stderr}"
+    );
+    assert!(!d.join("doc.pdf").exists(), "no debe quedar PDF parcial");
+}
+
+#[test]
+fn unicode_sin_fuente_ttf_no_reemplaza_por_interrogacion() {
+    let d = tmpdir("unicode-sin-ttf");
+    let source = d.join("doc.dur");
+    std::fs::write(&source, "title Unicode\n\nGreek: Ω\n").unwrap();
+    let out = bin().arg(&source).arg("--out").arg(&d).output().unwrap();
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(!out.status.success(), "sin fuente Unicode debe fallar");
+    assert!(
+        stderr.contains("D0903") && stderr.contains("U+03A9"),
+        "{stderr}"
+    );
+    assert!(
+        stderr.contains("doc.dur:3:1"),
+        "diagnóstico localizado: {stderr}"
+    );
+    assert!(!d.join("doc.pdf").exists(), "no debe quedar PDF parcial");
+}
+
+#[test]
+fn ttf_unicode_emite_d0902_para_marcas_no_posicionadas() {
+    let font = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../test-assets/fonts/LiberationSans-Regular.ttf");
+    if !font.exists() {
+        return;
+    }
+    let d = tmpdir("ttf-d0902");
+    let source = d.join("doc.dur");
+    std::fs::write(&source, "title Mark positioning\n\nTexto: a\u{301}\n").unwrap();
+    let out = bin()
+        .arg(&source)
+        .arg("--ttf")
+        .arg(font)
+        .arg("--out")
+        .arg(&d)
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        !out.status.success(),
+        "shaping fuera de alcance debe bloquear emisión"
+    );
+    assert!(
+        stderr.contains("D0902") && stderr.contains("shaping"),
+        "{stderr}"
+    );
+    assert!(
+        stderr.contains("doc.dur:3:1"),
+        "diagnóstico localizado: {stderr}"
+    );
+    assert!(!d.join("doc.pdf").exists(), "no debe quedar PDF parcial");
 }
 
 #[test]
@@ -2343,11 +2486,11 @@ fn code_block_es_literal_monospace_escapado_y_sin_ejecucion() {
         .windows(b"/BaseFont /Courier".len())
         .any(|w| w == b"/BaseFont /Courier"));
     assert!(explicit_pdf
-        .windows(b"/F14 9 0 R".len())
-        .any(|w| w == b"/F14 9 0 R"));
+        .windows(b"/F14 10 0 R".len())
+        .any(|w| w == b"/F14 10 0 R"));
     assert!(explicit_pdf
-        .windows(b"/ToUnicode 8 0 R".len())
-        .any(|w| w == b"/ToUnicode 8 0 R"));
+        .windows(b"/ToUnicode 9 0 R".len())
+        .any(|w| w == b"/ToUnicode 9 0 R"));
 
     let epub_output = bin()
         .arg(&f)

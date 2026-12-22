@@ -115,24 +115,55 @@ fn component_gids(g: &[u8]) -> Vec<u16> {
 
 /// Construye el subconjunto para los caracteres `used` (ya en WinAnsi).
 pub fn build(ttf: &Ttf, used: &std::collections::BTreeSet<char>, ps_fallback: &str) -> Subset {
-    // 1) chars → bytes WinAnsi → gids
-    let mut byte_gids: Vec<(u8, u32, u16)> = Vec::new(); // (byte, unicode, gid)
-    for &c in used {
-        let b = super::fonts::winansi(c);
-        if b == b'?' && c != '?' {
-            continue; // fuera de WinAnsi
+    let mut byte_gids: Vec<(u8, u32, u16)> = Vec::new(); // (byte, Unicode, GID)
+    for &ch in used {
+        let byte = super::fonts::winansi(ch);
+        if byte == b'?' && ch != '?' {
+            continue;
         }
-        if let Some(gid) = ttf.glyph_id(c) {
-            byte_gids.push((b, c as u32, gid));
+        if let Some(gid) = ttf.glyph_id(ch) {
+            byte_gids.push((byte, ch as u32, gid));
         }
     }
-    byte_gids.sort_by_key(|(b, _, _)| *b);
-    byte_gids.dedup_by_key(|(b, _, _)| *b);
+    byte_gids.sort_by_key(|(byte, _, _)| *byte);
+    byte_gids.dedup_by_key(|(byte, _, _)| *byte);
+    let cmap_gids = byte_gids
+        .iter()
+        .map(|(_, codepoint, gid)| (*codepoint, *gid))
+        .collect();
+    build_with_glyphs(ttf, byte_gids, cmap_gids, ps_fallback)
+}
 
-    // 2) gids usados + componentes de compuestos (con cierre)
+/// Construye un subset para CIDs Unicode conservando GID originales.
+/// Rechaza `.notdef`; el llamador debe aplicar fallback o emitir diagnóstico.
+pub fn build_unicode(
+    ttf: &Ttf,
+    used: &std::collections::BTreeSet<char>,
+    ps_fallback: &str,
+) -> Result<Subset, String> {
+    let mut cmap_gids = Vec::with_capacity(used.len());
+    for &ch in used {
+        let gid = ttf
+            .glyph_id(ch)
+            .filter(|gid| *gid != 0)
+            .ok_or_else(|| format!("U+{:04X} no tiene glifo utilizable", ch as u32))?;
+        cmap_gids.push((ch as u32, gid));
+    }
+    Ok(build_with_glyphs(ttf, Vec::new(), cmap_gids, ps_fallback))
+}
+
+fn build_with_glyphs(
+    ttf: &Ttf,
+    byte_gids: Vec<(u8, u32, u16)>,
+    mut cmap_gids: Vec<(u32, u16)>,
+    ps_fallback: &str,
+) -> Subset {
+    cmap_gids.sort_unstable_by_key(|(codepoint, _)| *codepoint);
+    cmap_gids.dedup_by_key(|(codepoint, _)| *codepoint);
+    // GIDs usados + componentes de compuestos (con cierre).
     let mut keep: std::collections::BTreeSet<u16> = std::collections::BTreeSet::new();
     keep.insert(0);
-    let mut pending: Vec<u16> = byte_gids.iter().map(|(_, _, g)| *g).collect();
+    let mut pending: Vec<u16> = cmap_gids.iter().map(|(_, gid)| *gid).collect();
     while let Some(g) = pending.pop() {
         if !keep.insert(g) {
             continue;
@@ -167,60 +198,36 @@ pub fn build(ttf: &Ttf, used: &std::collections::BTreeSet<char>, ps_fallback: &s
         put32(&mut loca_b, *o);
     }
 
-    // 4) cmap format 4: un segmento por carácter + centinela 0xFFFF
+    // 4) cmap format 12: conserva puntos suplementarios y GIDs originales.
     let mut cmap: Vec<u8> = Vec::new();
     {
-        let segs: Vec<(u16, u16, i16)> = byte_gids
-            .iter()
-            .map(|(_, cp, gid)| {
-                let c = *cp as u16;
-                (c, c, (gid.wrapping_sub(c)) as i16)
-            })
-            .collect();
-        let n = segs.len() + 1;
-        let seg_x2 = (n * 2) as u16;
-        let mut sr = 1u16;
-        let mut es = 0u16;
-        while sr * 2 <= n as u16 * 2 {
-            sr *= 2;
-            es += 1;
+        let mut groups: Vec<(u32, u32, u32)> = Vec::new();
+        for &(codepoint, gid) in &cmap_gids {
+            if let Some(last) = groups.last_mut() {
+                let expected_cp = last.1.saturating_add(1);
+                let expected_gid = last.2.saturating_add(last.1 - last.0 + 1);
+                if codepoint == expected_cp && u32::from(gid) == expected_gid {
+                    last.1 = codepoint;
+                    continue;
+                }
+            }
+            groups.push((codepoint, codepoint, u32::from(gid)));
         }
-        let range_shift = (n as u16) * 2 - sr;
-        let mut body: Vec<u8> = Vec::new();
-        put16(&mut body, 4); // format
-                             // length se rellena luego
-        put16(&mut body, 0);
-        put16(&mut body, 0); // language
-        put16(&mut body, seg_x2);
-        put16(&mut body, sr * 2);
-        put16(&mut body, es);
-        put16(&mut body, range_shift);
-        for (e, _, _) in &segs {
-            put16(&mut body, *e);
-        }
-        put16(&mut body, 0xFFFF);
-        put16(&mut body, 0); // reservedPad
-        for (s, _, _) in &segs {
-            put16(&mut body, *s);
-        }
-        put16(&mut body, 0xFFFF);
-        for (_, _, d) in &segs {
-            put16(&mut body, *d as u16);
-        }
-        put16(&mut body, 1);
-        for _ in &segs {
-            put16(&mut body, 0);
-        }
-        put16(&mut body, 0);
-        let len = body.len() as u16;
-        body[2..4].copy_from_slice(&len.to_be_bytes());
-        // cabecera de la tabla cmap: 1 subtabla (3,1) en offset 12
         put16(&mut cmap, 0); // version
         put16(&mut cmap, 1); // numTables
-        put16(&mut cmap, 3);
-        put16(&mut cmap, 1);
-        put32(&mut cmap, 12);
-        cmap.extend_from_slice(&body);
+        put16(&mut cmap, 3); // Windows
+        put16(&mut cmap, 10); // UCS-4
+        put32(&mut cmap, 12); // offset to format 12 subtable
+        put16(&mut cmap, 12); // format
+        put16(&mut cmap, 0); // reserved
+        put32(&mut cmap, (16 + groups.len() * 12) as u32);
+        put32(&mut cmap, 0); // language
+        put32(&mut cmap, groups.len() as u32);
+        for (first, last, first_gid) in groups {
+            put32(&mut cmap, first);
+            put32(&mut cmap, last);
+            put32(&mut cmap, first_gid);
+        }
     }
 
     // 5) tablas copiadas: head, hhea, maxp, hmtx, name, OS/2 (si está)
@@ -415,6 +422,32 @@ mod tests {
 
     /// TIP-34: un subconjunto real de una fuente del sistema es un TTF válido
     /// que conserva los glyph ids de los caracteres usados (incl. compuestos).
+    #[test]
+    fn unicode_subset_preserves_non_winansi_cmap_entries() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../test-assets/fonts/LiberationSans-Regular.ttf");
+        if !path.exists() {
+            eprintln!("(se salta: no está {})", path.display());
+            return;
+        }
+        let source = Ttf::open(&path).unwrap();
+        let used: BTreeSet<char> = ['A', 'á', 'Ω', 'Ж']
+            .into_iter()
+            .filter(|ch| source.glyph_id(*ch).is_some_and(|gid| gid != 0))
+            .collect();
+        assert!(used.contains(&'A'));
+        let subset = build_unicode(&source, &used, "LiberationSans").unwrap();
+        let parsed = Ttf::parse(&subset.bytes).unwrap();
+        for ch in used {
+            assert_eq!(
+                parsed.glyph_id(ch),
+                source.glyph_id(ch),
+                "U+{:04X}",
+                ch as u32
+            );
+        }
+    }
+
     #[test]
     fn subset_de_liberation_sans_es_valido() {
         if !std::path::Path::new(LIB).exists() {

@@ -861,6 +861,20 @@ fn emit_report_json(command: &str, path: &str, stats: Option<Stats>, timings_ms:
     println!("{{{}}}", fields.join(","));
 }
 
+fn unicode_error_line(source: &str, error: &str) -> Option<usize> {
+    let start = error.find("U+")?;
+    let digits: String = error[start + 2..]
+        .chars()
+        .take_while(|ch| ch.is_ascii_hexdigit())
+        .collect();
+    let codepoint = u32::from_str_radix(&digits, 16).ok()?;
+    let character = char::from_u32(codepoint)?;
+    source
+        .lines()
+        .position(|line| line.contains(character))
+        .map(|line| line + 1)
+}
+
 fn report_time(
     format: OutputFormat,
     name: &str,
@@ -1368,7 +1382,15 @@ fn run(
         ) {
             Ok(bytes) => bytes,
             Err(error) => {
-                eprintln!("error[PLA-24]: no se pudo preparar la tipografía PDF: {error}");
+                if error.contains("error[D0902]") || error.contains("error[D0903]") {
+                    if let Some(line) = unicode_error_line(&src, &error) {
+                        eprintln!("{error}\n  --> {path}:{line}:1");
+                    } else {
+                        eprintln!("{error}\n  --> {path}");
+                    }
+                } else {
+                    eprintln!("error[PLA-24]: no se pudo preparar la tipografía PDF: {error}");
+                }
                 return EXIT_DOCUMENT;
             }
         };

@@ -3240,27 +3240,83 @@ fn notes_block_height(ctx: &Ctx, nums: &[u32], notes: &[FootNote]) -> f64 {
 // serialización
 // ============================================================================
 
+fn hex_bytes(bytes: &[u8]) -> String {
+    const HEX: &[u8; 16] = b"0123456789ABCDEF";
+    let mut out = String::with_capacity(bytes.len() * 2);
+    for byte in bytes {
+        out.push(HEX[(byte >> 4) as usize] as char);
+        out.push(HEX[(byte & 0x0F) as usize] as char);
+    }
+    out
+}
+
 struct Stream {
     buf: Vec<u8>,
-    /// TIP-34: caracteres que se dibujan (para el subconjunto de la TTF)
+    /// Caracteres que se dibujan (para el subset de fuente).
     used: std::collections::BTreeSet<char>,
+    unicode_mode: bool,
+    page_index: usize,
+    unicode_texts: Vec<(String, String)>,
+    unsupported_base_chars: std::collections::BTreeSet<char>,
 }
 
 impl Stream {
-    fn new() -> Stream {
+    fn new(unicode_mode: bool, page_index: usize) -> Stream {
         Stream {
             buf: Vec::new(),
             used: std::collections::BTreeSet::new(),
+            unicode_mode,
+            page_index,
+            unicode_texts: Vec::new(),
+            unsupported_base_chars: std::collections::BTreeSet::new(),
         }
     }
     fn s(&mut self, t: &str) {
         self.buf.extend_from_slice(t.as_bytes());
     }
+    fn marked_begin(&mut self, tag: &str, mcid: u32, actual_text: Option<&str>) {
+        if let Some(text) = actual_text {
+            let mut utf16 = vec![0xFE, 0xFF];
+            for unit in text.encode_utf16() {
+                utf16.extend_from_slice(&unit.to_be_bytes());
+            }
+            let hex = hex_bytes(&utf16);
+            self.s(&format!(
+                "/{} <</MCID {} /ActualText <{}>>> BDC\n",
+                tag, mcid, hex
+            ));
+        } else {
+            self.s(&format!("/{} <</MCID {}>> BDC\n", tag, mcid));
+        }
+    }
     fn color(&mut self, c: Color) {
         self.s(&format!("{:.3} {:.3} {:.3} rg ", c.0, c.1, c.2));
     }
     fn text(&mut self, font: Font, size: f64, color: Color, x: f64, y: f64, text: &str) {
-        if font != Font::Symbol {
+        if self.unicode_mode && font == Font::Courier {
+            self.unsupported_base_chars.extend(
+                text.chars()
+                    .filter(|ch| fonts::winansi(*ch) == b'?' && *ch != '?'),
+            );
+        }
+        if self.unicode_mode && !matches!(font, Font::Symbol | Font::Courier) {
+            self.used.extend(text.chars());
+            let index = self.unicode_texts.len();
+            let marker = format!("DUREROCID{:04X}{:08X}", self.page_index, index);
+            self.unicode_texts.push((marker.clone(), text.to_string()));
+            self.s("BT ");
+            self.color(color);
+            self.s(&format!(
+                "{} {:.2} Tf 1 0 0 1 {:.2} {:.2} Tm <{}> Tj ET\n",
+                font.res(),
+                size,
+                x,
+                y,
+                marker
+            ));
+            return;
+        }
+        if font != Font::Symbol && !(self.unicode_mode && font == Font::Courier) {
             self.used.extend(text.chars());
         }
         self.s("BT ");
@@ -3298,6 +3354,81 @@ impl Stream {
         self.color(color);
         self.s(&format!("{:.2} {:.2} {:.2} {:.2} re f Q\n", x, y, w, h));
     }
+}
+
+fn replace_bytes(buffer: &mut Vec<u8>, needle: &[u8], replacement: &[u8]) -> bool {
+    let Some(start) = buffer
+        .windows(needle.len())
+        .position(|window| window == needle)
+    else {
+        return false;
+    };
+    buffer.splice(start..start + needle.len(), replacement.iter().copied());
+    true
+}
+
+fn actual_text_line(spans: &[(f64, Seg)], drop: Option<&DropCap>) -> Option<String> {
+    let mut actual = drop.map_or_else(String::new, |cap| cap.text.clone());
+    let mut previous_right: Option<f64> = None;
+    for (x, segment) in spans {
+        let (text, width) = match segment {
+            Seg::Txt { text, font, size }
+            | Seg::Link {
+                text, font, size, ..
+            }
+            | Seg::Ref {
+                text, font, size, ..
+            } => (text.as_str(), fonts::text_w(text, *size, *font)),
+            Seg::Note { n, size } => {
+                let text = format!("[{n}]");
+                let width = fonts::text_w(&text, *size, Font::Helv);
+                if actual.chars().last().is_some_and(|ch| !ch.is_whitespace())
+                    && previous_right.is_some_and(|right| *x - right > 0.5)
+                {
+                    actual.push(' ');
+                }
+                actual.push_str(&text);
+                previous_right = Some(*x + width);
+                continue;
+            }
+            Seg::Math { .. } => return None,
+        };
+        if actual.chars().last().is_some_and(|ch| !ch.is_whitespace())
+            && !text.chars().next().is_some_and(char::is_whitespace)
+            && previous_right.is_some_and(|right| *x - right > 0.5)
+        {
+            actual.push(' ');
+        }
+        actual.push_str(text);
+        previous_right = Some(*x + width);
+    }
+    (!actual.is_empty()).then_some(actual)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn draw_text_span(
+    stream: &mut Stream,
+    unicode_mode: bool,
+    ttf: Option<&ttf::Ttf>,
+    previous_right: &mut Option<f64>,
+    font: Font,
+    size: f64,
+    color: Color,
+    x: f64,
+    y: f64,
+    text: &str,
+) {
+    let needs_space = unicode_mode
+        && !matches!(font, Font::Symbol | Font::Courier)
+        && !text.chars().next().is_some_and(char::is_whitespace)
+        && previous_right.is_some_and(|right| x - right > 0.5);
+    if needs_space {
+        let space_width = ttf.and_then(|font| font.char_em(' ')).unwrap_or(0.25) * size;
+        stream.text(font, size, color, x - space_width, y, &format!(" {text}"));
+    } else {
+        stream.text(font, size, color, x, y, text);
+    }
+    *previous_right = Some(x + fonts::text_w(text, size, font));
 }
 
 pub fn render(doc: &Document, values: &BTreeMap<String, String>, numbering: &Numbering) -> Vec<u8> {
@@ -3388,6 +3519,7 @@ pub fn render_with_style(
         legacy.as_ref(),
         None,
     )
+    .unwrap_or_default()
 }
 
 /// Renderiza con activos locales `.durt` ya resueltos. `--ttf` explícito tiene
@@ -3407,7 +3539,7 @@ pub fn render_with_style_and_fonts(
 ) -> Result<Vec<u8>, String> {
     let legacy = ttf_path.map(ttf::Ttf::open).transpose()?;
     if let Some(legacy) = legacy.as_ref() {
-        return Ok(render_core(
+        return render_core(
             doc,
             values,
             numbering,
@@ -3418,10 +3550,10 @@ pub fn render_with_style_and_fonts(
             style,
             Some(legacy),
             None,
-        ));
+        );
     }
     let roles = RoleFonts::parse(fonts)?;
-    Ok(render_core(
+    render_core(
         doc,
         values,
         numbering,
@@ -3432,7 +3564,7 @@ pub fn render_with_style_and_fonts(
         style,
         None,
         Some(&roles),
-    ))
+    )
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -3447,7 +3579,7 @@ fn render_core(
     style: &StyleOverrides,
     legacy_ttf: Option<&ttf::Ttf>,
     role_fonts: Option<&RoleFonts>,
-) -> Vec<u8> {
+) -> Result<Vec<u8>, String> {
     let mut p = resolved_params(doc.template, dark, page_size, margin, style);
     let mf = if p.body_font.family_regular() == Font::Helv {
         MathFonts::sans()
@@ -3946,10 +4078,13 @@ fn emit(
     anchors: &BTreeMap<String, AnchorPos>,
     ttf: Option<&ttf::Ttf>,
     role_fonts: Option<&RoleFonts>,
-) -> Vec<u8> {
+) -> Result<Vec<u8>, String> {
     let n_pages = pages.len();
+    let unicode_mode = ttf.is_some();
     // TIP-34: caracteres usados en todo el documento (para el subset TTF)
     let mut used_chars: std::collections::BTreeSet<char> = std::collections::BTreeSet::new();
+    let mut unsupported_base_chars: std::collections::BTreeSet<char> =
+        std::collections::BTreeSet::new();
     const FONT_OBJS: [&str; 10] = [
         "/Helvetica /WinAnsiEncoding",
         "/Helvetica-Bold /WinAnsiEncoding",
@@ -3975,6 +4110,7 @@ fn emit(
     }
     let mut contents: Vec<Vec<u8>> = Vec::with_capacity(n_pages);
     let mut page_annots: Vec<Vec<LinkSpec>> = Vec::with_capacity(n_pages);
+    let mut unicode_pending: Vec<Vec<(String, String)>> = Vec::with_capacity(n_pages);
     // PDF-09: elementos de estructura lógica (Tagged PDF) — (etiqueta, página, mcid)
     let mut structs: Vec<(Tag, usize, u32)> = Vec::new();
     let mut mcid_next: Vec<u32> = vec![0; n_pages];
@@ -3988,7 +4124,7 @@ fn emit(
     let show_head_rule = p.head_rule;
 
     for (pi, page) in pages.iter().enumerate() {
-        let mut st = Stream::new();
+        let mut st = Stream::new(unicode_mode, pi);
         let mut annots: Vec<LinkSpec> = Vec::new();
         // fondo
         if p.dark {
@@ -4052,7 +4188,13 @@ fn emit(
                     let mcid = mcid_next[pi];
                     mcid_next[pi] += 1;
                     structs.push((*tag, pi, mcid));
-                    st.s(&format!("/{} <</MCID {}>> BDC\n", tag.name(), mcid));
+                    let actual_text = if unicode_mode {
+                        actual_text_line(spans, drop.as_ref())
+                    } else {
+                        None
+                    };
+                    st.marked_begin(tag.name(), mcid, actual_text.as_deref());
+                    let mut previous_span_right: Option<f64> = None;
                     // capitular
                     if let Some(d) = drop {
                         st.text(d.font, d.size, d.color, pl.x + 1.0, pl.y, &d.text);
@@ -4064,15 +4206,31 @@ fn emit(
                                 font,
                                 size: ssz,
                             } => {
-                                st.text(*font, *ssz, col, pl.x + sx, pl.y, text);
+                                draw_text_span(
+                                    &mut st,
+                                    unicode_mode,
+                                    ttf,
+                                    &mut previous_span_right,
+                                    *font,
+                                    *ssz,
+                                    col,
+                                    pl.x + sx,
+                                    pl.y,
+                                    text,
+                                );
                             }
                             Seg::Math { node, size: ssz } => {
                                 let bx = mathset::layout(node, ctx.values, *ssz, &ctx.mf);
                                 draw_math(&mut st, &bx, *font_of(ctx), pl.x + sx, pl.y, p.pal.ink);
+                                previous_span_right = Some(pl.x + sx + bx.width);
                             }
                             Seg::Note { n, size: ssz } => {
                                 let txt = format!("[{}]", n);
-                                st.text(
+                                draw_text_span(
+                                    &mut st,
+                                    unicode_mode,
+                                    ttf,
+                                    &mut previous_span_right,
                                     Font::Helv,
                                     *ssz,
                                     p.pal.accent,
@@ -4088,7 +4246,18 @@ fn emit(
                                 href,
                             } => {
                                 // enlace externo: se dibuja en el color de acento y se anota /URI
-                                st.text(*font, *ssz, p.pal.accent, pl.x + sx, pl.y, text);
+                                draw_text_span(
+                                    &mut st,
+                                    unicode_mode,
+                                    ttf,
+                                    &mut previous_span_right,
+                                    *font,
+                                    *ssz,
+                                    p.pal.accent,
+                                    pl.x + sx,
+                                    pl.y,
+                                    text,
+                                );
                                 let w = fonts::text_w(text, *ssz, *font);
                                 annots.push(LinkSpec {
                                     rect: [
@@ -4106,7 +4275,18 @@ fn emit(
                                 size: ssz,
                                 label,
                             } => {
-                                st.text(*font, *ssz, p.pal.accent, pl.x + sx, pl.y, text);
+                                draw_text_span(
+                                    &mut st,
+                                    unicode_mode,
+                                    ttf,
+                                    &mut previous_span_right,
+                                    *font,
+                                    *ssz,
+                                    p.pal.accent,
+                                    pl.x + sx,
+                                    pl.y,
+                                    text,
+                                );
                                 let w = fonts::text_w(text, *ssz, *font);
                                 if let Some(ap) = anchors.get(label) {
                                     annots.push(LinkSpec {
@@ -4192,19 +4372,57 @@ fn emit(
             st.text(Font::Helv, 8.0, p.pal.soft, fx, fy, &folio);
         }
         used_chars.extend(st.used.iter().copied());
+        unsupported_base_chars.extend(st.unsupported_base_chars.iter().copied());
         contents.push(st.buf);
+        unicode_pending.push(st.unicode_texts);
         page_annots.push(annots);
         let _ = pi;
+    }
+
+    if let Some(ch) = unsupported_base_chars.iter().next() {
+        return Err(format!(
+            "error[D0903]: U+{:04X} no puede dibujarse en un bloque literal Courier; esa fuente usa WinAnsi",
+            *ch as u32
+        ));
+    }
+    let cid_map = if let Some(font) = ttf {
+        Some(cid::CidMap::build(font, used_chars.iter().copied())?)
+    } else {
+        if let Some(ch) = used_chars
+            .iter()
+            .copied()
+            .find(|ch| fonts::winansi(*ch) == b'?' && *ch != '?')
+        {
+            return Err(format!(
+                "error[D0903]: U+{:04X} no se puede representar con las fuentes PDF base; configura una fuente TTF con cobertura Unicode mediante --ttf",
+                ch as u32
+            ));
+        }
+        None
+    };
+    if let Some(map) = cid_map.as_ref() {
+        for (page, pending) in unicode_pending.iter().enumerate() {
+            for (marker, text) in pending {
+                let bytes = map.encode(text)?;
+                let hex = hex_bytes(&bytes);
+                let token = format!("<{marker}>");
+                if !replace_bytes(
+                    &mut contents[page],
+                    token.as_bytes(),
+                    format!("<{hex}>").as_bytes(),
+                ) {
+                    return Err("PDF Unicode: no se encontró un marcador de texto diferido".into());
+                }
+            }
+        }
     }
 
     // ---- numeración de objetos ------------------------------------------------
     // 1 catálogo · 2 pages · fuentes base · imágenes · páginas/contenidos ·
     // anotaciones · outlines · info
-    // TIP-34: con TTF se incrusta un subconjunto de la fuente: F1..F8 pasan a
-    // ser UNA fuente TrueType (3) + Symbol (4) + descriptor (5) + FontFile2 (6)
-    // + ToUnicode (7).
-    let sub_opt: Option<subset::Subset> =
-        ttf.map(|font| subset::build(font, &used_chars, "LiberationSans"));
+    let sub_opt: Option<subset::Subset> = ttf
+        .map(|font| subset::build_unicode(font, &used_chars, "DureroUnicode"))
+        .transpose()?;
     let role_subsets: Vec<(Font, subset::Subset)> = if sub_opt.is_some() {
         Vec::new()
     } else {
@@ -4219,7 +4437,7 @@ fn emit(
     // Sin roles personalizados se conserva el layout histórico de objetos.
     // Cada subset de rol agrega fuente, descriptor, FontFile2 y ToUnicode.
     let n_font_objs = if sub_opt.is_some() {
-        7
+        9
     } else if role_subsets.is_empty() {
         FONT_OBJS.len() + 2
     } else {
@@ -4281,29 +4499,32 @@ fn emit(
         .into_bytes(),
     );
     if let Some(sub) = &sub_opt {
-        // 3: F1..F8 → la misma fuente TrueType incrustada (WinAnsiEncoding)
-        let widths: Vec<String> = sub.widths.iter().map(|w| w.to_string()).collect();
+        let cmap = cid_map
+            .as_ref()
+            .expect("Unicode subset always has a CID map");
+        let base_name = format!("{}+{}", sub.tag, sub.ps_name);
+        // 3: Type 0 composite font, encoded with Identity-H CIDs.
         objs.push(
             format!(
-                "<</Type /Font /Subtype /TrueType /BaseFont /{}+{} /FirstChar {} /LastChar {} /Widths [{}] /Encoding /WinAnsiEncoding /FontDescriptor 5 0 R /ToUnicode 7 0 R>>",
-                sub.tag, sub.ps_name, sub.first_char, sub.last_char, widths.join(" ")
+                "<</Type /Font /Subtype /Type0 /BaseFont /{} /Encoding /Identity-H /DescendantFonts [11 0 R] /ToUnicode 7 0 R>>",
+                base_name
             )
             .into_bytes(),
         );
-        // 4: Symbol
+        // 4: Symbol font remains available to the math renderer.
         objs.push(b"<</Type /Font /Subtype /Type1 /BaseFont /Symbol>>".to_vec());
-        // 5: FontDescriptor
+        // 5: descriptor for the subset TrueType outlines.
         objs.push(
             format!(
-                "<</Type /FontDescriptor /FontName /{}+{} /Flags 32 /FontBBox [{} {} {} {}] /ItalicAngle 0 /Ascent {} /Descent {} /CapHeight {} /StemV 80 /FontFile2 6 0 R>>",
-                sub.tag, sub.ps_name, sub.bbox[0], sub.bbox[1], sub.bbox[2], sub.bbox[3], sub.ascent, sub.descent, sub.cap_height
+                "<</Type /FontDescriptor /FontName /{} /Flags 32 /FontBBox [{} {} {} {}] /ItalicAngle 0 /Ascent {} /Descent {} /CapHeight {} /StemV 80 /FontFile2 6 0 R>>",
+                base_name, sub.bbox[0], sub.bbox[1], sub.bbox[2], sub.bbox[3], sub.ascent, sub.descent, sub.cap_height
             )
             .into_bytes(),
         );
-        // 6: FontFile2 (TTF subseado en Flate; /Length1 = tamaño sin comprimir)
+        // 6: TrueType subset stream.
         let packed = zlib::compress(&sub.bytes);
-        let mut ff = Vec::new();
-        ff.extend_from_slice(
+        let mut font_file = Vec::new();
+        font_file.extend_from_slice(
             format!(
                 "<</Length1 {} /Filter /FlateDecode /Length {}>>\nstream\n",
                 sub.bytes.len(),
@@ -4311,44 +4532,62 @@ fn emit(
             )
             .as_bytes(),
         );
-        ff.extend_from_slice(&packed);
-        ff.extend_from_slice(b"\nendstream");
-        objs.push(ff);
-        // 7: ToUnicode (CMap de los códigos usados → Unicode)
-        let cm = sub.tounicode_cmap();
-        let packed_cm = zlib::compress(cm.as_bytes());
-        let mut tu = Vec::new();
-        tu.extend_from_slice(
+        font_file.extend_from_slice(&packed);
+        font_file.extend_from_slice(b"\nendstream");
+        objs.push(font_file);
+        // 7: Unicode extraction map, CID → original scalar (UTF-16BE).
+        let unicode_cmap = cmap.to_unicode_cmap();
+        let packed_unicode = zlib::compress(unicode_cmap.as_bytes());
+        let mut unicode_obj = Vec::new();
+        unicode_obj.extend_from_slice(
             format!(
-                "/Filter /FlateDecode /Length {}>>\nstream\n",
-                packed_cm.len()
+                "<</Type /CMap /CMapName /Durero-Identity-UCS /Filter /FlateDecode /Length {}>>\nstream\n",
+                packed_unicode.len()
             )
             .as_bytes(),
         );
-        // corregir el inicio del diccionario
-        let mut tu2: Vec<u8> = b"<</Type /CMap /CMapName /Adobe-Identity-UCS ".to_vec();
-        tu2.extend_from_slice(&tu);
-        tu2.extend_from_slice(&packed_cm);
-        tu2.extend_from_slice(b"\nendstream");
-        objs.push(tu2);
-        // 8: ToUnicode de WinAnsi para el texto Courier.
+        unicode_obj.extend_from_slice(&packed_unicode);
+        unicode_obj.extend_from_slice(b"\nendstream");
+        objs.push(unicode_obj);
+        // 8: explicit CID → original GID table.
+        let cid_gid = cmap.cid_to_gid_stream();
+        let packed_cid_gid = zlib::compress(&cid_gid);
+        let mut cid_gid_obj = Vec::new();
+        cid_gid_obj.extend_from_slice(
+            format!(
+                "<</Filter /FlateDecode /Length {}>>\nstream\n",
+                packed_cid_gid.len()
+            )
+            .as_bytes(),
+        );
+        cid_gid_obj.extend_from_slice(&packed_cid_gid);
+        cid_gid_obj.extend_from_slice(b"\nendstream");
+        objs.push(cid_gid_obj);
+        // 9–10: independent WinAnsi Courier resource for literal-code blocks.
         let courier_cmap = tounicode::winansi_cmap();
-        let packed_courier_cmap = zlib::compress(courier_cmap.as_bytes());
+        let packed_courier = zlib::compress(courier_cmap.as_bytes());
         let mut courier_unicode = Vec::new();
         courier_unicode.extend_from_slice(
             format!(
                 "<</Type /CMap /CMapName /Durero-WinAnsi-UCS /Filter /FlateDecode /Length {}>>\nstream\n",
-                packed_courier_cmap.len()
+                packed_courier.len()
             )
             .as_bytes(),
         );
-        courier_unicode.extend_from_slice(&packed_courier_cmap);
+        courier_unicode.extend_from_slice(&packed_courier);
         courier_unicode.extend_from_slice(b"\nendstream");
         objs.push(courier_unicode);
-        // 9: Courier Type 1 para bloques de código incluso con --ttf explícito.
         objs.push(
-            b"<</Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding /ToUnicode 8 0 R>>"
+            b"<</Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding /ToUnicode 9 0 R>>"
                 .to_vec(),
+        );
+        // 11: CIDFontType2 descendant with metrics and explicit GID mapping.
+        objs.push(
+            format!(
+                "<</Type /Font /Subtype /CIDFontType2 /BaseFont /{} /CIDSystemInfo <</Registry (Adobe) /Ordering (Identity) /Supplement 0>> /FontDescriptor 5 0 R /DW 1000 /W {} /CIDToGIDMap 8 0 R>>",
+                base_name, cmap.widths_array()
+            )
+            .into_bytes(),
         );
     } else {
         for (i, f) in FONT_OBJS.iter().enumerate() {
@@ -4471,7 +4710,7 @@ fn emit(
     let mut annot_cursor = annot_base;
     for (pi, _page) in pages.iter().enumerate() {
         let mut res = if sub_opt.is_some() {
-            String::from("/Font << /F1 3 0 R /F2 3 0 R /F3 3 0 R /F4 3 0 R /F5 3 0 R /F6 3 0 R /F7 3 0 R /F8 3 0 R /F9 4 0 R /F14 9 0 R >>")
+            String::from("/Font << /F1 3 0 R /F2 3 0 R /F3 3 0 R /F4 3 0 R /F5 3 0 R /F6 3 0 R /F7 3 0 R /F8 3 0 R /F9 4 0 R /F14 10 0 R >>")
         } else {
             String::from("/Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R /F4 6 0 R /F5 7 0 R /F6 8 0 R /F7 9 0 R /F8 10 0 R /F9 11 0 R /F14 12 0 R >>")
         };
@@ -4819,7 +5058,7 @@ fn emit(
         )
         .as_bytes(),
     );
-    out
+    Ok(out)
 }
 
 // PDF-10: perfil ICC mínimo de sRGB (cabecera 128 B + 3 tags: desc, wtpt,
@@ -5251,6 +5490,63 @@ mod tests {
             "la última línea no debe quedar con {} palabra(s)",
             last_n
         );
+    }
+
+    #[test]
+    fn ttf_emite_fuente_type0_y_preserva_unicode_no_winansi() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../test-assets/fonts/LiberationSans-Regular.ttf");
+        if !path.exists() {
+            eprintln!("skip: fixture TTF no encontrada");
+            return;
+        }
+        let mut document = doc::parse("title Prueba Unicode\n\nTexto: á Ω Ж y Latin Extended Ā.\n")
+            .expect("documento de fixture válido");
+        let numbering = doc::number_document(&mut document);
+        let pdf = render_with_style_and_fonts(
+            &document,
+            &BTreeMap::new(),
+            &numbering,
+            None,
+            Some(&path),
+            false,
+            None,
+            None,
+            &StyleOverrides::default(),
+            LocalFontBytes::default(),
+        )
+        .expect("glifos Unicode presentes en el fixture");
+        let raw = String::from_utf8_lossy(&pdf);
+        assert!(raw.contains("/Subtype /Type0"));
+        assert!(raw.contains("/Encoding /Identity-H"));
+        assert!(raw.contains("/Subtype /CIDFontType2"));
+        assert!(raw.contains("/CIDToGIDMap"));
+        assert!(raw.contains("/ToUnicode"));
+    }
+
+    #[test]
+    fn ttf_rechaza_caracter_sin_glifo_en_vez_de_sustituirlo() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../test-assets/fonts/LiberationSans-Regular.ttf");
+        if !path.exists() {
+            return;
+        }
+        let mut document = doc::parse("title Missing glyph\n\nCJK: 中\n").unwrap();
+        let numbering = doc::number_document(&mut document);
+        let error = render_with_style_and_fonts(
+            &document,
+            &BTreeMap::new(),
+            &numbering,
+            None,
+            Some(&path),
+            false,
+            None,
+            None,
+            &StyleOverrides::default(),
+            LocalFontBytes::default(),
+        )
+        .unwrap_err();
+        assert!(error.contains("U+4E2D"), "{error}");
     }
 
     /// TIP-11 no altera la partición cuando la última línea ya está bien.

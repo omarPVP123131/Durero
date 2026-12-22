@@ -60,6 +60,17 @@ conveniencia.
 | **138** | **`.durt` enriquecido en ambos renderizadores.** Parsear/validar v2; aplicar herencia/cascada de estilos, selectores por componente/label/contexto, slots, tipografía, cajas y retículas/regiones en PDF y HTML. | Showcase de aceptación define una identidad propia sin heredar el carácter visual de un perfil; selectores, tokens y adornos dan resultado compartido; overflow/colisiones inválidas se diagnostican; activos inseguros fallan antes de publicar; `.durt` v1 conserva su resultado. |
 | **139** | **Showcase y cierre técnico.** Matriz visual Unicode base, galería `.durt`, documentación, fixtures de regresión y gates. | PDF y HTML se revisan visualmente; corpus cubre Latin Extended, griego, cirílico y CJK con fuentes de prueba apropiadas, y confirma diagnóstico para glifos ausentes/shaping no incluido; `pdfinfo`, extractor Unicode, `qpdf --check` y `mutool info` pasan; determinismo, arnés, `check-all`, Clippy, fmt y `git diff --check` pasan. Cierre técnico no publica una versión. |
 
+## Avance actual
+
+FASE-137 ya emite fuentes Type 0/CID con `Identity-H`, `/ToUnicode`
+UTF-16BE y `/CIDToGIDMap` explícito para el camino `--ttf`; la subset conserva
+GID y genera cmap formato 12. La extracción/rasterización se verificó con
+Liberation Sans para Latin Extended, griego y cirílico. D0902 bloquea marks y
+scripts fuera del shaping base; D0903 bloquea falta de glifo o encoding base
+insuficiente, sin publicar artefactos parciales. Sigue pendiente el fallback
+por rol/cadena `.durt` y el corpus multi-fuente/CJK; por ello la fase permanece
+en curso.
+
 ## Decisiones acordadas
 
 1. **Unicode:** Sprint 17 reemplaza WinAnsi por mapeo PDF Unicode base, preserva

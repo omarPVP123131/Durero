@@ -37,10 +37,13 @@ impl CidMap {
         let mut entries = Vec::with_capacity(chars.len());
         let mut by_char = BTreeMap::new();
         for (index, ch) in chars.into_iter().enumerate() {
-            let gid = font
-                .glyph_id(ch)
-                .filter(|gid| *gid != 0)
-                .ok_or_else(|| format!("PDF Unicode: U+{:04X} sin glifo cmap válido", ch as u32))?;
+            let gid = font.glyph_id(ch).filter(|gid| *gid != 0).ok_or_else(|| {
+                format!(
+                    "error[D0903]: U+{:04X} no tiene glifo en la fuente/fallback PDF configurados",
+                    ch as u32
+                )
+            })?;
+            validate_scalar_for_base(ch)?;
             let cid = u16::try_from(index + 1)
                 .map_err(|_| "PDF Type 0: desbordamiento de CID".to_string())?;
             let width_1000_em = ((f64::from(font.advance(gid)) * 1000.0
@@ -126,12 +129,56 @@ impl CidMap {
     }
 }
 
+fn validate_scalar_for_base(ch: char) -> Result<(), String> {
+    let cp = ch as u32;
+    let combining = matches!(
+        cp,
+        0x0300..=0x036F
+            | 0x1AB0..=0x1AFF
+            | 0x1DC0..=0x1DFF
+            | 0x20D0..=0x20FF
+            | 0xFE20..=0xFE2F
+    );
+    let complex_script = matches!(
+        cp,
+        0x0590..=0x08FF
+            | 0x0900..=0x0DFF
+            | 0x0F00..=0x0FFF
+            | 0x1000..=0x109F
+            | 0x1780..=0x17FF
+            | 0x1A20..=0x1AAF
+            | 0xA800..=0xABFF
+            | 0x11000..=0x11FFF
+            | 0xFB1D..=0xFDFF
+            | 0xFE70..=0xFEFF
+            | 0x1EE00..=0x1EEFF
+    );
+    let sequence_control = matches!(
+        cp,
+        0x200C..=0x200F
+            | 0xFE00..=0xFE0F
+            | 0x1F1E6..=0x1F1FF
+            | 0x1F3FB..=0x1F3FF
+            | 0xE0100..=0xE01EF
+    );
+    if combining || complex_script || sequence_control {
+        return Err(format!(
+            "error[D0902]: U+{cp:04X} requiere shaping/posicionamiento Unicode no disponible en esta versión; se difiere a Sprint 18"
+        ));
+    }
+    Ok(())
+}
+
 fn utf16be_hex(ch: char) -> String {
+    const HEX: &[u8; 16] = b"0123456789ABCDEF";
     let mut units = [0u16; 2];
-    ch.encode_utf16(&mut units)
-        .iter()
-        .map(|unit| format!("{unit:04X}"))
-        .collect()
+    let mut out = String::with_capacity(8);
+    for unit in ch.encode_utf16(&mut units).iter() {
+        for shift in [12, 8, 4, 0] {
+            out.push(HEX[((unit >> shift) & 0xF) as usize] as char);
+        }
+    }
+    out
 }
 
 #[cfg(test)]
@@ -183,6 +230,15 @@ mod tests {
     }
 
     #[test]
+    fn rejects_scripts_and_mark_sequences_outside_base_shaping() {
+        assert!(validate_scalar_for_base('א').unwrap_err().contains("D0902"));
+        assert!(validate_scalar_for_base('َ').unwrap_err().contains("D0902"));
+        assert!(validate_scalar_for_base('́').unwrap_err().contains("D0902"));
+        assert!(validate_scalar_for_base('Ω').is_ok());
+        assert!(validate_scalar_for_base('中').is_ok());
+    }
+
+    #[test]
     fn missing_glyph_is_an_error_not_a_replacement() {
         let Some(font) = fixture_font() else {
             return;
@@ -191,7 +247,7 @@ mod tests {
         if font.glyph_id(absent).is_none_or(|gid| gid == 0) {
             let error = CidMap::build(&font, [absent]).unwrap_err();
             assert!(error.contains("U+10FFFF"));
-            assert!(error.contains("sin glifo"));
+            assert!(error.contains("D0903"));
         }
     }
 }
