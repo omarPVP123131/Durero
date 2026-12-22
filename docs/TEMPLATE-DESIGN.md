@@ -1,10 +1,10 @@
 # Guía de diseño de plantillas
 
-Esta guía explica cómo elegir y revisar los perfiles editoriales que ya incluye
-Durero. **No describe un sistema de temas personalizables:** la plantilla elige
-geometría y reglas tipográficas predefinidas. Para el catálogo de uso, consulta
-el [manual de plantillas](TEMPLATES.md); la declaración del lenguaje está en
-[`SPEC.md`](SPEC.md#12-plantillas-template).
+Esta guía explica cómo elegir y revisar los perfiles editoriales integrados de
+Durero. Para personalizaciones declarativas de geometría, paleta y fuentes
+locales mediante `.durt`, consulta la [guía de la CLI](DURT-CLI.md). El catálogo
+de perfiles está en el [manual de plantillas](TEMPLATES.md); la declaración del
+lenguaje está en [`SPEC.md`](SPEC.md#12-plantillas-template).
 
 ## Unidades y opciones
 
@@ -13,8 +13,9 @@ el [manual de plantillas](TEMPLATES.md); la declaración del lenguaje está en
 - `--page-size A4|A5|B5` sustituye el tamaño de página del perfil.
 - `--margin N` aplica el mismo margen a los cuatro lados; la CLI acepta valores
   entre 1 y 200 puntos.
-- `--theme light|dark` elige una de las dos paletas integradas. No hay un selector
-  de color personalizado por documento.
+- `--theme light|dark` elige una de las dos paletas integradas. Si necesitas
+  valores de color propios, decláralos como tokens tipados en un `.durt`; el
+  flag explícito de tema sustituye esa paleta.
 
 Los valores se mantienen sincronizados con `params()` en
 [`crates/durero-pdf/src/lib.rs`](../crates/durero-pdf/src/lib.rs) mediante el
@@ -81,9 +82,10 @@ cualquier cambio y conserva las dimensiones físicas si el destino es impresión
 
 ## Límites actuales
 
-- No hay un archivo de tema de usuario ni colores personalizados por documento.
-- Los diez perfiles y sus dimensiones son los perfiles implementados; cualquier
-  perfil nuevo o cambio de su geometría requiere modificar el código y sus tests.
+- Los diez perfiles y sus dimensiones son los perfiles integrados; cualquier
+  perfil integrado nuevo o cambio de su geometría requiere modificar el código y
+  sus tests. Un `.durt` puede aplicar overrides declarativos tipados, no crear un
+  perfil ejecutable ni CSS libre.
 - `--theme dark` elige la paleta oscura integrada; no cambia automáticamente las
   imágenes, el contenido del usuario ni el contraste de activos externos.
 - Los perfiles APA/IEEE son perfiles de composición, no una certificación de

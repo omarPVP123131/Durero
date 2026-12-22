@@ -1,10 +1,10 @@
 # Plantillas `.durt` desde la CLI
 
 `--template-file` carga y valida un archivo `.durt` v1. La geometría, los
-márgenes y la paleta tipados se aplican a las salidas PDF y HTML. Las fuentes
-locales declaradas se prevalidan, pero todavía no se consumen por los
-renderizadores; su validación binaria/subconjunto PDF y disponibilidad como
-activos HTML corresponden a Sprint 15.
+márgenes, la paleta y los roles tipográficos se proyectan a PDF y HTML. Las
+fuentes locales se prevalidan antes de componer: PDF las incrusta como
+subconjuntos TrueType con `ToUnicode`; HTML copia los bytes validados junto al
+archivo y genera `@font-face` con URL relativa local.
 
 ## Uso
 
@@ -23,8 +23,8 @@ implícita y no se combina con `--epub`.
 La precedencia de composición es: perfil integrado, tokens presentes en `.durt`
 y, finalmente, flags de CLI escritos explícitamente. Si `.durt` declara
 `extends`, ese perfil prevalece sobre la directiva `template` del `.dur`; si no
-la declara, se conserva el perfil del documento. Los campos omitidos heredan
-las métricas y la paleta de ese perfil.
+la declara, se conserva el perfil del documento. Los campos omitidos conservan
+el comportamiento del perfil y renderizador correspondiente.
 
 Tokens compartidos actualmente aplicados en PDF y HTML:
 
@@ -50,7 +50,7 @@ composición y puede afinar sus columnas. Si la geometría de una región no cab
 en el tamaño efectivo del perfil más flags, la compilación falla antes de emitir
 salidas.
 
-Ejemplo:
+Ejemplo de tokens de estilo:
 
 ```text
 durt_version = 1
@@ -71,6 +71,41 @@ integrada del tema sustituye los colores del `.durt`. Un valor por defecto
 implícito de la CLI no elimina tokens. El CSS solo se genera desde valores
 validados y tipados: `.durt` no admite reglas CSS, HTML ni código arbitrario.
 
+## Roles tipográficos locales
+
+Las cuatro claves aceptan rutas relativas `.ttf` o `.otf`; el contenido real
+debe ser una fuente sfnt TrueType compatible con contornos `glyf/loca`.
+
+| Clave | Uso |
+|---|---|
+| `font.body` | Texto de cuerpo. |
+| `font.heading` | Títulos, encabezados y encabezados de referencias. |
+| `font.caption` | Captions de figuras y tablas. |
+| `font.mono` | Fragmentos de código (`...`) en línea. |
+
+Ejemplo completo:
+
+```text
+durt_version = 1
+extends = "article"
+font.body = "fonts/Body.ttf"
+font.heading = "fonts/Heading.ttf"
+font.caption = "fonts/Caption.otf"
+font.mono = "fonts/Mono.ttf"
+```
+
+Las rutas se resuelven desde el directorio del `.durt`, no desde el `.dur` ni
+el directorio de salida. PDF crea un subset independiente por cada rol activo,
+con su propio `ToUnicode`. La opción explícita `--ttf <fuente.ttf>` conserva
+prioridad en PDF y usa esa fuente para todo el texto; los activos declarados en
+`.durt` se siguen validando y HTML conserva sus roles locales.
+
+HTML publica los bytes originales validados en `fonts/` como
+`durero-font-body.ttf`, `durero-font-heading.ttf`, `durero-font-caption.ttf` y
+`durero-font-mono.ttf` según los roles presentes. El CSS solo referencia esas
+rutas locales relativas; no emite URL de red ni fuentes `data:`. Los nombres se
+derivan del rol y no exponen la ruta fuente original.
+
 ## Preflight, seguridad y errores
 
 La ruta del `.durt` se resuelve desde el directorio de trabajo actual. Las rutas
@@ -81,18 +116,23 @@ raíz y se rechazan symlinks que resuelven fuera.
 La CLI lee el `.durt` con un máximo de 64 KiB, exige UTF-8 y aplica el esquema,
 los rangos y diagnósticos localizados de `durero-template`. Antes de
 parsear/sintetizar/verificar el `.dur` o crear el destino, resuelve los activos
-locales declarados. Solo admite rutas relativas locales `.ttf`/`.otf`, archivos
-regulares, hasta 8 MiB por activo y hasta 32 MiB acumulados. Activos repetidos
-se leen una sola vez. No sigue referencias a URLs ni permite traversal fuera de
-la raíz.
+locales declarados. Solo admite rutas relativas locales, archivos regulares,
+hasta 8 MiB por activo y hasta 32 MiB acumulados. Activos repetidos se leen una
+sola vez. No sigue referencias a URLs ni permite traversal fuera de la raíz.
 
-Un `.durt` o activo inválido devuelve error y conserva los artefactos previos;
-no deja HTML/PDF nuevos ni crea el directorio de salida. `--check` ejecuta el
-mismo preflight completo y no crea el destino. Los destinos HTML y PDF se
-preparan en staging antes de publicarse; ante errores de preparación se restaura
-el contenido anterior.
+El preflight analiza la firma y los límites de tablas SFNT, `cmap`, `name`,
+`loca/glyf`, métricas y `OS/2.fsType`. Se aceptan firmas `0x00010000` o `true`
+con contornos TrueType. Se rechazan OpenType CFF/CFF2, colecciones TTC/OTC,
+fuentes variables, color, bitmap-only, tablas corruptas y permisos de embedding
+restringido, no-subsetting o bitmap-only. La licencia/derecho de redistribución
+sigue siendo responsabilidad de quien aporta la fuente; los bits `fsType` no
+sustituyen esa revisión.
 
-**Límite deliberado:** el preflight no inspecciona firmas/tablas de fuentes,
-`OS/2.fsType`, licencia, symlinks internos tras la carga ni permiso de
-embedding. Solo verifica ruta local, tipo de archivo y límites de lectura; no
-garantiza que una fuente sea válida o utilizable.
+Un `.durt`, activo o `--ttf` explícito inválido devuelve error y no publica HTML,
+PDF ni fuentes. `--check` ejecuta el mismo preflight completo sin emitir
+artefactos. HTML, PDF y fuentes locales se preparan juntos en staging antes de
+publicarse; se rechazan nombres inválidos o repetidos y, ante un error de
+publicación parcial, se restaura el conjunto previo.
+
+Ver también el [contrato RFC-0012](RFC/0012-plantillas-personalizadas-pdf-html.md),
+el [manual de plantillas](TEMPLATES.md) y la [guía de diseño](TEMPLATE-DESIGN.md).

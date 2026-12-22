@@ -32,10 +32,18 @@ const EXIT_DOCUMENT: i32 = 1;
 const EXIT_USAGE: i32 = 2;
 const EXIT_IO: i32 = 3;
 const TEMPLATE_FONT_OUTPUTS: [(&str, &str, &str); 4] = [
-    ("font.body", "durero-font-body.ttf", "DureroBody"),
-    ("font.heading", "durero-font-heading.ttf", "DureroHeading"),
-    ("font.caption", "durero-font-caption.ttf", "DureroCaption"),
-    ("font.mono", "durero-font-mono.ttf", "DureroMono"),
+    ("font.body", "fonts/durero-font-body.ttf", "DureroBody"),
+    (
+        "font.heading",
+        "fonts/durero-font-heading.ttf",
+        "DureroHeading",
+    ),
+    (
+        "font.caption",
+        "fonts/durero-font-caption.ttf",
+        "DureroCaption",
+    ),
+    ("font.mono", "fonts/durero-font-mono.ttf", "DureroMono"),
 ];
 
 #[derive(Clone, Copy, PartialEq, Eq)]

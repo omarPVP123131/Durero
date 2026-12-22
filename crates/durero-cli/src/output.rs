@@ -23,19 +23,26 @@ pub fn publish(dir: &Path, artifacts: &[Artifact<'_>]) -> io::Result<()> {
     fs::create_dir_all(dir)?;
 
     let mut names = BTreeSet::new();
+    let mut relative_paths = Vec::with_capacity(artifacts.len());
     for artifact in artifacts {
-        let path = Path::new(artifact.name);
-        if artifact.name.is_empty()
-            || path.components().count() != 1
-            || !matches!(
-                path.components().next(),
-                Some(std::path::Component::Normal(_))
-            )
-            || !names.insert(artifact.name)
+        let relative = output_relative_path(artifact.name)?;
+        if !names.insert(relative.clone()) {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                format!("nombre de salida duplicado: {:?}", artifact.name),
+            ));
+        }
+        relative_paths.push(relative);
+    }
+    for (index, path) in relative_paths.iter().enumerate() {
+        if relative_paths
+            .iter()
+            .skip(index + 1)
+            .any(|other| other.starts_with(path) || path.starts_with(other))
         {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
-                format!("nombre de salida inválido o duplicado: {:?}", artifact.name),
+                format!("colisión entre nombres de salida: {}", path.display()),
             ));
         }
     }
@@ -61,6 +68,54 @@ pub fn publish(dir: &Path, artifacts: &[Artifact<'_>]) -> io::Result<()> {
         )),
         (result, _) => result,
     }
+}
+
+fn output_relative_path(name: &str) -> io::Result<PathBuf> {
+    let parts: Vec<&str> = name.split('/').collect();
+    if name.is_empty()
+        || name.contains('\\')
+        || name.contains('\0')
+        || parts
+            .iter()
+            .any(|part| part.is_empty() || *part == "." || *part == "..")
+        || parts.first().is_some_and(|part| part.contains(':'))
+    {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            format!("nombre de salida inválido: {name:?}"),
+        ));
+    }
+    Ok(parts.into_iter().collect())
+}
+
+fn ensure_parent_directories(root: &Path, relative: &Path) -> io::Result<()> {
+    let mut current = root.to_path_buf();
+    if let Some(parent) = relative.parent() {
+        for component in parent.components() {
+            let std::path::Component::Normal(name) = component else {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidInput,
+                    "directorio de salida contiene un componente inválido",
+                ));
+            };
+            current.push(name);
+            match fs::symlink_metadata(&current) {
+                Ok(metadata) if metadata.is_dir() && !metadata.file_type().is_symlink() => {}
+                Ok(_) => {
+                    return Err(io::Error::new(
+                        io::ErrorKind::InvalidInput,
+                        format!(
+                            "el directorio de salida no es un directorio regular: {}",
+                            current.display()
+                        ),
+                    ));
+                }
+                Err(error) if error.kind() == io::ErrorKind::NotFound => fs::create_dir(&current)?,
+                Err(error) => return Err(error),
+            }
+        }
+    }
+    Ok(())
 }
 
 fn create_stage(dir: &Path) -> io::Result<PathBuf> {
@@ -101,7 +156,19 @@ where
     for (index, artifact) in artifacts.iter().enumerate() {
         let staged_path = stage.join(format!("new-{index}"));
         fs::write(&staged_path, artifact.bytes)?;
-        staged.push((staged_path, dir.join(artifact.name)));
+        let relative = output_relative_path(artifact.name)?;
+        staged.push((staged_path, dir.join(relative)));
+    }
+
+    // Crea solo directorios regulares dentro del destino; no sigue symlinks.
+    for (_, destination) in &staged {
+        let relative = destination.strip_prefix(dir).map_err(|_| {
+            io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "destino fuera del directorio de salida",
+            )
+        })?;
+        ensure_parent_directories(dir, relative)?;
     }
 
     // Detecta destinos no reemplazables antes de mover cualquier archivo previo.
@@ -198,11 +265,19 @@ mod tests {
                     name: "doc.pdf",
                     bytes: b"new pdf",
                 },
+                Artifact {
+                    name: "fonts/durero-font-body.ttf",
+                    bytes: b"font bytes",
+                },
             ],
         )
         .unwrap();
         assert_eq!(fs::read(dir.join("doc.html")).unwrap(), b"new html");
         assert_eq!(fs::read(dir.join("doc.pdf")).unwrap(), b"new pdf");
+        assert_eq!(
+            fs::read(dir.join("fonts/durero-font-body.ttf")).unwrap(),
+            b"font bytes"
+        );
         assert!(fs::read_dir(&dir).unwrap().all(|entry| !entry
             .unwrap()
             .file_name()
@@ -240,6 +315,28 @@ mod tests {
         let _ = fs::remove_dir_all(dir);
     }
 
+    #[cfg(unix)]
+    #[test]
+    fn no_sigue_symlink_en_el_directorio_de_fuentes_de_salida() {
+        use std::os::unix::fs::symlink;
+
+        let dir = temp_dir("output-symlink-parent");
+        let outside = temp_dir("output-symlink-outside");
+        symlink(&outside, dir.join("fonts")).unwrap();
+        assert!(publish(
+            &dir,
+            &[Artifact {
+                name: "fonts/durero-font-body.ttf",
+                bytes: b"font bytes",
+            }],
+        )
+        .is_err());
+        assert!(!outside.join("durero-font-body.ttf").exists());
+        let _ = fs::remove_file(dir.join("fonts"));
+        let _ = fs::remove_dir_all(dir);
+        let _ = fs::remove_dir_all(outside);
+    }
+
     #[test]
     fn rollback_restaurar_pdf_html_y_fuentes_tras_fallo_de_publicacion_parcial() {
         let dir = temp_dir("rollback-font-assets");
@@ -253,19 +350,23 @@ mod tests {
                 bytes: b"new pdf",
             },
             Artifact {
-                name: "durero-font-body.ttf",
+                name: "fonts/durero-font-body.ttf",
                 bytes: b"new body font",
             },
             Artifact {
-                name: "durero-font-heading.ttf",
+                name: "fonts/durero-font-heading.ttf",
                 bytes: b"new heading font",
             },
         ];
+        fs::create_dir(dir.join("fonts")).unwrap();
         for (name, old) in [
             ("doc.html", b"old html".as_slice()),
             ("doc.pdf", b"old pdf".as_slice()),
-            ("durero-font-body.ttf", b"old body font".as_slice()),
-            ("durero-font-heading.ttf", b"old heading font".as_slice()),
+            ("fonts/durero-font-body.ttf", b"old body font".as_slice()),
+            (
+                "fonts/durero-font-heading.ttf",
+                b"old heading font".as_slice(),
+            ),
         ] {
             fs::write(dir.join(name), old).unwrap();
         }
@@ -290,8 +391,11 @@ mod tests {
         for (name, old) in [
             ("doc.html", b"old html".as_slice()),
             ("doc.pdf", b"old pdf".as_slice()),
-            ("durero-font-body.ttf", b"old body font".as_slice()),
-            ("durero-font-heading.ttf", b"old heading font".as_slice()),
+            ("fonts/durero-font-body.ttf", b"old body font".as_slice()),
+            (
+                "fonts/durero-font-heading.ttf",
+                b"old heading font".as_slice(),
+            ),
         ] {
             assert_eq!(fs::read(dir.join(name)).unwrap(), old, "{name}");
         }
@@ -322,12 +426,26 @@ mod tests {
                     bytes: b"pdf",
                 },
                 Artifact {
-                    name: "durero-font-body.ttf",
+                    name: "fonts/durero-font-body.ttf",
                     bytes: b"font one",
                 },
                 Artifact {
-                    name: "durero-font-body.ttf",
+                    name: "fonts/durero-font-body.ttf",
                     bytes: b"font two",
+                },
+            ],
+        )
+        .is_err());
+        assert!(publish(
+            &dir,
+            &[
+                Artifact {
+                    name: "fonts",
+                    bytes: b"not a directory",
+                },
+                Artifact {
+                    name: "fonts/durero-font-body.ttf",
+                    bytes: b"font bytes",
                 },
             ],
         )

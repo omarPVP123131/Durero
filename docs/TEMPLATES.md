@@ -1,7 +1,8 @@
 # Manual de plantillas
 
 Una plantilla define el perfil visual y de composición, no el significado del
-contenido. Declárala en la cabecera del `.dur`; si omites `template`, se usa
+contenido. Puedes elegir un perfil integrado con `template` en `.dur` o cargar
+tokens y roles de fuentes desde un `.durt` externo; si omites ambos, se usa
 `article`.
 
 ```dur
@@ -26,6 +27,21 @@ durero informe.dur --out salida --theme light --page-size A4 --margin 54
 `--margin` recibe puntos entre 1 y 200. `--check` valida sin emitir archivos.
 Los perfiles panorámico (slides) y póster usan geometrías propias; verifica la
 salida final al imprimir, exportar o cambiar opciones de página.
+
+## Tokens y fuentes locales
+
+Para cambiar geometría, paleta o roles tipográficos sin editar `.dur`, usa un
+`.durt` v1 y cárgalo explícitamente:
+
+```sh
+durero informe.dur --template-file marca.durt --out salida
+```
+
+Las claves `font.body`, `font.heading`, `font.caption` y `font.mono` admiten
+fuentes TrueType locales preflightadas. PDF incrusta subsets permitidos; HTML
+publica archivos locales junto al documento. `--ttf` explícito tiene prioridad
+en PDF. Consulta [`DURT-CLI.md`](DURT-CLI.md) para sintaxis, límites, permisos de
+embedding y seguridad; `.durt` no ejecuta CSS ni código.
 
 ## Catálogo
 
