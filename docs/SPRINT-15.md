@@ -34,7 +34,7 @@ y activos HTML locales, con publicación transaccional.
 | Fase | Commit | Estado |
 |---|---|---|
 | 125 | — | implementada; pruebas focalizadas y `check-all` pasan |
-| 126 | — | pendiente |
+| 126 | — | implementada; PDF por rol, prioridad `--ttf` y pruebas pasan |
 | 127 | — | pendiente |
 | 128 | — | pendiente |
 | 129 | — | pendiente |

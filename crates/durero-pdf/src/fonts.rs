@@ -16,6 +16,11 @@ pub enum Font {
     TimesItalic,
     TimesBoldItalic,
     Symbol,
+    /// Fontes de rol locales de `.durt`, con recurso PDF propio.
+    TemplateBody,
+    TemplateHeading,
+    TemplateCaption,
+    TemplateMono,
 }
 
 impl Font {
@@ -31,6 +36,10 @@ impl Font {
             Font::TimesItalic => "/F7",
             Font::TimesBoldItalic => "/F8",
             Font::Symbol => "/F9",
+            Font::TemplateBody => "/F10",
+            Font::TemplateHeading => "/F11",
+            Font::TemplateCaption => "/F12",
+            Font::TemplateMono => "/F13",
         }
     }
     /// Nombre BaseFont.
@@ -45,6 +54,10 @@ impl Font {
             Font::TimesItalic => "Times-Italic",
             Font::TimesBoldItalic => "Times-BoldItalic",
             Font::Symbol => "Symbol",
+            Font::TemplateBody => "DureroTemplateBody",
+            Font::TemplateHeading => "DureroTemplateHeading",
+            Font::TemplateCaption => "DureroTemplateCaption",
+            Font::TemplateMono => "DureroTemplateMono",
         }
     }
     pub fn is_bold(&self) -> bool {
@@ -56,12 +69,20 @@ impl Font {
     pub fn family_bold(&self) -> Font {
         match self {
             Font::Helv | Font::HelvItalic | Font::HelvBold | Font::HelvBoldItalic => Font::HelvBold,
+            Font::TemplateBody
+            | Font::TemplateHeading
+            | Font::TemplateCaption
+            | Font::TemplateMono => *self,
             _ => Font::TimesBold,
         }
     }
     pub fn family_regular(&self) -> Font {
         match self {
             Font::Helv | Font::HelvBold | Font::HelvItalic | Font::HelvBoldItalic => Font::Helv,
+            Font::TemplateBody
+            | Font::TemplateHeading
+            | Font::TemplateCaption
+            | Font::TemplateMono => *self,
             _ => Font::Times,
         }
     }
@@ -70,6 +91,10 @@ impl Font {
             Font::Helv | Font::HelvBold | Font::HelvItalic | Font::HelvBoldItalic => {
                 Font::HelvItalic
             }
+            Font::TemplateBody
+            | Font::TemplateHeading
+            | Font::TemplateCaption
+            | Font::TemplateMono => *self,
             _ => Font::TimesItalic,
         }
     }
@@ -1510,7 +1535,11 @@ fn width_table(font: Font) -> &'static [u16; 95] {
         Font::TimesBold => &W_TIMES_BOLD,
         Font::TimesItalic => &W_TIMES_ITALIC,
         Font::TimesBoldItalic => &W_TIMES_BOLD_ITALIC,
-        Font::Symbol => &W_HELV,
+        Font::Symbol
+        | Font::TemplateBody
+        | Font::TemplateHeading
+        | Font::TemplateCaption
+        | Font::TemplateMono => &W_HELV,
     }
 }
 
@@ -1524,7 +1553,11 @@ fn kern_table(font: Font) -> &'static [(u8, u8, i16)] {
         Font::TimesBold => &K_TIMES_BOLD,
         Font::TimesItalic => &K_TIMES_ITALIC,
         Font::TimesBoldItalic => &K_TIMES_BOLD_ITALIC,
-        Font::Symbol => &K_HELV,
+        Font::Symbol
+        | Font::TemplateBody
+        | Font::TemplateHeading
+        | Font::TemplateCaption
+        | Font::TemplateMono => &K_HELV,
     }
 }
 

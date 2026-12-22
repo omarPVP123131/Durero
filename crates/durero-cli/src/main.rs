@@ -974,7 +974,6 @@ fn run(
             },
         );
     }
-    let _resolved_assets = resolved_assets;
     let src = match std::fs::read_to_string(path) {
         Ok(s) => s,
         Err(e) => {
@@ -1328,7 +1327,20 @@ fn run(
         if theme_explicit {
             pdf_style.palette = template::PaletteOverrides::default();
         }
-        let pdf_bytes = durero_pdf::render_with_style(
+        let local_fonts = resolved_assets
+            .as_ref()
+            .map(|assets| durero_pdf::LocalFontBytes {
+                body: assets.get("font.body").map(|asset| asset.bytes.as_slice()),
+                heading: assets
+                    .get("font.heading")
+                    .map(|asset| asset.bytes.as_slice()),
+                caption: assets
+                    .get("font.caption")
+                    .map(|asset| asset.bytes.as_slice()),
+                mono: assets.get("font.mono").map(|asset| asset.bytes.as_slice()),
+            })
+            .unwrap_or_default();
+        let pdf_bytes = match durero_pdf::render_with_style_and_fonts(
             &parsed,
             &verified.values,
             &numbering,
@@ -1338,7 +1350,14 @@ fn run(
             size_pt,
             margin,
             &pdf_style,
-        );
+            local_fonts,
+        ) {
+            Ok(bytes) => bytes,
+            Err(error) => {
+                eprintln!("error[PLA-24]: no se pudo preparar la tipografía PDF: {error}");
+                return EXIT_DOCUMENT;
+            }
+        };
         pdf_name = Some(format!("{}.pdf", stem));
         if timings {
             report_time(

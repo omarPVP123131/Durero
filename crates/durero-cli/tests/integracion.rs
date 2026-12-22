@@ -1561,6 +1561,102 @@ fn region_cover_genera_portada_y_body_en_pdf_html() {
 }
 
 #[test]
+fn template_local_fonts_se_incrustan_por_rol_y_ttf_explicito_prevalece() {
+    let d = tmpdir("template-local-fonts-pdf");
+    let source = d.join("doc.dur");
+    let template = d.join("fonts.durt");
+    let font_dir = d.join("fonts");
+    std::fs::create_dir_all(&font_dir).unwrap();
+    for role in ["body", "heading", "caption", "mono"] {
+        std::fs::copy(
+            font_fixture("LiberationSans-Regular.ttf"),
+            font_dir.join(format!("{role}.ttf")),
+        )
+        .unwrap();
+    }
+    std::fs::write(
+        &source,
+        "title PDF tipográfico\n\nsection Encabezado\n\nTexto con `código`.\n\nfigure\ncaption Pie de figura\nend\n",
+    )
+    .unwrap();
+    std::fs::write(
+        &template,
+        "durt_version = 1\nfont.body = \"fonts/body.ttf\"\nfont.heading = \"fonts/heading.ttf\"\nfont.caption = \"fonts/caption.ttf\"\nfont.mono = \"fonts/mono.ttf\"\n",
+    )
+    .unwrap();
+
+    let output_dir = d.join("out-local");
+    let result = bin()
+        .arg(&source)
+        .arg("--template-file")
+        .arg(&template)
+        .arg("--out")
+        .arg(&output_dir)
+        .output()
+        .unwrap();
+    assert!(
+        result.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let pdf = std::fs::read(output_dir.join("doc.pdf")).unwrap();
+    let pdf_text = String::from_utf8_lossy(&pdf);
+    for resource in ["/F10 ", "/F11 ", "/F12 ", "/F13 "] {
+        assert!(
+            pdf_text.contains(resource),
+            "missing role resource {resource}"
+        );
+    }
+    assert_eq!(pdf_text.matches("/FontFile2").count(), 4);
+    assert_eq!(pdf_text.matches("/ToUnicode").count(), 13);
+
+    let output_override = d.join("out-explicit");
+    let explicit = bin()
+        .arg(&source)
+        .arg("--template-file")
+        .arg(&template)
+        .arg("--ttf")
+        .arg(font_fixture("LiberationSans-Regular.ttf"))
+        .arg("--out")
+        .arg(&output_override)
+        .output()
+        .unwrap();
+    assert!(
+        explicit.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&explicit.stderr)
+    );
+    let overridden = std::fs::read(output_override.join("doc.pdf")).unwrap();
+    let overridden = String::from_utf8_lossy(&overridden);
+    assert!(!overridden.contains("/F10 "));
+    assert_eq!(overridden.matches("/FontFile2").count(), 1);
+
+    let invalid_ttf = d.join("invalid.ttf");
+    std::fs::write(&invalid_ttf, b"not a font").unwrap();
+    let failed_dir = d.join("out-invalid-explicit");
+    let failed = bin()
+        .arg(&source)
+        .arg("--template-file")
+        .arg(&template)
+        .arg("--ttf")
+        .arg(&invalid_ttf)
+        .arg("--out")
+        .arg(&failed_dir)
+        .output()
+        .unwrap();
+    assert_eq!(failed.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&failed.stderr).contains("ttf: archivo demasiado corto"));
+    assert!(
+        !failed_dir.join("doc.pdf").exists(),
+        "fuente inválida no publica PDF"
+    );
+    assert!(
+        !failed_dir.join("doc.html").exists(),
+        "fuente inválida no publica HTML"
+    );
+}
+
+#[test]
 fn template_preflight_resuelve_activos_y_no_toca_salidas_ante_fallo() {
     let d = tmpdir("template-assets");
     let source = d.join("doc.dur");

@@ -28,6 +28,47 @@ use mathset::MathFonts;
 use std::collections::BTreeMap;
 use std::path::Path;
 
+/// Bytes preflightados por la CLI para los cuatro roles tipográficos `.durt`.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct LocalFontBytes<'a> {
+    pub body: Option<&'a [u8]>,
+    pub heading: Option<&'a [u8]>,
+    pub caption: Option<&'a [u8]>,
+    pub mono: Option<&'a [u8]>,
+}
+
+#[derive(Default)]
+struct RoleFonts {
+    body: Option<ttf::Ttf>,
+    heading: Option<ttf::Ttf>,
+    caption: Option<ttf::Ttf>,
+    mono: Option<ttf::Ttf>,
+}
+
+impl RoleFonts {
+    fn parse(bytes: LocalFontBytes<'_>) -> Result<Self, String> {
+        let parse = |role: &str, data: Option<&[u8]>| {
+            data.map(|data| ttf::Ttf::parse(data).map_err(|error| format!("font.{role}: {error}")))
+                .transpose()
+        };
+        Ok(Self {
+            body: parse("body", bytes.body)?,
+            heading: parse("heading", bytes.heading)?,
+            caption: parse("caption", bytes.caption)?,
+            mono: parse("mono", bytes.mono)?,
+        })
+    }
+
+    fn entries(&self) -> [(Font, Option<&ttf::Ttf>); 4] {
+        [
+            (Font::TemplateBody, self.body.as_ref()),
+            (Font::TemplateHeading, self.heading.as_ref()),
+            (Font::TemplateCaption, self.caption.as_ref()),
+            (Font::TemplateMono, self.mono.as_ref()),
+        ]
+    }
+}
+
 const PAGE_W: f64 = 595.28; // A4
 const PAGE_H: f64 = 841.89;
 
@@ -779,6 +820,9 @@ struct Ctx<'a> {
     refs: BTreeMap<String, String>,
     numbering: &'a Numbering,
     template: Template,
+    heading_font: Option<Font>,
+    caption_font: Option<Font>,
+    mono_font: Option<Font>,
 }
 
 #[derive(Clone)]
@@ -976,11 +1020,12 @@ fn walk_inlines(
             Inline::Text(t) => sink.add_text(t, font, size),
             Inline::Code(c) => {
                 let cs = size * 0.92;
-                let w = fonts::text_w(c, cs, Font::Helv);
+                let code_font = ctx.mono_font.unwrap_or(Font::Helv);
+                let w = fonts::text_w(c, cs, code_font);
                 sink.add(
                     Seg::Txt {
                         text: c.clone(),
-                        font: Font::Helv,
+                        font: code_font,
                         size: cs,
                     },
                     w,
@@ -1595,8 +1640,12 @@ fn heading_els(out: &mut Out, ctx: &Ctx, h: &doc::Heading) {
     if p.h1_upper && h.level == 1 {
         title = title.to_uppercase();
     }
-    let bold = p.body_font.family_bold();
-    let italic = p.body_font.family_italic();
+    let bold = ctx
+        .heading_font
+        .unwrap_or_else(|| p.body_font.family_bold());
+    let italic = ctx
+        .heading_font
+        .unwrap_or_else(|| p.body_font.family_italic());
     let (font, color, center) = if p.ieee {
         match h.level {
             1 => (bold, Some(p.pal.accent), true),
@@ -1710,15 +1759,17 @@ fn paragraph_els(
     notes: &mut Vec<FootNote>,
     para: &doc::Paragraph,
     drop_cap: bool,
+    font_override: Option<Font>,
 ) {
     let p = ctx.p;
     let col_w = p.geo.col_w();
+    let body_font = font_override.unwrap_or(p.body_font);
     let is_refs = starts_with_refs(&para.content);
-    let mut words = words_of(ctx, &para.content, p.body_font, p.body_size, notes);
+    let mut words = words_of(ctx, &para.content, body_font, p.body_size, notes);
     if words.is_empty() {
         return;
     }
-    let space_w = fonts::text_w(" ", p.body_size, p.body_font);
+    let space_w = fonts::text_w(" ", p.body_size, body_font);
 
     // ---- capitular: se decide antes de romper, porque estrecha 2 líneas -----
     let mut drop: Option<DropCap> = None;
@@ -1730,9 +1781,9 @@ fn paragraph_els(
                 if c0.is_alphanumeric() {
                     let rest: String = chars.collect();
                     let cap_size = p.body_size * 2.9;
-                    let cap_font = p.body_font.family_bold();
+                    let cap_font = body_font.family_bold();
                     let cap_w = fonts::text_w(&c0.to_string(), cap_size, cap_font);
-                    let cw = fonts::text_w(&c0.to_string(), p.body_size, p.body_font.family_bold());
+                    let cw = fonts::text_w(&c0.to_string(), p.body_size, body_font.family_bold());
                     if rest.is_empty() {
                         words.remove(0);
                     } else {
@@ -1964,7 +2015,7 @@ fn table_els(out: &mut Out, ctx: &Ctx, t: &doc::TableBlock) {
                 col: 1,
             },
         };
-        paragraph_els(out, ctx, &mut no_notes, &para, false);
+        paragraph_els(out, ctx, &mut no_notes, &para, false, ctx.caption_font);
     }
     out.vspace(3.0);
     out.rule(0.0, col_w, 1.2, p.pal.accent);
@@ -2054,7 +2105,7 @@ fn table_els(out: &mut Out, ctx: &Ctx, t: &doc::TableBlock) {
                 col: 1,
             },
         };
-        paragraph_els(out, ctx, &mut no_notes, &para, false);
+        paragraph_els(out, ctx, &mut no_notes, &para, false, None);
     }
     out.vspace(6.0);
 }
@@ -2126,8 +2177,11 @@ fn figure_els(
     };
     if !cap_inls.is_empty() {
         let label = format!("{} {}.", p.fig_label, num);
-        let bfont = p.body_font.family_bold();
-        let space_w = fonts::text_w(" ", cap_size, p.body_font);
+        let caption_font = ctx.caption_font.unwrap_or(p.body_font);
+        let bfont = ctx
+            .caption_font
+            .unwrap_or_else(|| p.body_font.family_bold());
+        let space_w = fonts::text_w(" ", cap_size, caption_font);
         let mut words: Vec<Word> = Vec::new();
         {
             let lw = fonts::text_w(&label, cap_size, bfont);
@@ -2141,14 +2195,14 @@ fn figure_els(
                 chars: None,
             });
         }
-        let mut rest = words_of(ctx, &cap_inls, p.body_font, cap_size, notes);
+        let mut rest = words_of(ctx, &cap_inls, caption_font, cap_size, notes);
         if let Some(first) = rest.first_mut() {
-            let sw = fonts::text_w(" ", cap_size, p.body_font);
+            let sw = fonts::text_w(" ", cap_size, caption_font);
             first.segs.insert(
                 0,
                 Seg::Txt {
                     text: " ".to_string(),
-                    font: p.body_font,
+                    font: caption_font,
                     size: cap_size,
                 },
             );
@@ -2231,10 +2285,11 @@ fn cover_els(doc: &Document, ctx: &Ctx, numbering: &Numbering) -> Vec<El> {
         .map(|t| doc::plain_text_in(t, ctx.values, ctx.labels))
         .unwrap_or_default();
     if !title.is_empty() {
+        let title_font = ctx.heading_font.unwrap_or(Font::TimesBold);
         let mut size = 44.0f64;
         loop {
             let mut s = WordSink::new();
-            s.add_text(&title.to_uppercase(), Font::TimesBold, size);
+            s.add_text(&title.to_uppercase(), title_font, size);
             s.close();
             let words = s.words.clone();
             let lines = break_lines(
@@ -2243,7 +2298,7 @@ fn cover_els(doc: &Document, ctx: &Ctx, numbering: &Numbering) -> Vec<El> {
                 cw,
                 size * 1.06,
                 false,
-                fonts::text_w(" ", size, Font::TimesBold),
+                fonts::text_w(" ", size, title_font),
             );
             if lines.len() <= 3 || size < 24.0 {
                 push_lines(&mut out, lines, size, 0.0, 0.0, Some(p.pal.ink), None, 0.0);
@@ -2392,8 +2447,9 @@ fn article_head_els(doc: &Document, ctx: &Ctx, numbering: &Numbering) -> Vec<El>
         .unwrap_or_default();
     if !title.is_empty() {
         let size = 24.0;
+        let title_font = ctx.heading_font.unwrap_or(Font::HelvBold);
         let mut s = WordSink::new();
-        s.add_text(&title, Font::HelvBold, size);
+        s.add_text(&title, title_font, size);
         s.close();
         let lines = break_lines(
             ctx,
@@ -2401,7 +2457,7 @@ fn article_head_els(doc: &Document, ctx: &Ctx, numbering: &Numbering) -> Vec<El>
             cw,
             size * 1.16,
             false,
-            fonts::text_w(" ", size, Font::HelvBold),
+            fonts::text_w(" ", size, title_font),
         );
         push_lines(&mut out, lines, size, 0.0, 6.0, None, None, 0.0);
     }
@@ -2516,7 +2572,14 @@ fn apa_head_els(doc: &Document, ctx: &Ctx) -> Vec<El> {
         .map(|t| doc::plain_text_in(t, ctx.values, ctx.labels))
         .unwrap_or_default();
     if !title.is_empty() {
-        center_text(&title, Font::TimesBold, p.body_size, p.lead, 0.0, &mut out);
+        center_text(
+            &title,
+            ctx.heading_font.unwrap_or(Font::TimesBold),
+            p.body_size,
+            p.lead,
+            0.0,
+            &mut out,
+        );
     }
     for (k, v) in [("a", &doc.meta.author), ("d", &doc.meta.date)] {
         let _ = k;
@@ -2560,7 +2623,14 @@ fn ieee_head_els(doc: &Document, ctx: &Ctx) -> Vec<El> {
         .map(|t| doc::plain_text_in(t, ctx.values, ctx.labels))
         .unwrap_or_default();
     if !title.is_empty() {
-        center_text(&title, Font::TimesBold, 21.0, 25.0, 8.0, &mut out);
+        center_text(
+            &title,
+            ctx.heading_font.unwrap_or(Font::TimesBold),
+            21.0,
+            25.0,
+            8.0,
+            &mut out,
+        );
     }
     if let Some(t) = &doc.meta.author {
         let txt = doc::plain_text_in(t, ctx.values, ctx.labels);
@@ -2605,7 +2675,14 @@ fn book_head_els(doc: &Document, ctx: &Ctx) -> Vec<El> {
         .map(|t| doc::plain_text_in(t, ctx.values, ctx.labels))
         .unwrap_or_default();
     if !title.is_empty() {
-        center_text(&title, Font::TimesBold, 23.0, 28.0, 12.0, &mut out);
+        center_text(
+            &title,
+            ctx.heading_font.unwrap_or(Font::TimesBold),
+            23.0,
+            28.0,
+            12.0,
+            &mut out,
+        );
     }
     out.rule(cw / 2.0 - 28.0, 56.0, 1.0, p.pal.accent);
     out.vspace(12.0);
@@ -3169,12 +3246,88 @@ pub fn render_with_style(
     margin: Option<f64>,
     style: &StyleOverrides,
 ) -> Vec<u8> {
-    let p = resolved_params(doc.template, dark, page_size, margin, style);
+    let legacy = ttf_path.and_then(|path| ttf::Ttf::open(path).ok());
+    render_core(
+        doc,
+        values,
+        numbering,
+        base_dir,
+        dark,
+        page_size,
+        margin,
+        style,
+        legacy.as_ref(),
+        None,
+    )
+}
+
+/// Renderiza con activos locales `.durt` ya resueltos. `--ttf` explícito tiene
+/// prioridad; sus errores se devuelven, nunca se degradan silenciosamente.
+#[allow(clippy::too_many_arguments)]
+pub fn render_with_style_and_fonts(
+    doc: &Document,
+    values: &BTreeMap<String, String>,
+    numbering: &Numbering,
+    base_dir: Option<&Path>,
+    ttf_path: Option<&Path>,
+    dark: bool,
+    page_size: Option<(f64, f64)>,
+    margin: Option<f64>,
+    style: &StyleOverrides,
+    fonts: LocalFontBytes<'_>,
+) -> Result<Vec<u8>, String> {
+    let legacy = ttf_path.map(ttf::Ttf::open).transpose()?;
+    if let Some(legacy) = legacy.as_ref() {
+        return Ok(render_core(
+            doc,
+            values,
+            numbering,
+            base_dir,
+            dark,
+            page_size,
+            margin,
+            style,
+            Some(legacy),
+            None,
+        ));
+    }
+    let roles = RoleFonts::parse(fonts)?;
+    Ok(render_core(
+        doc,
+        values,
+        numbering,
+        base_dir,
+        dark,
+        page_size,
+        margin,
+        style,
+        None,
+        Some(&roles),
+    ))
+}
+
+#[allow(clippy::too_many_arguments)]
+fn render_core(
+    doc: &Document,
+    values: &BTreeMap<String, String>,
+    numbering: &Numbering,
+    base_dir: Option<&Path>,
+    dark: bool,
+    page_size: Option<(f64, f64)>,
+    margin: Option<f64>,
+    style: &StyleOverrides,
+    legacy_ttf: Option<&ttf::Ttf>,
+    role_fonts: Option<&RoleFonts>,
+) -> Vec<u8> {
+    let mut p = resolved_params(doc.template, dark, page_size, margin, style);
     let mf = if p.body_font.family_regular() == Font::Helv {
         MathFonts::sans()
     } else {
         MathFonts::serif()
     };
+    if role_fonts.and_then(|roles| roles.body.as_ref()).is_some() {
+        p.body_font = Font::TemplateBody;
+    }
     let ctx = Ctx {
         values,
         labels: &numbering.labels,
@@ -3183,6 +3336,15 @@ pub fn render_with_style(
         refs: doc::reference_map(doc),
         numbering,
         template: doc.template,
+        heading_font: role_fonts
+            .and_then(|roles| roles.heading.as_ref())
+            .map(|_| Font::TemplateHeading),
+        caption_font: role_fonts
+            .and_then(|roles| roles.caption.as_ref())
+            .map(|_| Font::TemplateCaption),
+        mono_font: role_fonts
+            .and_then(|roles| roles.mono.as_ref())
+            .map(|_| Font::TemplateMono),
     };
     let mut notes: Vec<FootNote> = Vec::new();
     let mut images: Vec<img::Image> = Vec::new();
@@ -3327,17 +3489,8 @@ pub fn render_with_style(
         v.sort_unstable();
     }
 
-    let tt = ttf_path.and_then(|p| ttf::Ttf::open(p).ok());
     emit(
-        doc,
-        &p,
-        &ctx,
-        &pages,
-        &nums,
-        &notes,
-        &images,
-        &anchors,
-        tt.as_ref(),
+        doc, &p, &ctx, &pages, &nums, &notes, &images, &anchors, legacy_ttf, role_fonts,
     )
 }
 
@@ -3352,7 +3505,7 @@ fn references_els(out: &mut Out, ctx: &Ctx, d: &Document, numbering: &Numbering)
         _ => "Referencias",
     };
     let body_font = p.body_font;
-    let tfont = body_font.family_bold();
+    let tfont = ctx.heading_font.unwrap_or_else(|| body_font.family_bold());
     let tsize = if p.body_size >= 11.0 { 13.0 } else { 11.5 };
     out.vspace(8.0);
     let words = words_of(
@@ -3451,9 +3604,9 @@ fn body_els(
                         .content
                         .insert(0, Inline::Bold(vec![Inline::Text(title)]));
                     decorated.theorem = None;
-                    paragraph_els(&mut out, ctx, notes, &decorated, drop);
+                    paragraph_els(&mut out, ctx, notes, &decorated, drop, None);
                 } else {
-                    paragraph_els(&mut out, ctx, notes, p, drop);
+                    paragraph_els(&mut out, ctx, notes, p, drop, None);
                 }
                 cap_pending = false;
             }
@@ -3542,6 +3695,9 @@ pub fn typography_report(
         refs: doc::reference_map(doc),
         numbering,
         template: doc.template,
+        heading_font: None,
+        caption_font: None,
+        mono_font: None,
         mf,
     };
     let mut notes: Vec<FootNote> = Vec::new();
@@ -3640,6 +3796,7 @@ fn emit(
     images: &[img::Image],
     anchors: &BTreeMap<String, AnchorPos>,
     ttf: Option<&ttf::Ttf>,
+    role_fonts: Option<&RoleFonts>,
 ) -> Vec<u8> {
     let n_pages = pages.len();
     // TIP-34: caracteres usados en todo el documento (para el subset TTF)
@@ -3897,13 +4054,26 @@ fn emit(
     // ser UNA fuente TrueType (3) + Symbol (4) + descriptor (5) + FontFile2 (6)
     // + ToUnicode (7).
     let sub_opt: Option<subset::Subset> =
-        ttf.map(|t| subset::build(t, &used_chars, "LiberationSans"));
-    // PDF-12: sin TTF, las 9 fuentes base llevan además 2 CMaps /ToUnicode
-    // (12: WinAnsi→Unicode para F1..F8; 13: Symbol→Unicode para F9).
+        ttf.map(|font| subset::build(font, &used_chars, "LiberationSans"));
+    let role_subsets: Vec<(Font, subset::Subset)> = if sub_opt.is_some() {
+        Vec::new()
+    } else {
+        role_fonts
+            .into_iter()
+            .flat_map(RoleFonts::entries)
+            .filter_map(|(role, font)| {
+                font.map(|font| (role, subset::build(font, &used_chars, "DureroLocalFont")))
+            })
+            .collect()
+    };
+    // Sin roles personalizados se conserva el layout histórico de objetos.
+    // Cada subset de rol agrega fuente, descriptor, FontFile2 y ToUnicode.
     let n_font_objs = if sub_opt.is_some() {
         5
-    } else {
+    } else if role_subsets.is_empty() {
         FONT_OBJS.len() + 2
+    } else {
+        FONT_OBJS.len() + 2 + 4 * role_subsets.len()
     };
     let first_img_obj = 3 + n_font_objs;
     let first_page_obj = first_img_obj + images.len();
@@ -4053,6 +4223,54 @@ fn emit(
             o.extend_from_slice(b"\nendstream");
             objs.push(o);
         }
+        // Fuentes locales por rol (F10–F13), con subset y ToUnicode propios.
+        for (index, (role, sub)) in role_subsets.iter().enumerate() {
+            let font_id = 14 + 4 * index;
+            let descriptor_id = font_id + 1;
+            let file_id = font_id + 2;
+            let unicode_id = font_id + 3;
+            let widths: Vec<String> = sub.widths.iter().map(|width| width.to_string()).collect();
+            objs.push(
+                format!(
+                    "<</Type /Font /Subtype /TrueType /BaseFont /{}+{} /FirstChar {} /LastChar {} /Widths [{}] /Encoding /WinAnsiEncoding /FontDescriptor {} 0 R /ToUnicode {} 0 R>>",
+                    sub.tag, sub.ps_name, sub.first_char, sub.last_char, widths.join(" "), descriptor_id, unicode_id
+                )
+                .into_bytes(),
+            );
+            objs.push(
+                format!(
+                    "<</Type /FontDescriptor /FontName /{}+{} /Flags 32 /FontBBox [{} {} {} {}] /ItalicAngle 0 /Ascent {} /Descent {} /CapHeight {} /StemV 80 /FontFile2 {} 0 R>>",
+                    sub.tag, sub.ps_name, sub.bbox[0], sub.bbox[1], sub.bbox[2], sub.bbox[3], sub.ascent, sub.descent, sub.cap_height, file_id
+                )
+                .into_bytes(),
+            );
+            let packed = zlib::compress(&sub.bytes);
+            let mut file = Vec::new();
+            file.extend_from_slice(
+                format!(
+                    "<</Length1 {} /Filter /FlateDecode /Length {}>>\nstream\n",
+                    sub.bytes.len(),
+                    packed.len()
+                )
+                .as_bytes(),
+            );
+            file.extend_from_slice(&packed);
+            file.extend_from_slice(b"\nendstream");
+            objs.push(file);
+            let cmap = sub.tounicode_cmap();
+            let packed_cmap = zlib::compress(cmap.as_bytes());
+            let mut unicode = Vec::new();
+            unicode.extend_from_slice(
+                format!(
+                    "<</Type /CMap /CMapName /Durero-{}-UCS /Filter /FlateDecode /Length {}>>\nstream\n",
+                    role.base(), packed_cmap.len()
+                )
+                .as_bytes(),
+            );
+            unicode.extend_from_slice(&packed_cmap);
+            unicode.extend_from_slice(b"\nendstream");
+            objs.push(unicode);
+        }
     }
     // imágenes: JPEG tal cual (/DCTDecode) o PNG tal cual (/FlateDecode + Predictor 15)
     for im in images {
@@ -4088,6 +4306,13 @@ fn emit(
         } else {
             String::from("/Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R /F4 6 0 R /F5 7 0 R /F6 8 0 R /F7 9 0 R /F8 10 0 R /F9 11 0 R >>")
         };
+        if !role_subsets.is_empty() && sub_opt.is_none() {
+            res.pop();
+            for (index, (role, _)) in role_subsets.iter().enumerate() {
+                res.push_str(&format!(" {} {} 0 R", role.res(), 14 + 4 * index));
+            }
+            res.push_str(" >>");
+        }
         if !images.is_empty() {
             let xs: Vec<String> = (0..images.len())
                 .map(|i| format!("/Im{} {} 0 R", i + 1, first_img_obj + i))
@@ -4588,6 +4813,9 @@ mod tests {
             refs: BTreeMap::new(),
             numbering,
             template: Template::Article,
+            heading_font: None,
+            caption_font: None,
+            mono_font: None,
         }
     }
 
@@ -4788,6 +5016,9 @@ mod tests {
             refs: doc::reference_map(&document),
             numbering: &numbering,
             template: document.template,
+            heading_font: None,
+            caption_font: None,
+            mono_font: None,
         };
         let mut notes = Vec::new();
         let mut images = Vec::new();
