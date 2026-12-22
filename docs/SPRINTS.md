@@ -371,7 +371,29 @@ CI/Assets verdes.
 | 118 | Herencia de perfil y prioridad de flags | `e47323a` |
 | 119 | Fixture compartido, documentación y gates | `95be22d` |
 
-Sprint 13 fue aprobado. Sprint 14 («Regiones y flujo multipágina», fases 120–124) está completado para revisión: FASE-120 (`a9d2196`) modeló tokens tipados; FASE-121 (`4b5aced`) aplicó región body/columnas en PDF; FASE-122 (`ddc0edd`) añadió regiones de maestro y flujo por sección en PDF; FASE-123 (`24c926e`) los reflejó en HTML; FASE-124 (`5e0e88e`) cierra fixtures compartidos, docs y gates. Plan: [`SPRINT-14.md`](SPRINT-14.md). Cierre de Sprint 14 aprobado. Sprint 15 («Fuentes locales validadas», fases 125–129) se completó y aprobó el 2026-12-17: FASE-125 (`c4aab9f`) implementa preflight SFNT; FASE-126 (`efac59f`) incrusta subsets PDF por rol; FASE-127 (`d4f2da1`) publica activos HTML locales; FASE-128 (`b6b5963`) verifica rollback transaccional; FASE-129 (`29d1fce`) cierra documentación, fixtures y gates. Plan y cierre: [`SPRINT-15.md`](SPRINT-15.md). Sprint 16 («Bloques semánticos básicos», fases 130–134) fue aprobado y está en cierre: FASE-130 (`98ecd92`) aceptó RFC-0013; FASE-131 (`4192c58`) añadió AST/parser y contrato normativo; FASE-132 (`6b012ad`) dio render semántico a quote/note; FASE-133 (`66cc282`) añadió código literal monoespaciado y seguro. FASE-134 (`9d8450e`) cerró fixtures, documentación y gates; Sprint 16 queda completado para revisión y aprobación expresa. El gate completo terminó `check-all: OK`; no hay autorización de publicación ni de Sprint 17. Plan y resultados: [`SPRINT-16.md`](SPRINT-16.md).
+Sprint 13 fue aprobado. Sprint 14 («Regiones y flujo multipágina», fases 120–124) está completado para revisión: FASE-120 (`a9d2196`) modeló tokens tipados; FASE-121 (`4b5aced`) aplicó región body/columnas en PDF; FASE-122 (`ddc0edd`) añadió regiones de maestro y flujo por sección en PDF; FASE-123 (`24c926e`) los reflejó en HTML; FASE-124 (`5e0e88e`) cierra fixtures compartidos, docs y gates. Plan: [`SPRINT-14.md`](SPRINT-14.md). Cierre de Sprint 14 aprobado. Sprint 15 («Fuentes locales validadas», fases 125–129) se completó y aprobó el 2026-12-17: FASE-125 (`c4aab9f`) implementa preflight SFNT; FASE-126 (`efac59f`) incrusta subsets PDF por rol; FASE-127 (`d4f2da1`) publica activos HTML locales; FASE-128 (`b6b5963`) verifica rollback transaccional; FASE-129 (`29d1fce`) cierra documentación, fixtures y gates. Plan y cierre: [`SPRINT-15.md`](SPRINT-15.md). Sprint 16 («Bloques semánticos básicos», fases 130–134) fue aprobado y completado para revisión: FASE-130 (`98ecd92`) aceptó RFC-0013; FASE-131 (`4192c58`) añadió AST/parser; FASE-132 (`6b012ad`) dio render semántico; FASE-133 (`66cc282`) añadió código literal; FASE-134 (`9d8450e`) cerró fixtures, docs y gates (`check-all: OK`). No hay autorización de publicación. El plan aprobado de Sprint 17 se encuentra en [`SPRINT-17.md`](SPRINT-17.md); FASE-135 cerró con RFC-0014 aceptada y checker. FASE-136 (RFC-0015, Unicode base) sigue antes de cualquier implementación. Shaping de escrituras complejas queda para una propuesta futura Sprint 18. No hay autorización de release/publicación.
+
+---
+
+## Sprint 17 — «Unicode base y sistema de diseño `.durt`» · AUTORIZADO · FASE-135 EN REVISIÓN
+
+El usuario aprobó cinco fases con esta división: `.durt` v2 rico y texto Unicode
+base en Sprint 17; shaping de escrituras complejas queda para Sprint 18 futuro,
+sin alcance autorizado. El PDF Portix revisado es la línea de base del trabajo.
+No hay release, tag ni publicación autorizados. El plan detallado está en
+[`SPRINT-17.md`](SPRINT-17.md).
+
+| Fase | Entrega | Estado |
+|---|---|---|
+| 135 | RFC-0014 para `.durt` v2: estilos reutilizables, selectores semánticos, layout y primitivas seguras | Completada; RFC aceptada, sin parser/render |
+| 136 | RFC-0015 para Unicode PDF base, fallback y escrituras sin shaping complejo | Pendiente |
+| 137 | PDF Unicode Type 0/CID, ToUnicode y fallback de fuentes para el corpus acordado | Pendiente |
+| 138 | Parser/modelo `.durt` v2 y estilos/layout declarativos compartidos PDF/HTML | Pendiente |
+| 139 | Showcase, fixtures, documentación y gates; cierre técnico sin promoción | Pendiente |
+
+**Regla de avance:** RFC-0014 debe ser aceptada antes de FASE-136; RFC-0015 debe
+ser aceptada antes de FASE-137. Cada fase añadirá pruebas y tendrá su propio
+commit. Los scripts de shaping completo no se declaran conformes en Sprint 17.
 
 ---
 

@@ -57,3 +57,4 @@ implementada no se edita: si hay que cambiarla, se abre otra que la supera.
 | [0011](0011-tablas-paginacion-decimales.md) | Cabecera paginada y alineación decimal | Implementada | v0.0.7 |
 | [0012](0012-plantillas-personalizadas-pdf-html.md) | Plantillas personalizadas para PDF y HTML | Implementada | v0.2.0 |
 | [0013](0013-bloques-semanticos.md) | Bloques semánticos `quote`, `note` y `code` | Implementada | v0.3.0 |
+| [0014](0014-sistema-de-diseno-durt.md) | `.durt` v2: sistema de diseño declarativo | Aceptada | FASE-135; implementar en FASE-138 |
