@@ -1663,7 +1663,7 @@ fn template_local_fonts_se_incrustan_por_rol_y_ttf_explicito_prevalece() {
         );
     }
     assert_eq!(pdf_text.matches("/FontFile2").count(), 4);
-    assert_eq!(pdf_text.matches("/ToUnicode").count(), 13);
+    assert_eq!(pdf_text.matches("/ToUnicode").count(), 14);
 
     let output_override = d.join("out-explicit");
     let explicit = bin()
@@ -2275,6 +2275,60 @@ fn quote_y_note_tienen_render_semantico_y_estilo_en_pdf_html_epub() {
     assert!(epub
         .windows(b"<aside class=\"note\" role=\"note\">".len())
         .any(|w| w == b"<aside class=\"note\" role=\"note\">"));
+}
+
+#[test]
+fn code_block_es_literal_monospace_escapado_y_sin_ejecucion() {
+    let d = tmpdir("semantic-code");
+    let f = d.join("code.dur");
+    let source = "title Código literal\n\nsection Muestra\n\ncode rust\n  let x = \"<script>alert(1)</script>\";\n  println!(\"{x}\");\nend\n";
+    std::fs::write(&f, source).unwrap();
+
+    let output = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let html = std::fs::read_to_string(d.join("code.html")).unwrap();
+    assert!(html.contains("<pre><code class=\"language-rust\">"));
+    assert!(html.contains("  let x = \"&lt;script&gt;alert(1)&lt;/script&gt;\";"));
+    assert!(html.contains("white-space: pre-wrap"));
+    assert!(!html.contains("<script>alert(1)</script>"));
+
+    let pdf = std::fs::read(d.join("code.pdf")).unwrap();
+    assert!(pdf.starts_with(b"%PDF-"));
+    assert!(pdf
+        .windows(b"/BaseFont /Courier".len())
+        .any(|w| w == b"/BaseFont /Courier"));
+    assert!(pdf
+        .windows(b"/F14 12 0 R".len())
+        .any(|w| w == b"/F14 12 0 R"));
+    let pdf_text = contenido(&pdf);
+    assert!(
+        pdf_text.contains("let x =") && pdf_text.contains("/F14 9.90 Tf"),
+        "{pdf_text}"
+    );
+
+    let epub_output = bin()
+        .arg(&f)
+        .arg("--epub")
+        .arg("--out")
+        .arg(&d)
+        .output()
+        .unwrap();
+    assert!(
+        epub_output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&epub_output.stderr)
+    );
+    let epub = std::fs::read(d.join("c-digo-literal.epub")).unwrap();
+    assert!(epub
+        .windows(b"<pre><code class=\"language-rust\">".len())
+        .any(|w| w == b"<pre><code class=\"language-rust\">"));
+    assert!(epub
+        .windows(b"&lt;script&gt;".len())
+        .any(|w| w == b"&lt;script&gt;"));
 }
 
 #[test]

@@ -1879,6 +1879,62 @@ fn paragraph_els_in_region(
     );
 }
 
+fn code_block_els(out: &mut Out, ctx: &Ctx, code: &doc::CodeBlock) {
+    let font = ctx.mono_font.unwrap_or(Font::Courier);
+    let size = (ctx.p.body_size * 0.9).clamp(8.0, 10.0);
+    let width = ctx.p.geo.col_w() - 16.0;
+    let line_height = size * 1.35;
+    out.vspace(4.0);
+    let mut rendered_any = false;
+    for source_line in code.code.split('\n') {
+        let expanded = source_line.replace('\t', "    ");
+        let mut chunk = String::new();
+        let mut chunk_width = 0.0;
+        let mut chunks = Vec::new();
+        for ch in expanded.chars() {
+            let char_width = fonts::text_w(&ch.to_string(), size, font);
+            if !chunk.is_empty() && chunk_width + char_width > width {
+                chunks.push(std::mem::take(&mut chunk));
+                chunk_width = 0.0;
+            }
+            chunk.push(ch);
+            chunk_width += char_width;
+        }
+        if !chunk.is_empty() || chunks.is_empty() {
+            chunks.push(chunk);
+        }
+        for text in chunks {
+            let seg = if text.is_empty() {
+                Vec::new()
+            } else {
+                vec![(0.0, Seg::Txt { text, font, size })]
+            };
+            out.push(El::Line {
+                spans: seg,
+                h: line_height,
+                size,
+                gap: 0.0,
+                color: Some(ctx.p.pal.ink),
+                drop: None,
+                tag: Tag::P,
+            });
+            rendered_any = true;
+        }
+    }
+    if !rendered_any {
+        out.push(El::Line {
+            spans: Vec::new(),
+            h: line_height,
+            size,
+            gap: 0.0,
+            color: Some(ctx.p.pal.ink),
+            drop: None,
+            tag: Tag::P,
+        });
+    }
+    out.vspace(6.0);
+}
+
 fn semantic_text_box_els(
     out: &mut Out,
     ctx: &Ctx,
@@ -3716,12 +3772,7 @@ fn body_els(
                 cap_pending = false;
             }
             Block::Code(c) => {
-                let p = durero_doc::Paragraph {
-                    content: vec![Inline::Code(c.code.clone())],
-                    theorem: None,
-                    span: c.span.clone(),
-                };
-                paragraph_els(&mut out, ctx, notes, &p, false, None);
+                code_block_els(&mut out, ctx, c);
                 cap_pending = false;
             }
             Block::Calc(_) | Block::Assert(_) => {}
@@ -3898,7 +3949,7 @@ fn emit(
     let n_pages = pages.len();
     // TIP-34: caracteres usados en todo el documento (para el subset TTF)
     let mut used_chars: std::collections::BTreeSet<char> = std::collections::BTreeSet::new();
-    const FONT_OBJS: [&str; 9] = [
+    const FONT_OBJS: [&str; 10] = [
         "/Helvetica /WinAnsiEncoding",
         "/Helvetica-Bold /WinAnsiEncoding",
         "/Helvetica-Oblique /WinAnsiEncoding",
@@ -3908,6 +3959,7 @@ fn emit(
         "/Times-Italic /WinAnsiEncoding",
         "/Times-BoldItalic /WinAnsiEncoding",
         "/Symbol",
+        "/Courier /WinAnsiEncoding",
     ];
 
     // ---- 1ª pasada: dibujar cada página (contenido + anotaciones) ------------
@@ -4145,7 +4197,7 @@ fn emit(
     }
 
     // ---- numeración de objetos ------------------------------------------------
-    // 1 catálogo · 2 pages · 3..11 fuentes · imágenes · páginas/contenidos ·
+    // 1 catálogo · 2 pages · fuentes base · imágenes · páginas/contenidos ·
     // anotaciones · outlines · info
     // TIP-34: con TTF se incrusta un subconjunto de la fuente: F1..F8 pasan a
     // ser UNA fuente TrueType (3) + Symbol (4) + descriptor (5) + FontFile2 (6)
@@ -4166,7 +4218,7 @@ fn emit(
     // Sin roles personalizados se conserva el layout histórico de objetos.
     // Cada subset de rol agrega fuente, descriptor, FontFile2 y ToUnicode.
     let n_font_objs = if sub_opt.is_some() {
-        5
+        6
     } else if role_subsets.is_empty() {
         FONT_OBJS.len() + 2
     } else {
@@ -4278,10 +4330,15 @@ fn emit(
         tu2.extend_from_slice(&packed_cm);
         tu2.extend_from_slice(b"\nendstream");
         objs.push(tu2);
+        // 8: Courier Type 1 para bloques de código incluso con --ttf explícito.
+        objs.push(
+            b"<</Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding>>"
+                .to_vec(),
+        );
     } else {
         for (i, f) in FONT_OBJS.iter().enumerate() {
-            let tu = if i < 8 {
-                " /ToUnicode 12 0 R"
+            let tu = if i == 8 {
+                " /ToUnicode 14 0 R"
             } else {
                 " /ToUnicode 13 0 R"
             };
@@ -4301,7 +4358,7 @@ fn emit(
                 }
             }
         }
-        // 12 y 13: ToUnicode de WinAnsi y de Symbol (Flate, nuestro zlib)
+        // 13 y 14: ToUnicode de WinAnsi y Symbol (Flate, nuestro zlib).
         for (name, cm) in [
             ("Durero-WinAnsi-UCS", tounicode::winansi_cmap()),
             ("Durero-Symbol-UCS", tounicode::symbol_cmap()),
@@ -4322,7 +4379,7 @@ fn emit(
         }
         // Fuentes locales por rol (F10–F13), con subset y ToUnicode propios.
         for (index, (role, sub)) in role_subsets.iter().enumerate() {
-            let font_id = 14 + 4 * index;
+            let font_id = 15 + 4 * index;
             let descriptor_id = font_id + 1;
             let file_id = font_id + 2;
             let unicode_id = font_id + 3;
@@ -4399,9 +4456,9 @@ fn emit(
     let mut annot_cursor = annot_base;
     for (pi, _page) in pages.iter().enumerate() {
         let mut res = if sub_opt.is_some() {
-            String::from("/Font << /F1 3 0 R /F2 3 0 R /F3 3 0 R /F4 3 0 R /F5 3 0 R /F6 3 0 R /F7 3 0 R /F8 3 0 R /F9 4 0 R >>")
+            String::from("/Font << /F1 3 0 R /F2 3 0 R /F3 3 0 R /F4 3 0 R /F5 3 0 R /F6 3 0 R /F7 3 0 R /F8 3 0 R /F9 4 0 R /F14 8 0 R >>")
         } else {
-            String::from("/Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R /F4 6 0 R /F5 7 0 R /F6 8 0 R /F7 9 0 R /F8 10 0 R /F9 11 0 R >>")
+            String::from("/Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R /F4 6 0 R /F5 7 0 R /F6 8 0 R /F7 9 0 R /F8 10 0 R /F9 11 0 R /F14 12 0 R >>")
         };
         if !role_subsets.is_empty() && sub_opt.is_none() {
             res.pop();

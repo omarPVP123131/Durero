@@ -2472,6 +2472,8 @@ th.d, td.d { text-align: right; font-variant-numeric: tabular-nums; }
 .dec-dot { display: inline-block; width: 1ch; text-align: center; }
 .dec-frac { display: inline-block; text-align: left; }
 code { font-family: ui-monospace, Consolas, monospace; font-size: .9em; background: #f0f0ee; padding: .05em .25em; border-radius: 3px; }
+pre { overflow-x: auto; white-space: pre-wrap; overflow-wrap: anywhere; background: #f3f4f6; border: 1px solid #e1e4e8; border-radius: 4px; padding: .8rem 1rem; margin: 1rem 0; line-height: 1.45; }
+pre code { display: block; white-space: inherit; overflow-wrap: inherit; background: transparent; padding: 0; border-radius: 0; font-size: .9em; }
 a { color: #1a4d8f; }
 .toc { border-top: 1px solid #ddd; border-bottom: 1px solid #ddd; padding: 1rem 0 .6rem; margin: 2rem 0 2.5rem; font-size: .95rem; }
 .toc-title { font-family: ui-sans-serif, system-ui, sans-serif; font-size: .78rem; text-transform: uppercase; letter-spacing: .08em; color: #777; margin-bottom: .5rem; }

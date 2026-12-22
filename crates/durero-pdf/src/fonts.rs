@@ -16,6 +16,8 @@ pub enum Font {
     TimesItalic,
     TimesBoldItalic,
     Symbol,
+    /// Courier Type 1 estándar, ancho fijo para bloques de código.
+    Courier,
     /// Fontes de rol locales de `.durt`, con recurso PDF propio.
     TemplateBody,
     TemplateHeading,
@@ -36,6 +38,7 @@ impl Font {
             Font::TimesItalic => "/F7",
             Font::TimesBoldItalic => "/F8",
             Font::Symbol => "/F9",
+            Font::Courier => "/F14",
             Font::TemplateBody => "/F10",
             Font::TemplateHeading => "/F11",
             Font::TemplateCaption => "/F12",
@@ -54,6 +57,7 @@ impl Font {
             Font::TimesItalic => "Times-Italic",
             Font::TimesBoldItalic => "Times-BoldItalic",
             Font::Symbol => "Symbol",
+            Font::Courier => "Courier",
             Font::TemplateBody => "DureroTemplateBody",
             Font::TemplateHeading => "DureroTemplateHeading",
             Font::TemplateCaption => "DureroTemplateCaption",
@@ -69,7 +73,8 @@ impl Font {
     pub fn family_bold(&self) -> Font {
         match self {
             Font::Helv | Font::HelvItalic | Font::HelvBold | Font::HelvBoldItalic => Font::HelvBold,
-            Font::TemplateBody
+            Font::Courier
+            | Font::TemplateBody
             | Font::TemplateHeading
             | Font::TemplateCaption
             | Font::TemplateMono => *self,
@@ -79,7 +84,8 @@ impl Font {
     pub fn family_regular(&self) -> Font {
         match self {
             Font::Helv | Font::HelvBold | Font::HelvItalic | Font::HelvBoldItalic => Font::Helv,
-            Font::TemplateBody
+            Font::Courier
+            | Font::TemplateBody
             | Font::TemplateHeading
             | Font::TemplateCaption
             | Font::TemplateMono => *self,
@@ -91,7 +97,8 @@ impl Font {
             Font::Helv | Font::HelvBold | Font::HelvItalic | Font::HelvBoldItalic => {
                 Font::HelvItalic
             }
-            Font::TemplateBody
+            Font::Courier
+            | Font::TemplateBody
             | Font::TemplateHeading
             | Font::TemplateCaption
             | Font::TemplateMono => *self,
@@ -105,6 +112,9 @@ impl Font {
 // métricas que las 14 fuentes base de Adobe). Generadas una vez; son datos.
 
 /// Helvetica
+#[rustfmt::skip]
+const W_COURIER: [u16; 95] = [600; 95];
+
 #[rustfmt::skip]
 const W_HELV: [u16; 95] = [
     278,278,355,556,556,889,667,191,333,333,
@@ -1527,6 +1537,7 @@ fn accent_base(c: char) -> char {
 
 fn width_table(font: Font) -> &'static [u16; 95] {
     match font {
+        Font::Courier => &W_COURIER,
         Font::Helv => &W_HELV,
         Font::HelvBold => &W_HELV_BOLD,
         Font::HelvItalic => &W_HELV_ITALIC,
@@ -1545,6 +1556,7 @@ fn width_table(font: Font) -> &'static [u16; 95] {
 
 fn kern_table(font: Font) -> &'static [(u8, u8, i16)] {
     match font {
+        Font::Courier => &[],
         Font::Helv => &K_HELV,
         Font::HelvBold => &K_HELV_BOLD,
         Font::HelvItalic => &K_HELV_ITALIC,
@@ -1564,7 +1576,7 @@ fn kern_table(font: Font) -> &'static [(u8, u8, i16)] {
 /// Kerning entre dos caracteres (AFM KPX), unidades por 1000. Los acentos se
 /// miden con su letra base; lo que no esté en la tabla no lleva kerning.
 pub fn kern(font: Font, a: char, b: char) -> f64 {
-    if font == Font::Symbol {
+    if font == Font::Symbol || font == Font::Courier {
         return 0.0;
     }
     let map = |c: char| -> u8 {
