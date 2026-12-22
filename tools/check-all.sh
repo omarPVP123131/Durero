@@ -46,5 +46,6 @@ echo "== binarios de release Linux/Windows/macOS"; python3 tools/check-release-b
 echo "== contrato RFC-0012 de plantillas (PLA-24)"; python3 tools/check-template-rfc.py
 echo "== contrato de bloques semánticos RFC-0013"; python3 tools/check-semantic-blocks.py
 echo "== contrato RFC-0014 de sistema de diseño .durt"; python3 tools/check-rfc-0014.py
+echo "== contrato RFC-0015 de Unicode PDF base"; python3 tools/check-rfc-0015.py
 echo "== determinismo (QA-11)"; bash tools/check-determinism.sh | tail -1
 echo "check-all: OK"

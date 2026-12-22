@@ -1,8 +1,8 @@
-# Sprint 17 — «Unicode base y sistema de diseño `.durt`» · FASE-135 CERRADA
+# Sprint 17 — «Unicode base y sistema de diseño `.durt`» · FASE-137 EN CURSO
 
-**Estado:** plan de Sprint 17 aprobado; FASE-135 (RFC-0014) aceptada y cerrada.
-FASE-136 (RFC-0015) queda en curso. No hay autorización de tag, release ni
-publicación.
+**Estado:** plan de Sprint 17 aprobado; FASE-135 (RFC-0014) y FASE-136
+(RFC-0015) aceptadas y cerradas. FASE-137 implementa Type 0/CID y cobertura PDF
+base. No hay autorización de tag, release ni publicación.
 
 **Decisión de secuencia:** Sprint 17 cubre `.durt` rico y el camino Unicode base
 para escrituras que no requieren shaping complejo; shaping árabe/índico y otras
