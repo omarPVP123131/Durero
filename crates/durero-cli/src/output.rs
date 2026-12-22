@@ -1,4 +1,4 @@
-//! Publicación transaccional (con rollback) de artefactos HTML/PDF.
+//! Publicación transaccional (con rollback) de HTML, PDF y activos locales.
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -80,6 +80,20 @@ fn create_stage(dir: &Path) -> io::Result<PathBuf> {
 }
 
 fn stage_and_publish(dir: &Path, stage: &Path, artifacts: &[Artifact<'_>]) -> io::Result<()> {
+    stage_and_publish_with_renamer(dir, stage, artifacts, &mut |source, destination| {
+        fs::rename(source, destination)
+    })
+}
+
+fn stage_and_publish_with_renamer<F>(
+    dir: &Path,
+    stage: &Path,
+    artifacts: &[Artifact<'_>],
+    rename: &mut F,
+) -> io::Result<()>
+where
+    F: FnMut(&Path, &Path) -> io::Result<()>,
+{
     let mut staged = Vec::with_capacity(artifacts.len());
     let mut backups = Vec::<(PathBuf, PathBuf)>::new();
     let mut published = Vec::<PathBuf>::new();
@@ -109,7 +123,7 @@ fn stage_and_publish(dir: &Path, stage: &Path, artifacts: &[Artifact<'_>]) -> io
         match fs::symlink_metadata(destination) {
             Ok(_) => {
                 let backup = stage.join(format!("old-{index}"));
-                if let Err(error) = fs::rename(destination, &backup) {
+                if let Err(error) = rename(destination, &backup) {
                     return Err(rollback_error(error, &backups));
                 }
                 backups.push((backup, destination.clone()));
@@ -120,7 +134,7 @@ fn stage_and_publish(dir: &Path, stage: &Path, artifacts: &[Artifact<'_>]) -> io
     }
 
     for (staged_path, destination) in &staged {
-        if let Err(error) = fs::rename(staged_path, destination) {
+        if let Err(error) = rename(staged_path, destination) {
             for path in &published {
                 let _ = fs::remove_file(path);
             }
@@ -227,6 +241,65 @@ mod tests {
     }
 
     #[test]
+    fn rollback_restaurar_pdf_html_y_fuentes_tras_fallo_de_publicacion_parcial() {
+        let dir = temp_dir("rollback-font-assets");
+        let artifacts = [
+            Artifact {
+                name: "doc.html",
+                bytes: b"new html",
+            },
+            Artifact {
+                name: "doc.pdf",
+                bytes: b"new pdf",
+            },
+            Artifact {
+                name: "durero-font-body.ttf",
+                bytes: b"new body font",
+            },
+            Artifact {
+                name: "durero-font-heading.ttf",
+                bytes: b"new heading font",
+            },
+        ];
+        for (name, old) in [
+            ("doc.html", b"old html".as_slice()),
+            ("doc.pdf", b"old pdf".as_slice()),
+            ("durero-font-body.ttf", b"old body font".as_slice()),
+            ("durero-font-heading.ttf", b"old heading font".as_slice()),
+        ] {
+            fs::write(dir.join(name), old).unwrap();
+        }
+        let stage = dir.join(".durero-test-stage");
+        fs::create_dir(&stage).unwrap();
+        let mut rename_calls = 0usize;
+        let mut fail_once = true;
+        let result =
+            stage_and_publish_with_renamer(&dir, &stage, &artifacts, &mut |source, destination| {
+                let call = rename_calls;
+                rename_calls += 1;
+                if call == 6 && fail_once {
+                    fail_once = false;
+                    return Err(io::Error::new(
+                        io::ErrorKind::Other,
+                        "fallo de publicación inyectado",
+                    ));
+                }
+                fs::rename(source, destination)
+            });
+        assert!(result.is_err());
+        for (name, old) in [
+            ("doc.html", b"old html".as_slice()),
+            ("doc.pdf", b"old pdf".as_slice()),
+            ("durero-font-body.ttf", b"old body font".as_slice()),
+            ("durero-font-heading.ttf", b"old heading font".as_slice()),
+        ] {
+            assert_eq!(fs::read(dir.join(name)).unwrap(), old, "{name}");
+        }
+        fs::remove_dir_all(stage).unwrap();
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
     fn rechaza_nombres_de_salida_que_escapan_o_se_duplican() {
         let dir = temp_dir("invalid-name");
         assert!(publish(
@@ -241,12 +314,20 @@ mod tests {
             &dir,
             &[
                 Artifact {
-                    name: "same.html",
-                    bytes: b"a",
+                    name: "doc.html",
+                    bytes: b"html",
                 },
                 Artifact {
-                    name: "same.html",
-                    bytes: b"b",
+                    name: "doc.pdf",
+                    bytes: b"pdf",
+                },
+                Artifact {
+                    name: "durero-font-body.ttf",
+                    bytes: b"font one",
+                },
+                Artifact {
+                    name: "durero-font-body.ttf",
+                    bytes: b"font two",
                 },
             ],
         )

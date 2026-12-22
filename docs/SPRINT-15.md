@@ -36,5 +36,5 @@ y activos HTML locales, con publicación transaccional.
 | 125 | — | implementada; pruebas focalizadas y `check-all` pasan |
 | 126 | — | implementada; PDF por rol, prioridad `--ttf` y pruebas pasan |
 | 127 | — | implementada; `@font-face` y activos locales con pruebas pasan |
-| 128 | — | pendiente |
+| 128 | — | implementada; rollback parcial preserva PDF, HTML y fuentes |
 | 129 | — | pendiente |
