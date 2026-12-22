@@ -3,7 +3,7 @@
 **Objetivo:** consumir los roles `font.*` del `.durt` v1 en PDF y HTML bajo el
 contrato de RFC-0012: TrueType outlines, preflight binario/licencia, subset PDF
 y activos HTML locales, con publicación transaccional.
-**Estado:** implementación completada para revisión; Sprint 15 aún no está aprobado.
+**Estado:** completado y aprobado el 2026-12-17.
 **Regla:** cinco fases secuenciales, un commit independiente por fase.
 
 | Fase | Entrega | Criterio de aceptación |
@@ -27,7 +27,8 @@ y activos HTML locales, con publicación transaccional.
   activos/rutas de RFC-0012; nada de red, CSS libre, fallback silencioso o
   escritura fuera de staging.
 - Sin `--template-file` ni `--ttf` explícito se conserva la salida determinista
-  existente. No se publica `v0.2.0` ni se inicia otro sprint antes de revisión.
+  existente. No se publica `v0.2.0` como parte de este sprint; el release
+  mantiene gates y autorización independientes.
 
 ## Registro de fases
 
@@ -37,4 +38,4 @@ y activos HTML locales, con publicación transaccional.
 | 126 | `efac59f` | implementada; PDF por rol, prioridad `--ttf` y pruebas pasan |
 | 127 | `d4f2da1` | implementada; `@font-face` y activos locales con pruebas pasan |
 | 128 | `b6b5963` | implementada; rollback parcial preserva PDF, HTML y fuentes |
-| 129 | `29d1fce` | documentación, seguridad, determinismo y gates finales pasan; listo para revisión |
+| 129 | `29d1fce` | documentación, seguridad, determinismo y gates finales pasan; Sprint aprobado |
