@@ -37,4 +37,4 @@ y activos HTML locales, con publicación transaccional.
 | 126 | `efac59f` | implementada; PDF por rol, prioridad `--ttf` y pruebas pasan |
 | 127 | `d4f2da1` | implementada; `@font-face` y activos locales con pruebas pasan |
 | 128 | `b6b5963` | implementada; rollback parcial preserva PDF, HTML y fuentes |
-| 129 | — | documentación, seguridad, determinismo y gates finales pasan; listo para revisión |
+| 129 | `29d1fce` | documentación, seguridad, determinismo y gates finales pasan; listo para revisión |
