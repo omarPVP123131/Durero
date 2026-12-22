@@ -428,6 +428,34 @@ pub fn build(
                 }
                 cur_body.push_str("</ol>\n</section>\n");
             }
+            Block::Quote(q) => {
+                cur_body.push_str("<blockquote>\n");
+                for paragraph in &q.paragraphs {
+                    cur_body.push_str(&format!("<p>{}</p>\n", inline_html(paragraph, &cx)));
+                }
+                cur_body.push_str("</blockquote>\n");
+            }
+            Block::Note(n) => {
+                cur_body.push_str("<aside class=\"note\" role=\"note\">\n");
+                if let Some(title) = &n.title {
+                    cur_body.push_str(&format!("<strong>{}</strong>\n", inline_html(title, &cx)));
+                }
+                for paragraph in &n.paragraphs {
+                    cur_body.push_str(&format!("<p>{}</p>\n", inline_html(paragraph, &cx)));
+                }
+                cur_body.push_str("</aside>\n");
+            }
+            Block::Code(c) => {
+                let class = c
+                    .language
+                    .as_ref()
+                    .map(|lang| format!(" class=\"language-{}\"", html_escape(lang)))
+                    .unwrap_or_default();
+                cur_body.push_str(&format!(
+                    "<pre><code{class}>{}</code></pre>\n",
+                    html_escape(&c.code)
+                ));
+            }
             Block::Calc(_) | Block::Assert(_) => {}
         }
     }

@@ -1946,6 +1946,34 @@ fn render_html(
                 }
                 body.push_str("</ol>\n</section>\n");
             }
+            doc::Block::Quote(q) => {
+                body.push_str("<blockquote>\n");
+                for paragraph in &q.paragraphs {
+                    body.push_str(&format!("<p>{}</p>\n", inline_html(paragraph, &cx)));
+                }
+                body.push_str("</blockquote>\n");
+            }
+            doc::Block::Note(n) => {
+                body.push_str("<aside class=\"note\" role=\"note\">\n");
+                if let Some(title) = &n.title {
+                    body.push_str(&format!("<strong>{}</strong>\n", inline_html(title, &cx)));
+                }
+                for paragraph in &n.paragraphs {
+                    body.push_str(&format!("<p>{}</p>\n", inline_html(paragraph, &cx)));
+                }
+                body.push_str("</aside>\n");
+            }
+            doc::Block::Code(c) => {
+                let class = c
+                    .language
+                    .as_ref()
+                    .map(|lang| format!(" class=\"language-{}\"", html_escape(lang)))
+                    .unwrap_or_default();
+                body.push_str(&format!(
+                    "<pre><code{class}>{}</code></pre>\n",
+                    html_escape(&c.code)
+                ));
+            }
             doc::Block::Calc(_) | doc::Block::Assert(_) => {}
         }
     }

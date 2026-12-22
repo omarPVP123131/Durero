@@ -170,6 +170,20 @@ fn collect_inlines(doc: &Document) -> Vec<(String, u32)> {
         match block {
             Block::Heading(h) => collect_inline(&h.content, &mut interps),
             Block::Paragraph(p) => collect_inline(&p.content, &mut interps),
+            Block::Quote(q) => {
+                for paragraph in &q.paragraphs {
+                    collect_inline(paragraph, &mut interps);
+                }
+            }
+            Block::Note(n) => {
+                if let Some(title) = &n.title {
+                    collect_inline(title, &mut interps);
+                }
+                for paragraph in &n.paragraphs {
+                    collect_inline(paragraph, &mut interps);
+                }
+            }
+            Block::Code(_) => {}
             Block::Table(t) => {
                 if let Some(c) = &t.caption {
                     collect_inline(c, &mut interps);

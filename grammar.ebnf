@@ -1,6 +1,6 @@
 (* ============================================================================
    Durero — gramática del lenguaje de documentos .dur
-   v1.1 · 2026-12-16 · congelada v1.0 + RFC-0004 (citas) · acompaña a docs/SPEC.md
+   v1.1 · 2026-12-17 · base v1.0 + RFC-0004 (citas) + RFC-0013 (bloques) · acompaña a docs/SPEC.md
 
    Notación: EBNF al estilo ISO.
      "x"   terminal          [ x ]   opcional
@@ -33,6 +33,9 @@ item           = blank_line
                | table_block
                | figure_block
                | references_block
+               | quote_block
+               | note_block
+               | code_block
                | list_block
                | paragraph ;
 
@@ -122,6 +125,20 @@ reference_entry  = citation_key, ":", ws1, inline_text, newline ;
                  (* clave: Autor. Título. Editorial, año. — una por línea;
                     las citas [@clave] del texto se resuelven contra estas claves;
                     clave desconocida -> D0901 *)
+
+(* ---- bloques semánticos (RFC-0013) ----------------------------------------- *)
+
+quote_block    = "quote", newline, { semantic_line }, "end", newline ;
+note_block     = "note", [ ws1, inline_text ], newline,
+                 { semantic_line }, "end", newline ;
+code_block     = "code", [ ws1, language_id ], newline,
+                 { code_line }, "end", newline ;
+semantic_line  = prose_line | blank_line ;
+code_line      = any-char, { any-char }, newline ;
+language_id    = 1*32( letter | digit | "_" | "+" | "#" | "." | "-" ) ;
+                 (* texto de quote/note acepta marcas actuales, no directivas;
+                    code es literal, sin interpolación ni marcado. Un `end`
+                    exacto en columna 1 cierra el bloque. No hay anidamiento. *)
 
 (* ---- prosa ----------------------------------------------------------------- *)
 

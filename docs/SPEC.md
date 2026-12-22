@@ -38,9 +38,10 @@ end
 assert total = 1450.00
 ```
 
-No hay nada más en el lenguaje: ni macros, ni paquetes, ni archivos de tema, ni sintaxis definida por el usuario.
-El documento puede además llevar **plantillas** (`template magazine`), **figuras** (`figure … end`),
-**notas al pie** (`[^texto]`) e `import` de la stdlib dentro de `calc` (§4, §6.2, §6.3, §12).
+No hay macros, paquetes, archivos de tema, ni sintaxis definida por el usuario.
+El documento puede llevar bloques semánticos cerrados (`quote`, `note`, `code`, RFC-0013),
+**plantillas** (`template magazine`), **figuras** (`figure … end`), **notas al pie** (`[^texto]`)
+e `import` de la stdlib dentro de `calc` (§4, §6.2–§6.4, §12).
 
 **Qué hace `durero` con el archivo**
 
@@ -80,6 +81,9 @@ Las palabras clave distinguen **mayúsculas y minúsculas**: `section Cálculo` 
 | `table` … `end` | tabla (§7) |
 | `figure` … `end` | flotante con rótulo e imagen (§6.2) |
 | `references` … `end` | bibliografía: una entrada por línea `clave: Autor. Título. Año.` (RFC-0004, §3.3) |
+| `quote` … `end` | cita en bloque; texto con marcas en línea (RFC-0013, §6.4) |
+| `note` … `end` | aviso con título opcional; texto con marcas en línea (RFC-0013, §6.4) |
+| `code` … `end` | bloque de código literal y opcionalmente etiquetado por lenguaje (RFC-0013, §6.4) |
 | `end` | cierra el bloque más interno |
 
 Más las **marcas en línea**, que no son palabras clave de línea: `**negrita**`, `*cursiva*`,
@@ -289,7 +293,7 @@ label eq:compuesto
   un hueco `{…}`: `math` admite interpolaciones igual que la prosa y se verifican igual.
 - Párrafos iniciados con `[theorem]`, `[lemma]` o `[definition]` son rótulos tipográficos
   numerados independientemente por sección; una línea `label` posterior permite `{ref:…}`.
-  No son palabras clave reservadas, no cambian la tabla congelada de 14 keywords (RFC-0009).
+  No son palabras clave reservadas ni agregan entradas a la lista de directivas.
 - Un comando desconocido (`\foo`) o una fórmula mal cerrada es `D0900`.
 - En PDF se compone con las fuentes base (Helvetica/Helvetica-Oblique y Symbol, sin
   incrustación); en HTML, con marcado semántico (`<sup>`, `<sub>`, fracciones en CSS).
@@ -361,6 +365,29 @@ La cifra de la suite es {suite_pass}[^Última ejecución: run 49691443018; ver �
 - En HTML la nota va en `<section class="footnotes">` al final del documento, con enlaces
   de ida y vuelta (`#fn-N` / `#fnref-N`).
 - Una nota al pie **no** puede contener otra nota al pie (el texto interno se toma plano).
+
+### 6.4 Bloques semánticos (`quote`, `note`, `code`; RFC-0013)
+
+```text
+quote
+La verificación acompaña al texto citado.
+end
+
+note Importante
+Los valores se comprueban antes de generar las salidas.
+end
+
+code rust
+fn main() { println!("literal"); }
+end
+```
+
+- `quote` acepta texto multilínea con marcas en línea existentes. `note` admite un título opcional en la línea de apertura y texto multilínea. Las líneas en blanco separan párrafos; no se admiten directivas ni bloques anidados.
+- `code` conserva el cuerpo como texto literal, sin interpolación, marcas en línea, ejecución ni resaltado. El lenguaje opcional es un identificador ASCII de 1–32 caracteres: letras, dígitos, `_`, `+`, `#`, `.` o `-`; solo se expone como etiqueta segura, no selecciona un procesador.
+- Los tres abren en columna 1 y cierran con `end` exacto en columna 1. Por esa convención, el literal `end` como línea completa no está disponible dentro del bloque `code`. Bloques sin cierre, atributos inválidos y directivas anidadas son `D0900`.
+- PDF conserva la semántica con estilos tipográficos; HTML usa `<blockquote>`, `<aside role="note">` y `<pre><code>`. El contenido se escapa; no se admite HTML/CSS/JavaScript aportado por el documento. EPUB reutiliza la estructura semántica HTML.
+
+---
 
 ## 8. Ejemplo completo
 
@@ -514,14 +541,13 @@ sola palabra clave, con diez valores cerrados; no hay más opciones:
 La versión **v1.1** es la línea normativa vigente y conserva la compatibilidad con
 `.dur` v1.0. Dentro de esta línea quedan congelados:
 
-1. Las 14 palabras clave de v1.0 (§1); v1.1 añade `references` mediante RFC-0004 (15 en total). `footnote` no es keyword: la nota es la marca `[^texto]`.
+1. Las 14 palabras clave de v1.0 (§1); v1.1 añade `references` mediante RFC-0004 y `quote`, `note`, `code` mediante RFC-0013 (18 en total). `footnote` no es keyword: la nota al pie es la marca `[^texto]`.
 2. Las marcas en línea (§3.2, §6.3): `**`, `*`, `` ` ``, `[...](url)`, `{…}`, `{ref:…}`, `$…$`, `[^…]` y la extensión de cita `[@clave]`.
-3. La gramática normativa de la Parte A de `grammar.ebnf`, incluidos los bloques `calc`, `figure` y `references`.
+3. La gramática normativa de la Parte A de `grammar.ebnf`, incluidos los bloques `calc`, `figure`, `references` y los bloques semánticos de RFC-0013.
 4. Los nombres y significado publicados de los diez perfiles de §12; `revista`/`libro` y `poster` son alias documentados, no perfiles distintos.
 5. El significado de cada diagnóstico publicado en §9. Un código existente no se reutiliza ni cambia de significado.
 
-**Origen de v1.1:** RFC-0004 añadió `references` y `[@clave]` de forma compatible; un `.dur`
-v1.0 no podía usar esa sintaxis. El catálogo actual de plantillas se lista en §12 y en
+**Origen de v1.1:** RFC-0004 añadió `references` y `[@clave]`; RFC-0013 añadió `quote`, `note` y `code` como extensiones compatibles. Un `.dur` v1.0 no podía usar esas sintaxis nuevas. El catálogo actual de plantillas se lista en §12 y en
 [`TEMPLATES.md`](TEMPLATES.md).
 
 ### Qué puede cambiar dentro de v1.1

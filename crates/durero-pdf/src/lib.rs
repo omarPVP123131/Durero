@@ -3627,6 +3627,45 @@ fn body_els(
                 references_els(&mut out, ctx, doc, ctx.numbering);
                 cap_pending = false;
             }
+            Block::Quote(q) => {
+                for content in &q.paragraphs {
+                    let p = durero_doc::Paragraph {
+                        content: content.clone(),
+                        theorem: None,
+                        span: q.span.clone(),
+                    };
+                    paragraph_els(&mut out, ctx, notes, &p, false, None);
+                }
+                cap_pending = false;
+            }
+            Block::Note(n) => {
+                if let Some(title) = &n.title {
+                    let p = durero_doc::Paragraph {
+                        content: title.clone(),
+                        theorem: None,
+                        span: n.span.clone(),
+                    };
+                    paragraph_els(&mut out, ctx, notes, &p, false, None);
+                }
+                for content in &n.paragraphs {
+                    let p = durero_doc::Paragraph {
+                        content: content.clone(),
+                        theorem: None,
+                        span: n.span.clone(),
+                    };
+                    paragraph_els(&mut out, ctx, notes, &p, false, None);
+                }
+                cap_pending = false;
+            }
+            Block::Code(c) => {
+                let p = durero_doc::Paragraph {
+                    content: vec![Inline::Code(c.code.clone())],
+                    theorem: None,
+                    span: c.span.clone(),
+                };
+                paragraph_els(&mut out, ctx, notes, &p, false, None);
+                cap_pending = false;
+            }
             Block::Calc(_) | Block::Assert(_) => {}
         }
     }

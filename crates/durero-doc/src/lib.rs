@@ -18,7 +18,7 @@ pub mod math;
 use std::collections::BTreeMap;
 
 /// Palabras clave de la capa de documento (lista cerrada, SPEC §1).
-pub const KEYWORDS: [&str; 15] = [
+pub const KEYWORDS: [&str; 18] = [
     "title",
     "author",
     "date",
@@ -33,6 +33,9 @@ pub const KEYWORDS: [&str; 15] = [
     "table",
     "figure",
     "references",
+    "quote",
+    "note",
+    "code",
     "end",
 ];
 
@@ -287,6 +290,26 @@ pub struct ListBlock {
 }
 
 #[derive(Clone, Debug)]
+pub struct QuoteBlock {
+    pub paragraphs: Vec<Vec<Inline>>,
+    pub span: Span,
+}
+
+#[derive(Clone, Debug)]
+pub struct NoteBlock {
+    pub title: Option<Vec<Inline>>,
+    pub paragraphs: Vec<Vec<Inline>>,
+    pub span: Span,
+}
+
+#[derive(Clone, Debug)]
+pub struct CodeBlock {
+    pub language: Option<String>,
+    pub code: String,
+    pub span: Span,
+}
+
+#[derive(Clone, Debug)]
 pub enum Block {
     Heading(Heading),
     Paragraph(Paragraph),
@@ -297,6 +320,9 @@ pub enum Block {
     Figure(FigureBlock),
     List(ListBlock),
     References(ReferencesBlock),
+    Quote(QuoteBlock),
+    Note(NoteBlock),
+    Code(CodeBlock),
 }
 
 /// `references … end` — una referencia por línea: `clave: Autor. Título. Año.`
@@ -404,7 +430,10 @@ pub fn keyword_warnings(src: &str) -> Vec<(u32, String, String)> {
         }
         let first = t.split_whitespace().next().unwrap_or("");
         if KEYWORDS.contains(&first) {
-            if matches!(first, "calc" | "math" | "table" | "figure") {
+            if matches!(
+                first,
+                "calc" | "math" | "table" | "figure" | "quote" | "note" | "code"
+            ) {
                 in_block = true;
             }
             continue;
@@ -528,6 +557,60 @@ pub fn parse(src: &str) -> Result<Document, ParseError> {
                     doc.blocks.push(Block::Math(block));
                     i = next;
                 }
+                "quote" => {
+                    if !rest.is_empty() {
+                        return Err(ParseError::new("`quote` no acepta argumentos", line_no, 1));
+                    }
+                    let (paragraphs, next) = parse_semantic_paragraphs(&lines, i)?;
+                    doc.blocks.push(Block::Quote(QuoteBlock {
+                        paragraphs,
+                        span: Span {
+                            line: line_no,
+                            col: 1,
+                        },
+                    }));
+                    i = next;
+                }
+                "note" => {
+                    let title = if rest.is_empty() {
+                        None
+                    } else {
+                        Some(parse_inline_simple(rest, line_no)?)
+                    };
+                    let (paragraphs, next) = parse_semantic_paragraphs(&lines, i)?;
+                    doc.blocks.push(Block::Note(NoteBlock {
+                        title,
+                        paragraphs,
+                        span: Span {
+                            line: line_no,
+                            col: 1,
+                        },
+                    }));
+                    i = next;
+                }
+                "code" => {
+                    let language = if rest.is_empty() {
+                        None
+                    } else if valid_code_language(rest) {
+                        Some(rest.to_string())
+                    } else {
+                        return Err(ParseError::new(
+                            "`code` acepta un identificador de lenguaje ASCII de 1–32 caracteres",
+                            line_no,
+                            1,
+                        ));
+                    };
+                    let (code, next) = parse_code_block(&lines, i)?;
+                    doc.blocks.push(Block::Code(CodeBlock {
+                        language,
+                        code,
+                        span: Span {
+                            line: line_no,
+                            col: 1,
+                        },
+                    }));
+                    i = next;
+                }
                 "label" => {
                     if rest.is_empty() {
                         return Err(ParseError::new("`label` sin nombre", line_no, 1));
@@ -642,6 +725,78 @@ pub fn parse(src: &str) -> Result<Document, ParseError> {
 
     flush_paragraph(&mut para, &mut doc.blocks)?;
     Ok(doc)
+}
+
+fn valid_code_language(language: &str) -> bool {
+    (1..=32).contains(&language.len())
+        && language
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'+' | b'#' | b'.' | b'-'))
+}
+
+fn parse_semantic_paragraphs(
+    lines: &[&str],
+    at: usize,
+) -> Result<(Vec<Vec<Inline>>, usize), ParseError> {
+    let opening = at as u32 + 1;
+    let mut paragraphs = Vec::new();
+    let mut current = Vec::<(String, u32)>::new();
+    let mut i = at + 1;
+    while i < lines.len() {
+        let raw = lines[i];
+        let line_no = i as u32 + 1;
+        if raw == "end" {
+            flush_semantic_paragraph(&mut current, &mut paragraphs)?;
+            return Ok((paragraphs, i + 1));
+        }
+        if let Some((keyword, _)) = split_keyword(raw) {
+            return Err(ParseError::new(
+                format!("directiva `{keyword}` no permitida dentro de este bloque"),
+                line_no,
+                1,
+            ));
+        }
+        if raw.trim().is_empty() {
+            flush_semantic_paragraph(&mut current, &mut paragraphs)?;
+        } else {
+            current.push((raw.trim().to_string(), line_no));
+        }
+        i += 1;
+    }
+    Err(ParseError::new("bloque sin `end` de cierre", opening, 1))
+}
+
+fn flush_semantic_paragraph(
+    current: &mut Vec<(String, u32)>,
+    paragraphs: &mut Vec<Vec<Inline>>,
+) -> Result<(), ParseError> {
+    if current.is_empty() {
+        return Ok(());
+    }
+    let text = current
+        .iter()
+        .map(|(line, _)| line.as_str())
+        .collect::<Vec<_>>()
+        .join(" ");
+    paragraphs.push(parse_inline_simple(&text, current[0].1)?);
+    current.clear();
+    Ok(())
+}
+
+fn parse_code_block(lines: &[&str], at: usize) -> Result<(String, usize), ParseError> {
+    let opening = at as u32 + 1;
+    let mut content = Vec::new();
+    for (i, raw) in lines.iter().enumerate().skip(at + 1) {
+        if *raw == "end" {
+            return Ok((content.join("\n"), i + 1));
+        }
+        content.push(*raw);
+    }
+    Err(ParseError::new(
+        "bloque `code` sin `end` de cierre",
+        opening,
+        1,
+    ))
 }
 
 /// Una palabra clave de directiva: solo en la columna 1 y seguida de espacio o fin.
@@ -1916,6 +2071,27 @@ pub fn number_document(doc: &mut Document) -> Numbering {
                 &mut numbering.cite_order,
                 &mut numbering.cite_num,
             ),
+            Block::Quote(q) => {
+                for paragraph in &q.paragraphs {
+                    walk_cites(
+                        paragraph,
+                        &mut numbering.cite_order,
+                        &mut numbering.cite_num,
+                    );
+                }
+            }
+            Block::Note(n) => {
+                if let Some(title) = &n.title {
+                    walk_cites(title, &mut numbering.cite_order, &mut numbering.cite_num);
+                }
+                for paragraph in &n.paragraphs {
+                    walk_cites(
+                        paragraph,
+                        &mut numbering.cite_order,
+                        &mut numbering.cite_num,
+                    );
+                }
+            }
             Block::List(l) => {
                 for it in &l.items {
                     walk_cites(it, &mut numbering.cite_order, &mut numbering.cite_num);
@@ -1989,6 +2165,19 @@ pub fn check_citations(doc: &Document) -> Option<ParseError> {
         match b {
             Block::Heading(h) => visit(&h.content, &mut missing),
             Block::Paragraph(p) => visit(&p.content, &mut missing),
+            Block::Quote(q) => {
+                for paragraph in &q.paragraphs {
+                    visit(paragraph, &mut missing);
+                }
+            }
+            Block::Note(n) => {
+                if let Some(title) = &n.title {
+                    visit(title, &mut missing);
+                }
+                for paragraph in &n.paragraphs {
+                    visit(paragraph, &mut missing);
+                }
+            }
             Block::List(l) => {
                 for it in &l.items {
                     visit(it, &mut missing);
@@ -2097,6 +2286,19 @@ pub fn check_refs(doc: &Document, numbering: &Numbering) -> Option<ParseError> {
         match b {
             Block::Heading(h) => visit(&h.content, &mut missing),
             Block::Paragraph(p) => visit(&p.content, &mut missing),
+            Block::Quote(q) => {
+                for paragraph in &q.paragraphs {
+                    visit(paragraph, &mut missing);
+                }
+            }
+            Block::Note(n) => {
+                if let Some(title) = &n.title {
+                    visit(title, &mut missing);
+                }
+                for paragraph in &n.paragraphs {
+                    visit(paragraph, &mut missing);
+                }
+            }
             Block::Table(t) => {
                 if let Some(c) = &t.caption {
                     visit(c, &mut missing);
@@ -2127,6 +2329,69 @@ pub fn check_refs(doc: &Document, numbering: &Numbering) -> Option<ParseError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bloques_semanticos_parsean_con_spans_y_contenido() {
+        let src = "quote\nUna cita con **énfasis**.\n\nSegunda línea.\nend\n\nnote Atención\nAviso {total}.\nend\n\ncode rust\n  let x = \"<&\";\nend\n";
+        let d = parse(src).unwrap();
+        match &d.blocks[0] {
+            Block::Quote(q) => {
+                assert_eq!(q.span.line, 1);
+                assert_eq!(q.paragraphs.len(), 2);
+                assert!(matches!(&q.paragraphs[0][1], Inline::Bold(_)));
+            }
+            other => panic!("esperaba quote, encontré {other:?}"),
+        }
+        match &d.blocks[1] {
+            Block::Note(n) => {
+                assert_eq!(n.span.line, 7);
+                assert!(n.title.is_some());
+                assert_eq!(n.paragraphs.len(), 1);
+            }
+            other => panic!("esperaba note, encontré {other:?}"),
+        }
+        match &d.blocks[2] {
+            Block::Code(c) => {
+                assert_eq!(c.language.as_deref(), Some("rust"));
+                assert_eq!(c.code, "  let x = \"<&\";");
+                assert_eq!(c.span.line, 11);
+            }
+            other => panic!("esperaba code, encontré {other:?}"),
+        }
+    }
+
+    #[test]
+    fn bloques_semanticos_rechazan_directivas_anidadas_y_cierres_ausentes() {
+        let nested = parse("quote\nsection no permitido\nend\n").unwrap_err();
+        assert_eq!(nested.span.line, 2);
+        assert!(nested.msg.contains("no permitida"));
+        let missing = parse("note título\ntexto\n").unwrap_err();
+        assert_eq!(missing.span.line, 1);
+        let bad_lang = parse("code rust!\nx\nend\n").unwrap_err();
+        assert_eq!(bad_lang.span.line, 1);
+    }
+
+    #[test]
+    fn codigo_es_literal_y_lenguaje_admite_charset_acotado() {
+        let d = parse("code c++\n{valor} <script>\nend\n").unwrap();
+        match &d.blocks[0] {
+            Block::Code(c) => {
+                assert_eq!(c.code, "{valor} <script>");
+                assert_eq!(c.language.as_deref(), Some("c++"));
+            }
+            _ => panic!("se esperaba code"),
+        }
+        assert!(parse("code rust/path\nx\nend\n").is_err());
+    }
+
+    #[test]
+    fn bloques_semanticos_participan_en_citas_y_referencias() {
+        let src = "quote\nVer {ref:sec:a} y[@fuente].\nend\n\nsection A\nlabel sec:a\n\nreferences\nfuente: Autora. Título. 2026.\nend\n";
+        let mut d = parse(src).unwrap();
+        let numbering = number_document(&mut d);
+        assert!(check_refs(&d, &numbering).is_none());
+        assert!(check_citations(&d).is_none());
+    }
 
     #[test]
     fn sugerencias_de_palabras_clave() {
