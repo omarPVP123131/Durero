@@ -89,10 +89,20 @@ Ejemplo completo:
 durt_version = 1
 extends = "article"
 font.body = "fonts/Body.ttf"
+font.body.fallbacks = "fonts/CJK.ttf; fonts/Symbols.ttf"
 font.heading = "fonts/Heading.ttf"
 font.caption = "fonts/Caption.otf"
 font.mono = "fonts/Mono.ttf"
 ```
+
+Cada rol admite opcionalmente `font.<rol>.fallbacks`, una cadena de hasta ocho
+rutas `.ttf`/`.otf` separadas por punto y coma, en el orden de preferencia. La
+fuente primaria del rol es obligatoria cuando se declaran fallbacks. Para cada
+carácter se elige la primera fuente con glifo; no se normaliza texto ni se hace
+shaping complejo. PDF crea recursos Type 0 y mapas `ToUnicode` por cada cara
+usada y conserva `ActualText`; si ninguna cara cubre un carácter, falla con
+`D0903` en vez de sustituirlo. Marcas que exigen posicionamiento avanzado
+siguen fallando con `D0902`.
 
 Las rutas se resuelven desde el directorio del `.durt`, no desde el `.dur` ni
 el directorio de salida. PDF crea un subset independiente por cada rol activo,
@@ -102,9 +112,11 @@ prioridad en PDF y usa esa fuente para todo el texto; los activos declarados en
 
 HTML publica los bytes originales validados en `fonts/` como
 `durero-font-body.ttf`, `durero-font-heading.ttf`, `durero-font-caption.ttf` y
-`durero-font-mono.ttf` según los roles presentes. El CSS solo referencia esas
-rutas locales relativas; no emite URL de red ni fuentes `data:`. Los nombres se
-derivan del rol y no exponen la ruta fuente original.
+`durero-font-mono.ttf` según los roles presentes; las caras de fallback se
+publican como `durero-font-<rol>-fallback-<n>.ttf` y se añaden a la pila CSS en
+el mismo orden. El CSS solo referencia esas rutas locales relativas; no emite
+URL de red ni fuentes `data:`. Los nombres se derivan del rol y no exponen la
+ruta fuente original.
 
 ## Preflight, seguridad y errores
 

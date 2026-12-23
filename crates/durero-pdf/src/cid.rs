@@ -8,6 +8,74 @@ use std::collections::{BTreeMap, BTreeSet};
 
 const MAX_CIDS: usize = 65_535;
 
+/// The selected source face and glyph for one Unicode scalar.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct GlyphSelection {
+    pub font_index: usize,
+    pub gid: u16,
+}
+
+/// A contiguous text run assigned to one face in a fallback chain.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FontRun {
+    pub font_index: usize,
+    pub text: String,
+}
+
+/// Ordered local TrueType faces for a semantic font role. The first face with
+/// a non-.notdef cmap entry wins independently for each scalar.
+#[derive(Clone, Copy, Debug)]
+pub struct FontChain<'a> {
+    fonts: &'a [Ttf],
+}
+
+impl<'a> FontChain<'a> {
+    pub fn new(fonts: &'a [Ttf]) -> Result<Self, String> {
+        if fonts.is_empty() {
+            return Err("font chain must contain a primary face".into());
+        }
+        Ok(Self { fonts })
+    }
+
+    pub fn fonts(&self) -> &'a [Ttf] {
+        self.fonts
+    }
+
+    pub fn resolve(&self, ch: char) -> Result<GlyphSelection, String> {
+        for (font_index, font) in self.fonts.iter().enumerate() {
+            if let Some(gid) = font.glyph_id(ch).filter(|gid| *gid != 0) {
+                validate_scalar_for_base(ch)?;
+                return Ok(GlyphSelection { font_index, gid });
+            }
+        }
+        Err(format!(
+            "error[D0903]: U+{:04X} no tiene glifo en la cadena de fuentes configurada",
+            ch as u32
+        ))
+    }
+
+    /// Resolve text per scalar and coalesce adjacent characters that select
+    /// the same face. The Unicode scalar sequence itself is unchanged.
+    pub fn runs(&self, text: &str) -> Result<Vec<FontRun>, String> {
+        let mut runs: Vec<FontRun> = Vec::new();
+        for ch in text.chars() {
+            let selected = self.resolve(ch)?;
+            if let Some(last) = runs
+                .last_mut()
+                .filter(|run| run.font_index == selected.font_index)
+            {
+                last.text.push(ch);
+            } else {
+                runs.push(FontRun {
+                    font_index: selected.font_index,
+                    text: ch.to_string(),
+                });
+            }
+        }
+        Ok(runs)
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CidEntry {
     pub cid: u16,
@@ -190,6 +258,43 @@ mod tests {
         let path = Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../test-assets/fonts/LiberationSans-Regular.ttf");
         Ttf::open(&path).ok()
+    }
+
+    #[test]
+    fn fallback_chain_selects_first_face_with_coverage_and_keeps_runs_stable() {
+        let primary = Path::new("/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf");
+        let fallback = Path::new("/usr/share/fonts/opentype/ipafont-gothic/ipag.ttf");
+        if !primary.exists() || !fallback.exists() {
+            eprintln!("skip: system Latin/CJK fallback fonts missing");
+            return;
+        }
+        let fonts = [Ttf::open(primary).unwrap(), Ttf::open(fallback).unwrap()];
+        let chain = FontChain::new(&fonts).unwrap();
+        assert_eq!(chain.resolve('á').unwrap().font_index, 0);
+        assert_eq!(chain.resolve('中').unwrap().font_index, 1);
+        let runs = chain.runs("Latin 中 Latin").unwrap();
+        assert_eq!(runs.len(), 3);
+        assert_eq!(
+            runs[0],
+            FontRun {
+                font_index: 0,
+                text: "Latin ".into()
+            }
+        );
+        assert_eq!(
+            runs[1],
+            FontRun {
+                font_index: 1,
+                text: "中".into()
+            }
+        );
+        assert_eq!(
+            runs[2],
+            FontRun {
+                font_index: 0,
+                text: " Latin".into()
+            }
+        );
     }
 
     #[test]

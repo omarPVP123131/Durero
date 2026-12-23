@@ -1355,17 +1355,34 @@ fn run(
         if theme_explicit {
             pdf_style.palette = template::PaletteOverrides::default();
         }
-        let local_fonts = resolved_assets
-            .as_ref()
+        let assets = resolved_assets.as_ref();
+        let fallbacks = |role: &str, count: usize| {
+            (1..=count)
+                .filter_map(|index| {
+                    assets
+                        .and_then(|assets| assets.get(&format!("font.{role}.fallback.{index}")))
+                        .map(|asset| asset.bytes.as_slice())
+                })
+                .collect::<Vec<_>>()
+        };
+        let body_fallbacks = fallbacks("body", pdf_style.fonts.body_fallbacks.len());
+        let heading_fallbacks = fallbacks("heading", pdf_style.fonts.heading_fallbacks.len());
+        let caption_fallbacks = fallbacks("caption", pdf_style.fonts.caption_fallbacks.len());
+        let mono_fallbacks = fallbacks("mono", pdf_style.fonts.mono_fallbacks.len());
+        let local_fonts = assets
             .map(|assets| durero_pdf::LocalFontBytes {
                 body: assets.get("font.body").map(|asset| asset.bytes.as_slice()),
+                body_fallbacks: &body_fallbacks,
                 heading: assets
                     .get("font.heading")
                     .map(|asset| asset.bytes.as_slice()),
+                heading_fallbacks: &heading_fallbacks,
                 caption: assets
                     .get("font.caption")
                     .map(|asset| asset.bytes.as_slice()),
+                caption_fallbacks: &caption_fallbacks,
                 mono: assets.get("font.mono").map(|asset| asset.bytes.as_slice()),
+                mono_fallbacks: &mono_fallbacks,
             })
             .unwrap_or_default();
         let pdf_bytes = match durero_pdf::render_with_style_and_fonts(
@@ -1406,15 +1423,45 @@ fn run(
         pdf_for_stats = Some(pdf_bytes);
     }
 
-    let font_artifacts: Vec<output::Artifact<'_>> = TEMPLATE_FONT_OUTPUTS
+    let mut font_outputs = Vec::<(String, &[u8])>::new();
+    for (role, primary_name, _) in TEMPLATE_FONT_OUTPUTS {
+        if let Some(asset) = resolved_assets.as_ref().and_then(|assets| assets.get(role)) {
+            font_outputs.push((primary_name.to_owned(), asset.bytes.as_slice()));
+        }
+        let fallbacks = match role {
+            "font.body" => style_overrides
+                .as_ref()
+                .map(|style| &style.fonts.body_fallbacks),
+            "font.heading" => style_overrides
+                .as_ref()
+                .map(|style| &style.fonts.heading_fallbacks),
+            "font.caption" => style_overrides
+                .as_ref()
+                .map(|style| &style.fonts.caption_fallbacks),
+            "font.mono" => style_overrides
+                .as_ref()
+                .map(|style| &style.fonts.mono_fallbacks),
+            _ => None,
+        };
+        if let Some(fallbacks) = fallbacks {
+            let role_name = role.strip_prefix("font.").unwrap_or(role);
+            for index in 1..=fallbacks.len() {
+                let asset_key = format!("font.{role_name}.fallback.{index}");
+                if let Some(asset) = resolved_assets
+                    .as_ref()
+                    .and_then(|assets| assets.get(&asset_key))
+                {
+                    font_outputs.push((
+                        format!("fonts/durero-font-{role_name}-fallback-{index}.ttf"),
+                        asset.bytes.as_slice(),
+                    ));
+                }
+            }
+        }
+    }
+    let font_artifacts: Vec<output::Artifact<'_>> = font_outputs
         .iter()
-        .filter_map(|(role, name, _)| {
-            let asset = resolved_assets.as_ref()?.get(role)?;
-            Some(output::Artifact {
-                name,
-                bytes: asset.bytes.as_slice(),
-            })
-        })
+        .map(|(name, bytes)| output::Artifact { name, bytes })
         .collect();
     let mut artifacts = vec![output::Artifact {
         name: &html_name,
@@ -2131,43 +2178,45 @@ fn template_style_css(
     let mut css = String::new();
     let scope = format!("body.template-{}", profile.name());
     for (key, output_name, family) in TEMPLATE_FONT_OUTPUTS {
-        let source = match key {
-            "font.body" => style.fonts.body.as_ref(),
-            "font.heading" => style.fonts.heading.as_ref(),
-            "font.caption" => style.fonts.caption.as_ref(),
-            "font.mono" => style.fonts.mono.as_ref(),
-            _ => None,
+        let (primary, fallbacks) = match key {
+            "font.body" => (style.fonts.body.as_ref(), &style.fonts.body_fallbacks),
+            "font.heading" => (style.fonts.heading.as_ref(), &style.fonts.heading_fallbacks),
+            "font.caption" => (style.fonts.caption.as_ref(), &style.fonts.caption_fallbacks),
+            "font.mono" => (style.fonts.mono.as_ref(), &style.fonts.mono_fallbacks),
+            _ => (None, &style.fonts.body_fallbacks),
         };
-        if source.is_some() {
+        if primary.is_none() {
+            continue;
+        }
+        css.push_str(&format!(
+            "@font-face {{ font-family: '{}'; src: url('{}') format('truetype'); font-weight: normal; font-style: normal; font-display: swap; }}",
+            family, output_name
+        ));
+        let role = key.strip_prefix("font.").unwrap_or(key);
+        let mut families = vec![format!("'{}'", family)];
+        for index in 1..=fallbacks.len() {
+            let fallback_family = format!("{}Fallback{}", family, index);
+            let filename = format!("fonts/durero-font-{role}-fallback-{index}.ttf");
             css.push_str(&format!(
                 "@font-face {{ font-family: '{}'; src: url('{}') format('truetype'); font-weight: normal; font-style: normal; font-display: swap; }}",
-                family, output_name
+                fallback_family, filename
             ));
+            families.push(format!("'{}'", fallback_family));
         }
-    }
-    if style.fonts.body.is_some() {
-        css.push_str(&format!(
-            "{} main {{ font-family: 'DureroBody', sans-serif; }}",
-            scope
-        ));
-    }
-    if style.fonts.heading.is_some() {
-        css.push_str(&format!(
-            "{} h1.doc, {} h1:not(.doc), {} h2, {} h3, {} h4, {} .refhead {{ font-family: 'DureroHeading', sans-serif; }}",
-            scope, scope, scope, scope, scope, scope
-        ));
-    }
-    if style.fonts.caption.is_some() {
-        css.push_str(&format!(
-            "{} figure figcaption, {} table caption {{ font-family: 'DureroCaption', sans-serif; }}",
-            scope, scope
-        ));
-    }
-    if style.fonts.mono.is_some() {
-        css.push_str(&format!(
-            "{} code, {} pre {{ font-family: 'DureroMono', monospace; }}",
-            scope, scope
-        ));
+        let generic = if key == "font.mono" {
+            "monospace"
+        } else {
+            "sans-serif"
+        };
+        let stack = format!("{}, {}", families.join(", "), generic);
+        let rule = match key {
+            "font.body" => format!("{} main {{ font-family: {}; }}", scope, stack),
+            "font.heading" => format!("{} h1.doc, {} h1:not(.doc), {} h2, {} h3, {} h4, {} .refhead {{ font-family: {}; }}", scope, scope, scope, scope, scope, scope, stack),
+            "font.caption" => format!("{} figure figcaption, {} table caption {{ font-family: {}; }}", scope, scope, stack),
+            "font.mono" => format!("{} code, {} pre {{ font-family: {}; }}", scope, scope, stack),
+            _ => String::new(),
+        };
+        css.push_str(&rule);
     }
     let (base_width, base_height) = durero_pdf::default_page_size(profile);
     let (base_columns, base_gap) = durero_pdf::default_body_columns(profile);

@@ -92,6 +92,15 @@ impl Template {
             Some(Value::String(value)) => Some(value.clone()),
             _ => None,
         };
+        let font_fallbacks = |key: &str| match self.get(key) {
+            Some(Value::String(value)) => value
+                .split(';')
+                .map(str::trim)
+                .filter(|path| !path.is_empty())
+                .map(str::to_owned)
+                .collect(),
+            _ => Vec::new(),
+        };
         StyleOverrides {
             base_profile: self.base_profile().map(str::to_owned),
             page_width_pt: number("page.width_pt"),
@@ -99,9 +108,13 @@ impl Template {
             margins_pt,
             fonts: FontOverrides {
                 body: font_path("font.body"),
+                body_fallbacks: font_fallbacks("font.body.fallbacks"),
                 heading: font_path("font.heading"),
+                heading_fallbacks: font_fallbacks("font.heading.fallbacks"),
                 caption: font_path("font.caption"),
+                caption_fallbacks: font_fallbacks("font.caption.fallbacks"),
                 mono: font_path("font.mono"),
+                mono_fallbacks: font_fallbacks("font.mono.fallbacks"),
             },
             layout: LayoutOverrides {
                 body_columns: number("layout.body.columns").map(|value| value as u8),
@@ -217,9 +230,13 @@ pub struct LayoutOverrides {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct FontOverrides {
     pub body: Option<String>,
+    pub body_fallbacks: Vec<String>,
     pub heading: Option<String>,
+    pub heading_fallbacks: Vec<String>,
     pub caption: Option<String>,
+    pub caption_fallbacks: Vec<String>,
     pub mono: Option<String>,
+    pub mono_fallbacks: Vec<String>,
 }
 
 /// Overrides de estilo declarativos extraídos de un `Template` validado.
@@ -535,9 +552,21 @@ fn value_kind(key: &str) -> Option<ValueKind> {
         | "page.height_pt"
         | "layout.body.columns"
         | "layout.body.gap_pt" => Some(ValueKind::Number),
-        "extends" | "palette.ink" | "palette.accent" | "palette.background" | "palette.soft"
-        | "palette.rule" | "layout.flow" | "font.body" | "font.heading" | "font.caption"
-        | "font.mono" => Some(ValueKind::String),
+        "extends"
+        | "palette.ink"
+        | "palette.accent"
+        | "palette.background"
+        | "palette.soft"
+        | "palette.rule"
+        | "layout.flow"
+        | "font.body"
+        | "font.heading"
+        | "font.caption"
+        | "font.mono"
+        | "font.body.fallbacks"
+        | "font.heading.fallbacks"
+        | "font.caption.fallbacks"
+        | "font.mono.fallbacks" => Some(ValueKind::String),
         "page.margin_pt" => Some(ValueKind::NumberList),
         _ => {
             let parts: Vec<&str> = key.split('.').collect();
@@ -713,20 +742,61 @@ fn validate_semantics(
         }
     }
 
-    for key in ["font.body", "font.heading", "font.caption", "font.mono"] {
-        if let Some(assignment) = entries.get(key) {
+    for (role, primary_key) in [
+        ("body", "font.body"),
+        ("heading", "font.heading"),
+        ("caption", "font.caption"),
+        ("mono", "font.mono"),
+    ] {
+        let fallback_key = format!("font.{role}.fallbacks");
+        let mut paths: Vec<(String, String)> = Vec::new();
+        if let Some(assignment) = entries.get(primary_key) {
             if let Value::String(path) = &assignment.value {
-                if !safe_relative_asset(path)
-                    || !(path.to_ascii_lowercase().ends_with(".ttf")
-                        || path.to_ascii_lowercase().ends_with(".otf"))
-                {
+                paths.push((primary_key.to_owned(), path.clone()));
+            }
+        }
+        if let Some(assignment) = entries.get(&fallback_key) {
+            if let Value::String(list) = &assignment.value {
+                let fallback_paths: Vec<_> = list.split(';').map(str::trim).collect();
+                if fallback_paths.len() > 8 {
                     report(
-                        key,
-                        "la fuente debe ser una ruta relativa local .ttf/.otf sin traversal ni URL"
+                        &fallback_key,
+                        "se permiten como máximo ocho fuentes fallback por rol".into(),
+                        diagnostics,
+                    );
+                }
+                if fallback_paths.iter().any(|path| path.is_empty()) {
+                    report(
+                        &fallback_key,
+                        "la lista de fallbacks usa rutas separadas por `;` y no admite elementos vacíos"
                             .into(),
                         diagnostics,
                     );
                 }
+                if !fallback_paths.is_empty() && !entries.contains_key(primary_key) {
+                    report(
+                        &fallback_key,
+                        format!("font.{role} requiere una fuente primaria"),
+                        diagnostics,
+                    );
+                }
+                for (index, path) in fallback_paths.into_iter().enumerate() {
+                    let key = format!("font.{role}.fallbacks[{}]", index + 1);
+                    paths.push((key, path.to_owned()));
+                }
+            }
+        }
+        for (key, path) in paths {
+            if !safe_relative_asset(&path)
+                || !(path.to_ascii_lowercase().ends_with(".ttf")
+                    || path.to_ascii_lowercase().ends_with(".otf"))
+            {
+                report(
+                    &key,
+                    "la fuente debe ser una ruta relativa local .ttf/.otf sin traversal ni URL"
+                        .into(),
+                    diagnostics,
+                );
             }
         }
     }
@@ -1293,9 +1363,11 @@ palette.accent = "#2676C9"
             "fonts.durt",
             r#"durt_version = 1
 font.body = "fonts/body.ttf"
+font.body.fallbacks = "fonts/cjk.ttf; fonts/symbols.ttf"
 font.heading = "fonts/head.otf"
 font.caption = "captions.ttf"
 font.mono = "code.ttf"
+font.mono.fallbacks = "code-cjk.ttf"
 "#,
         )
         .unwrap()
@@ -1303,6 +1375,11 @@ font.mono = "code.ttf"
         .unwrap();
         let fonts = template.style_overrides().fonts;
         assert_eq!(fonts.body.as_deref(), Some("fonts/body.ttf"));
+        assert_eq!(
+            fonts.body_fallbacks,
+            vec!["fonts/cjk.ttf", "fonts/symbols.ttf"]
+        );
+        assert_eq!(fonts.mono_fallbacks, vec!["code-cjk.ttf"]);
         assert_eq!(fonts.heading.as_deref(), Some("fonts/head.otf"));
         assert_eq!(fonts.caption.as_deref(), Some("captions.ttf"));
         assert_eq!(fonts.mono.as_deref(), Some("code.ttf"));
@@ -1313,6 +1390,19 @@ font.mono = "code.ttf"
             .unwrap()
             .style_overrides();
         assert_eq!(inherited.fonts, FontOverrides::default());
+
+        let errors = parse(
+            "fallback-without-primary.durt",
+            r#"durt_version = 1
+font.body.fallbacks = "fonts/cjk.ttf"
+"#,
+        )
+        .unwrap()
+        .validate()
+        .unwrap_err();
+        assert!(errors
+            .iter()
+            .any(|error| error.key.as_deref() == Some("font.body.fallbacks")));
     }
 
     #[test]

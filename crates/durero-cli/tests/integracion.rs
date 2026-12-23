@@ -2101,13 +2101,13 @@ fn ttf_incrusta_subconjunto_con_tounicode() {
         has(b"/Subtype /CIDFontType2"),
         "descendiente CIDFontType2 declarado"
     );
-    assert!(has(b"/FontFile2 6 0 R"), "FontFile2 referenciado");
-    assert!(has(b"/ToUnicode 7 0 R"), "ToUnicode referenciado");
+    assert!(has(b"/FontFile2 8 0 R"), "FontFile2 referenciado");
+    assert!(has(b"/ToUnicode 9 0 R"), "ToUnicode referenciado");
     assert!(
         has(b"/Encoding /Identity-H"),
         "encoding Identity-H declarado"
     );
-    assert!(has(b"/CIDToGIDMap 8 0 R"), "mapa CID a GID referenciado");
+    assert!(has(b"/CIDToGIDMap 10 0 R"), "mapa CID a GID referenciado");
     assert!(
         has(b"+LiberationSans"),
         "nombre PostScript con prefijo de subset"
@@ -2184,7 +2184,7 @@ fn ttf_type0_mapea_y_conserva_texto_unicode_no_winansi() {
         b"/Subtype /Type0".as_slice(),
         b"/Encoding /Identity-H".as_slice(),
         b"/Subtype /CIDFontType2".as_slice(),
-        b"/CIDToGIDMap 8 0 R".as_slice(),
+        b"/CIDToGIDMap 10 0 R".as_slice(),
     ] {
         assert!(pdf.windows(expected.len()).any(|window| window == expected));
     }
@@ -2199,6 +2199,60 @@ fn ttf_type0_mapea_y_conserva_texto_unicode_no_winansi() {
     assert!(
         decoded.contains(&format!("/ActualText <{actual_text}>")),
         "ActualText UTF-16BE no preserva la secuencia: {decoded}"
+    );
+}
+
+#[test]
+fn durt_fallback_de_fuente_body_cubre_cjk_y_conserva_actualtext() {
+    let cjk_font = font_fixture("IPAGothic.ttf");
+    let primary_font = font_fixture("LiberationSans-Regular.ttf");
+    assert!(
+        cjk_font.exists() && primary_font.exists(),
+        "faltan fixtures Latin/CJK"
+    );
+    let dir = tmpdir("durt-role-fallback-cjk");
+    let fonts_dir = dir.join("fonts");
+    std::fs::create_dir_all(&fonts_dir).unwrap();
+    std::fs::copy(primary_font, fonts_dir.join("latin.ttf")).unwrap();
+    std::fs::copy(cjk_font, fonts_dir.join("cjk.ttf")).unwrap();
+    let source = dir.join("doc.dur");
+    let template = dir.join("brand.durt");
+    let output = dir.join("out");
+    std::fs::write(&source, "title Script fallback\n\nLatin á and CJK 中.\n").unwrap();
+    std::fs::write(
+        &template,
+        r#"durt_version = 1
+font.body = "fonts/latin.ttf"
+font.body.fallbacks = "fonts/cjk.ttf"
+"#,
+    )
+    .unwrap();
+    let result = bin()
+        .arg(&source)
+        .arg("--template-file")
+        .arg(&template)
+        .arg("--out")
+        .arg(&output)
+        .output()
+        .unwrap();
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    assert!(output
+        .join("fonts/durero-font-body-fallback-1.ttf")
+        .exists());
+    let html = std::fs::read_to_string(output.join("doc.html")).unwrap();
+    assert!(html.contains("DureroBodyFallback1"));
+    let pdf = std::fs::read(output.join("doc.pdf")).unwrap();
+    let raw = String::from_utf8_lossy(&pdf);
+    assert_eq!(raw.matches("/Subtype /Type0").count(), 2);
+    let decoded = contenido(&pdf);
+    assert!(decoded.contains("/ActualText <FEFF"));
+    assert!(
+        decoded.contains("4E2D"),
+        "ActualText omitió el carácter CJK"
     );
 }
 
@@ -2486,11 +2540,11 @@ fn code_block_es_literal_monospace_escapado_y_sin_ejecucion() {
         .windows(b"/BaseFont /Courier".len())
         .any(|w| w == b"/BaseFont /Courier"));
     assert!(explicit_pdf
-        .windows(b"/F14 10 0 R".len())
-        .any(|w| w == b"/F14 10 0 R"));
+        .windows(b"/F14 5 0 R".len())
+        .any(|w| w == b"/F14 5 0 R"));
     assert!(explicit_pdf
-        .windows(b"/ToUnicode 9 0 R".len())
-        .any(|w| w == b"/ToUnicode 9 0 R"));
+        .windows(b"/ToUnicode 4 0 R".len())
+        .any(|w| w == b"/ToUnicode 4 0 R"));
 
     let epub_output = bin()
         .arg(&f)

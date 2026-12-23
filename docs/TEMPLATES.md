@@ -38,10 +38,12 @@ durero informe.dur --template-file marca.durt --out salida
 ```
 
 Las claves `font.body`, `font.heading`, `font.caption` y `font.mono` admiten
-fuentes TrueType locales preflightadas. PDF incrusta subsets permitidos; HTML
-publica archivos locales junto al documento. `--ttf` explícito tiene prioridad
-en PDF. Consulta [`DURT-CLI.md`](DURT-CLI.md) para sintaxis, límites, permisos de
-embedding y seguridad; `.durt` no ejecuta CSS ni código.
+fuentes TrueType locales preflightadas. Cada rol puede añadir
+`font.<rol>.fallbacks = "fonts/CJK.ttf; fonts/Symbols.ttf"`; la primera cara
+que cubra cada carácter gana, con orden estable. PDF incrusta subsets Unicode
+por cara y HTML publica los archivos locales en la pila CSS del mismo rol.
+`--ttf` explícito tiene prioridad en PDF. Consulta [`DURT-CLI.md`](DURT-CLI.md)
+para límites, permisos de embedding y seguridad; `.durt` no ejecuta CSS ni código.
 
 ## Catálogo
 

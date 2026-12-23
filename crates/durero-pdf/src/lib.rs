@@ -33,40 +33,76 @@ use std::path::Path;
 #[derive(Clone, Copy, Debug, Default)]
 pub struct LocalFontBytes<'a> {
     pub body: Option<&'a [u8]>,
+    pub body_fallbacks: &'a [&'a [u8]],
     pub heading: Option<&'a [u8]>,
+    pub heading_fallbacks: &'a [&'a [u8]],
     pub caption: Option<&'a [u8]>,
+    pub caption_fallbacks: &'a [&'a [u8]],
     pub mono: Option<&'a [u8]>,
+    pub mono_fallbacks: &'a [&'a [u8]],
 }
 
 #[derive(Default)]
 struct RoleFonts {
-    body: Option<ttf::Ttf>,
-    heading: Option<ttf::Ttf>,
-    caption: Option<ttf::Ttf>,
-    mono: Option<ttf::Ttf>,
+    body: Vec<ttf::Ttf>,
+    heading: Vec<ttf::Ttf>,
+    caption: Vec<ttf::Ttf>,
+    mono: Vec<ttf::Ttf>,
+}
+
+fn template_role_index(font: Font) -> Option<usize> {
+    match font {
+        Font::TemplateBody => Some(0),
+        Font::TemplateHeading => Some(1),
+        Font::TemplateCaption => Some(2),
+        Font::TemplateMono => Some(3),
+        _ => None,
+    }
 }
 
 impl RoleFonts {
     fn parse(bytes: LocalFontBytes<'_>) -> Result<Self, String> {
-        let parse = |role: &str, data: Option<&[u8]>| {
-            data.map(|data| ttf::Ttf::parse(data).map_err(|error| format!("font.{role}: {error}")))
-                .transpose()
+        let parse = |role: &str, primary: Option<&[u8]>, fallbacks: &[&[u8]]| {
+            if primary.is_none() && !fallbacks.is_empty() {
+                return Err(format!("font.{role}.fallbacks requiere fuente primaria"));
+            }
+            std::iter::once(primary)
+                .chain(fallbacks.iter().copied().map(Some))
+                .flatten()
+                .map(|data| ttf::Ttf::parse(data).map_err(|error| format!("font.{role}: {error}")))
+                .collect()
         };
         Ok(Self {
-            body: parse("body", bytes.body)?,
-            heading: parse("heading", bytes.heading)?,
-            caption: parse("caption", bytes.caption)?,
-            mono: parse("mono", bytes.mono)?,
+            body: parse("body", bytes.body, bytes.body_fallbacks)?,
+            heading: parse("heading", bytes.heading, bytes.heading_fallbacks)?,
+            caption: parse("caption", bytes.caption, bytes.caption_fallbacks)?,
+            mono: parse("mono", bytes.mono, bytes.mono_fallbacks)?,
         })
     }
 
     fn entries(&self) -> [(Font, Option<&ttf::Ttf>); 4] {
         [
-            (Font::TemplateBody, self.body.as_ref()),
-            (Font::TemplateHeading, self.heading.as_ref()),
-            (Font::TemplateCaption, self.caption.as_ref()),
-            (Font::TemplateMono, self.mono.as_ref()),
+            (Font::TemplateBody, self.body.first()),
+            (Font::TemplateHeading, self.heading.first()),
+            (Font::TemplateCaption, self.caption.first()),
+            (Font::TemplateMono, self.mono.first()),
         ]
+    }
+
+    fn chain(&self, role: Font) -> &[ttf::Ttf] {
+        match role {
+            Font::TemplateBody => &self.body,
+            Font::TemplateHeading => &self.heading,
+            Font::TemplateCaption => &self.caption,
+            Font::TemplateMono => &self.mono,
+            _ => &[],
+        }
+    }
+
+    fn has_fallbacks(&self) -> bool {
+        [&self.body, &self.heading, &self.caption, &self.mono]
+            .iter()
+            .any(|chain| chain.len() > 1)
     }
 }
 
@@ -3250,22 +3286,106 @@ fn hex_bytes(bytes: &[u8]) -> String {
     out
 }
 
+fn push_type0_font_objs(
+    objs: &mut Vec<Vec<u8>>,
+    base: usize,
+    subset: &subset::Subset,
+    cmap: &cid::CidMap,
+) {
+    let base_name = format!("{}+{}", subset.tag, subset.ps_name);
+    objs.push(
+        format!(
+            "<</Type /Font /Subtype /Type0 /BaseFont /{} /Encoding /Identity-H /DescendantFonts [{} 0 R] /ToUnicode {} 0 R>>",
+            base_name, base + 5, base + 3
+        )
+        .into_bytes(),
+    );
+    objs.push(
+        format!(
+            "<</Type /FontDescriptor /FontName /{} /Flags 32 /FontBBox [{} {} {} {}] /ItalicAngle 0 /Ascent {} /Descent {} /CapHeight {} /StemV 80 /FontFile2 {} 0 R>>",
+            base_name, subset.bbox[0], subset.bbox[1], subset.bbox[2], subset.bbox[3], subset.ascent, subset.descent, subset.cap_height, base + 2
+        )
+        .into_bytes(),
+    );
+    let packed_font = zlib::compress(&subset.bytes);
+    let mut font_file = Vec::new();
+    font_file.extend_from_slice(
+        format!(
+            "<</Length1 {} /Filter /FlateDecode /Length {}>>\nstream\n",
+            subset.bytes.len(),
+            packed_font.len()
+        )
+        .as_bytes(),
+    );
+    font_file.extend_from_slice(&packed_font);
+    font_file.extend_from_slice(b"\nendstream");
+    objs.push(font_file);
+
+    let unicode_cmap = cmap.to_unicode_cmap();
+    let packed_unicode = zlib::compress(unicode_cmap.as_bytes());
+    let mut unicode_obj = Vec::new();
+    unicode_obj.extend_from_slice(
+        format!(
+            "<</Type /CMap /CMapName /Durero-Identity-UCS /Filter /FlateDecode /Length {}>>\nstream\n",
+            packed_unicode.len()
+        )
+        .as_bytes(),
+    );
+    unicode_obj.extend_from_slice(&packed_unicode);
+    unicode_obj.extend_from_slice(b"\nendstream");
+    objs.push(unicode_obj);
+
+    let packed_cid_gid = zlib::compress(&cmap.cid_to_gid_stream());
+    let mut cid_gid_obj = Vec::new();
+    cid_gid_obj.extend_from_slice(
+        format!(
+            "<</Filter /FlateDecode /Length {}>>\nstream\n",
+            packed_cid_gid.len()
+        )
+        .as_bytes(),
+    );
+    cid_gid_obj.extend_from_slice(&packed_cid_gid);
+    cid_gid_obj.extend_from_slice(b"\nendstream");
+    objs.push(cid_gid_obj);
+
+    objs.push(
+        format!(
+            "<</Type /Font /Subtype /CIDFontType2 /BaseFont /{} /CIDSystemInfo <</Registry (Adobe) /Ordering (Identity) /Supplement 0>> /FontDescriptor {} 0 R /DW 1000 /W {} /CIDToGIDMap {} 0 R>>",
+            base_name, base + 1, cmap.widths_array(), base + 4
+        )
+        .into_bytes(),
+    );
+}
+
+#[derive(Clone, Debug)]
+struct UnicodeTextOp {
+    marker: String,
+    font: Font,
+    size: f64,
+    color: Color,
+    x: f64,
+    y: f64,
+    text: String,
+}
+
 struct Stream {
     buf: Vec<u8>,
     /// Caracteres que se dibujan (para el subset de fuente).
     used: std::collections::BTreeSet<char>,
     unicode_mode: bool,
+    role_unicode_mode: bool,
     page_index: usize,
-    unicode_texts: Vec<(String, String)>,
+    unicode_texts: Vec<UnicodeTextOp>,
     unsupported_base_chars: std::collections::BTreeSet<char>,
 }
 
 impl Stream {
-    fn new(unicode_mode: bool, page_index: usize) -> Stream {
+    fn new(unicode_mode: bool, role_unicode_mode: bool, page_index: usize) -> Stream {
         Stream {
             buf: Vec::new(),
             used: std::collections::BTreeSet::new(),
             unicode_mode,
+            role_unicode_mode,
             page_index,
             unicode_texts: Vec::new(),
             unsupported_base_chars: std::collections::BTreeSet::new(),
@@ -3299,21 +3419,26 @@ impl Stream {
                     .filter(|ch| fonts::winansi(*ch) == b'?' && *ch != '?'),
             );
         }
-        if self.unicode_mode && !matches!(font, Font::Symbol | Font::Courier) {
+        let role_font = matches!(
+            font,
+            Font::TemplateBody | Font::TemplateHeading | Font::TemplateCaption | Font::TemplateMono
+        );
+        if (self.unicode_mode || (self.role_unicode_mode && role_font))
+            && !matches!(font, Font::Symbol | Font::Courier)
+        {
             self.used.extend(text.chars());
             let index = self.unicode_texts.len();
             let marker = format!("DUREROCID{:04X}{:08X}", self.page_index, index);
-            self.unicode_texts.push((marker.clone(), text.to_string()));
-            self.s("BT ");
-            self.color(color);
-            self.s(&format!(
-                "{} {:.2} Tf 1 0 0 1 {:.2} {:.2} Tm <{}> Tj ET\n",
-                font.res(),
+            self.unicode_texts.push(UnicodeTextOp {
+                marker: marker.clone(),
+                font,
                 size,
+                color,
                 x,
                 y,
-                marker
-            ));
+                text: text.to_string(),
+            });
+            self.s(&format!("@@{marker}@@"));
             return;
         }
         if font != Font::Symbol && !(self.unicode_mode && font == Font::Courier) {
@@ -3518,8 +3643,40 @@ pub fn render_with_style(
         style,
         legacy.as_ref(),
         None,
+        None,
     )
     .unwrap_or_default()
+}
+
+/// Renderiza con una cadena ordenada de fuentes TrueType locales. La primera
+/// fuente con cobertura válida se usa por carácter; no descarga ni normaliza.
+pub fn render_with_font_chain(
+    doc: &Document,
+    values: &BTreeMap<String, String>,
+    numbering: &Numbering,
+    base_dir: Option<&Path>,
+    fonts: &[&[u8]],
+) -> Result<Vec<u8>, String> {
+    if fonts.is_empty() {
+        return Err("la cadena de fuentes Unicode requiere una fuente primaria".into());
+    }
+    let parsed = fonts
+        .iter()
+        .map(|bytes| ttf::Ttf::parse(bytes))
+        .collect::<Result<Vec<_>, _>>()?;
+    render_core(
+        doc,
+        values,
+        numbering,
+        base_dir,
+        false,
+        None,
+        None,
+        &StyleOverrides::default(),
+        None,
+        Some(&parsed),
+        None,
+    )
 }
 
 /// Renderiza con activos locales `.durt` ya resueltos. `--ttf` explícito tiene
@@ -3550,6 +3707,7 @@ pub fn render_with_style_and_fonts(
             style,
             Some(legacy),
             None,
+            None,
         );
     }
     let roles = RoleFonts::parse(fonts)?;
@@ -3562,6 +3720,7 @@ pub fn render_with_style_and_fonts(
         page_size,
         margin,
         style,
+        None,
         None,
         Some(&roles),
     )
@@ -3578,6 +3737,7 @@ fn render_core(
     margin: Option<f64>,
     style: &StyleOverrides,
     legacy_ttf: Option<&ttf::Ttf>,
+    font_chain: Option<&[ttf::Ttf]>,
     role_fonts: Option<&RoleFonts>,
 ) -> Result<Vec<u8>, String> {
     let mut p = resolved_params(doc.template, dark, page_size, margin, style);
@@ -3586,7 +3746,7 @@ fn render_core(
     } else {
         MathFonts::serif()
     };
-    if role_fonts.and_then(|roles| roles.body.as_ref()).is_some() {
+    if role_fonts.and_then(|roles| roles.body.first()).is_some() {
         p.body_font = Font::TemplateBody;
     }
     let ctx = Ctx {
@@ -3598,13 +3758,13 @@ fn render_core(
         numbering,
         template: doc.template,
         heading_font: role_fonts
-            .and_then(|roles| roles.heading.as_ref())
+            .and_then(|roles| roles.heading.first())
             .map(|_| Font::TemplateHeading),
         caption_font: role_fonts
-            .and_then(|roles| roles.caption.as_ref())
+            .and_then(|roles| roles.caption.first())
             .map(|_| Font::TemplateCaption),
         mono_font: role_fonts
-            .and_then(|roles| roles.mono.as_ref())
+            .and_then(|roles| roles.mono.first())
             .map(|_| Font::TemplateMono),
     };
     let mut notes: Vec<FootNote> = Vec::new();
@@ -3751,7 +3911,7 @@ fn render_core(
     }
 
     emit(
-        doc, &p, &ctx, &pages, &nums, &notes, &images, &anchors, legacy_ttf, role_fonts,
+        doc, &p, &ctx, &pages, &nums, &notes, &images, &anchors, legacy_ttf, font_chain, role_fonts,
     )
 }
 
@@ -4077,10 +4237,13 @@ fn emit(
     images: &[img::Image],
     anchors: &BTreeMap<String, AnchorPos>,
     ttf: Option<&ttf::Ttf>,
+    font_chain: Option<&[ttf::Ttf]>,
     role_fonts: Option<&RoleFonts>,
 ) -> Result<Vec<u8>, String> {
     let n_pages = pages.len();
-    let unicode_mode = ttf.is_some();
+    let unicode_fonts = font_chain.or_else(|| ttf.map(std::slice::from_ref));
+    let unicode_mode = unicode_fonts.is_some();
+    let role_unicode_mode = !unicode_mode && role_fonts.is_some_and(RoleFonts::has_fallbacks);
     // TIP-34: caracteres usados en todo el documento (para el subset TTF)
     let mut used_chars: std::collections::BTreeSet<char> = std::collections::BTreeSet::new();
     let mut unsupported_base_chars: std::collections::BTreeSet<char> =
@@ -4110,7 +4273,7 @@ fn emit(
     }
     let mut contents: Vec<Vec<u8>> = Vec::with_capacity(n_pages);
     let mut page_annots: Vec<Vec<LinkSpec>> = Vec::with_capacity(n_pages);
-    let mut unicode_pending: Vec<Vec<(String, String)>> = Vec::with_capacity(n_pages);
+    let mut unicode_pending: Vec<Vec<UnicodeTextOp>> = Vec::with_capacity(n_pages);
     // PDF-09: elementos de estructura lógica (Tagged PDF) — (etiqueta, página, mcid)
     let mut structs: Vec<(Tag, usize, u32)> = Vec::new();
     let mut mcid_next: Vec<u32> = vec![0; n_pages];
@@ -4124,7 +4287,7 @@ fn emit(
     let show_head_rule = p.head_rule;
 
     for (pi, page) in pages.iter().enumerate() {
-        let mut st = Stream::new(unicode_mode, pi);
+        let mut st = Stream::new(unicode_mode, role_unicode_mode, pi);
         let mut annots: Vec<LinkSpec> = Vec::new();
         // fondo
         if p.dark {
@@ -4188,7 +4351,7 @@ fn emit(
                     let mcid = mcid_next[pi];
                     mcid_next[pi] += 1;
                     structs.push((*tag, pi, mcid));
-                    let actual_text = if unicode_mode {
+                    let actual_text = if unicode_mode || role_unicode_mode {
                         actual_text_line(spans, drop.as_ref())
                     } else {
                         None
@@ -4385,45 +4548,142 @@ fn emit(
             *ch as u32
         ));
     }
-    let cid_map = if let Some(font) = ttf {
-        Some(cid::CidMap::build(font, used_chars.iter().copied())?)
-    } else {
-        if let Some(ch) = used_chars
-            .iter()
-            .copied()
-            .find(|ch| fonts::winansi(*ch) == b'?' && *ch != '?')
-        {
-            return Err(format!(
-                "error[D0903]: U+{:04X} no se puede representar con las fuentes PDF base; configura una fuente TTF con cobertura Unicode mediante --ttf",
-                ch as u32
-            ));
+    let mut cid_maps = Vec::new();
+    let mut unicode_subsets = Vec::new();
+    let mut unicode_face_fonts = Vec::new();
+    let mut role_face_ranges: [Option<(usize, usize)>; 4] = [None; 4];
+    if let Some(fonts) = unicode_fonts {
+        unicode_face_fonts.extend(fonts.iter().cloned());
+    } else if role_unicode_mode {
+        if let Some(roles) = role_fonts {
+            for role in [
+                Font::TemplateBody,
+                Font::TemplateHeading,
+                Font::TemplateCaption,
+                Font::TemplateMono,
+            ] {
+                let chain = roles.chain(role);
+                if !chain.is_empty() {
+                    let start = unicode_face_fonts.len();
+                    unicode_face_fonts.extend(chain.iter().cloned());
+                    role_face_ranges
+                        [template_role_index(role).expect("known template font role")] =
+                        Some((start, chain.len()));
+                }
+            }
         }
-        None
-    };
-    if let Some(map) = cid_map.as_ref() {
-        for (page, pending) in unicode_pending.iter().enumerate() {
-            for (marker, text) in pending {
-                let bytes = map.encode(text)?;
-                let hex = hex_bytes(&bytes);
-                let token = format!("<{marker}>");
+    }
+    if !unicode_face_fonts.is_empty() {
+        let mut chars_by_font = vec![std::collections::BTreeSet::new(); unicode_face_fonts.len()];
+        let mut prepared = Vec::with_capacity(unicode_pending.len());
+        for pending in &unicode_pending {
+            let mut page_ops = Vec::with_capacity(pending.len());
+            for op in pending {
+                let (start, len) = if unicode_mode {
+                    (0, unicode_face_fonts.len())
+                } else {
+                    template_role_index(op.font)
+                        .and_then(|index| role_face_ranges[index])
+                        .ok_or_else(|| {
+                            format!(
+                                "PDF Unicode: falta una cadena de fuentes para el rol {:?}",
+                                op.font
+                            )
+                        })?
+                };
+                let chain = cid::FontChain::new(&unicode_face_fonts[start..start + len])?;
+                let runs = chain.runs(&op.text)?;
+                let mut indexed_runs = Vec::with_capacity(runs.len());
+                for run in runs {
+                    let font_index = start + run.font_index;
+                    chars_by_font[font_index].extend(run.text.chars());
+                    indexed_runs.push((font_index, run.text));
+                }
+                page_ops.push((op.clone(), indexed_runs));
+            }
+            prepared.push(page_ops);
+        }
+        cid_maps = unicode_face_fonts
+            .iter()
+            .zip(&chars_by_font)
+            .map(|(font, chars)| cid::CidMap::build(font, chars.iter().copied()))
+            .collect::<Result<Vec<_>, _>>()?;
+        for (page, page_ops) in prepared.iter().enumerate() {
+            for (op, runs) in page_ops {
+                let mut replacement = String::new();
+                let mut x = op.x;
+                for (font_index, run_text) in runs {
+                    let encoded = cid_maps[*font_index].encode(run_text)?;
+                    let resource_index = *font_index;
+                    replacement.push_str(&format!(
+                        "BT {:.3} {:.3} {:.3} rg /F{} {:.2} Tf 1 0 0 1 {:.2} {:.2} Tm <{}> Tj ET\n",
+                        op.color.0,
+                        op.color.1,
+                        op.color.2,
+                        15 + resource_index,
+                        op.size,
+                        x,
+                        op.y,
+                        hex_bytes(&encoded)
+                    ));
+                    for ch in run_text.chars() {
+                        let advance =
+                            unicode_face_fonts[*font_index].char_em(ch).ok_or_else(|| {
+                                format!(
+                                    "PDF Unicode: U+{:04X} perdió su GID al componer el run",
+                                    ch as u32
+                                )
+                            })?;
+                        x += advance * op.size;
+                    }
+                }
+                let marker = format!("@@{}@@", op.marker);
                 if !replace_bytes(
                     &mut contents[page],
-                    token.as_bytes(),
-                    format!("<{hex}>").as_bytes(),
+                    marker.as_bytes(),
+                    replacement.as_bytes(),
                 ) {
                     return Err("PDF Unicode: no se encontró un marcador de texto diferido".into());
                 }
             }
         }
+        unicode_subsets = unicode_face_fonts
+            .iter()
+            .zip(&chars_by_font)
+            .map(|(font, chars)| subset::build_unicode(font, chars, "DureroUnicode"))
+            .collect::<Result<Vec<_>, _>>()?;
+        if role_unicode_mode {
+            let role_chars: std::collections::BTreeSet<char> = unicode_pending
+                .iter()
+                .flatten()
+                .flat_map(|op| op.text.chars())
+                .collect();
+            if let Some(ch) = used_chars
+                .iter()
+                .copied()
+                .find(|ch| !role_chars.contains(ch) && fonts::winansi(*ch) == b'?' && *ch != '?')
+            {
+                return Err(format!(
+                    "error[D0903]: U+{:04X} no se puede representar con las fuentes PDF base; configura fallback en el rol de fuente correspondiente",
+                    ch as u32
+                ));
+            }
+        }
+    } else if let Some(ch) = used_chars
+        .iter()
+        .copied()
+        .find(|ch| fonts::winansi(*ch) == b'?' && *ch != '?')
+    {
+        return Err(format!(
+            "error[D0903]: U+{:04X} no se puede representar con las fuentes PDF base; configura una fuente TTF con cobertura Unicode mediante --ttf",
+            ch as u32
+        ));
     }
 
     // ---- numeración de objetos ------------------------------------------------
-    // 1 catálogo · 2 pages · fuentes base · imágenes · páginas/contenidos ·
-    // anotaciones · outlines · info
-    let sub_opt: Option<subset::Subset> = ttf
-        .map(|font| subset::build_unicode(font, &used_chars, "DureroUnicode"))
-        .transpose()?;
-    let role_subsets: Vec<(Font, subset::Subset)> = if sub_opt.is_some() {
+    // 1 catálogo · 2 pages · recursos tipográficos · imágenes · páginas/contenidos.
+    let has_unicode_fonts = !unicode_subsets.is_empty();
+    let role_subsets: Vec<(Font, subset::Subset)> = if has_unicode_fonts {
         Vec::new()
     } else {
         role_fonts
@@ -4434,10 +4694,10 @@ fn emit(
             })
             .collect()
     };
-    // Sin roles personalizados se conserva el layout histórico de objetos.
-    // Cada subset de rol agrega fuente, descriptor, FontFile2 y ToUnicode.
-    let n_font_objs = if sub_opt.is_some() {
-        9
+    let n_font_objs = if role_unicode_mode {
+        FONT_OBJS.len() + 2 + 6 * unicode_subsets.len()
+    } else if has_unicode_fonts {
+        3 + 6 * unicode_subsets.len()
     } else if role_subsets.is_empty() {
         FONT_OBJS.len() + 2
     } else {
@@ -4498,72 +4758,57 @@ fn emit(
         )
         .into_bytes(),
     );
-    if let Some(sub) = &sub_opt {
-        let cmap = cid_map
-            .as_ref()
-            .expect("Unicode subset always has a CID map");
-        let base_name = format!("{}+{}", sub.tag, sub.ps_name);
-        // 3: Type 0 composite font, encoded with Identity-H CIDs.
-        objs.push(
-            format!(
-                "<</Type /Font /Subtype /Type0 /BaseFont /{} /Encoding /Identity-H /DescendantFonts [11 0 R] /ToUnicode 7 0 R>>",
-                base_name
-            )
-            .into_bytes(),
-        );
-        // 4: Symbol font remains available to the math renderer.
+    if role_unicode_mode {
+        for (i, font) in FONT_OBJS.iter().enumerate() {
+            let to_unicode = if i == 8 {
+                " /ToUnicode 14 0 R"
+            } else {
+                " /ToUnicode 13 0 R"
+            };
+            match *font {
+                "/Symbol" => objs.push(
+                    format!(
+                        "<</Type /Font /Subtype /Type1 /BaseFont /Symbol{}>>",
+                        to_unicode
+                    )
+                    .into_bytes(),
+                ),
+                spec => {
+                    let (base, encoding) = spec.split_once(' ').unwrap();
+                    objs.push(
+                        format!(
+                            "<</Type /Font /Subtype /Type1 /BaseFont {} /Encoding {}{}>>",
+                            base, encoding, to_unicode
+                        )
+                        .into_bytes(),
+                    );
+                }
+            }
+        }
+        for (name, cmap) in [
+            ("Durero-WinAnsi-UCS", tounicode::winansi_cmap()),
+            ("Durero-Symbol-UCS", tounicode::symbol_cmap()),
+        ] {
+            let packed = zlib::compress(cmap.as_bytes());
+            let mut object = Vec::new();
+            object.extend_from_slice(
+                format!(
+                    "<</Type /CMap /CMapName /{} /Filter /FlateDecode /Length {}>>\nstream\n",
+                    name,
+                    packed.len()
+                )
+                .as_bytes(),
+            );
+            object.extend_from_slice(&packed);
+            object.extend_from_slice(b"\nendstream");
+            objs.push(object);
+        }
+        for (index, (subset, cmap)) in unicode_subsets.iter().zip(&cid_maps).enumerate() {
+            push_type0_font_objs(&mut objs, 15 + 6 * index, subset, cmap);
+        }
+    } else if has_unicode_fonts {
+        // Common Symbol and Courier resources; Unicode faces are separate Type 0 fonts.
         objs.push(b"<</Type /Font /Subtype /Type1 /BaseFont /Symbol>>".to_vec());
-        // 5: descriptor for the subset TrueType outlines.
-        objs.push(
-            format!(
-                "<</Type /FontDescriptor /FontName /{} /Flags 32 /FontBBox [{} {} {} {}] /ItalicAngle 0 /Ascent {} /Descent {} /CapHeight {} /StemV 80 /FontFile2 6 0 R>>",
-                base_name, sub.bbox[0], sub.bbox[1], sub.bbox[2], sub.bbox[3], sub.ascent, sub.descent, sub.cap_height
-            )
-            .into_bytes(),
-        );
-        // 6: TrueType subset stream.
-        let packed = zlib::compress(&sub.bytes);
-        let mut font_file = Vec::new();
-        font_file.extend_from_slice(
-            format!(
-                "<</Length1 {} /Filter /FlateDecode /Length {}>>\nstream\n",
-                sub.bytes.len(),
-                packed.len()
-            )
-            .as_bytes(),
-        );
-        font_file.extend_from_slice(&packed);
-        font_file.extend_from_slice(b"\nendstream");
-        objs.push(font_file);
-        // 7: Unicode extraction map, CID → original scalar (UTF-16BE).
-        let unicode_cmap = cmap.to_unicode_cmap();
-        let packed_unicode = zlib::compress(unicode_cmap.as_bytes());
-        let mut unicode_obj = Vec::new();
-        unicode_obj.extend_from_slice(
-            format!(
-                "<</Type /CMap /CMapName /Durero-Identity-UCS /Filter /FlateDecode /Length {}>>\nstream\n",
-                packed_unicode.len()
-            )
-            .as_bytes(),
-        );
-        unicode_obj.extend_from_slice(&packed_unicode);
-        unicode_obj.extend_from_slice(b"\nendstream");
-        objs.push(unicode_obj);
-        // 8: explicit CID → original GID table.
-        let cid_gid = cmap.cid_to_gid_stream();
-        let packed_cid_gid = zlib::compress(&cid_gid);
-        let mut cid_gid_obj = Vec::new();
-        cid_gid_obj.extend_from_slice(
-            format!(
-                "<</Filter /FlateDecode /Length {}>>\nstream\n",
-                packed_cid_gid.len()
-            )
-            .as_bytes(),
-        );
-        cid_gid_obj.extend_from_slice(&packed_cid_gid);
-        cid_gid_obj.extend_from_slice(b"\nendstream");
-        objs.push(cid_gid_obj);
-        // 9–10: independent WinAnsi Courier resource for literal-code blocks.
         let courier_cmap = tounicode::winansi_cmap();
         let packed_courier = zlib::compress(courier_cmap.as_bytes());
         let mut courier_unicode = Vec::new();
@@ -4578,17 +4823,13 @@ fn emit(
         courier_unicode.extend_from_slice(b"\nendstream");
         objs.push(courier_unicode);
         objs.push(
-            b"<</Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding /ToUnicode 9 0 R>>"
+            b"<</Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding /ToUnicode 4 0 R>>"
                 .to_vec(),
         );
-        // 11: CIDFontType2 descendant with metrics and explicit GID mapping.
-        objs.push(
-            format!(
-                "<</Type /Font /Subtype /CIDFontType2 /BaseFont /{} /CIDSystemInfo <</Registry (Adobe) /Ordering (Identity) /Supplement 0>> /FontDescriptor 5 0 R /DW 1000 /W {} /CIDToGIDMap 8 0 R>>",
-                base_name, cmap.widths_array()
-            )
-            .into_bytes(),
-        );
+
+        for (index, (subset, cmap)) in unicode_subsets.iter().zip(&cid_maps).enumerate() {
+            push_type0_font_objs(&mut objs, 6 + 6 * index, subset, cmap);
+        }
     } else {
         for (i, f) in FONT_OBJS.iter().enumerate() {
             let tu = if i == 8 {
@@ -4709,12 +4950,24 @@ fn emit(
     // páginas + contenidos
     let mut annot_cursor = annot_base;
     for (pi, _page) in pages.iter().enumerate() {
-        let mut res = if sub_opt.is_some() {
-            String::from("/Font << /F1 3 0 R /F2 3 0 R /F3 3 0 R /F4 3 0 R /F5 3 0 R /F6 3 0 R /F7 3 0 R /F8 3 0 R /F9 4 0 R /F14 10 0 R >>")
+        let mut res = if role_unicode_mode {
+            let mut resources = String::from("/Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R /F4 6 0 R /F5 7 0 R /F6 8 0 R /F7 9 0 R /F8 10 0 R /F9 11 0 R /F14 12 0 R");
+            for index in 0..unicode_subsets.len() {
+                resources.push_str(&format!(" /F{} {} 0 R", 15 + index, 15 + 6 * index));
+            }
+            resources.push_str(" >>");
+            resources
+        } else if has_unicode_fonts {
+            let mut resources = String::from("/Font << /F9 3 0 R /F14 5 0 R");
+            for index in 0..unicode_subsets.len() {
+                resources.push_str(&format!(" /F{} {} 0 R", 15 + index, 6 + 6 * index));
+            }
+            resources.push_str(" >>");
+            resources
         } else {
             String::from("/Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R /F4 6 0 R /F5 7 0 R /F6 8 0 R /F7 9 0 R /F8 10 0 R /F9 11 0 R /F14 12 0 R >>")
         };
-        if !role_subsets.is_empty() && sub_opt.is_none() {
+        if !role_subsets.is_empty() && !has_unicode_fonts {
             // Remove both closing angle brackets from `/Font << ... >>` so
             // role resources remain inside that dictionary. Removing only the
             // last `>` emits an invalid token before `/F10` and corrupts every
@@ -5522,6 +5775,139 @@ mod tests {
         assert!(raw.contains("/Subtype /CIDFontType2"));
         assert!(raw.contains("/CIDToGIDMap"));
         assert!(raw.contains("/ToUnicode"));
+    }
+
+    #[test]
+    fn cadena_unicode_emite_un_recurso_type0_por_fuente_que_aporta_glifos() {
+        let primary = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../test-assets/fonts/LiberationSans-Regular.ttf");
+        let fallback = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../test-assets/fonts/IPAGothic.ttf");
+        if !primary.exists() || !fallback.exists() {
+            panic!("faltan fixtures locales de fallback Latin/CJK");
+        }
+        let primary = std::fs::read(primary).unwrap();
+        let fallback = std::fs::read(fallback).unwrap();
+        let mut document = doc::parse("title Mixed scripts\n\nLatin: á. CJK: 中.\n").unwrap();
+        let numbering = doc::number_document(&mut document);
+        let pdf = render_with_font_chain(
+            &document,
+            &BTreeMap::new(),
+            &numbering,
+            None,
+            &[primary.as_slice(), fallback.as_slice()],
+        )
+        .unwrap();
+        let pdf_again = render_with_font_chain(
+            &document,
+            &BTreeMap::new(),
+            &numbering,
+            None,
+            &[primary.as_slice(), fallback.as_slice()],
+        )
+        .unwrap();
+        assert_eq!(pdf, pdf_again, "fallback PDF debe ser determinista");
+        let raw = String::from_utf8_lossy(&pdf);
+        assert_eq!(raw.matches("/Subtype /Type0").count(), 2);
+        assert!(raw.contains("/F15 ") && raw.contains("/F16 "));
+        assert_eq!(raw.matches("/Subtype /CIDFontType2").count(), 2);
+    }
+
+    #[test]
+    fn fallback_durt_por_rol_emite_fuentes_unicode_y_actualtext() {
+        let primary_path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../test-assets/fonts/LiberationSans-Regular.ttf");
+        let fallback_path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../test-assets/fonts/IPAGothic.ttf");
+        if !primary_path.exists() || !fallback_path.exists() {
+            panic!("faltan fixtures locales Latin/CJK");
+        }
+        let primary = std::fs::read(primary_path).unwrap();
+        let fallback = std::fs::read(fallback_path).unwrap();
+        let fallback_slices = [fallback.as_slice()];
+        let mut document = doc::parse("title Mixed roles\n\nLatin á and CJK 中.\n").unwrap();
+        let numbering = doc::number_document(&mut document);
+        let pdf = render_with_style_and_fonts(
+            &document,
+            &BTreeMap::new(),
+            &numbering,
+            None,
+            None,
+            false,
+            None,
+            None,
+            &StyleOverrides::default(),
+            LocalFontBytes {
+                body: Some(primary.as_slice()),
+                body_fallbacks: &fallback_slices,
+                ..LocalFontBytes::default()
+            },
+        )
+        .unwrap();
+        let pdf_again = render_with_style_and_fonts(
+            &document,
+            &BTreeMap::new(),
+            &numbering,
+            None,
+            None,
+            false,
+            None,
+            None,
+            &StyleOverrides::default(),
+            LocalFontBytes {
+                body: Some(primary.as_slice()),
+                body_fallbacks: &fallback_slices,
+                ..LocalFontBytes::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(pdf, pdf_again, "fallback .durt debe ser determinista");
+        let raw = String::from_utf8_lossy(&pdf);
+        assert_eq!(raw.matches("/Subtype /Type0").count(), 2);
+        assert!(raw.contains("/F15 15 0 R") && raw.contains("/F16 21 0 R"));
+        assert!(raw.contains("/ToUnicode 18 0 R"));
+
+        let mut missing = doc::parse("title Missing fallback\n\nEmoji: 🫠\n").unwrap();
+        let missing_numbering = doc::number_document(&mut missing);
+        let missing_error = render_with_style_and_fonts(
+            &missing,
+            &BTreeMap::new(),
+            &missing_numbering,
+            None,
+            None,
+            false,
+            None,
+            None,
+            &StyleOverrides::default(),
+            LocalFontBytes {
+                body: Some(primary.as_slice()),
+                body_fallbacks: &fallback_slices,
+                ..LocalFontBytes::default()
+            },
+        )
+        .unwrap_err();
+        assert!(missing_error.contains("error[D0903]"), "{missing_error}");
+
+        let mut marks = doc::parse("title Unsupported marks\n\nCafe\u{301}\n").unwrap();
+        let marks_numbering = doc::number_document(&mut marks);
+        let marks_error = render_with_style_and_fonts(
+            &marks,
+            &BTreeMap::new(),
+            &marks_numbering,
+            None,
+            None,
+            false,
+            None,
+            None,
+            &StyleOverrides::default(),
+            LocalFontBytes {
+                body: Some(primary.as_slice()),
+                body_fallbacks: &fallback_slices,
+                ..LocalFontBytes::default()
+            },
+        )
+        .unwrap_err();
+        assert!(marks_error.contains("error[D0902]"), "{marks_error}");
     }
 
     #[test]

@@ -10,7 +10,7 @@ use std::path::{Component, Path, PathBuf};
 pub const MAX_ASSETS: usize = 16;
 pub const MAX_ASSET_BYTES: u64 = 8 * 1024 * 1024;
 pub const MAX_TOTAL_ASSET_BYTES: usize = 32 * 1024 * 1024;
-const FONT_KEYS: [&str; 4] = ["font.body", "font.heading", "font.caption", "font.mono"];
+const FONT_ROLES: [&str; 4] = ["body", "heading", "caption", "mono"];
 
 #[derive(Debug)]
 pub struct ResolvedAsset {
@@ -81,11 +81,33 @@ pub fn resolve(
     let mut unique = HashMap::<PathBuf, usize>::new();
     let mut total_bytes = 0usize;
 
-    for key in FONT_KEYS {
-        let Some(Value::String(declared)) = template.get(key) else {
-            continue;
-        };
-        let line = template.line(key).unwrap_or(1);
+    let mut font_assets = Vec::<(String, String)>::new();
+    for role in FONT_ROLES {
+        let primary_key = format!("font.{role}");
+        if let Some(Value::String(path)) = template.get(&primary_key) {
+            font_assets.push((primary_key, path.clone()));
+        }
+        let fallback_key = format!("font.{role}.fallbacks");
+        if let Some(Value::String(paths)) = template.get(&fallback_key) {
+            for (index, path) in paths.split(';').map(str::trim).enumerate() {
+                if !path.is_empty() {
+                    font_assets.push((
+                        format!("font.{role}.fallback.{}", index + 1),
+                        path.to_owned(),
+                    ));
+                }
+            }
+        }
+    }
+
+    for (key, declared) in font_assets {
+        let line = template.line(&key).unwrap_or_else(|| {
+            let role = key.split('.').nth(1).unwrap_or("");
+            template
+                .line(&format!("font.{role}.fallbacks"))
+                .unwrap_or(1)
+        });
+        let key = key.as_str();
         let normalized = declared.replace('\\', "/");
         let relative = Path::new(&normalized);
         if relative.is_absolute()
@@ -295,6 +317,25 @@ mod tests {
         assert!(asset
             .canonical_path
             .starts_with(root.canonicalize().unwrap()));
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn resuelve_fallbacks_de_fuente_en_orden_y_cuenta_los_bytes() {
+        let root = temp_root("role-fallbacks");
+        fs::create_dir_all(root.join("fonts")).unwrap();
+        fs::write(root.join("fonts/body.ttf"), TEST_FONT).unwrap();
+        fs::write(root.join("fonts/cjk.ttf"), TEST_FONT).unwrap();
+        let (template_path, model) = parse_template(
+            &root,
+            r#"font.body = "fonts/body.ttf"
+font.body.fallbacks = "fonts/cjk.ttf"
+"#,
+        );
+        let assets = resolve(&template_path, &model).unwrap();
+        assert!(assets.get("font.body").is_some());
+        assert!(assets.get("font.body.fallback.1").is_some());
+        assert_eq!(assets.total_bytes(), TEST_FONT.len() * 2);
         let _ = fs::remove_dir_all(root);
     }
 
