@@ -78,7 +78,14 @@ La forma superior es:
     "interpolations": 0,
     "contracts": 0
   },
-  "timings_ms": { "parse": 0.0, "total": 0.0 }
+  "timings_ms": {
+    "parse": 0.0,
+    "synth": 0.0,
+    "verify": 0.0,
+    "html": 0.0,
+    "pdf": 0.0,
+    "total": 0.0
+  }
 }
 ```
 
@@ -100,7 +107,10 @@ páginas del PDF generado y vale cero si no se emite PDF (incluidos `check` y
 EPUB). `interpolations` y `contracts` cuentan las construcciones sintetizadas.
 Las duraciones son números en milisegundos y pueden variar entre ejecuciones;
 las fases posibles son `parse`, `synth`, `verify`, `html`, `pdf`, `epub` y
-`total`, según los formatos y opciones utilizados.
+`total`, según los formatos y opciones utilizados. En toda compilación o `check`
+correctos con `--timings` aparecen `parse`, `synth`, `verify` y `total`; `html`,
+`pdf` y `epub` aparecen únicamente cuando se ejecutó esa capa. Por ejemplo,
+`check` incluye las tres primeras y `total`, pero no `html` ni `pdf`.
 
 ### `pdfinfo`
 

@@ -2541,6 +2541,12 @@ fn reportes_json_v1_compilacion_check_y_pdfinfo() {
         compile_json.contains("\"timings_ms\":{") && compile_json.contains("\"total\":"),
         "{compile_json}"
     );
+    for phase in ["parse", "synth", "verify", "html", "pdf", "total"] {
+        assert!(
+            compile_json.contains(&format!(r#""{phase}":"#)),
+            "falta la fase {phase}: {compile_json}"
+        );
+    }
     assert!(
         compile_json.contains(r#""values":[{"name":"total","value":"1450.00","span":{"line":"#),
         "JSON debe incluir valores y sus spans: {compile_json}"
@@ -2561,6 +2567,7 @@ fn reportes_json_v1_compilacion_check_y_pdfinfo() {
         .arg("--format")
         .arg("json")
         .arg("--stats")
+        .arg("--timings")
         .output()
         .unwrap();
     assert_eq!(check.status.code(), Some(0));
@@ -2568,6 +2575,20 @@ fn reportes_json_v1_compilacion_check_y_pdfinfo() {
     assert_json_object(&check_json);
     assert!(check_json.contains("\"command\":\"check\""), "{check_json}");
     assert!(check_json.contains("\"pages\":0"), "check no genera PDF");
+    for phase in ["parse", "synth", "verify", "total"] {
+        assert!(
+            check_json.contains(&format!(r#""{phase}":"#)),
+            "falta la fase {phase} en check: {check_json}"
+        );
+    }
+    assert!(
+        !check_json.contains(r#""pdf":"#),
+        "check no ejecuta la capa PDF"
+    );
+    assert!(
+        !check_json.contains(r#""html":"#),
+        "check no ejecuta la capa HTML"
+    );
     assert!(check_json.contains("\"values\":["), "{check_json}");
     assert!(check_json.contains("\"contracts\":["), "{check_json}");
 
