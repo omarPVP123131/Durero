@@ -736,7 +736,35 @@ fn find_bytes(hay: &[u8], needle: &[u8], from: usize) -> Option<usize> {
         .map(|p| p + from)
 }
 
-/// HER-08: cuentas de un documento (se llama al final del pipeline con lo ya verificado).
+/// VER-13: añade al documento PDF-only las cotas declaradas que Ábada verificó.
+fn pdf_document_with_range_note(
+    document: &doc::Document,
+    ranges: &[synth::DeclaredRange],
+) -> doc::Document {
+    let mut pdf_document = document.clone();
+    if ranges.is_empty() {
+        return pdf_document;
+    }
+
+    let mut paragraphs = vec![vec![doc::Inline::Text(
+        "Intervalos declarados con where en los tipos de calc y aceptados por Ábada; son cotas del tipo, no valores concretos calculados.".into(),
+    )]];
+    paragraphs.extend(ranges.iter().map(|range| {
+        vec![doc::Inline::Text(format!(
+            "{} — {} — intervalo declarado: {} .. {} (línea {})",
+            range.type_name, range.type_expr, range.lower, range.upper, range.dur_line
+        ))]
+    }));
+    pdf_document.blocks.push(doc::Block::Note(doc::NoteBlock {
+        title: Some(vec![doc::Inline::Text(
+            "Nota técnica — intervalos declarados".into(),
+        )]),
+        paragraphs,
+        span: doc::Span { line: 0, col: 1 },
+    }));
+    pdf_document
+}
+
 #[derive(Clone, Copy)]
 struct Stats {
     words: usize,
@@ -751,6 +779,7 @@ struct Stats {
     contracts: usize,
 }
 
+/// HER-08: cuentas de un documento (se llama al final del pipeline con lo ya verificado).
 fn collect_stats(
     parsed: &doc::Document,
     syn: &synth::Synthesis,
@@ -1420,8 +1449,9 @@ fn run(
                 mono_fallbacks: &mono_fallbacks,
             })
             .unwrap_or_default();
+        let pdf_doc = pdf_document_with_range_note(&parsed, &syn.declared_ranges);
         let pdf_bytes = match durero_pdf::render_with_style_and_fonts(
-            &parsed,
+            &pdf_doc,
             &verified.values,
             &numbering,
             base_dir.as_deref(),

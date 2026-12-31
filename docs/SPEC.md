@@ -222,6 +222,7 @@ end
 - Todos los bloques `calc` de un documento forman **un** módulo Ábada, en orden de documento; los nombres se comparten entre bloques.
 - `const` y `function` sin parámetros son lo que `{…}` puede interpolar.
 - Lo que Ábada rechace se informa con su propio código (`E0301`, `E0501`, `E0601`…) contra la línea del `.dur`.
+- Si el PDF se emite y hay alias `Decimal` con `where … .. …`, al final se agrega una nota técnica con cada tipo y su intervalo declarado aceptado por Ábada. La nota distingue esas cotas del tipo de los valores concretos calculados; no se añade al HTML.
 - `import` va **al principio del primer bloque `calc`** (Ábada lo exige antes de cualquier
   declaración). `durero` lo sube a la cabecera del módulo sintetizado; el resto del bloque
   conserva su orden.

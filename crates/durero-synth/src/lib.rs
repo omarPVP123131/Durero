@@ -33,6 +33,15 @@ pub struct TypeShapeContract {
     pub dur_line: u32,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DeclaredRange {
+    pub type_name: String,
+    pub type_expr: String,
+    pub lower: String,
+    pub upper: String,
+    pub dur_line: u32,
+}
+
 #[derive(Clone, Debug)]
 pub struct Synthesis {
     pub module: String,
@@ -41,6 +50,7 @@ pub struct Synthesis {
     pub interps: Vec<(String, u32)>,
     pub contracts: Vec<Contract>,
     pub type_contracts: Vec<TypeShapeContract>,
+    pub declared_ranges: Vec<DeclaredRange>,
     /// por cada línea (1-based) del `.aba` sintetizado: línea del `.dur`.
     /// 0 = línea de infraestructura (cabecera, separadores…).
     pub line_map: Vec<u32>,
@@ -168,6 +178,59 @@ fn collect_inline(inlines: &[Inline], interps: &mut Vec<(String, u32)>) {
             Inline::Text(_) | Inline::Code(_) | Inline::Ref { .. } | Inline::Cite { .. } => {}
         }
     }
+}
+
+fn collect_declared_ranges(doc: &Document) -> Vec<DeclaredRange> {
+    let mut ranges = Vec::new();
+    for block in &doc.blocks {
+        let Block::Calc(calc) = block else {
+            continue;
+        };
+        let mut statement = String::new();
+        let mut start_line = 0;
+        for line in &calc.lines {
+            let text = line.text.trim();
+            if statement.is_empty() {
+                if !text.starts_with("type ") {
+                    continue;
+                }
+                start_line = line.dur_line;
+            } else {
+                statement.push(' ');
+            }
+            statement.push_str(text);
+            let Some(end) = statement.find(';') else {
+                continue;
+            };
+            let declaration = statement[..end].trim();
+            if let Some(rest) = declaration.strip_prefix("type ") {
+                if let Some((name, body)) = rest.split_once('=') {
+                    let name = name.trim();
+                    if is_ident(name) {
+                        if let Some((type_expr, interval)) = body.split_once("where") {
+                            if let Some((lower, upper)) = interval.split_once("..") {
+                                let type_expr = type_expr.trim();
+                                let lower = lower.trim();
+                                let upper = upper.trim();
+                                if !type_expr.is_empty() && !lower.is_empty() && !upper.is_empty() {
+                                    ranges.push(DeclaredRange {
+                                        type_name: name.to_owned(),
+                                        type_expr: type_expr.to_owned(),
+                                        lower: lower.to_owned(),
+                                        upper: upper.to_owned(),
+                                        dur_line: start_line,
+                                    });
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            statement.clear();
+            start_line = 0;
+        }
+    }
+    ranges
 }
 
 fn collect_inlines(doc: &Document) -> Vec<(String, u32)> {
@@ -363,6 +426,7 @@ pub fn synthesize(doc: &Document) -> Synthesis {
     }
 
     let interps = collect_inlines(doc);
+    let declared_ranges = collect_declared_ranges(doc);
 
     Synthesis {
         module: MODULE_NAME.to_string(),
@@ -370,6 +434,7 @@ pub fn synthesize(doc: &Document) -> Synthesis {
         interps,
         contracts,
         type_contracts,
+        declared_ranges,
         line_map,
     }
 }
@@ -409,11 +474,25 @@ mod tests {
     }
 
     #[test]
+    fn recoge_intervalos_declarados_incluso_en_alias_multilinea() {
+        let src = "title T\n\ncalc\ntype Money = Decimal<14, 2>\n  where -10.00 .. 100.00;\ntype Count = Decimal<5, 0>;\nend\n";
+        let d = doc::parse(src).unwrap();
+        let syn = synthesize(&d);
+        assert_eq!(syn.declared_ranges.len(), 1);
+        assert_eq!(syn.declared_ranges[0].type_name, "Money");
+        assert_eq!(syn.declared_ranges[0].type_expr, "Decimal<14, 2>");
+        assert_eq!(syn.declared_ranges[0].lower, "-10.00");
+        assert_eq!(syn.declared_ranges[0].upper, "100.00");
+    }
+
+    #[test]
     fn documento_vacio_sintetiza_modulo_valido() {
         let d = doc::parse("title Vacío\n").unwrap();
         let syn = synthesize(&d);
         assert!(syn.source.contains("module documento_durero;"));
         assert!(syn.contracts.is_empty());
+        assert!(syn.type_contracts.is_empty());
+        assert!(syn.declared_ranges.is_empty());
         assert!(syn.interps.is_empty());
     }
 }

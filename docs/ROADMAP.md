@@ -19,7 +19,7 @@
 |---|---|---:|---:|---:|---|
 | Ingeniería y calidad | ING | 24 | 20 | 1 | — |
 | Lenguaje `.dur` | LEN | 30 | 13 | 1 | — |
-| Verificación y contratos | VER | 24 | 12 | 0 | — |
+| Verificación y contratos | VER | 24 | 13 | 0 | — |
 | Tipografía y composición | TIP | 36 | 15 | 0 | 0002, 0003 |
 | Plantillas y sistemas de diseño | PLA | 24 | 12 | 0 | — |
 | Matemática | MAT | 20 | 10 | 0 | 0009 |
@@ -34,7 +34,7 @@
 | QA (fuzz, benchmarks, cobertura) | QA | 16 | 9 | 0 | — |
 | Documentación | DOC | 14 | 9 | 1 | — |
 | Gobernanza y versionado | GOB | 12 | 9 | 0 | — |
-| **Total** | | **340** | **170** | **2** | |
+| **Total** | | **340** | **171** | **2** | |
 
 ---
 
@@ -118,7 +118,7 @@
 | VER-10 | Re-mapeo con **columna** y fragmento resaltado | hecho (línea, columna y caret en `.dur`/`.aba`) |
 | VER-11 | Contratos sobre valores formateados (p. ej. `{x:2}`) | pendiente |
 | VER-12 | Contratos de tipo de forma: `assert tipo: x : Decimal<14,2>` | hecho (escala verificada contra el shape `esc(s=…)` de Ábada; precisión/unidades/cotas no están en el protocolo) |
-| VER-13 | Contratos de rango documentados en el PDF como nota técnica | pendiente |
+| VER-13 | Contratos de rango documentados en el PDF como nota técnica | hecho (alias Decimal con `where` aceptados por Ábada se resumen al final del PDF; no se agregan al HTML) |
 | VER-14 | Salida `--json` con valores, contratos y spans | pendiente |
 | VER-15 | Tiempo por capa (parse/synth/verify/pdf) en `--json` | pendiente |
 | VER-16 | Múltiples contratos en bloque con `assert … end` | pendiente |

@@ -247,6 +247,20 @@ fn el_documento_verifica_y_emite_pdf_determinista() {
     );
     let pdf1 = std::fs::read(d.join("doc.pdf")).unwrap();
     assert!(pdf1.starts_with(b"%PDF-1.4"));
+    let pdf_text = contenido(&pdf1);
+    assert!(
+        pdf_text.contains("Tasa"),
+        "la nota debe listar el tipo: {pdf_text}"
+    );
+    assert!(
+        pdf_text.contains("99999999.99"),
+        "la nota debe listar la cota: {pdf_text}"
+    );
+    let html = std::fs::read_to_string(d.join("doc.html")).unwrap();
+    assert!(
+        !html.contains("intervalo declarado"),
+        "la nota técnica es solo PDF"
+    );
 
     // segunda corrida → mismo PDF byte a byte
     let out = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
