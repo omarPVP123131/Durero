@@ -8,12 +8,15 @@ compuertas que debe pasar un cambio y el flujo de revisión.
 - Rust **1.85.1** fijado en [`rust-toolchain.toml`](rust-toolchain.toml), con
   `rustfmt` y `clippy`; instala Rust mediante rustup.
 - Python 3 y Bash para los verificadores `tools/`.
-- Ábada en el checkout hermano esperado por Cargo, en la versión fijada:
+- Python 3 y el ejecutable oficial de Ábada `v1.0.0-rc.1` fijado por tag, target y SHA-256:
 
   ```sh
-  git clone --depth 1 --branch v1.0.0-rc.1 \
-    https://github.com/omarPVP123131/Abada-Lang.git ../abada-src
+  python3 tools/install-abada.py --target auto
+  export DURERO_ABADA_BIN="$HOME/.cache/durero/abada/abada_checker"
   ```
+
+  El workspace Cargo no compila ni enlaza fuentes de Ábada. En Windows usa
+  `python` y define `DURERO_ABADA_BIN` con la ruta al `abada_checker.exe` instalado.
 
 - Para validar PDFs con herramientas independientes: `qpdf` y `mupdf-tools`.
   En Ubuntu: `sudo apt-get install qpdf mupdf-tools`.
@@ -26,7 +29,7 @@ Ejecuta desde la raíz del repositorio, en este orden. La toolchain del proyecto
 está fijada; para el escáner de dependencias se invoca explícitamente stable.
 
 ```sh
-cargo fmt --package durero-doc --package durero-synth --package durero-verify --package durero-pdf --package durero-cli -- --check
+cargo fmt --package durero-doc --package durero-template --package durero-synth --package durero-verify --package durero-pdf --package durero-cli -- --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo +stable install cargo-deny --locked --version 0.22.3 # solo si aún no está instalado
 bash tools/check-deny.sh

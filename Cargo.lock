@@ -3,65 +3,6 @@
 version = 4
 
 [[package]]
-name = "abada-app"
-version = "1.0.0-rc.1"
-dependencies = [
- "abada-domain",
- "abada-lang",
- "abada-syntax",
-]
-
-[[package]]
-name = "abada-domain"
-version = "1.0.0-rc.1"
-
-[[package]]
-name = "abada-ir"
-version = "1.0.0-rc.1"
-dependencies = [
- "abada-app",
- "abada-domain",
- "abada-lang",
-]
-
-[[package]]
-name = "abada-lang"
-version = "1.0.0-rc.1"
-dependencies = [
- "abada-domain",
-]
-
-[[package]]
-name = "abada-syntax"
-version = "1.0.0-rc.1"
-dependencies = [
- "abada-domain",
- "abada-lang",
-]
-
-[[package]]
-name = "abada-tools"
-version = "1.0.0-rc.1"
-dependencies = [
- "abada-app",
- "abada-domain",
- "abada-lang",
- "abada-syntax",
-]
-
-[[package]]
-name = "abada_checker"
-version = "1.0.0-rc.1"
-dependencies = [
- "abada-app",
- "abada-domain",
- "abada-ir",
- "abada-lang",
- "abada-syntax",
- "abada-tools",
-]
-
-[[package]]
 name = "durero-cli"
 version = "0.1.0"
 dependencies = [
@@ -99,7 +40,6 @@ version = "0.1.0"
 name = "durero-verify"
 version = "0.1.0"
 dependencies = [
- "abada_checker",
  "durero-doc",
  "durero-synth",
 ]

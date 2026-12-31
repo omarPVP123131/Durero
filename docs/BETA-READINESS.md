@@ -1,6 +1,7 @@
 # Revisión de preparación beta — APTO CONDICIONAL
 
 **Fecha de revisión:** 2026-12-17  
+**Nota:** snapshot histórico previo a ADR-0004 implementada; sus referencias a `../abada-src`, cobertura y CI describen aquella revisión, no el estado actual. La fuente vigente es [`ARCHITECTURE.md`](ARCHITECTURE.md) y [ADR-0004](adr/0004-abada-release-adapter.md).
 **Base revisada:** contrato implementado en `a67f3e8`, docs validados en `c686e04`;
 cierre de versión `v0.1.0` en preparación.
 **Objetivo:** verificar los gates de compatibilidad y proceder con la promoción

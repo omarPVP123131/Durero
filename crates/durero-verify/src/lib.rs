@@ -1,25 +1,19 @@
-//! `durero-verify` — la verificación del documento.
+//! `durero-verify` — caso de uso de verificación y puerto hacia Ábada.
 //!
-//! 1. escribe el módulo sintetizado y lo pasa por Ábada in-process
-//!    (`check_project` → `lower_module` → `ir::link::link`);
-//! 2. **re-mapea los diagnósticos E0xxx al `.dur`**: cada diagnóstico de
-//!    Ábada cita una línea del módulo sintetizado; el mapa de spans de
-//!    `durero-synth` la traduce a la línea del documento del autor
-//!    (`D01xx` con `--> archivo.dur:línea`);
-//! 3. evalúa las interpolaciones (oráculo exacto) y los contratos
-//!    editoriales (`D0210` si alguno es falso → bloqueo de salida).
+//! El crate no importa tipos de Ábada: usa el ejecutable oficial mediante un
+//! adaptador de proceso con protocolo JSON/CLI, traduce diagnósticos al `.dur`
+//! y evalúa interpolaciones/contratos con el mismo motor que se empaqueta.
 
-use abada_checker::app::check;
-use abada_checker::app::env::Env;
-use abada_checker::app::link;
-use abada_checker::domain::diag::Diagnostic;
-use abada_checker::ir::interp::{self, Val};
-use abada_checker::ir::lower::lower_module;
-use abada_checker::ir::IrModule;
+mod engine;
+
 use durero_doc::Document;
 use durero_synth::Synthesis;
+pub use engine::EngineDiagnostic;
+use engine::{AbadaEngine, CheckError};
 use std::collections::BTreeMap;
+use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 pub struct Verified {
     pub values: BTreeMap<String, String>,
@@ -34,11 +28,42 @@ pub struct ContractResult {
     pub ok: bool,
 }
 
+static NEXT_ABADA_WORKDIR: AtomicU64 = AtomicU64::new(0);
+
+struct AbadaWorkdir(PathBuf);
+
+impl AbadaWorkdir {
+    fn create(root: &Path) -> Result<Self, String> {
+        fs::create_dir_all(root)
+            .map_err(|e| format!("no se pudo crear {}: {e}", root.display()))?;
+        for _ in 0..100 {
+            let sequence = NEXT_ABADA_WORKDIR.fetch_add(1, Ordering::Relaxed);
+            let path = root.join(format!("abada-{}-{sequence}", std::process::id()));
+            match fs::create_dir(&path) {
+                Ok(()) => return Ok(Self(path)),
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+                Err(e) => return Err(format!("no se pudo crear {}: {e}", path.display())),
+            }
+        }
+        Err("no se pudo asignar un directorio de trabajo único para Ábada".into())
+    }
+
+    fn path(&self) -> &Path {
+        &self.0
+    }
+}
+
+impl Drop for AbadaWorkdir {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
 pub enum VerifyOutcome {
     Ok(Verified),
-    /// Ábada rechazó el módulo: diagnósticos ya re-mapeados al .dur.
+    /// Ábada rechazó el módulo: diagnósticos ya re-mapeados al `.dur`.
     Rejected {
-        diags: Vec<Diagnostic>,
+        diags: Vec<EngineDiagnostic>,
         dur_lines: Vec<u32>,
         raw: String,
     },
@@ -46,7 +71,7 @@ pub enum VerifyOutcome {
     ContractViolated {
         results: Vec<ContractResult>,
     },
-    /// Fallo de evaluación (interpolación inexistente, contrato no Boolean…)
+    /// Fallo de evaluación o del adaptador de ejecución.
     EvalError {
         code: &'static str,
         msg: String,
@@ -54,213 +79,327 @@ pub enum VerifyOutcome {
     },
 }
 
-/// Re-mapea el diagnóstico: sustituye la línea del módulo sintetizado por la
-/// del `.dur` en el span y en el contexto renderizado.
-fn remap(d: &Diagnostic, line_map: &[u32]) -> (Diagnostic, u32) {
-    let mut out = d.clone();
-    let mut dur_line = 0u32;
-    if let Some(sp) = d.span {
-        if sp.line >= 1 {
-            let idx = (sp.line - 1) as usize;
-            dur_line = line_map.get(idx).copied().unwrap_or(0);
-        }
-    }
-    if let Some(sp) = out.span {
-        // el span pasa a apuntar a la línea del .dur; se conserva la línea
-        // original en la nota para depurar
-        let mapped = if dur_line > 0 { dur_line } else { sp.line };
-        out.span = Some(abada_checker::domain::diag::Span::new(mapped, sp.col));
-    }
-    (out, dur_line)
-}
-
 pub fn verify(doc: &Document, syn: &Synthesis, dur_path: &str, work_dir: &Path) -> VerifyOutcome {
-    if let Err(e) = std::fs::create_dir_all(work_dir) {
-        return VerifyOutcome::EvalError {
-            code: "D0100",
-            msg: format!("no se pudo crear {}: {}", work_dir.display(), e),
-            dur_line: None,
-        };
-    }
+    let _workdir = match AbadaWorkdir::create(work_dir) {
+        Ok(workdir) => workdir,
+        Err(e) => return eval_error("D0100", e, None),
+    };
+    let work_dir = _workdir.path();
+
+    let mut source = syn.source.clone();
+    let mut line_map = syn.line_map.clone();
+    let getters = append_constant_getters(&mut source, &mut line_map, syn);
     let aba_path = work_dir.join(format!("{}.aba", syn.module));
-    if let Err(e) = std::fs::write(&aba_path, &syn.source) {
-        return VerifyOutcome::EvalError {
-            code: "D0100",
-            msg: format!("no se pudo escribir el módulo sintetizado: {}", e),
-            dur_line: None,
-        };
+    if let Err(e) = fs::write(&aba_path, &source) {
+        return eval_error(
+            "D0100",
+            format!("no se pudo escribir el módulo sintetizado: {e}"),
+            None,
+        );
+    }
+    if let Err(e) = copy_imports(&source, &syn.module, dur_path, work_dir) {
+        return eval_error("D0100", e, None);
     }
 
-    // 1b) `import` de módulos de usuario: Ábada los busca como hermanos del
-    // módulo principal (`<root>.aba` en el mismo directorio). El .dur vive en
-    // otro sitio: se copian junto al módulo sintetizado los que existan
-    // (si falta alguno, Ábada emite su E0100 con el nombre que falta).
-    let dur_dir = Path::new(dur_path)
-        .parent()
-        .map(|p| p.to_path_buf())
-        .unwrap_or_else(|| PathBuf::from("."));
-    for seg in imports_of(&syn.source) {
-        let root = seg.split('.').next().unwrap_or(&seg);
-        if root == "std" || root == syn.module {
-            continue;
-        }
-        let src_path = dur_dir.join(format!("{}.aba", root));
-        if let Ok(text) = std::fs::read_to_string(&src_path) {
-            let _ = std::fs::write(work_dir.join(format!("{}.aba", root)), text);
-        }
-    }
-
-    // 1) Ábada: check + lower + link
-    let ir = match load_ir(&aba_path) {
-        Ok(ir) => ir,
-        Err(diags) => {
-            let mut mapped = Vec::new();
-            let mut lines = Vec::new();
-            let mut raw = String::new();
-            for d in &diags {
-                let (md, dl) = remap(d, &syn.line_map);
-                raw.push_str(&d.render());
-                raw.push('\n');
-                mapped.push(md);
-                lines.push(dl);
+    let engine = match AbadaEngine::discover() {
+        Ok(engine) => engine,
+        Err(e) => return eval_error("D0100", e, None),
+    };
+    match engine.check(&aba_path, work_dir) {
+        Ok(()) => {}
+        Err(CheckError::Engine(e)) => return eval_error("D0100", e, None),
+        Err(CheckError::Rejected(mut diags)) => {
+            let mut dur_lines = Vec::with_capacity(diags.len());
+            for diagnostic in &mut diags {
+                let original = diagnostic.line.unwrap_or(0);
+                let line = original
+                    .checked_sub(1)
+                    .and_then(|i| line_map.get(i as usize).copied())
+                    .unwrap_or(0);
+                diagnostic.line = (line > 0).then_some(line);
+                dur_lines.push(line);
             }
+            let raw = format_diagnostics(&diags);
             return VerifyOutcome::Rejected {
-                diags: mapped,
-                dur_lines: lines,
+                diags,
+                dur_lines,
                 raw,
             };
         }
+    }
+
+    let functions = match engine.functions(&aba_path, work_dir) {
+        Ok(functions) => functions,
+        Err(e) => return eval_error("D0100", e, None),
     };
 
-    // 2) interpolaciones: const del IR (fmt_dec) o función sin parámetros
-    let mut values: BTreeMap<String, String> = BTreeMap::new();
+    let mut values = BTreeMap::new();
     for (name, dur_line) in &syn.interps {
-        if let Some((_, dv)) = ir.consts.iter().find(|(n, _)| n == name) {
-            values.insert(name.clone(), abada_checker::ir::kernel::fmt_dec(dv.m, dv.s));
-            continue;
-        }
-        match ir.find(name) {
-            Some(f) if f.params.is_empty() => match interp::Interp::run_entry(&ir, name, &[]) {
-                Ok(v) => {
-                    let shown = match &v {
-                        Val::ResOk(inner) => inner.show(),
-                        other => other.show(),
-                    };
-                    values.insert(name.clone(), shown);
-                }
-                Err(e) => {
-                    return VerifyOutcome::EvalError {
-                        code: "D0110",
-                        msg: format!(
-                            "la interpolación {{{}}} no se pudo evaluar: {}",
-                            name, e.msg
-                        ),
-                        dur_line: Some(*dur_line),
-                    };
-                }
-            },
-            Some(f) => {
-                return VerifyOutcome::EvalError {
-                    code: "D0111",
-                    msg: format!(
-                        "{{{}}} es una función con {} parámetro(s): no puede interpolarse",
-                        name,
-                        f.params.len()
+        let function_name = if let Some(getter) = getters.get(name) {
+            getter.clone()
+        } else if let Some(info) = functions.get(name) {
+            if info.arity != 0 {
+                return eval_error(
+                    "D0111",
+                    format!(
+                        "{{{name}}} es una función con {} parámetro(s): no puede interpolarse",
+                        info.arity
                     ),
-                    dur_line: Some(*dur_line),
-                };
+                    Some(*dur_line),
+                );
             }
+            name.clone()
+        } else {
+            return eval_error("D0111", format!("{{{name}}} no existe en el documento (no es const, binding ni función del bloque calc)"), Some(*dur_line));
+        };
+        let info = match functions.get(&function_name) {
+            Some(info) => info,
             None => {
-                return VerifyOutcome::EvalError {
-                    code: "D0111",
-                    msg: format!(
-                        "{{{}}} no existe en el documento (no es const, binding ni función del bloque calc)",
-                        name
-                    ),
-                    dur_line: Some(*dur_line),
-                };
+                return eval_error(
+                    "D0100",
+                    format!("Ábada no publicó el getter sintetizado {function_name}"),
+                    Some(*dur_line),
+                )
             }
-        }
+        };
+        let value = match engine.execute(&aba_path, &function_name, work_dir) {
+            Ok(value) => value,
+            Err(e) => {
+                return eval_error(
+                    "D0110",
+                    format!("la interpolación {{{name}}} no se pudo evaluar: {e}"),
+                    Some(*dur_line),
+                )
+            }
+        };
+        values.insert(name.clone(), unwrap_ok_result(value, &info.return_shape));
     }
 
-    // 3) contratos editoriales
-    let mut results: Vec<ContractResult> = Vec::new();
-    for c in &syn.contracts {
-        match interp::Interp::run_entry(&ir, &c.fn_name, &[]) {
-            Ok(Val::Bool(ok)) => results.push(ContractResult {
-                n: c.n,
-                name: c.name.clone(),
-                expr: c.expr.clone(),
-                dur_line: c.dur_line,
-                ok,
-            }),
-            Ok(other) => {
-                return VerifyOutcome::EvalError {
-                    code: "D0120",
-                    msg: format!(
-                        "el contrato {} no evalúa a Boolean (dio {})",
-                        c.n,
-                        other.show()
+    let mut results = Vec::with_capacity(syn.contracts.len());
+    for contract in &syn.contracts {
+        let info = match functions.get(&contract.fn_name) {
+            Some(info) if info.arity == 0 => info,
+            Some(info) => {
+                return eval_error(
+                    "D0120",
+                    format!(
+                        "el contrato {} requiere {} argumentos",
+                        contract.n, info.arity
                     ),
-                    dur_line: Some(c.dur_line),
-                };
+                    Some(contract.dur_line),
+                )
             }
+            None => {
+                return eval_error(
+                    "D0120",
+                    format!(
+                        "Ábada no encontró el contrato sintetizado {}",
+                        contract.fn_name
+                    ),
+                    Some(contract.dur_line),
+                )
+            }
+        };
+        let value = match engine.execute(&aba_path, &contract.fn_name, work_dir) {
+            Ok(value) => value,
             Err(e) => {
-                return VerifyOutcome::EvalError {
-                    code: "D0120",
-                    msg: format!("el contrato {} falló al evaluar: {}", c.n, e.msg),
-                    dur_line: Some(c.dur_line),
-                };
+                return eval_error(
+                    "D0120",
+                    format!("el contrato {} falló al evaluar: {e}", contract.n),
+                    Some(contract.dur_line),
+                )
+            }
+        };
+        match value.as_str() {
+            "true" => results.push(ContractResult {
+                n: contract.n,
+                name: contract.name.clone(),
+                expr: contract.expr.clone(),
+                dur_line: contract.dur_line,
+                ok: true,
+            }),
+            "false" => results.push(ContractResult {
+                n: contract.n,
+                name: contract.name.clone(),
+                expr: contract.expr.clone(),
+                dur_line: contract.dur_line,
+                ok: false,
+            }),
+            other => {
+                return eval_error(
+                    "D0120",
+                    format!(
+                        "el contrato {} no evalúa a Boolean (dio {})",
+                        contract.n, other
+                    ),
+                    Some(contract.dur_line),
+                )
             }
         }
+        let _ = info;
     }
-    if results.iter().any(|r| !r.ok) {
+    if results.iter().any(|result| !result.ok) {
         return VerifyOutcome::ContractViolated { results };
     }
 
     let _ = doc;
-    let _ = dur_path;
     VerifyOutcome::Ok(Verified {
         values,
         contract_results: results,
     })
 }
 
-/// `import a.b.*;` → ["a.b.*"] del módulo sintetizado.
+fn eval_error(code: &'static str, msg: String, dur_line: Option<u32>) -> VerifyOutcome {
+    VerifyOutcome::EvalError {
+        code,
+        msg,
+        dur_line,
+    }
+}
+
+fn format_diagnostics(diags: &[EngineDiagnostic]) -> String {
+    diags
+        .iter()
+        .map(EngineDiagnostic::render)
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+fn unwrap_ok_result(value: String, return_shape: &str) -> String {
+    if !return_shape.starts_with("res(") && !return_shape.starts_with("resmat(") {
+        return value;
+    }
+    let Some(inner) = value.strip_prefix("Ok(").and_then(|s| s.strip_suffix(')')) else {
+        return value;
+    };
+    inner.to_owned()
+}
+
+/// Conserva la API local: `import a.b.*;` busca `a.aba` junto al `.dur`.
+fn copy_imports(source: &str, module: &str, dur_path: &str, work_dir: &Path) -> Result<(), String> {
+    let dur_dir = Path::new(dur_path)
+        .parent()
+        .map(Path::to_path_buf)
+        .unwrap_or_else(|| PathBuf::from("."));
+    for import in imports_of(source) {
+        let root = import.split('.').next().unwrap_or(&import);
+        if root == "std" || root == module {
+            continue;
+        }
+        let src = dur_dir.join(format!("{root}.aba"));
+        if src.is_file() {
+            let text = fs::read_to_string(&src).map_err(|e| {
+                format!("no se pudo leer el módulo importado {}: {e}", src.display())
+            })?;
+            fs::write(work_dir.join(format!("{root}.aba")), text).map_err(|e| {
+                format!(
+                    "no se pudo copiar el módulo importado {}: {e}",
+                    src.display()
+                )
+            })?;
+        }
+    }
+    Ok(())
+}
+
 fn imports_of(source: &str) -> Vec<String> {
     let mut out = Vec::new();
     for line in source.lines() {
-        let t = line.trim();
-        if let Some(rest) = t.strip_prefix("import ") {
-            if let Some(seg) = rest.strip_suffix(';') {
-                out.push(seg.trim().to_string());
+        let trimmed = line.trim();
+        if let Some(rest) = trimmed.strip_prefix("import ") {
+            if let Some(import) = rest.strip_suffix(';') {
+                let import = import.trim().to_owned();
+                if !out.contains(&import) {
+                    out.push(import);
+                }
             }
         }
     }
     out
 }
 
-fn load_ir(path: &Path) -> Result<IrModule, Vec<Diagnostic>> {
-    let p = path.to_str().unwrap_or("");
-    let project = link::discover(p).map_err(|e| vec![synthetic_diag(e)])?;
-    let flat = link::flatten(&project.deps);
-    let out = check::check_project(&project.main, &flat, false);
-    if !out.ok {
-        return Err(out.diags);
+/// Añade wrappers tipados para las constantes interpoladas. El CLI upstream
+/// ejecuta funciones, no constantes; el getter permite conservar el valor
+/// exacto que antes se leía del IR in-process.
+fn append_constant_getters(
+    source: &mut String,
+    line_map: &mut Vec<u32>,
+    syn: &Synthesis,
+) -> BTreeMap<String, String> {
+    let constants = constant_types(&syn.source);
+    let mut getters = BTreeMap::new();
+    let mut added = Vec::new();
+    for (index, (name, dur_line)) in syn.interps.iter().enumerate() {
+        let Some(ty) = constants.get(name) else {
+            continue;
+        };
+        let mut suffix = index;
+        let mut function = format!("_durero_value_{suffix}");
+        while source.contains(&function) {
+            suffix += syn.interps.len().max(1);
+            function = format!("_durero_value_{suffix}");
+        }
+        added.push((function.clone(), name.clone(), ty.clone(), *dur_line));
+        getters.insert(name.clone(), function);
     }
-    let env = check::project_env(&project.main, &flat).map_err(|d| vec![d])?;
-    let main_ir = lower_module(&project.main, &env).map_err(|e| vec![synthetic_diag(e)])?;
-    let mut dep_irs = Vec::new();
-    for d in &flat {
-        let e = Env::build(d).map_err(|dd| vec![dd])?;
-        dep_irs.push(lower_module(d, &e).map_err(|e| vec![synthetic_diag(e)])?);
+    for (function, name, ty, dur_line) in added {
+        let lines = [
+            format!("export function {function}() -> {ty} is"),
+            "begin".to_owned(),
+            format!("    return {name};"),
+            format!("end {function};"),
+            String::new(),
+        ];
+        if !source.ends_with('\n') {
+            source.push('\n');
+        }
+        for line in lines {
+            source.push_str(&line);
+            source.push('\n');
+            line_map.push(dur_line);
+        }
     }
-    abada_checker::ir::link::link(main_ir, dep_irs).map_err(|e| vec![synthetic_diag(e)])
+    getters
 }
 
-fn synthetic_diag(msg: String) -> Diagnostic {
-    use abada_checker::domain::diag::{DiagCode, Diagnostic as D};
-    D::new(DiagCode::E0100, msg).with_context("durero")
+fn constant_types(source: &str) -> BTreeMap<String, String> {
+    let mut result = BTreeMap::new();
+    let mut statement = String::new();
+    for line in source.lines() {
+        let trimmed = line.trim();
+        if statement.is_empty() {
+            if !trimmed.starts_with("const ") {
+                continue;
+            }
+            statement.push_str(trimmed);
+        } else {
+            statement.push(' ');
+            statement.push_str(trimmed);
+        }
+        let Some(end) = statement.find(';') else {
+            continue;
+        };
+        let declaration = &statement[..end];
+        if let Some(rest) = declaration.strip_prefix("const ") {
+            if let Some((name, typed)) = rest.split_once(':') {
+                if let Some((ty, _value)) = typed.split_once('=') {
+                    let name = name.trim();
+                    let ty = ty.trim();
+                    if valid_identifier(name) && !ty.is_empty() {
+                        result.insert(name.to_owned(), ty.to_owned());
+                    }
+                }
+            }
+        }
+        statement.clear();
+    }
+    result
+}
+
+fn valid_identifier(name: &str) -> bool {
+    let mut chars = name.chars();
+    matches!(chars.next(), Some(c) if c == '_' || c.is_alphabetic())
+        && chars.all(|c| c == '_' || c.is_alphanumeric())
 }
 
 #[cfg(test)]
@@ -269,39 +408,113 @@ mod tests {
     use durero_doc as doc;
     use durero_synth as synth;
 
-    fn run(tag: &str, src: &str) -> VerifyOutcome {
-        let d = doc::parse(src).unwrap();
-        let syn = synth::synthesize(&d);
-        // directorio propio por prueba: los tests corren en paralelo en el mismo proceso
-        let wd =
-            std::env::temp_dir().join(format!("durero-verify-test-{}-{}", std::process::id(), tag));
-        verify(&d, &syn, "t.dur", &wd)
+    fn source_and_synthesis(src: &str) -> (Document, Synthesis) {
+        let document = doc::parse(src).unwrap();
+        let synthesis = synth::synthesize(&document);
+        (document, synthesis)
     }
 
     #[test]
-    fn valores_y_contratos_verified() {
+    fn genera_getters_para_constantes_con_tipos_y_mapa_de_lineas() {
+        let src = "title T\n\ncalc\ntype A = Decimal<3, 2> where 0.00 .. 100.00;\nconst a : A = 2.00;\nend\n\nEl valor {a}.\n";
+        let (doc, mut syn) = source_and_synthesis(src);
+        let mut module = syn.source.clone();
+        let mut lines = syn.line_map.clone();
+        let getters = append_constant_getters(&mut module, &mut lines, &syn);
+        let getter = getters.get("a").unwrap();
+        assert!(module.contains(&format!("export function {getter}() -> A is")));
+        assert!(module.contains("return a;"));
+        assert!(lines.len() >= module.lines().count());
+        let _ = (&mut syn, doc);
+    }
+
+    #[test]
+    fn constant_scanner_supports_multiline_declarations() {
+        let types = constant_types("const amount : Decimal<8, 2>\n  = 12.00;\n");
+        assert_eq!(
+            types.get("amount").map(String::as_str),
+            Some("Decimal<8, 2>")
+        );
+    }
+
+    #[test]
+    fn imports_deduplicate_and_ignore_std() {
+        let imports =
+            imports_of("import std.stat.*;\nimport finance.tax.*;\nimport finance.tax.*;\n");
+        assert_eq!(imports, ["std.stat.*", "finance.tax.*"]);
+    }
+
+    #[test]
+    fn result_unwrap_only_for_result_shapes() {
+        assert_eq!(unwrap_ok_result("Ok(2.50)".into(), "res(s=2)"), "2.50");
+        assert_eq!(unwrap_ok_result("Ok(2.50)".into(), "cstr"), "Ok(2.50)");
+        assert_eq!(
+            unwrap_ok_result("Err(E0601)".into(), "res(s=2)"),
+            "Err(E0601)"
+        );
+    }
+
+    fn verify_fixture(tag: &str, src: &str) -> VerifyOutcome {
+        let (document, synthesis) = source_and_synthesis(src);
+        let work = std::env::temp_dir().join(format!(
+            "durero-verify-adapter-{}-{tag}",
+            std::process::id()
+        ));
+        let outcome = verify(&document, &synthesis, "t.dur", &work);
+        let _ = fs::remove_dir_all(work);
+        outcome
+    }
+
+    #[test]
+    fn process_adapter_evaluates_constant_and_contract() {
         let src = "title T\n\ncalc\ntype A = Decimal<3, 2> where 0.00 .. 100.00;\nconst a : A = 2.00;\nend\n\nEl valor {a}.\n\nassert positivo: a > 0.00\n";
-        match run("ok", src) {
-            VerifyOutcome::Ok(v) => {
-                assert_eq!(v.values.get("a").map(|s| s.as_str()), Some("2.00"));
-                assert_eq!(v.contract_results.len(), 1);
-                assert!(v.contract_results[0].ok);
+        match verify_fixture("ok", src) {
+            VerifyOutcome::Ok(result) => {
+                assert_eq!(result.values.get("a").map(String::as_str), Some("2.00"));
+                assert_eq!(result.contract_results.len(), 1);
+                assert!(result.contract_results[0].ok);
             }
             VerifyOutcome::EvalError { code, msg, .. } => panic!("EvalError {code}: {msg}"),
             VerifyOutcome::Rejected { raw, .. } => panic!("rejected: {raw}"),
-            _ => panic!("debió verificar"),
+            VerifyOutcome::ContractViolated { .. } => panic!("contrato inesperadamente falso"),
         }
     }
 
     #[test]
-    fn contrato_falso_es_d0210() {
+    fn process_adapter_rejects_and_remaps_diagnostics() {
+        let src = "title T\n\ncalc\ntype A = Decimal<3, 2> where 0.00 .. 1.00;\nconst a : A = 2.00;\nend\n";
+        match verify_fixture("reject", src) {
+            VerifyOutcome::Rejected {
+                diags, dur_lines, ..
+            } => {
+                assert!(!diags.is_empty());
+                assert_eq!(
+                    diags[0].code,
+                    "E0501",
+                    "raw: {}",
+                    format_diagnostics(&diags)
+                );
+                // Este diagnóstico semántico de la versión fijada no trae span;
+                // los spans reales quedan cubiertos por el parser/protocolo unitario.
+                assert_eq!(diags[0].line, None);
+                assert_eq!(dur_lines[0], 0);
+                assert!(diags[0].context.starts_with("documento_durero"));
+            }
+            VerifyOutcome::EvalError { code, msg, .. } => panic!("EvalError {code}: {msg}"),
+            _ => panic!("Ábada debió rechazar la constante fuera de rango"),
+        }
+    }
+
+    #[test]
+    fn process_adapter_rejects_false_editorial_contract() {
         let src = "title T\n\ncalc\ntype A = Decimal<3, 2> where 0.00 .. 100.00;\nconst a : A = 2.00;\nend\n\nassert falso: a > 5.00\n";
-        match run("viol", src) {
+        match verify_fixture("contract", src) {
             VerifyOutcome::ContractViolated { results } => {
                 assert_eq!(results.len(), 1);
                 assert_eq!(results[0].name.as_deref(), Some("falso"));
                 assert!(!results[0].ok);
             }
+            VerifyOutcome::EvalError { code, msg, .. } => panic!("EvalError {code}: {msg}"),
             _ => panic!("debió violar el contrato"),
         }
     }

@@ -2,7 +2,7 @@
 
 Los códigos son identificadores estables para logs, arnés y editores. `D` y `W`
 son emitidos por Durero; `E` proviene del verificador Ábada fijado en
-`v1.0.0-rc.1`. El CLI puede presentar un `D0101` envolviendo el `E0xxx` que
+`v1.0.0-rc.1` (ejecutable externo con SHA-256 registrado). El CLI puede presentar un `D0101` envolviendo el `E0xxx` que
 explica el rechazo: conserva ambos códigos al reportarlo.
 
 El campo de línea apunta al `.dur` cuando existe mapeo de spans. Un diagnóstico
@@ -28,7 +28,7 @@ asocian a la versión fijada de Ábada.
 
 | Código | Cuándo aparece | Qué revisar |
 |---|---|---|
-| `D0100` | No se pudo preparar o escribir el módulo Ábada temporal. | Permisos y espacio en el directorio temporal; vuelve a ejecutar tras corregirlos. |
+| `D0100` | No se pudo preparar el módulo o iniciar/usar `abada_checker` (I/O, protocolo, timeout o salida inválida). | Verifica permisos, espacio y `DURERO_ABADA_BIN`; reinstala el asset fijado si falta o se corrompió. |
 | `D0101` | Ábada rechazó el módulo sintetizado. | Lee el `E0xxx` interior y su span reubicado; corrige el bloque `calc` o sus datos. |
 | `D0110` | Una función usada como interpolación no pudo evaluarse. | Revisa dominio, rango y operaciones de la función indicada. |
 | `D0111` | La interpolación nombra un valor inexistente o una función con parámetros. | Declara el valor en `calc` o interpola una función sin argumentos. |
@@ -93,5 +93,5 @@ del mensaje puede incluir datos concretos (tipo, span, límites o contraejemplo)
 ## Fuentes y sincronización
 
 - Códigos Durero: `crates/durero-verify/src/lib.rs`, `crates/durero-cli/src/main.rs` y el parser en `crates/durero-doc/src/lib.rs`.
-- Códigos/títulos Ábada: [`DiagCode` en Abada-Lang v1.0.0-rc.1](https://github.com/omarPVP123131/Abada-Lang/blob/v1.0.0-rc.1/checker/crates/abada-domain/src/diag.rs); `E0702` y `E0710` son códigos runtime publicados en su catálogo.
-- `bash tools/check-diagnostics-doc.sh` compara esta referencia con los códigos encontrados en las fuentes y falla si falta alguno.
+- Códigos/títulos Ábada: [`DiagCode` en Abada-Lang v1.0.0-rc.1](https://github.com/omarPVP123131/Abada-Lang/blob/v1.0.0-rc.1/checker/crates/abada-domain/src/diag.rs); los códigos fijados para DOC-10 viven en `tools/abada-diagnostics.lock.json`.
+- `bash tools/check-diagnostics-doc.sh` compara la referencia con los códigos locales y el catálogo de metadata fijado; no necesita clonar fuentes upstream.

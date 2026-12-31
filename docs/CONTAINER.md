@@ -1,14 +1,15 @@
 # Imagen de Durero (ECO-05)
 
 El repositorio incluye una construcción Docker reproducible para `linux/amd64`.
-Fija Rust 1.85.1 y las imágenes base por digest OCI; Ábada se incorpora desde
-el commit `4a9d8e1757f57e8d306d6c9ecc8cb60f5c85f6e8`. La compilación Cargo se
-ejecuta en modo `--locked --offline` y el `RUN` de build no tiene red.
+Fija Rust 1.85.1, las imágenes base OCI y el ejecutable oficial de Ábada por
+target y SHA-256 en `tools/abada-assets.lock.json`. `tools/check-container.sh`
+instala ese asset y lo verifica antes de crear el contexto. El `docker build`
+se ejecuta con `--network=none`; Cargo compila Durero `--locked --offline` y la
+imagen contiene ambos ejecutables más el manifiesto de procedencia de Ábada.
 
-Requisitos locales: Docker con BuildKit, Git y acceso a GitHub para descargar
-una sola vez el commit exacto de Ábada si no está disponible en `../abada-src`.
-El contenido descargado se valida contra su SHA antes de crear el contexto; la
-construcción de la imagen no descarga dependencias.
+Requisitos locales: Docker con BuildKit, Python 3 y acceso HTTPS a GitHub para
+bajar una vez el asset fijado. No se clona ni compila el repositorio fuente de
+Ábada.
 
 ```sh
 bash tools/check-container.sh
@@ -32,6 +33,6 @@ docker run --rm \
 ```
 
 La imagen runtime no contiene Cargo ni las fuentes. El binario se ejecuta como
-UID/GID no privilegiado `65532:65532` por defecto. No se montan rutas del host
-durante el build; el script solo copia el checkout Durero y el árbol de Ábada
-fijado a `target/eco05-context`.
+UID/GID no privilegiado `65532:65532` por defecto. El contexto contiene solo el
+checkout Durero y el checker oficial fijado, sin rutas del host ni fuentes de
+terceros.

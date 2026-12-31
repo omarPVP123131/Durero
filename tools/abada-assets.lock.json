@@ -1,0 +1,21 @@
+{
+  "repository": "omarPVP123131/Abada-Lang",
+  "tag": "v1.0.0-rc.1",
+  "assets": {
+    "x86_64-unknown-linux-gnu": {
+      "name": "abada-checker-linux-x86_64.tar.gz",
+      "sha256": "06acfa3568aa8f95351c8342a52beed773a540164091f6d50591ab90052afca5",
+      "member": "abada_checker"
+    },
+    "x86_64-pc-windows-msvc": {
+      "name": "abada-checker-windows-x86_64.zip",
+      "sha256": "9f05a3bbefe8113cba808d8f524e4efcfbb94abde2b425338d3ab56aa40e88fc",
+      "member": "abada_checker.exe"
+    },
+    "aarch64-apple-darwin": {
+      "name": "abada-checker-macos-aarch64.tar.gz",
+      "sha256": "058672a1e120f9c7b71746639e9c7c810578a21df26c48079c7fbdcf6d002c70",
+      "member": "abada_checker"
+    }
+  }
+}

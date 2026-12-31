@@ -13,5 +13,5 @@ La CI prueba `cargo check --workspace --locked` y
 | stable | detectar incompatibilidades anticipadas con el Rust actual |
 
 Una actualización del MSRV requiere revisión explícita, justificar el cambio,
-ajustar la matriz y mantener los manifiestos de los cinco crates sincronizados.
+ajustar la matriz y mantener los manifiestos de los seis crates sincronizados.
 El canal `stable` es un detector adelantado y no reemplaza al MSRV declarado.

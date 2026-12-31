@@ -202,14 +202,12 @@ ImageMagick fuera de `PATH`. Commits por fase: 48 `b9c2a17`, 49 `7735a6f`, 50
 
 ## Sprint 6 — «Madurez» (12 fases) · 12/12 implementadas · v0.0.8
 
-Cada fase es independiente y lleva una prueba repetible. El runner de CI debe
-obtener la dependencia Ábada en `../abada-src` (tag `v1.0.0-rc.1`), que es la
-ruta declarada por el workspace.
+Cada fase es independiente y lleva una prueba repetible. **Estado histórico de Sprint 6:** la integración usaba el checkout hermano `../abada-src` en `v1.0.0-rc.1`. Desde la implementación de ADR-0004, CI descarga y verifica por SHA-256 el ejecutable oficial; Cargo ya no compila las fuentes de Ábada.
 
 | # | Fase | Qué hace | Criterio de aceptación | Prueba |
 |---|---|---|---|---|
 | 60 | **ING-12** | Perfil release con LTO y `strip` | binario `durero` menor de 5 MB | `tools/check-release-size.sh` |
-| 61 | **ING-16** | Cobertura de líneas con umbral ≥ 80 % | CI falla si Durero queda bajo el umbral; se excluye la dependencia Ábada y se guarda el reporte LCOV | `tools/check-coverage.sh` (`cargo llvm-cov --workspace --all-targets --ignore-filename-regex abada-src --fail-under-lines 80`) |
+| 61 | **ING-16** | Cobertura de líneas con umbral ≥ 80 % | CI instrumenta el workspace Durero completo, guarda LCOV y falla bajo 80 %; Ábada se ejecuta como proceso externo no instrumentado | `tools/check-coverage.sh` (`cargo llvm-cov --workspace --all-targets --fail-under-lines 80`) |
 | 62 | **ING-17** | Documentación Rust generada limpia | `cargo doc --workspace --no-deps` sin warnings y compuerta reproducible en CI | `tools/check-docs.sh` |
 | 63 | **ING-24** | Política SemVer explícita | reglas de cambio público documentadas para 0.0.x, 0.1.x y 1.x; binario y lenguaje quedan versionados por separado | `tools/check-versioning-policy.sh` |
 | 64 | **QA-05** | Fuzz determinista de PNG/JPEG truncados | bytes truncados/alterados nunca causan panic ni lecturas fuera de rango | unit `img::tests::fuzz_truncados_y_bytes_arbitrarios_no_panean` (prefijos + 2.048 casos LCG) |
@@ -249,11 +247,11 @@ como MSRV y toolchain reproducible; las versiones futuras se prueban en matriz.
 
 | # | Fase | Qué hace | Criterio de aceptación | Prueba / estado |
 |---|---|---|---|---|
-| 72 | **ING-08** | Formatear el workspace y exigir rustfmt en CI | `cargo fmt --check` pasa para los cinco crates Durero (sin formatear el checkout externo de Ábada) | formateo + test estático del workflow; **hecho** |
+| 72 | **ING-08** | Formatear el workspace y exigir rustfmt en CI | `cargo fmt --check` pasa para los crates del workspace Durero; no hay checkout externo de Ábada que formatear | formateo + test estático del workflow; **hecho** |
 | 73 | **ING-09** | Clippy estricto en CI | `cargo clippy --workspace --all-targets --locked -- -D warnings` pasa | gate CI + ejecución local limpia; **hecho** |
-| 74 | **ING-11** | Política de dependencias y licencias | `cargo +stable deny check` pasa: advisories, licencias, fuentes y versiones duplicadas | `deny.toml`, hashes de licencias de Ábada y gate CI (`cargo-deny` 0.22.3); **hecho** |
+| 74 | **ING-11** | Política de dependencias y licencias | `cargo +stable deny check` pasa: advisories, licencias, fuentes y versiones duplicadas | `deny.toml` y gate CI (`cargo-deny` 0.22.3); Ábada es un asset runtime SHA-pinned; **hecho** |
 | 75 | **ING-14** | Toolchain de Rust fijado | `rust-toolchain.toml` fija 1.85.1 y componentes rustfmt/Clippy | `tools/check-toolchain.sh` + `cargo check --workspace --locked`; **hecho** |
-| 76 | **ING-15** | Matriz MSRV/estable | compilar y probar el workspace locked en Rust 1.85.1 y stable | matriz Actions; `check-msrv.sh` valida los cinco manifiestos; check local en ambas toolchains; **hecho** |
+| 76 | **ING-15** | Matriz MSRV/estable | compilar y probar el workspace locked en Rust 1.85.1 y stable | matriz Actions; `check-msrv.sh` valida los seis manifiestos; check local en ambas toolchains; **hecho** |
 | 77 | **QA-04** | Corpus duradero de entradas `.dur` inválidas | 14 fixtures cubren parser y validaciones semánticas; cada uno da diagnóstico/error, no panic ni artefactos | `tools/check-malformed-corpus.sh`, integrado a `check-all.sh`; **hecho** |
 | 78 | **QA-13** | Estrés de composición de 1,000 párrafos | documento sintético compila y emite HTML/PDF en release, 3 rondas con umbral de 60 s | `tools/check-stress-1000.sh` integrado en `check-all.sh`; reporte CI; **hecho** |
 | 79 | **DOC-07** | Manual de usuario organizado por plantilla | manual `docs/TEMPLATES.md` cubre propósito, opciones y límites de los 10 perfiles | `tools/check-template-manual.sh` coteja todos los nombres/alias contra `Template::from_name`; **hecho** |

@@ -1,6 +1,6 @@
 module utilx;
 
-export function duplicar(x : Decimal<9, 0>) -> Decimal<9, 0> is
+export function duplicar(x : Decimal<9, 0>) -> Decimal<10, 0> is
 begin
     return x + x;
 end duplicar;

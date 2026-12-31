@@ -31,11 +31,12 @@ jobs:
       - name: Clonar Durero
         uses: actions/checkout@v4
 
-      # Durero integra Ábada como una ruta hermana (Cargo.toml: ../abada-src/checker).
-      - name: Clonar dependencia Abada-Lang fijada
+      - name: Descargar y verificar el ejecutable oficial de Ábada
+        shell: bash
         run: |
-          git clone --depth 1 --branch v1.0.0-rc.1 https://github.com/omarPVP123131/Abada-Lang.git ../abada-src
-          test "$(git -C ../abada-src rev-parse HEAD)" = "4a9d8e1757f57e8d306d6c9ecc8cb60f5c85f6e8"
+          if command -v python3 >/dev/null 2>&1; then PYTHON=python3; else PYTHON=python; fi
+          ABADA_BIN=$("$PYTHON" tools/install-abada.py --target auto --dest "$RUNNER_TEMP/abada")
+          echo "DURERO_ABADA_BIN=$ABADA_BIN" >> "$GITHUB_ENV"
 
       - name: Instalar Rust estable, rustfmt y llvm-tools
         uses: dtolnay/rust-toolchain@stable
@@ -69,7 +70,7 @@ jobs:
         run: bash tools/check-msrv.sh
 
       - name: Formato Rust (ING-08)
-        run: cargo fmt --package durero-doc --package durero-synth --package durero-verify --package durero-pdf --package durero-cli -- --check
+        run: cargo fmt --package durero-doc --package durero-template --package durero-synth --package durero-verify --package durero-pdf --package durero-cli -- --check
 
       - name: Instalar validadores PDF independientes
         run: |
@@ -158,11 +159,6 @@ jobs:
       - name: Clonar Durero
         uses: actions/checkout@v4
 
-      - name: Clonar dependencia Abada-Lang fijada
-        run: |
-          git clone --depth 1 --branch v1.0.0-rc.1 https://github.com/omarPVP123131/Abada-Lang.git ../abada-src
-          test "$(git -C ../abada-src rev-parse HEAD)" = "4a9d8e1757f57e8d306d6c9ecc8cb60f5c85f6e8"
-
       - name: Instalar Rust 1.85.1 (toolchain medido)
         uses: dtolnay/rust-toolchain@1.85.1
 
@@ -193,10 +189,12 @@ jobs:
       - name: Clonar Durero
         uses: actions/checkout@v4
 
-      - name: Clonar dependencia Abada-Lang fijada
+      - name: Descargar y verificar el ejecutable oficial de Ábada
+        shell: bash
         run: |
-          git clone --depth 1 --branch v1.0.0-rc.1 https://github.com/omarPVP123131/Abada-Lang.git ../abada-src
-          test "$(git -C ../abada-src rev-parse HEAD)" = "4a9d8e1757f57e8d306d6c9ecc8cb60f5c85f6e8"
+          if command -v python3 >/dev/null 2>&1; then PYTHON=python3; else PYTHON=python; fi
+          ABADA_BIN=$("$PYTHON" tools/install-abada.py --target auto --dest "$RUNNER_TEMP/abada")
+          echo "DURERO_ABADA_BIN=$ABADA_BIN" >> "$GITHUB_ENV"
 
       - name: Instalar Rust estable
         uses: dtolnay/rust-toolchain@stable
@@ -234,16 +232,23 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest]
+        include:
+          - os: windows-latest
+          - os: macos-15
     steps:
       - name: Clonar Durero
         uses: actions/checkout@v4
 
-      - name: Clonar dependencia Abada-Lang fijada
+      - name: Instalar Python 3 para el instalador de Ábada
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Descargar y verificar el ejecutable oficial de Ábada
         shell: bash
         run: |
-          git clone --depth 1 --branch v1.0.0-rc.1 https://github.com/omarPVP123131/Abada-Lang.git ../abada-src
-          test "$(git -C ../abada-src rev-parse HEAD)" = "4a9d8e1757f57e8d306d6c9ecc8cb60f5c85f6e8"
+          ABADA_BIN=$(python tools/install-abada.py --target auto --dest "$RUNNER_TEMP/abada")
+          echo "DURERO_ABADA_BIN=$ABADA_BIN" >> "$GITHUB_ENV"
 
       - name: Instalar Rust estable
         uses: dtolnay/rust-toolchain@stable
@@ -264,7 +269,7 @@ jobs:
 
       - name: Verificar formato Rust
         shell: bash
-        run: cargo fmt --package durero-doc --package durero-synth --package durero-verify --package durero-pdf --package durero-cli -- --check
+        run: cargo fmt --package durero-doc --package durero-template --package durero-synth --package durero-verify --package durero-pdf --package durero-cli -- --check
 
       - name: Construir documentación Rust
         shell: bash
@@ -304,10 +309,12 @@ jobs:
       - name: Clonar Durero
         uses: actions/checkout@v4
 
-      - name: Clonar dependencia Abada-Lang fijada
+      - name: Descargar y verificar el ejecutable oficial de Ábada
+        shell: bash
         run: |
-          git clone --depth 1 --branch v1.0.0-rc.1 https://github.com/omarPVP123131/Abada-Lang.git ../abada-src
-          test "$(git -C ../abada-src rev-parse HEAD)" = "4a9d8e1757f57e8d306d6c9ecc8cb60f5c85f6e8"
+          if command -v python3 >/dev/null 2>&1; then PYTHON=python3; else PYTHON=python; fi
+          ABADA_BIN=$("$PYTHON" tools/install-abada.py --target auto --dest "$RUNNER_TEMP/abada")
+          echo "DURERO_ABADA_BIN=$ABADA_BIN" >> "$GITHUB_ENV"
 
       - name: Instalar Rust stable para utilidades de Actions
         uses: dtolnay/rust-toolchain@stable

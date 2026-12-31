@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Guard native Windows/macOS Rust CI and its publication gates."""
+"""Guard native CI against targets without a pinned official Ábada binary."""
 from pathlib import Path
 import re
 
@@ -15,16 +15,25 @@ def job(name: str) -> str:
 
 cross = job("cross-platform")
 assert "runs-on: ${{ matrix.os }}" in cross
-assert re.search(r"(?m)^        os: \[windows-latest, macos-latest\]$", cross)
+assert "- os: windows-latest" in cross and "- os: macos-15" in cross
+assert "macos-latest" not in cross
+assert "tools/install-abada.py --target auto" in cross
+assert "DURERO_ABADA_BIN=$ABADA_BIN" in cross
 assert "timeout-minutes: 60" in cross
-assert "git clone --depth 1 --branch v1.0.0-rc.1" in cross
-assert "4a9d8e1757f57e8d306d6c9ecc8cb60f5c85f6e8" in cross
-assert "cargo check --workspace --locked" in cross
-assert "cargo test --workspace --locked" in cross
-assert "cargo clippy --workspace --all-targets --locked -- -D warnings" in cross
-assert "cargo fmt --package durero-doc" in cross
-assert "cargo doc --workspace --no-deps --locked" in cross
+for required in (
+    "cargo check --workspace --locked",
+    "cargo test --workspace --locked",
+    "cargo clippy --workspace --all-targets --locked -- -D warnings",
+    "cargo fmt --package durero-doc",
+    "cargo doc --workspace --no-deps --locked",
+):
+    assert required in cross, f"cross-platform job missing {required}"
+
+lock = (root / "tools/abada-assets.lock.json").read_text(encoding="utf-8")
+assert '"x86_64-pc-windows-msvc"' in lock
+assert '"aarch64-apple-darwin"' in lock
+assert '"x86_64-unknown-linux-gnu"' in lock
 for job_name in ("publish-docs", "publish-release"):
     assert "cross-platform" in job(job_name), f"{job_name} must wait for cross-platform CI"
 assert "check-cross-platform-ci.py" in (root / "tools/check-all.sh").read_text(encoding="utf-8")
-print("cross-platform CI: Windows/macOS native check, test, clippy, fmt, docs and publication gates verified")
+print("cross-platform CI: Windows x86_64/macOS arm64 use verified official Ábada assets and all native gates")

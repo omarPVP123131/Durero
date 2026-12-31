@@ -9,14 +9,10 @@ recibe un nuevo ID que enlaza a la anterior.
 ## D-0001 — Workspace Rust pequeño y Ábada fijada por ruta
 
 - **Fecha de registro:** 2026-12-17 · **Estado:** Sustituida por D-0007
-- **Contexto:** Durero verifica sus bloques `calc` mediante el checker de Ábada;
-  los builds deben ser reproducibles en checkout local y CI.
-- **Decisión:** Mantener los cinco crates de Durero en un workspace Cargo y
-  consumir `abada_checker` por `../abada-src/checker`, fijando Ábada en
-  `v1.0.0-rc.1`. El workspace de Durero no añade dependencias de crates.io.
-- **Consecuencias:** El entorno de desarrollo clona Ábada en la ruta hermana;
-  CI debe fijar el tag y los comandos usan `--locked`.
-- **Referencia:** [`Cargo.toml`](../Cargo.toml), [`CONTRIBUTING.md`](../CONTRIBUTING.md).
+- **Contexto:** Registro histórico de la primera integración del checker de Ábada.
+- **Decisión:** En la revisión inicial se mantuvieron cinco crates Durero y se consumió `abada_checker` por `../abada-src/checker`, fijando `v1.0.0-rc.1`.
+- **Consecuencias:** Esta implementación fue reemplazada por D-0007/ADR-0004: ya no se clona el repositorio hermano y el workspace actual tiene seis crates.
+- **Referencia:** [D-0007](#d-0007--frontera-de-ábada-y-artefactos-de-release), [ADR-0004](adr/0004-abada-release-adapter.md).
 
 ## D-0002 — Línea normativa del lenguaje v1.1
 
@@ -90,11 +86,11 @@ recibe un nuevo ID que enlaza a la anterior.
 
 ## D-0007 — Frontera de Ábada y artefactos de release
 
-- **Fecha de registro:** 2026-12-17 · **Estado:** Aceptada
-- **Contexto:** El acoplamiento directo de `durero-verify` con `abada_checker` obliga a clonar y compilar el workspace de Ábada desde una ruta hermana. Además, hay salidas de pruebas y showcases dentro del árbol del repo.
-- **Decisión:** Definir un puerto de Durero para la ejecución/verificación de Ábada y aislar su adaptador. Los binarios de release incluirán el ejecutable oficial de Ábada, descargado para el target exacto y verificado por SHA-256. Resolver la estable más reciente; si no hay estable, usar la pre-release más reciente. Renombrar rutas fuente a inglés, conservar documentación y comentarios en español, y mantener salidas generadas fuera del repo.
-- **Consecuencias:** CI no clona ni compila el código fuente de Ábada. Si upstream no publica asset compatible o el checksum no valida, el build falla explícitamente. Los artefactos de showcase y test no se versionan. Los cambios de estructura se migran en etapas con pruebas de caracterización, suite completa y commits locales revisables; no se publica en GitHub hasta una aprobación posterior.
-- **Referencia:** [ADR-0004](adr/0004-abada-release-adapter.md), [Arquitectura objetivo](ARCHITECTURE.md), [workflow de CI](../.github/workflows/ci.yml), [workflow de binarios](../.github/workflows/release-binaries.yml).
+- **Fecha de registro:** 2026-12-17 · **Estado:** Implementada con versión fijada
+- **Contexto:** El acoplamiento directo de `durero-verify` con `abada_checker` obligaba a clonar y compilar el workspace de Ábada desde una ruta hermana.
+- **Decisión:** Definir un puerto neutral en Durero y aislar el adaptador al ejecutable oficial. El instalador, CI, contenedor y releases validan target y SHA-256 contra un lock versionado. No resolver `latest` silenciosamente: una actualización requiere compatibilidad de protocolo comprobada y cambio revisado del lock.
+- **Consecuencias:** Cargo no clona ni compila fuentes de Ábada. Los paquetes incluyen el ejecutable y `abada-release.json`. La versión fijada es `v1.0.0-rc.1`; `rc.2` no superó la compatibilidad de sintaxis. Se publican Linux x86_64, Windows x86_64 y macOS Apple Silicon arm64; no macOS Intel sin asset upstream. El build falla si falta el asset, el target no existe o el checksum difiere.
+- **Referencia:** [ADR-0004](adr/0004-abada-release-adapter.md), [lock de assets](../tools/abada-assets.lock.json), [Arquitectura](ARCHITECTURE.md), [workflow de CI](../.github/workflows/ci.yml), [workflow de binarios](../.github/workflows/release-binaries.yml).
 
 ## Añadir una decisión
 

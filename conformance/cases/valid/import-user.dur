@@ -8,7 +8,7 @@ section Cuádruple
 calc
 import utilx.*;
 type Conteo = Decimal<9, 0> where 1 .. 999999999;
-type Ancho  = Decimal<10, 0> where -1999999999 .. 1999999999;
+type Ancho  = Decimal<11, 0> where -19999999999 .. 19999999999;
 const doble : Conteo = 21;
 function cuadruple() -> Ancho is
 begin

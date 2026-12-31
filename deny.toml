@@ -6,21 +6,13 @@ ignore = []
 allow = ["Apache-2.0", "MIT"]
 confidence-threshold = 0.8
 
-[[licenses.clarify]]
-crate = "abada_checker"
-expression = "MIT OR Apache-2.0"
-license-files = [
-    { path = "../LICENSE-MIT", hash = 0x1e5c2ad7 },
-    { path = "../LICENSE-APACHE", hash = 0x2056d7a9 },
-]
-
 [licenses.private]
 ignore = false
 
 [bans]
 multiple-versions = "deny"
-# The pinned Ábada workspace and Durero use local path dependencies; these
-# legitimately have no version requirement. All published packages remain in the lockfile.
+# Workspace-local Durero crates use path dependencies; the third-party Ábada
+# checker is an externally pinned runtime asset, not a Cargo package.
 wildcards = "allow"
 highlight = "all"
 

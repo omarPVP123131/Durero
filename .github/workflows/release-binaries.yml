@@ -85,8 +85,6 @@ jobs:
             runner: ubuntu-24.04
           - target: x86_64-pc-windows-msvc
             runner: windows-2025
-          - target: x86_64-apple-darwin
-            runner: macos-15-intel
           - target: aarch64-apple-darwin
             runner: macos-15
     steps:
@@ -129,12 +127,13 @@ jobs:
           print(f"versión verificada: {version}")
           PY
 
-      - name: Clonar la versión fijada de Ábada
-        working-directory: source
+      - name: Descargar y verificar Ábada para el target exacto
         shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
         run: |
-          git clone --depth 1 --branch v1.0.0-rc.1 https://github.com/omarPVP123131/Abada-Lang.git ../abada-src
-          test "$(git -C ../abada-src rev-parse HEAD)" = "4a9d8e1757f57e8d306d6c9ecc8cb60f5c85f6e8"
+          ABADA_BIN=$(python tooling/tools/install-abada.py --target "$TARGET" --dest "$RUNNER_TEMP/abada")
+          echo "DURERO_ABADA_BIN=$ABADA_BIN" >> "$GITHUB_ENV"
 
       - name: Instalar Rust estable y Python
         uses: dtolnay/rust-toolchain@stable
@@ -169,7 +168,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - name: Descargar paquetes de las cuatro plataformas
+      - name: Descargar paquetes de los tres targets con asset Ábada
         uses: actions/download-artifact@v4
         with:
           pattern: durero-*
@@ -204,7 +203,7 @@ jobs:
           if marker in body:
               body = body.split(marker, 1)[0].rstrip()
           body += "\n\n" + marker + "\n### Binarios nativos probados\n\n"
-          body += "Además del tarball de fuentes, esta release incluye ejecutables probados para Linux x86_64, Windows x86_64, macOS Intel x86_64 y macOS Apple Silicon arm64. Cada paquete tiene checksum SHA-256; `SHA256SUMS.txt` reúne los checksums.\n"
+          body += "Además del tarball de fuentes, esta release incluye ejecutables probados para Linux x86_64, Windows x86_64 y macOS Apple Silicon arm64. Cada paquete incluye el checker oficial Ábada fijado, con procedencia y checksum verificados; cada paquete Durero tiene su SHA-256 y `SHA256SUMS.txt` los reúne. No se publica macOS Intel porque upstream no ofrece ese target.\n"
           path.write_text(body + "\n", encoding="utf-8")
           PY
           gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --notes-file /tmp/release-notes.md

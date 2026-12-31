@@ -5,13 +5,13 @@
 pub fn ci_has_steps(yaml: &str) -> bool {
     let need = [
         "cargo clippy --workspace --all-targets --locked -- -D warnings",
-        "cargo fmt --package durero-doc --package durero-synth --package durero-verify --package durero-pdf --package durero-cli -- --check",
+        "cargo fmt --package durero-doc --package durero-template --package durero-synth --package durero-verify --package durero-pdf --package durero-cli -- --check",
         "check-all.sh",
         "check-release-size.sh",
         "check-deny.sh",
         "check-toolchain.sh",
         "check-msrv.sh",
-        "Abada-Lang.git",
+        "tools/install-abada.py --target auto",
         "check-coverage.sh",
         "check-docs.sh",
         "check-versioning-policy.sh",
@@ -96,6 +96,7 @@ mod tests {
     const RELEASE_BENCH: &str = include_str!("../../../tools/bench-release.sh");
     const DIAGNOSTICS: &str = include_str!("../../../docs/DIAGNOSTICS.md");
     const DIAGNOSTICS_CHECK: &str = include_str!("../../../tools/check-diagnostics-doc.sh");
+    const ABADA_DIAGNOSTICS_LOCK: &str = include_str!("../../../tools/abada-diagnostics.lock.json");
 
     #[test]
     fn ci_yaml_tiene_los_pasos() {
@@ -221,7 +222,7 @@ mod tests {
         assert!(MALFORMED_CHECK.contains("expected diagnostics"));
         let p = |s: &str| CHECK_ALL.find(s).unwrap_or(usize::MAX);
         assert!(p("cargo check --workspace --locked") < p("cargo test --workspace --locked"));
-        assert!(COVERAGE.contains("--ignore-filename-regex 'abada-src'"));
+        assert!(!COVERAGE.contains("abada-src"));
         assert!(COVERAGE.contains("--fail-under-lines 80"));
         assert!(RELEASE_SIZE.contains("limit=5000000"));
         assert!(CI.contains("sudo apt-get install --yes qpdf mupdf-tools"));
@@ -235,7 +236,7 @@ mod tests {
         assert!(RELEASE_BENCH.contains("release-benchmark.md"));
         assert!(DIAGNOSTICS.contains("`D0101`"));
         assert!(DIAGNOSTICS.contains("`E9990`"));
-        assert!(DIAGNOSTICS_CHECK.contains("DiagCode"));
-        assert!(DIAGNOSTICS_CHECK.contains("E0702"));
+        assert!(DIAGNOSTICS_CHECK.contains("abada-diagnostics.lock.json"));
+        assert!(ABADA_DIAGNOSTICS_LOCK.contains("E0702"));
     }
 }

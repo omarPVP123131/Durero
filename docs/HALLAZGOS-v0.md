@@ -1,5 +1,11 @@
 # Durero × Ábada — hallazgos de la primera pasada (2026-12-15)
 
+> **Registro histórico previo a ADR-0004.** Las secciones que describen un
+> checker Rust in-process, dependencia por ruta y clon/compilación del checkout
+> de Ábada ya no representan la integración vigente. Consulta
+> [ADR-0004](adr/0004-abada-release-adapter.md) y
+> [Arquitectura](ARCHITECTURE.md) para el adaptador externo actual.
+
 Verificado contra `Abada-Lang` @ `main` (v1.0.0-rc.1, tag `4a9d8e17`):
 clonado, compilado (`cargo build --release`, 0 warnings), binario
 `abada_checker` ejecutado sobre ~15 módulos de prueba, y **el facade de

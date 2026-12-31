@@ -22,9 +22,8 @@ codegen-units = 1
 strip = true
 
 [workspace.dependencies]
-# La única dependencia externa del workspace: el facade de Ábada (rc.1),
-# por path. Cero crates.io.
-abada_checker = { path = "../abada-src/checker" }
+# El adaptador de Ábada es un proceso externo verificado por SHA-256; el workspace
+# Rust no compila ni enlaza fuentes de terceros.
 durero-doc = { path = "crates/durero-doc" }
 durero-template = { path = "crates/durero-template" }
 durero-synth = { path = "crates/durero-synth" }

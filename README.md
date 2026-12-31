@@ -5,10 +5,12 @@
 
 **Convención del proyecto:** documentación en español, código en inglés.
 
-Workspace Rust de 5 crates con dependencias unidireccionales (hoja → raíz),
-cero crates.io: la única dependencia es el facade de **Ábada
-v1.0.0-rc.1** (por path, in-process). Al compilar desde fuentes, Ábada debe
-estar clonado en `../abada-src`; los pasos están en [`docs/QUICKSTART.md`](docs/QUICKSTART.md).
+Workspace Rust de 6 crates con dependencias unidireccionales (hoja → raíz) y
+cero dependencias crates.io. `durero-verify` usa el ejecutable oficial de
+**Ábada v1.0.0-rc.1** por un adaptador de proceso: la versión, el target y el
+SHA-256 quedan fijados en `tools/abada-assets.lock.json`. Para compilar y usar
+Durero desde fuentes, instala ese asset con [`tools/install-abada.py`](tools/install-abada.py);
+consulta [`docs/QUICKSTART.md`](docs/QUICKSTART.md).
 
 ## Mapa del proyecto
 
@@ -99,8 +101,8 @@ durero-doc     (hoja)  parser .dur: bloques, párrafos, {interp}, spans por lín
    ↑
 durero-synth           síntesis del módulo Ábada + mapa de spans (.aba → .dur)
    ↑
-durero-verify          Ábada in-process (check→lower→link), oráculo de valores
-   ↑                   exactos, contratos editoriales, re-mapeo de E0xxx al .dur
+durero-verify          puerto de verificación + adaptador de proceso Ábada;
+   ↑                   valores exactos, contratos y re-mapeo de E0xxx al .dur
 durero-pdf             emisor PDF propio: A4, A4+plantillas, Helvetica/Times/Symbol,
    ↑                   WinAnsi, multipágina, columnas, notas al pie, figuras JPEG,
                        determinista byte a byte (sin fechas ni metadatos)

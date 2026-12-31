@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import os
 from pathlib import Path
 import shutil
@@ -39,6 +40,19 @@ def main() -> int:
     if not binary.is_file():
         raise SystemExit(f"no existe el ejecutable esperado: {binary}")
 
+    abada_env = os.environ.get("DURERO_ABADA_BIN")
+    if not abada_env:
+        raise SystemExit("DURERO_ABADA_BIN debe apuntar al ejecutable Ábada descargado y verificado")
+    abada_binary = Path(abada_env).resolve()
+    if not abada_binary.is_file():
+        raise SystemExit(f"no existe el ejecutable Ábada esperado: {abada_binary}")
+    abada_provenance = abada_binary.parent / "abada-release.json"
+    if not abada_provenance.is_file():
+        raise SystemExit(f"falta procedencia SHA-256 de Ábada: {abada_provenance}")
+    provenance = json.loads(abada_provenance.read_text(encoding="utf-8"))
+    if provenance.get("target") != args.target:
+        raise SystemExit(f"target del checker {provenance.get('target')} no coincide con Durero {args.target}")
+
     version_output = run([str(binary), "--version"])
     if args.version not in version_output.stdout + version_output.stderr:
         raise SystemExit(f"--version no anuncia {args.version}: {version_output.stdout}{version_output.stderr}")
@@ -65,15 +79,19 @@ def main() -> int:
         payload = stage / f"durero-v{args.version}-{args.target}"
         payload.mkdir()
         shutil.copy2(binary, payload / binary_name)
+        abada_name = "abada_checker.exe" if "windows" in args.target else "abada_checker"
+        shutil.copy2(abada_binary, payload / abada_name)
+        shutil.copy2(abada_provenance, payload / "abada-release.json")
         for license_name in ("LICENSE-APACHE", "LICENSE-MIT"):
             shutil.copy2(root / license_name, payload / license_name)
         (payload / "LEEME.txt").write_text(
             "Durero v" + args.version + " — binario nativo\n"
             "Target: " + args.target + "\n\n"
-            "Este archivo incluye el ejecutable y las licencias.\n"
+            "Este paquete incluye Durero, abada_checker y las licencias.\n"
+            "Mantenga ambos ejecutables juntos; puede definir DURERO_ABADA_BIN\n"
+            "para seleccionar otro checker. abada-release.json registra tag y SHA-256.\n"
             "Ejecute durero --help para ver las opciones.\n"
-            "El smoke test de publicación verificó --version, init, check y\n"
-            "la generación de PDF y HTML en el sistema indicado por el target.\n",
+            "El smoke test verificó --version, init, check y la generación de PDF/HTML.\n",
             encoding="utf-8",
         )
 

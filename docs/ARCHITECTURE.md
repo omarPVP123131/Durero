@@ -44,22 +44,23 @@ La división es incremental: se extraen módulos cohesivos preservando APIs púb
 - El render HTML del CLI vive en `crates/durero-cli/src/html.rs`; la generación de estilos vive en `src/html/styles.rs`. `epub.rs` consume las piezas compartidas mediante una fachada del crate para no duplicar el render en línea.
 - `durero-pdf` separa el flujo de bajo nivel (`stream.rs`), la construcción de objetos (`emitter.rs`), el enrutamiento de bloques (`flow.rs`), paginación (`pagination.rs`), el perfil ICC (`icc.rs`) y las pruebas (`tests.rs`). `lib.rs` conserva el contexto tipográfico, la medición, la orquestación de render y algunos reportes PDF; esos límites todavía se pueden extraer.
 - Las fuentes de ejemplos, plantillas y conformidad están bajo `examples/`, `templates/` y `conformance/`; las pruebas de conformidad distinguen `cases/valid/` y `cases/error/`. Se actualizaron enlaces, scripts, fixture paths y el Dockerfile para estos nombres.
-- La frontera de Ábada aún no está implementada: `durero-verify` conserva la API Rust in-process y Cargo continúa apuntando al checkout hermano. ADR-0004 fija la decisión de diseño para reemplazarla; la política de descarga/verificación no se debe confundir con un workflow ya operativo.
+- `durero-verify` define un modelo neutral y aísla el adaptador al proceso de Ábada. No hay dependencia Cargo hacia fuentes de terceros ni checkout hermano; `tools/install-abada.py` instala el asset fijado y valida su SHA-256. CI verifica el protocolo en Linux, Windows y macOS Apple Silicon. macOS Intel no está soportado porque upstream no publica ese asset.
 - Los archivos núcleo siguen siendo mayores que el objetivo de mantenimiento; se priorizan extracciones pequeñas, cohesionadas y cubiertas por la suite antes que una reescritura amplia.
 
 ## Integración de Ábada
 
-El objetivo es que `durero-verify` defina un puerto en términos de documentos sintetizados y resultados neutrales de Durero, sin exponer tipos de `abada_checker` al resto del workspace. El código actual todavía no tiene ese puerto: conserva la llamada Rust in-process. ADR-0004 decide reemplazarla por un adaptador del ejecutable oficial de Ábada incrustado para el target de Durero; el workflow correspondiente aún no se implementa.
+`durero-verify` es el puerto: acepta documento/síntesis y devuelve resultados y diagnósticos neutrales de Durero, sin exponer tipos de `abada_checker`. El adaptador concreto invoca el ejecutable oficial empaquetado como compañero de `durero` o seleccionado con `DURERO_ABADA_BIN`. Usa `--json` para validar, `--emit-json` para metadatos y `--exec` para valores/contratos. El instalador/CI valida el asset contra el lock antes de ejecutarlo.
 
-Resolución del artefacto en CI:
+Resolución del artefacto fijado:
 
-1. Buscar la release estable más reciente del repositorio original de Ábada.
-2. Si todavía no hay una estable, elegir la release pre-lanzamiento publicada más reciente.
-3. Seleccionar únicamente el asset que coincide exactamente con el target; verificar SHA-256 antes de incorporarlo.
-4. Registrar versión, tag, URL y checksum en el log y en la procedencia del binario Durero.
-5. Fallar con diagnóstico claro si no hay asset compatible o si el checksum no coincide; nunca sustituir silenciosamente una arquitectura.
+1. Leer tag, nombre del asset, target y SHA-256 del lock versionado en Durero.
+2. Descargar por HTTPS el asset exacto y comparar el archivo completo con el SHA-256 fijado antes de extraerlo.
+3. Extraer solo el ejecutable esperado; no materializar rutas arbitrarias ni enlaces del archivo.
+4. Registrar repositorio, tag, asset, target y SHA-256 en `abada-release.json` dentro del paquete.
+5. Actualizar el lock solo después de ejecutar la batería de compatibilidad del adaptador. La release upstream `v1.0.0-rc.2` no pasó la sintaxis generada por Durero; el lock mantiene `v1.0.0-rc.1` hasta resolver esa incompatibilidad.
+6. Fallar con diagnóstico claro si no hay asset o el checksum no coincide; nunca compilar fuentes ni sustituir silenciosamente una arquitectura.
 
-El workflow compila Durero, no el repositorio de Ábada. Su matriz solo puede prometer targets para los que la release upstream publique un ejecutable compatible. El soporte Intel de macOS queda condicionado a que Ábada publique ese asset.
+El workflow compila Durero, no el repositorio de Ábada. La matriz solo promete los tres targets con assets fijados: Linux x86_64, Windows x86_64 y macOS Apple Silicon arm64. macOS Intel queda pendiente de soporte upstream.
 
 ## Artefactos y rutas
 
@@ -69,8 +70,8 @@ Los directorios fuente usan nombres ingleses (`examples/`, `templates/`, `confor
 
 1. **En curso:** conservar y ampliar pruebas de caracterización; registrar los límites y dependencias observados.
 2. **En curso:** extraer presentación y render sin alterar contratos; ya se separaron HTML, estilos y módulos PDF de stream, emisión, flujo y paginación.
-3. **Decidido, pendiente de código:** ADR-0004 establece el puerto y el límite de Ábada; falta implementarlo y probarlo con dobles.
-4. **Pendiente:** crear el adaptador del ejecutable oficial con pruebas de protocolo, seguridad, checksum y códigos de salida.
+3. **Completado:** `durero-verify` tiene el puerto neutral y el adaptador de proceso, con parser JSON, timeout, límites de captura, mapeo de diagnósticos y getters para constantes.
+4. **Completado para assets fijados:** instalador SHA-256, CI nativo y paquete de release incluyen el ejecutable Ábada. Pendiente ampliar targets cuando upstream publique assets y actualizar el lock cuando una versión supere la matriz.
 5. **En curso:** seguir dividiendo los núcleos; `durero-doc`, `durero-template` y parte de `durero-pdf` aún necesitan extracción.
 6. **Completado para rutas principales:** `examples/`, `templates/` y `conformance/` usan nombres ingleses; enlaces, scripts, fixtures y Docker se actualizaron.
 7. **Hecho en este cambio:** retirar outputs rastreados, mantener assets fuente y ampliar `.gitignore`; verificar que no se agreguen caches.

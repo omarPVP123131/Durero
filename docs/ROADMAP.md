@@ -42,7 +42,7 @@
 
 | ID | Fase | Estado / cierre |
 |---|---|---|
-| ING-01 | Workspace Cargo de 5 crates sin dependencias externas | hecho |
+| ING-01 | Workspace Cargo de 6 crates sin dependencias crates.io | hecho |
 | ING-02 | `cargo check --workspace` sin avisos | hecho |
 | ING-03 | `cargo test -p durero-cli` (27 tests de integración) | hecho |
 | ING-04 | Arnés de conformidad `conformance/conformance.sh` (25 casos + 4 ejemplos) | hecho |
@@ -111,7 +111,7 @@
 | VER-03 | `D0210` por nombre, sin emitir nada | hecho |
 | VER-04 | Re-mapeo `E0xxx` de Ábada a línea del `.dur` | hecho |
 | VER-05 | Interpolaciones verificadas (`{valor}`) | hecho |
-| VER-06 | Ábada in-process (`check` → `lower` → `link`) | hecho |
+| VER-06 | Ábada aislada por puerto; ejecutable oficial `--json`/`--exec` | hecho |
 | VER-07 | Determinismo byte a byte del PDF | hecho |
 | VER-08 | `0 transcripciones a mano` reportado por el binario | hecho |
 | VER-09 | Re-mapeo de errores del `import` de usuario al fichero `.aba` | pendiente |

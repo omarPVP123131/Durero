@@ -5,9 +5,8 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
-description = "Durero · verificación: Ábada in-process, oráculo de valores exactos, contratos editoriales y re-mapeo de diagnósticos al .dur"
+description = "Durero · puerto y adaptador de proceso para Ábada, oráculo de valores exactos, contratos editoriales y re-mapeo de diagnósticos al .dur"
 
 [dependencies]
 durero-doc = { workspace = true }
 durero-synth = { workspace = true }
-abada_checker = { workspace = true }

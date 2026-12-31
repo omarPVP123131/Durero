@@ -73,7 +73,9 @@ de migración: no se introduce bajo v1.1.
    matriz MSRV/estable terminan en verde publica la GitHub Release. La publicación
    comprueba que tag, `Cargo.toml` y `CHANGELOG.md` coincidan y adjunta el archivo
    fuente reproducible con su checksum SHA-256. Un workflow posterior compila y
-   prueba ejecutables nativos para Linux x86_64, Windows x86_64, macOS Intel
-   x86_64 y macOS Apple Silicon arm64; adjunta cada paquete y checksum, además
-   de `SHA256SUMS.txt`. La release se considera completa cuando ese workflow
-   termina en verde. Ningún workflow crea ni mueve tags.
+   prueba ejecutables nativos para Linux x86_64, Windows x86_64 y macOS Apple
+   Silicon arm64; cada paquete incluye el checker Ábada con versión y SHA-256
+   registrados, y se adjuntan los checksums Durero y `SHA256SUMS.txt`. No se
+   publica macOS Intel: upstream no ofrece ese asset compatible. La
+   release se considera completa cuando ese workflow termina en verde. Ningún
+   workflow crea ni mueve tags.
