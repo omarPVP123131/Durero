@@ -2,6 +2,7 @@
 # DOC-10: ensure the diagnostic reference covers Durero and the pinned Ábada protocol.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+python3 tools/build-diagnostic-catalog.py --check
 python3 - <<'PY'
 import json
 import re

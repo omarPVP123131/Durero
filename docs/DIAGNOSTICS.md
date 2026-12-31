@@ -1,5 +1,10 @@
 # Referencia de diagnósticos
 
+La referencia completa se exporta con `durero diagnostics --format json` como
+[`diagnostics.json`](diagnostics.json), catálogo estable de esquema v1 para
+integraciones. El JSON se genera desde esta tabla y el código fijado de Ábada;
+`tools/check-diagnostics-doc.sh` comprueba que no se desincronicen.
+
 Los códigos son identificadores estables para logs, arnés y editores. `D` y `W`
 son emitidos por Durero; `E` proviene del verificador Ábada fijado en
 `v1.0.0-rc.1` (ejecutable externo con SHA-256 registrado). El CLI puede presentar un `D0101` envolviendo el `E0xxx` que

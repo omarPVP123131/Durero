@@ -2525,6 +2525,51 @@ fn check_no_emite_artefactos() {
 }
 
 #[test]
+fn diagnostics_exporta_catalogo_json_versionado_y_completo() {
+    let out = bin()
+        .arg("diagnostics")
+        .arg("--format")
+        .arg("json")
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let json = String::from_utf8(out.stdout).unwrap();
+    assert_json_object(&json);
+    assert!(json.contains(r#""schema_version": 1"#), "{json}");
+    assert!(
+        json.contains(r#""catalog": "durero-diagnostics""#),
+        "{json}"
+    );
+    assert!(
+        json.contains(r#""code": "D0210""#),
+        "falta código Durero: {json}"
+    );
+    assert!(
+        json.contains(r#""code": "W0100""#),
+        "falta código de aviso: {json}"
+    );
+    assert!(
+        json.contains(r#""code": "E0100""#),
+        "falta código Ábada: {json}"
+    );
+    assert!(
+        json.contains(r#""version": "v1.0.0-rc.1""#),
+        "falta versión fijada: {json}"
+    );
+
+    let human = bin().arg("diagnostics").output().unwrap();
+    assert!(human.status.success());
+    assert!(String::from_utf8_lossy(&human.stdout).contains("## Durero — errores"));
+
+    let invalid = bin().arg("diagnostics").arg("unexpected").output().unwrap();
+    assert_eq!(invalid.status.code(), Some(2));
+}
+
+#[test]
 fn reportes_json_v1_compilacion_check_y_pdfinfo() {
     let d = tmpdir("json-report");
     let f = d.join("doc.dur");

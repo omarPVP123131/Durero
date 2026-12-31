@@ -1,0 +1,396 @@
+{
+  "schema_version": 1,
+  "catalog": "durero-diagnostics",
+  "compatibility": "Durero 0.1.x",
+  "abada": {
+    "version": "v1.0.0-rc.1",
+    "commit": "4a9d8e1757f57e8d306d6c9ecc8cb60f5c85f6e8"
+  },
+  "diagnostics": [
+    {
+      "code": "D0100",
+      "origin": "durero",
+      "severity": "error",
+      "description": "No se pudo preparar el módulo o iniciar/usar `abada_checker` (I/O, protocolo, timeout o salida inválida).",
+      "guidance": "Verifica permisos, espacio y `DURERO_ABADA_BIN`; reinstala el asset fijado si falta o se corrompió."
+    },
+    {
+      "code": "D0101",
+      "origin": "durero",
+      "severity": "error",
+      "description": "Ábada rechazó el módulo sintetizado o un módulo importado.",
+      "guidance": "Lee el `E0xxx` interior; el span señala el `.dur` sintetizado o el `.aba` original del import, según corresponda."
+    },
+    {
+      "code": "D0110",
+      "origin": "durero",
+      "severity": "error",
+      "description": "Una función usada como interpolación no pudo evaluarse.",
+      "guidance": "Revisa dominio, rango y operaciones de la función indicada."
+    },
+    {
+      "code": "D0111",
+      "origin": "durero",
+      "severity": "error",
+      "description": "La interpolación nombra un valor inexistente o una función con parámetros.",
+      "guidance": "Declara el valor en `calc` o interpola una función sin argumentos."
+    },
+    {
+      "code": "D0120",
+      "origin": "durero",
+      "severity": "error",
+      "description": "Un `assert` no produjo un Boolean o falló al evaluarse.",
+      "guidance": "Haz que la condición sea booleana y que las referencias existan."
+    },
+    {
+      "code": "D0121",
+      "origin": "durero",
+      "severity": "error",
+      "description": "Un `assert tipo` tiene una forma Decimal inválida, un destino inexistente o una función con parámetros.",
+      "guidance": "Usa un identificador de constante o función sin parámetros y `Decimal<precisión, escala>`."
+    },
+    {
+      "code": "D0210",
+      "origin": "durero",
+      "severity": "error",
+      "description": "Un contrato editorial `assert` evaluó a falso.",
+      "guidance": "Corrige los datos o la condición; Durero bloquea la emisión por diseño."
+    },
+    {
+      "code": "D0211",
+      "origin": "durero",
+      "severity": "error",
+      "description": "La forma de tipo del destino no coincide con `assert tipo`.",
+      "guidance": "Ajusta el tipo exigido o el tipo declarado; Durero bloquea la emisión por diseño."
+    },
+    {
+      "code": "D0900",
+      "origin": "durero",
+      "severity": "error",
+      "description": "Error de sintaxis, bloque, plantilla o referencia estructural del `.dur`.",
+      "guidance": "Usa el contexto y la línea señalados; consulta `SPEC.md` y `grammar.ebnf`."
+    },
+    {
+      "code": "D0901",
+      "origin": "durero",
+      "severity": "error",
+      "description": "[@clave]` no tiene entrada `clave: …` en un bloque `references`.",
+      "guidance": "Añade la entrada bibliográfica correspondiente."
+    },
+    {
+      "code": "D0902",
+      "origin": "durero",
+      "severity": "error",
+      "description": "Un carácter o secuencia requiere shaping/posicionamiento Unicode aún no soportado (RTL, escritura compleja, marcas combinantes, selectores o secuencias emoji).",
+      "guidance": "El PDF no se emite; usa una secuencia base compatible o espera el soporte de shaping previsto para Sprint 18."
+    },
+    {
+      "code": "D0903",
+      "origin": "durero",
+      "severity": "error",
+      "description": "No hay un recurso PDF Unicode con cmap→GID utilizable para el carácter; incluye el perfil base WinAnsi sin TTF explícita.",
+      "guidance": "Añade una fuente con cobertura real para `U+XXXX` a la fuente o fallback del rol."
+    },
+    {
+      "code": "E0100",
+      "origin": "abada",
+      "severity": "error",
+      "title": "error de linking del proyecto",
+      "description": "Imports, ciclo, nombre de módulo o profundidad de dependencias.",
+      "guidance": "Consulta el código y el detalle del diagnóstico de Ábada."
+    },
+    {
+      "code": "E0101",
+      "origin": "abada",
+      "severity": "error",
+      "title": "tipo Decimal imposible",
+      "description": "Parámetros de precisión/escala fuera del rango permitido.",
+      "guidance": "Consulta el código y el detalle del diagnóstico de Ábada."
+    },
+    {
+      "code": "E0102",
+      "origin": "abada",
+      "severity": "error",
+      "title": "presupuesto de dígitos excedido",
+      "description": "Una subexpresión excede el presupuesto de precisión.",
+      "guidance": "Consulta el código y el detalle del diagnóstico de Ábada."
+    },
+    {
+      "code": "E0201",
+      "origin": "abada",
+      "severity": "error",
+      "title": "literal no ajustable al destino",
+      "description": "El literal necesita redondeo explícito o un destino más amplio.",
+      "guidance": "Consulta el código y el detalle del diagnóstico de Ábada."
+    },
+    {
+      "code": "E0203",
+      "origin": "abada",
+      "severity": "error",
+      "title": "estrechamiento de escala implícito",
+      "description": "Falta una operación explícita de redondeo.",
+      "guidance": "Consulta el código y el detalle del diagnóstico de Ábada."
+    },
+    {
+      "code": "E0204",
+      "origin": "abada",
+      "severity": "error",
+      "title": "orden de estrechamiento incorrecto",
+      "description": "checked` aparece antes del redondeo requerido.",
+      "guidance": "Consulta el código y el detalle del diagnóstico de Ábada."
+    },
+    {
+      "code": "E0205",
+      "origin": "abada",
+      "severity": "error",
+      "title": "aserción de tipo no verificada",
+      "description": "La anotación de tipo no coincide con la inferencia.",
+      "guidance": "Consulta el código y el detalle del diagnóstico de Ábada."
+    },
+    {
+      "code": "E0206",
+      "origin": "abada",
+      "severity": "error",
+      "title": "propiedad desconocida en ensures",
+      "description": "ensures` nombra una `property` que no existe.",
+      "guidance": "Consulta el código y el detalle del diagnóstico de Ábada."
+    },
+    {
+      "code": "E0207",
+      "origin": "abada",
+      "severity": "error",
+      "title": "aridad incorrecta en la instanciación ensures",
+      "description": "La llamada pasa un número de argumentos distinto al declarado.",
+      "guidance": "Consulta el código y el detalle del diagnóstico de Ábada."
+    },
+    {
+      "code": "E0208",
+      "origin": "abada",
+      "severity": "error",
+      "title": "el cuerpo de la propiedad no es una comparación",
+      "description": "La propiedad no tiene la forma lineal que el verificador puede demostrar.",
+      "guidance": "Consulta el código y el detalle del diagnóstico de Ábada."
+    },
+    {
+      "code": "E0209",
+      "origin": "abada",
+      "severity": "error",
+      "title": "call site viola la propiedad ensures",
+      "description": "Los argumentos reales contradicen la propiedad del callee.",
+      "guidance": "Consulta el código y el detalle del diagnóstico de Ábada."
+    },
+    {
+      "code": "E0210",
+      "origin": "abada",
+      "severity": "error",
+      "title": "propiedad duplicada",
+      "description": "Dos propiedades comparten el mismo nombre.",
+      "guidance": "Consulta el código y el detalle del diagnóstico de Ábada."
+    },
+    {
+      "code": "E0211",
+      "origin": "abada",
+      "severity": "error",
+      "title": "resultado` sobre un retorno no descargable",
+      "description": "La postcondición usa `resultado` en un retorno no escalar Exact.",
+      "guidance": "Consulta el código y el detalle del diagnóstico de Ábada."
+    },
+    {
+      "code": "E0301",
+      "origin": "abada",
+      "severity": "error",
+      "title": "unidades incompatibles",
+      "description": "La operación combina unidades incompatibles.",
+      "guidance": "Consulta el código y el detalle del diagnóstico de Ábada."
+    },
+    {
+      "code": "E0401",
+      "origin": "abada",
+      "severity": "error",
+      "title": "dimensiones no unificables",
+      "description": "Las dimensiones de matrices/tensores no pueden reconciliarse.",
+      "guidance": "Consulta el código y el detalle del diagnóstico de Ábada."
+    },
+    {
+      "code": "E0402",
+      "origin": "abada",
+      "severity": "error",
+      "title": "dimensión fuera del alcance lineal v0.1",
+      "description": "Falta una cota lineal requerida para la dimensión.",
+      "guidance": "Consulta el código y el detalle del diagnóstico de Ábada."
+    },
+    {
+      "code": "E0403",
+      "origin": "abada",
+      "severity": "error",
+      "title": "índice fuera de rango (base 1)",
+      "description": "Índice literal fuera de `1..R` o `1..C`.",
+      "guidance": "Consulta el código y el detalle del diagnóstico de Ábada."
+    },
+    {
+      "code": "E0501",
+      "origin": "abada",
+      "severity": "error",
+      "title": "intervalo fuera del rango del destino",
+      "description": "El intervalo demostrado no cabe en el tipo destino.",
+      "guidance": "Consulta el código y el detalle del diagnóstico de Ábada."
+    },
+    {
+      "code": "E0601",
+      "origin": "abada",
+      "severity": "error",
+      "title": "divisor posiblemente nulo",
+      "description": "El intervalo del divisor contiene cero sin manejo explícito.",
+      "guidance": "Consulta el código y el detalle del diagnóstico de Ábada."
+    },
+    {
+      "code": "E0602",
+      "origin": "abada",
+      "severity": "error",
+      "title": "raíz de posiblemente negativo",
+      "description": "El argumento de raíz podría ser negativo.",
+      "guidance": "Consulta el código y el detalle del diagnóstico de Ábada."
+    },
+    {
+      "code": "E0701",
+      "origin": "abada",
+      "severity": "error",
+      "title": "mezcla implícita de universos",
+      "description": "Se mezclan valores Exact y Approx sin conversión explícita.",
+      "guidance": "Consulta el código y el detalle del diagnóstico de Ábada."
+    },
+    {
+      "code": "E0702",
+      "origin": "abada",
+      "severity": "error",
+      "title": "no representable en el destino",
+      "description": "Error de runtime al convertir un valor Approx a Exact.",
+      "guidance": "Consulta el código y el detalle del diagnóstico de Ábada."
+    },
+    {
+      "code": "E0710",
+      "origin": "abada",
+      "severity": "error",
+      "title": "obligación assume incumplida",
+      "description": "Error de runtime: la obligación de terminación/`assume` no se cumplió.",
+      "guidance": "Consulta el código y el detalle del diagnóstico de Ábada."
+    },
+    {
+      "code": "E0801",
+      "origin": "abada",
+      "severity": "error",
+      "title": "presupuesto de memoria estática excedido",
+      "description": "Los tipos globales superan el límite estático.",
+      "guidance": "Consulta el código y el detalle del diagnóstico de Ábada."
+    },
+    {
+      "code": "E0802",
+      "origin": "abada",
+      "severity": "error",
+      "title": "datos externos incompatibles",
+      "description": "El archivo de datos no coincide con dimensiones, escala o rangos.",
+      "guidance": "Consulta el código y el detalle del diagnóstico de Ábada."
+    },
+    {
+      "code": "E0803",
+      "origin": "abada",
+      "severity": "error",
+      "title": "intervalo imposible (lo > hi)",
+      "description": "El extremo inferior supera al superior.",
+      "guidance": "Consulta el código y el detalle del diagnóstico de Ábada."
+    },
+    {
+      "code": "E0804",
+      "origin": "abada",
+      "severity": "error",
+      "title": "el denominador del intervalo contiene al cero",
+      "description": "La división de intervalos no tiene denominador acotado lejos de cero.",
+      "guidance": "Consulta el código y el detalle del diagnóstico de Ábada."
+    },
+    {
+      "code": "E0805",
+      "origin": "abada",
+      "severity": "error",
+      "title": "división de intervalos sin escala explícita",
+      "description": "Falta declarar la escala del cociente.",
+      "guidance": "Consulta el código y el detalle del diagnóstico de Ábada."
+    },
+    {
+      "code": "E0806",
+      "origin": "abada",
+      "severity": "error",
+      "title": "el modelo no es derivable",
+      "description": "El cuerpo no cumple la forma de modelo derivable admitida.",
+      "guidance": "Consulta el código y el detalle del diagnóstico de Ábada."
+    },
+    {
+      "code": "E0807",
+      "origin": "abada",
+      "severity": "error",
+      "title": "la derivada apunta fuera del modelo",
+      "description": "Parámetro o aridad de la derivada no coincide con el modelo.",
+      "guidance": "Consulta el código y el detalle del diagnóstico de Ábada."
+    },
+    {
+      "code": "E0808",
+      "origin": "abada",
+      "severity": "error",
+      "title": "operación no derivable simbólicamente",
+      "description": "La expresión contiene una operación fuera del subconjunto derivable.",
+      "guidance": "Consulta el código y el detalle del diagnóstico de Ábada."
+    },
+    {
+      "code": "E0900",
+      "origin": "abada",
+      "severity": "error",
+      "title": "error de sintaxis",
+      "description": "El parser de Ábada rechazó la sintaxis del módulo generado.",
+      "guidance": "Consulta el código y el detalle del diagnóstico de Ábada."
+    },
+    {
+      "code": "E0902",
+      "origin": "abada",
+      "severity": "error",
+      "title": "operandos booleanos requeridos",
+      "description": "and`, `or` o `not` recibió un operando que no es Boolean.",
+      "guidance": "Consulta el código y el detalle del diagnóstico de Ábada."
+    },
+    {
+      "code": "E0903",
+      "origin": "abada",
+      "severity": "error",
+      "title": "código de carácter fuera de rango",
+      "description": "char(n)` no está demostrado dentro del rango de byte `0..255`.",
+      "guidance": "Consulta el código y el detalle del diagnóstico de Ábada."
+    },
+    {
+      "code": "E9990",
+      "origin": "abada",
+      "severity": "error",
+      "title": "no implementado en el prototipo",
+      "description": "La operación existe en la especificación de Ábada pero no en esa versión.",
+      "guidance": "Consulta el código y el detalle del diagnóstico de Ábada."
+    },
+    {
+      "code": "W0100",
+      "origin": "durero",
+      "severity": "warning",
+      "description": "Una palabra parece una palabra clave mal escrita.",
+      "guidance": "Sugerencia no bloqueante; confirma si querías usar esa keyword."
+    },
+    {
+      "code": "W0101",
+      "origin": "durero",
+      "severity": "warning",
+      "description": "Una figura referencia un archivo que no existe.",
+      "guidance": "Se emite el rótulo sin imagen; corrige `source` o añade el archivo."
+    },
+    {
+      "code": "W0200",
+      "origin": "durero",
+      "severity": "warning",
+      "description": "durero fmt --check` detecta cambios de formato pendientes.",
+      "guidance": "Sale con estado no-cero para que CI o pre-commit pueda detener el commit."
+    }
+  ]
+}

@@ -47,7 +47,7 @@ Inventario observado en `durero-cli` v0.1.0, contrastado con la superficie de
 | Grupo | Comandos / opciones |
 |---|---|
 | Compilar | `durero <archivo.dur>`; `--html`, `--no-pdf`, `--epub`, `--out <dir>`, `--ttf <fuente>` |
-| Verificar / inspeccionar | `check`, `--check`, `--stats`, `--timings`, `--typography-report`, `pdfinfo [--tounicode]` |
+| Verificar / inspeccionar | `check`, `--check`, `--stats`, `--timings`, `--typography-report`, `pdfinfo [--tounicode]`, `diagnostics [--format human|json]` |
 | Edición | `fmt [--check]`, `watch [--interval] [--times]`, `serve [--port] [--interval]`, `lsp` |
 | Proyectos / presentación | `init [dir]`, `--theme light|dark`, `--page-size A4|A5|B5`, `--margin <pt>`, `--embed`, `--no-color`, `--format human|json` |
 | Ayuda / versión | `--help` / `-h`; `--version` / `-V` |

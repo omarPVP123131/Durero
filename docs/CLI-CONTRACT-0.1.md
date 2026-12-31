@@ -28,6 +28,21 @@ texto detallado puede cambiar. Los códigos `E` que se exponen al usuario están
 asociados a la versión fijada de Ábada. No se reutiliza un identificador con un
 significado diferente.
 
+## Catálogo de diagnósticos
+
+`durero diagnostics` imprime la referencia legible de diagnósticos. Con
+`durero diagnostics --format json` escribe en stdout un único objeto de catálogo
+JSON v1, útil para integraciones y tooling. El archivo exportado es
+[`diagnostics.json`](diagnostics.json) y ordena `diagnostics` por código.
+
+El objeto incluye `schema_version`, `catalog`, `compatibility`, la versión y
+commit fijados de Ábada y el arreglo `diagnostics`. Cada entrada tiene `code`,
+`origin` (`durero` o `abada`), `severity`, `description` y `guidance`; los
+códigos de Ábada incluyen además `title`. Los identificadores y su significado
+son estables para `0.1.x`; el texto de mensajes concretos de una compilación no
+lo es. `docs/DIAGNOSTICS.md` es la referencia humana de origen y CI comprueba
+que el JSON exportado esté sincronizado con ella y con el lock de Ábada.
+
 ## Reportes JSON, esquema v1
 
 `--format human|json` selecciona formato para compilación, `check` y `pdfinfo`.
