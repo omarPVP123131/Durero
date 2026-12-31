@@ -127,7 +127,7 @@
 | VER-19 | Verificación de `{ref}`: referencias rotas → error | hecho (D0900 con span de origen en todos los bloques con texto en línea, incluidas cabeceras/captions de figura) |
 | VER-20 | Verificación de etiquetas duplicadas | hecho (Sprint 1, v0.0.3) |
 | VER-21 | Comprobación de figuras: aviso si falta el archivo | hecho (Sprint 1, v0.0.3) |
-| VER-22 | `assert` sobre cadenas (texto) con predicados `len()`, `contiene()` | pendiente |
+| VER-22 | `assert` sobre cadenas (texto) con predicados `len()`, `contiene()` | hecho (literales con escapes; longitud en puntos de código Unicode y búsqueda de subcadena sensible a mayúsculas; argumentos dinámicos producen `D0120`) |
 | VER-23 | Verificación de totales en tablas (`row_sum`/`col_sum`) | pendiente |
 | VER-24 | Informe de verificación embebido en el PDF (apéndice opcional) | pendiente |
 

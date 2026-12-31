@@ -39,8 +39,8 @@
       "code": "D0120",
       "origin": "durero",
       "severity": "error",
-      "description": "Un `assert` no produjo un Boolean o falló al evaluarse.",
-      "guidance": "Haz que la condición sea booleana y que las referencias existan."
+      "description": "Un `assert` no produjo un Boolean, falló al evaluarse o usó mal `len()`/`contiene()` (aridad incorrecta o argumento no literal).",
+      "guidance": "Haz que la condición sea booleana; `len(\"texto\")` y `contiene(\"texto\", \"parte\")` requieren sus argumentos literales."
     },
     {
       "code": "D0121",

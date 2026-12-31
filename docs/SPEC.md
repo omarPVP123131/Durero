@@ -270,6 +270,7 @@ end
 Los contratos múltiples del bloque deben llevar nombre para separar sus expresiones sin ambigüedad. Se evalúan todos; si cualquiera es falso, se bloquea la emisión y `D0210` cita cada contrato falso por separado. El bloque histórico con una única condición (nombrada o sin nombre) conserva la unión de sus líneas con espacios.
 
 - La condición es una **expresión booleana en Ábada** (`=`, `/=`, `<`, `<=`, `>`, `>=`, `and`, `or`, `not`). La igualdad es `=` — el operador propio de Ábada; no existe `==`.
+- Para aserciones de texto se admiten `len("literal")` y `contiene("texto", "parte")`. Los argumentos deben ser literales entre comillas dobles, con escapes `\`, `\"`, `\n`, `\r`, `\t`, `\0` y `\u{hex}`. `len` cuenta puntos de código Unicode (no bytes ni grafemas); `contiene` busca una subcadena sensible a mayúsculas. Ambos predicados se reducen durante la síntesis a números/booleanos, por lo que no admiten variables ni expresiones como argumentos.
 - Los nombres son las `const` y las `function` sin parámetros del documento, escritas sin `()`.
 - Se evalúa en tiempo de compilación con los valores que Ábada calculó. **Si es falso, el documento no se produce** (`D0210`) — ni HTML ni PDF.
 - Un contrato es una *comprobación*, no una demostración. La prueba estática (`property` de Ábada) es una capa posterior y opcional.
@@ -478,7 +479,7 @@ assert total > subtotal
 | `D0101` | Ábada rechazó el módulo sintetizado o un import de usuario: el `E0xxx` apunta al `.dur` o al `.aba` original, respectivamente |
 | `D0110` | una interpolación no se pudo evaluar |
 | `D0111` | `{x}` no existe, o es una función con parámetros |
-| `D0120` | un contrato no evalúa a Boolean |
+| `D0120` | un contrato no evalúa a Boolean o usa `len()`/`contiene()` con argumentos no literales o aridad incorrecta |
 | `D0121` | un `assert tipo` no tiene una forma Decimal válida, un destino tipado o un destino sin parámetros |
 | `D0210` | **contrato editorial violado → no se emite documento**; cita el contrato por su nombre si lo tiene (`assert nombre: condición`) |
 | `D0211` | **contrato de tipo de forma violado → no se emite documento**; muestra forma esperada y shape obtenido |

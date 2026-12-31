@@ -99,6 +99,9 @@ pub enum VerifyOutcome {
 }
 
 pub fn verify(doc: &Document, syn: &Synthesis, dur_path: &str, work_dir: &Path) -> VerifyOutcome {
+    if let Some(error) = syn.string_predicate_errors.first() {
+        return eval_error("D0120", error.message.clone(), Some(error.dur_line));
+    }
     let _workdir = match AbadaWorkdir::create(work_dir) {
         Ok(workdir) => workdir,
         Err(e) => return eval_error("D0100", e, None),
@@ -647,6 +650,54 @@ mod tests {
         let outcome = verify(&document, &synthesis, "t.dur", &work);
         let _ = fs::remove_dir_all(work);
         outcome
+    }
+
+    #[test]
+    fn process_adapter_evaluates_literal_string_predicates_in_contracts() {
+        let src = r#"title T
+
+assert
+longitud: len("áé") = 2
+subcadena: contiene("Durero", "rero")
+end
+"#;
+        match verify_fixture("string-predicates", src) {
+            VerifyOutcome::Ok(result) => {
+                assert_eq!(result.contract_results.len(), 2);
+                assert!(result.contract_results.iter().all(|contract| contract.ok));
+                assert_eq!(result.contract_results[0].name.as_deref(), Some("longitud"));
+                assert_eq!(
+                    result.contract_results[1].name.as_deref(),
+                    Some("subcadena")
+                );
+            }
+            VerifyOutcome::EvalError { code, msg, .. } => panic!("EvalError {code}: {msg}"),
+            VerifyOutcome::Rejected { raw, .. } => panic!("rejected: {raw}"),
+            other => panic!(
+                "los predicados de texto literales debieron ser verdaderos: {:?}",
+                std::mem::discriminant(&other)
+            ),
+        }
+    }
+
+    #[test]
+    fn malformed_string_predicate_reports_d0120_at_assert_line() {
+        let src = r#"title T
+
+assert texto: contiene("Durero")
+"#;
+        match verify_fixture("string-predicate-invalid", src) {
+            VerifyOutcome::EvalError {
+                code,
+                msg,
+                dur_line,
+            } => {
+                assert_eq!(code, "D0120");
+                assert!(msg.contains("dos literales"));
+                assert_eq!(dur_line, Some(3));
+            }
+            _ => panic!("la aridad incorrecta debe producir D0120"),
+        }
     }
 
     #[test]

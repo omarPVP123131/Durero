@@ -50,6 +50,12 @@ pub struct DeclaredRange {
     pub dur_line: u32,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct StringPredicateError {
+    pub message: String,
+    pub dur_line: u32,
+}
+
 #[derive(Clone, Debug)]
 pub struct Synthesis {
     pub module: String,
@@ -58,6 +64,7 @@ pub struct Synthesis {
     pub interps: Vec<Interpolation>,
     pub contracts: Vec<Contract>,
     pub type_contracts: Vec<TypeShapeContract>,
+    pub string_predicate_errors: Vec<StringPredicateError>,
     pub declared_ranges: Vec<DeclaredRange>,
     /// por cada línea (1-based) del `.aba` sintetizado: línea del `.dur`.
     /// 0 = línea de infraestructura (cabecera, separadores…).
@@ -160,6 +167,141 @@ fn call_transform(expr: &str, zero_arg: &BTreeSet<String>) -> String {
         i += 1;
     }
     out
+}
+
+fn parse_string_literal(chars: &[char], at: usize) -> Result<(String, usize), String> {
+    if chars.get(at) != Some(&'"') {
+        return Err("el predicado de texto requiere argumentos entre comillas dobles".into());
+    }
+    let mut value = String::new();
+    let mut i = at + 1;
+    while i < chars.len() {
+        match chars[i] {
+            '"' => return Ok((value, i + 1)),
+            '\\' => {
+                i += 1;
+                match chars.get(i).copied() {
+                    Some('\\') => value.push('\\'),
+                    Some('"') => value.push('"'),
+                    Some('n') => value.push('\n'),
+                    Some('r') => value.push('\r'),
+                    Some('t') => value.push('\t'),
+                    Some('0') => value.push('\0'),
+                    Some('u') if chars.get(i + 1) == Some(&'{') => {
+                        let mut end = i + 2;
+                        while end < chars.len() && chars[end] != '}' {
+                            end += 1;
+                        }
+                        if end == chars.len() || end == i + 2 {
+                            return Err("escape Unicode inválido en literal de texto".into());
+                        }
+                        let digits: String = chars[i + 2..end].iter().collect();
+                        let scalar = u32::from_str_radix(&digits, 16)
+                            .ok()
+                            .and_then(char::from_u32)
+                            .ok_or_else(|| "escape Unicode inválido en literal de texto".to_string())?;
+                        value.push(scalar);
+                        i = end;
+                    }
+                    Some(_) => {
+                        return Err(
+                            "escape no soportado en literal de texto; válidos: barra inversa, comilla, n, r, t, 0 o u{…}"
+                                .into(),
+                        )
+                    }
+                    None => return Err("escape incompleto en literal de texto".into()),
+                }
+            }
+            c => value.push(c),
+        }
+        i += 1;
+    }
+    Err("literal de texto sin comilla de cierre".into())
+}
+
+fn skip_spaces(chars: &[char], mut at: usize) -> usize {
+    while chars.get(at).is_some_and(|c| c.is_whitespace()) {
+        at += 1;
+    }
+    at
+}
+
+/// Reduce los predicados literales de texto a expresiones numéricas/booleanas
+/// que el núcleo numérico de Ábada sí puede evaluar.
+fn lower_string_predicates(expr: &str) -> Result<String, String> {
+    let chars: Vec<char> = expr.chars().collect();
+    let mut out = String::with_capacity(expr.len());
+    let mut i = 0;
+    while i < chars.len() {
+        if chars[i] == '"' {
+            let start = i;
+            i += 1;
+            while i < chars.len() {
+                if chars[i] == '\\' {
+                    i = (i + 2).min(chars.len());
+                } else if chars[i] == '"' {
+                    i += 1;
+                    break;
+                } else {
+                    i += 1;
+                }
+            }
+            out.extend(chars[start..i].iter());
+            continue;
+        }
+        if chars[i].is_alphabetic() || chars[i] == '_' {
+            let start = i;
+            while i < chars.len() && (chars[i].is_alphanumeric() || chars[i] == '_') {
+                i += 1;
+            }
+            let identifier: String = chars[start..i].iter().collect();
+            let open = skip_spaces(&chars, i);
+            let prev = start
+                .checked_sub(1)
+                .and_then(|index| chars.get(index))
+                .copied();
+            if matches!(identifier.as_str(), "len" | "contiene")
+                && chars.get(open) == Some(&'(')
+                && !matches!(prev, Some('.') | Some('\''))
+            {
+                let first_at = skip_spaces(&chars, open + 1);
+                let (first, after_first) = parse_string_literal(&chars, first_at)?;
+                let after_first = skip_spaces(&chars, after_first);
+                if identifier == "len" {
+                    if chars.get(after_first) != Some(&')') {
+                        return Err(
+                            r#"len() requiere exactamente un literal de texto: len("texto")"#
+                                .into(),
+                        );
+                    }
+                    out.push_str(&first.chars().count().to_string());
+                    i = after_first + 1;
+                } else {
+                    if chars.get(after_first) != Some(&',') {
+                        return Err(r#"contiene() requiere dos literales de texto: contiene("texto", "parte")"#.into());
+                    }
+                    let second_at = skip_spaces(&chars, after_first + 1);
+                    let (second, after_second) = parse_string_literal(&chars, second_at)?;
+                    let close = skip_spaces(&chars, after_second);
+                    if chars.get(close) != Some(&')') {
+                        return Err(r#"contiene() requiere exactamente dos literales de texto: contiene("texto", "parte")"#.into());
+                    }
+                    out.push_str(if first.contains(&second) {
+                        "true"
+                    } else {
+                        "false"
+                    });
+                    i = close + 1;
+                }
+            } else {
+                out.push_str(&identifier);
+            }
+            continue;
+        }
+        out.push(chars[i]);
+        i += 1;
+    }
+    Ok(out)
 }
 
 fn push_interp(interps: &mut Vec<Interpolation>, name: String, line: u32) {
@@ -324,6 +466,7 @@ pub fn synthesize(doc: &Document) -> Synthesis {
 
     let mut contracts: Vec<Contract> = Vec::new();
     let mut type_contracts: Vec<TypeShapeContract> = Vec::new();
+    let mut string_predicate_errors: Vec<StringPredicateError> = Vec::new();
 
     push_line(
         format!(
@@ -396,7 +539,17 @@ pub fn synthesize(doc: &Document) -> Synthesis {
             }
             let n = contracts.len();
             let fn_name = format!("_c_{}", n);
-            let aba_expr = call_transform(&a.expr.replace("==", "="), &zero_arg);
+            let lowered_expr = match lower_string_predicates(&a.expr) {
+                Ok(expr) => expr,
+                Err(message) => {
+                    string_predicate_errors.push(StringPredicateError {
+                        message,
+                        dur_line: a.span.line,
+                    });
+                    a.expr.clone()
+                }
+            };
+            let aba_expr = call_transform(&lowered_expr.replace("==", "="), &zero_arg);
             contracts.push(Contract {
                 n,
                 name: a.name.clone(),
@@ -447,6 +600,7 @@ pub fn synthesize(doc: &Document) -> Synthesis {
         interps,
         contracts,
         type_contracts,
+        string_predicate_errors,
         declared_ranges,
         line_map,
     }
@@ -456,6 +610,27 @@ pub fn synthesize(doc: &Document) -> Synthesis {
 mod tests {
     use super::*;
     use durero_doc as doc;
+
+    #[test]
+    fn string_predicates_lower_literals_and_unicode_to_abada_expressions() {
+        let expr = r#"len("áé") = 2 and contiene("Durero", "rero") and contiene("a\"b", "\"b")"#;
+        assert_eq!(
+            lower_string_predicates(expr).unwrap(),
+            "2 = 2 and true and true"
+        );
+        assert_eq!(lower_string_predicates(r#"len("len()")"#).unwrap(), "5");
+        assert_eq!(
+            lower_string_predicates(r#"contiene("Durero", "xyz")"#).unwrap(),
+            "false"
+        );
+    }
+
+    #[test]
+    fn string_predicates_require_string_literals_and_correct_arity() {
+        assert!(lower_string_predicates("len(value)").is_err());
+        assert!(lower_string_predicates(r#"contiene("texto")"#).is_err());
+        assert!(lower_string_predicates(r#"len("uno", "dos")"#).is_err());
+    }
 
     #[test]
     fn sintetiza_un_calc_y_sus_contratos() {
