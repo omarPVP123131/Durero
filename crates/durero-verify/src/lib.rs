@@ -97,9 +97,10 @@ pub fn verify(doc: &Document, syn: &Synthesis, dur_path: &str, work_dir: &Path) 
             None,
         );
     }
-    if let Err(e) = copy_imports(&source, &syn.module, dur_path, work_dir) {
-        return eval_error("D0100", e, None);
-    }
+    let imported_sources = match copy_imports(&source, &syn.module, dur_path, work_dir) {
+        Ok(imports) => imports,
+        Err(e) => return eval_error("D0100", e, None),
+    };
 
     let engine = match AbadaEngine::discover() {
         Ok(engine) => engine,
@@ -111,6 +112,11 @@ pub fn verify(doc: &Document, syn: &Synthesis, dur_path: &str, work_dir: &Path) 
         Err(CheckError::Rejected(mut diags)) => {
             let mut dur_lines = Vec::with_capacity(diags.len());
             for diagnostic in &mut diags {
+                if remap_imported_diagnostic(diagnostic, &imported_sources) {
+                    // 0 indica a la CLI que conserve el span nativo del `.aba`.
+                    dur_lines.push(0);
+                    continue;
+                }
                 let original = diagnostic.line.unwrap_or(0);
                 let line = original
                     .checked_sub(1)
@@ -275,12 +281,25 @@ fn unwrap_ok_result(value: String, return_shape: &str) -> String {
     inner.to_owned()
 }
 
+struct ImportedSource {
+    original: PathBuf,
+    copied: PathBuf,
+}
+
 /// Conserva la API local: `import a.b.*;` busca `a.aba` junto al `.dur`.
-fn copy_imports(source: &str, module: &str, dur_path: &str, work_dir: &Path) -> Result<(), String> {
+/// Devuelve el vínculo entre cada copia temporal y su fuente para reubicar
+/// diagnósticos de Ábada sin mostrar rutas de workdir que se borran al salir.
+fn copy_imports(
+    source: &str,
+    module: &str,
+    dur_path: &str,
+    work_dir: &Path,
+) -> Result<Vec<ImportedSource>, String> {
     let dur_dir = Path::new(dur_path)
         .parent()
         .map(Path::to_path_buf)
         .unwrap_or_else(|| PathBuf::from("."));
+    let mut copied = Vec::new();
     for import in imports_of(source) {
         let root = import.split('.').next().unwrap_or(&import);
         if root == "std" || root == module {
@@ -291,15 +310,56 @@ fn copy_imports(source: &str, module: &str, dur_path: &str, work_dir: &Path) -> 
             let text = fs::read_to_string(&src).map_err(|e| {
                 format!("no se pudo leer el módulo importado {}: {e}", src.display())
             })?;
-            fs::write(work_dir.join(format!("{root}.aba")), text).map_err(|e| {
+            let destination = work_dir.join(format!("{root}.aba"));
+            fs::write(&destination, text).map_err(|e| {
                 format!(
                     "no se pudo copiar el módulo importado {}: {e}",
                     src.display()
                 )
             })?;
+            copied.push(ImportedSource {
+                original: src,
+                copied: destination,
+            });
         }
     }
-    Ok(())
+    Ok(copied)
+}
+
+fn remap_imported_diagnostic(
+    diagnostic: &mut EngineDiagnostic,
+    imported_sources: &[ImportedSource],
+) -> bool {
+    let Some(imported) = imported_sources.iter().find(|imported| {
+        diagnostic
+            .detail
+            .contains(&imported.copied.to_string_lossy().to_string())
+    }) else {
+        return false;
+    };
+
+    let copied = imported.copied.to_string_lossy();
+    let original = imported.original.to_string_lossy().into_owned();
+    diagnostic.detail = diagnostic.detail.replace(copied.as_ref(), &original);
+    diagnostic.context = original;
+    if let Some((line, col)) = nested_parser_span(&diagnostic.detail) {
+        diagnostic.line = Some(line);
+        diagnostic.col = Some(col);
+    }
+    true
+}
+
+fn nested_parser_span(detail: &str) -> Option<(u32, u32)> {
+    for line in detail.lines() {
+        let Some(span) = line.trim().strip_prefix("--> parser:") else {
+            continue;
+        };
+        let (line, col) = span.split_once(':')?;
+        let line = line.parse().ok()?;
+        let col = col.split_whitespace().next()?.parse().ok()?;
+        return Some((line, col));
+    }
+    None
 }
 
 fn imports_of(source: &str) -> Vec<String> {
@@ -503,6 +563,45 @@ mod tests {
             VerifyOutcome::EvalError { code, msg, .. } => panic!("EvalError {code}: {msg}"),
             _ => panic!("Ábada debió rechazar la constante fuera de rango"),
         }
+    }
+
+    #[test]
+    fn import_error_points_to_original_aba_file_and_span() {
+        let source = "title T\n\ncalc\nimport utilx.*;\nend\n\nTexto de prueba.\n";
+        let (document, synthesis) = source_and_synthesis(source);
+        let root =
+            std::env::temp_dir().join(format!("durero-verify-import-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&root).unwrap();
+        let dur_path = root.join("t.dur");
+        let aba_path = root.join("utilx.aba");
+        let work = root.join("work");
+        fs::write(&dur_path, source).unwrap();
+        fs::write(
+            &aba_path,
+            "module utilx;\nexport function broken( -> Boolean is\nbegin\n    return true;\nend broken;\n",
+        )
+        .unwrap();
+
+        let result = verify(&document, &synthesis, dur_path.to_str().unwrap(), &work);
+        match result {
+            VerifyOutcome::Rejected {
+                diags, dur_lines, ..
+            } => {
+                assert_eq!(diags[0].code, "E0100");
+                assert_eq!(diags[0].context, aba_path.to_string_lossy());
+                assert_eq!(diags[0].line, Some(2));
+                assert_eq!(diags[0].col, Some(25));
+                assert_eq!(dur_lines[0], 0, "el span del import no pertenece al .dur");
+                assert!(diags[0]
+                    .detail
+                    .contains(&aba_path.to_string_lossy().to_string()));
+                assert!(!diags[0].detail.contains("/work/abada-"));
+            }
+            VerifyOutcome::EvalError { code, msg, .. } => panic!("EvalError {code}: {msg}"),
+            _ => panic!("Ábada debió rechazar la sintaxis del módulo importado"),
+        }
+        fs::remove_dir_all(root).unwrap();
     }
 
     #[test]

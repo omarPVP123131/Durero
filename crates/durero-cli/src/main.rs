@@ -1139,7 +1139,7 @@ fn run(
             dur_lines,
             raw: _,
         } => {
-            eprintln!("error[D0101]: el documento no verifica — Ábada rechazó los números\n");
+            eprintln!("error[D0101]: el documento no verifica — Ábada rechazó el módulo\n");
             for (d, dl) in diags.iter().zip(dur_lines.iter()) {
                 let mut out = d.render();
                 // el render de Ábada habla del módulo sintetizado; se ancla al .dur

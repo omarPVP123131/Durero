@@ -46,7 +46,7 @@ e `import` de la stdlib dentro de `calc` (§4, §6.2–§6.4, §12).
 **Qué hace `durero` con el archivo**
 
 1. lee las líneas; un error de sintaxis se detiene aquí → `D0900`;
-2. junta **todos** los bloques `calc` en un solo módulo Ábada y se lo entrega a Ábada; si Ábada lo rechaza, el diagnóstico lleva el código propio de Ábada y la línea del `.dur` (`D0101`, p. ej. `E0301`, `E0501`);
+2. junta **todos** los bloques `calc` en un módulo Ábada y resuelve los imports hermanos `.aba`; si Ábada rechaza el módulo sintetizado, `D0101` conserva el código `E0xxx` y reubica el span al `.dur`; si falla la sintaxis de un import de usuario, el span señala el archivo `.aba` original, no la copia temporal;
 3. llena cada hueco `{nombre}` con el valor que Ábada calculó y evalúa cada `assert`; **un contrato falso se detiene aquí** → `D0210`: no se produce documento;
 4. si todo pasa, escribe HTML y PDF con los valores demostrados en los huecos.
 
@@ -451,7 +451,7 @@ assert total > subtotal
 |---|---|
 | `D0900` | sintaxis del documento: palabra clave desconocida, bloque sin `end`, interpolación mal formada… |
 | `D0100` | fallo al preparar el módulo sintetizado (E/S) |
-| `D0101` | Ábada rechazó el módulo: el `E0xxx` se imprime contra la línea del `.dur` |
+| `D0101` | Ábada rechazó el módulo sintetizado o un import de usuario: el `E0xxx` apunta al `.dur` o al `.aba` original, respectivamente |
 | `D0110` | una interpolación no se pudo evaluar |
 | `D0111` | `{x}` no existe, o es una función con parámetros |
 | `D0120` | un contrato no evalúa a Boolean |

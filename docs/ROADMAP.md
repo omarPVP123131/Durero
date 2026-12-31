@@ -19,7 +19,7 @@
 |---|---|---:|---:|---:|---|
 | Ingeniería y calidad | ING | 24 | 20 | 1 | — |
 | Lenguaje `.dur` | LEN | 30 | 13 | 1 | — |
-| Verificación y contratos | VER | 24 | 10 | 0 | — |
+| Verificación y contratos | VER | 24 | 11 | 0 | — |
 | Tipografía y composición | TIP | 36 | 15 | 0 | 0002, 0003 |
 | Plantillas y sistemas de diseño | PLA | 24 | 12 | 0 | — |
 | Matemática | MAT | 20 | 10 | 0 | 0009 |
@@ -34,7 +34,7 @@
 | QA (fuzz, benchmarks, cobertura) | QA | 16 | 9 | 0 | — |
 | Documentación | DOC | 14 | 9 | 1 | — |
 | Gobernanza y versionado | GOB | 12 | 9 | 0 | — |
-| **Total** | | **340** | **168** | **2** | |
+| **Total** | | **340** | **169** | **2** | |
 
 ---
 
@@ -114,7 +114,7 @@
 | VER-06 | Ábada aislada por puerto; ejecutable oficial `--json`/`--exec` | hecho |
 | VER-07 | Determinismo byte a byte del PDF | hecho |
 | VER-08 | `0 transcripciones a mano` reportado por el binario | hecho |
-| VER-09 | Re-mapeo de errores del `import` de usuario al fichero `.aba` | pendiente |
+| VER-09 | Re-mapeo de errores del `import` de usuario al fichero `.aba` | hecho (span y ruta original, sin exponer workdir) |
 | VER-10 | Re-mapeo con **columna** y fragmento resaltado | pendiente |
 | VER-11 | Contratos sobre valores formateados (p. ej. `{x:2}`) | pendiente |
 | VER-12 | Contratos de tipo de forma: `assert tipo: x : Decimal<14,2>` | pendiente |

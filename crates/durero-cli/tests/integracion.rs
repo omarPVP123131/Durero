@@ -297,6 +297,38 @@ fn error_de_unidades_de_abada_rechaza_y_cita_el_dur() {
 }
 
 #[test]
+fn error_de_import_usuario_cita_el_archivo_aba_y_su_linea() {
+    let d = tmpdir("import-aba");
+    let f = d.join("doc.dur");
+    let imported = d.join("utilx.aba");
+    std::fs::write(
+        &f,
+        "title T\n\ncalc\nimport utilx.*;\nend\n\nTexto de prueba.\n",
+    )
+    .unwrap();
+    std::fs::write(
+        &imported,
+        "module utilx;\nexport function broken( -> Boolean is\nbegin\n    return true;\nend broken;\n",
+    )
+    .unwrap();
+
+    let out = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
+    assert!(!out.status.success());
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(err.contains("D0101"), "se esperaba D0101: {err}");
+    assert!(err.contains("E0100"), "se esperaba E0100: {err}");
+    assert!(
+        err.contains(&format!("{}:2:25", imported.display())),
+        "el span debe apuntar al `.aba` original: {err}"
+    );
+    assert!(
+        !err.contains("durero-work-"),
+        "no debe exponer una ruta temporal: {err}"
+    );
+    assert!(!d.join("doc.pdf").exists());
+}
+
+#[test]
 fn interpolacion_inexistente_da_d0111() {
     let d = tmpdir("d0111");
     let f = d.join("doc.dur");

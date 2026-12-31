@@ -49,7 +49,7 @@ La división es incremental: se extraen módulos cohesivos preservando APIs púb
 
 ## Integración de Ábada
 
-`durero-verify` es el puerto: acepta documento/síntesis y devuelve resultados y diagnósticos neutrales de Durero, sin exponer tipos de `abada_checker`. El adaptador concreto invoca el ejecutable oficial empaquetado como compañero de `durero` o seleccionado con `DURERO_ABADA_BIN`. Usa `--json` para validar, `--emit-json` para metadatos y `--exec` para valores/contratos. El instalador/CI valida el asset contra el lock antes de ejecutarlo.
+`durero-verify` es el puerto: acepta documento/síntesis y devuelve resultados y diagnósticos neutrales de Durero, sin exponer tipos de `abada_checker`. El adaptador concreto invoca el ejecutable oficial empaquetado como compañero de `durero` o seleccionado con `DURERO_ABADA_BIN`. Usa `--json` para validar, `--emit-json` para metadatos y `--exec` para valores/contratos. Los diagnósticos de imports hermanos `.aba` se traducen de la copia aislada al archivo original y conservan su span; las rutas temporales no escapan al CLI. El instalador/CI valida el asset contra el lock antes de ejecutarlo.
 
 Resolución del artefacto fijado:
 

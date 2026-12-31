@@ -29,7 +29,7 @@ asocian a la versión fijada de Ábada.
 | Código | Cuándo aparece | Qué revisar |
 |---|---|---|
 | `D0100` | No se pudo preparar el módulo o iniciar/usar `abada_checker` (I/O, protocolo, timeout o salida inválida). | Verifica permisos, espacio y `DURERO_ABADA_BIN`; reinstala el asset fijado si falta o se corrompió. |
-| `D0101` | Ábada rechazó el módulo sintetizado. | Lee el `E0xxx` interior y su span reubicado; corrige el bloque `calc` o sus datos. |
+| `D0101` | Ábada rechazó el módulo sintetizado o un módulo importado. | Lee el `E0xxx` interior; el span señala el `.dur` sintetizado o el `.aba` original del import, según corresponda. |
 | `D0110` | Una función usada como interpolación no pudo evaluarse. | Revisa dominio, rango y operaciones de la función indicada. |
 | `D0111` | La interpolación nombra un valor inexistente o una función con parámetros. | Declara el valor en `calc` o interpola una función sin argumentos. |
 | `D0120` | Un `assert` no produjo un Boolean o falló al evaluarse. | Haz que la condición sea booleana y que las referencias existan. |
