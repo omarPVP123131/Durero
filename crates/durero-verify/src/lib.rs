@@ -80,9 +80,11 @@ pub enum VerifyOutcome {
         dur_lines: Vec<u32>,
         raw: String,
     },
-    /// Un contrato editorial es falso → NO se emite.
+    /// Un contrato editorial es falso → NO se emite; conserva los valores
+    /// calculados para que `--trace-valores` pueda explicar el rechazo.
     ContractViolated {
         results: Vec<ContractResult>,
+        values: BTreeMap<String, String>,
     },
     /// La forma de tipo observada no coincide con un `assert tipo`.
     TypeContractViolated {
@@ -343,7 +345,7 @@ pub fn verify(doc: &Document, syn: &Synthesis, dur_path: &str, work_dir: &Path) 
         let _ = info;
     }
     if results.iter().any(|result| !result.ok) {
-        return VerifyOutcome::ContractViolated { results };
+        return VerifyOutcome::ContractViolated { results, values };
     }
 
     let _ = doc;
@@ -815,9 +817,10 @@ mod tests {
 
     #[test]
     fn assert_block_false_reports_all_named_contracts() {
-        let src = "title T\n\ncalc\ntype A = Decimal<4, 2> where 0.00 .. 99.99;\nconst a : A = 2.00;\nend\n\nassert\npositivo: a > 0.00\nfallido: a > 5.00\nend\n";
+        let src = "title T\n\ncalc\ntype A = Decimal<4, 2> where 0.00 .. 99.99;\nconst a : A = 2.00;\nend\n\nEl valor es {a}.\n\nassert\npositivo: a > 0.00\nfallido: a > 5.00\nend\n";
         match verify_fixture("assert-block-false", src) {
-            VerifyOutcome::ContractViolated { results } => {
+            VerifyOutcome::ContractViolated { results, values } => {
+                assert_eq!(values.get("a").map(String::as_str), Some("2.00"));
                 assert_eq!(results.len(), 2);
                 assert_eq!(results[0].name.as_deref(), Some("positivo"));
                 assert_eq!(results[1].name.as_deref(), Some("fallido"));
@@ -833,7 +836,7 @@ mod tests {
     fn process_adapter_rejects_false_editorial_contract() {
         let src = "title T\n\ncalc\ntype A = Decimal<3, 2> where 0.00 .. 100.00;\nconst a : A = 2.00;\nend\n\nassert falso: a > 5.00\n";
         match verify_fixture("contract", src) {
-            VerifyOutcome::ContractViolated { results } => {
+            VerifyOutcome::ContractViolated { results, .. } => {
                 assert_eq!(results.len(), 1);
                 assert_eq!(results[0].name.as_deref(), Some("falso"));
                 assert!(!results[0].ok);

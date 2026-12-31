@@ -114,6 +114,8 @@ resultado y `span` de origen (línea y columna, base 1). Los contratos booleanos
 admite estos campos adicionales; los consumidores deben ignorar campos que no
 reconozcan.
 
+Con `--trace-valores`, el reporte JSON agrega `oracle_values`: los valores que el verificador obtuvo del oráculo, ordenados por nombre, como objetos `{ "name", "value" }`. Sin la opción, el campo se omite. En formato humano, la traza se escribe a stderr e incluye los resultados de contratos; si un `assert` es falso, muestra los valores calculados antes del diagnóstico `D0210`. Si falla el contrato no se emite un reporte JSON de éxito; la traza queda en stderr junto al diagnóstico. La traza puede contener datos del documento; redirígela y compártela con cuidado. `--trace-valores` aplica a compile, `check`, `watch` y `serve`.
+
 `stats` solo aparece si se pidió `--stats`;
 `timings_ms` solo aparece si se pidió `--timings`. `stats` define `words` como
 palabras contadas en prosa de párrafos/encabezados/listas; los demás campos son

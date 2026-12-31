@@ -2525,6 +2525,73 @@ fn check_no_emite_artefactos() {
 }
 
 #[test]
+fn trace_valores_vuelca_el_oraculo_en_humano_y_en_json() {
+    let d = tmpdir("trace-values");
+    let f = d.join("doc.dur");
+    let src = "title T\n\ncalc\ntype C = Decimal<4, 2> where 0.00 .. 99.99;\nconst a : C = 2.00;\nend\n\nEl valor es {a}.\n\nassert positivo: a > 0.00\n";
+    std::fs::write(&f, src).unwrap();
+
+    let human = bin()
+        .arg(&f)
+        .arg("--check")
+        .arg("--trace-valores")
+        .output()
+        .unwrap();
+    assert!(
+        human.status.success(),
+        "{}",
+        String::from_utf8_lossy(&human.stderr)
+    );
+    let stderr = String::from_utf8_lossy(&human.stderr);
+    assert!(stderr.contains("[trace-valores]"), "{stderr}");
+    assert!(stderr.contains("a = 2.00"), "{stderr}");
+    assert!(stderr.contains("contrato «positivo»"), "{stderr}");
+
+    let json = bin()
+        .arg(&f)
+        .arg("--check")
+        .arg("--trace-valores")
+        .arg("--format")
+        .arg("json")
+        .output()
+        .unwrap();
+    assert!(
+        json.status.success(),
+        "{}",
+        String::from_utf8_lossy(&json.stderr)
+    );
+    let stdout = String::from_utf8(json.stdout).unwrap();
+    assert_json_object(&stdout);
+    assert!(
+        stdout.contains(r#""oracle_values":[{"name":"a","value":"2.00"}]"#),
+        "{stdout}"
+    );
+
+    let failing = d.join("failing.dur");
+    std::fs::write(
+        &failing,
+        src.replace("assert positivo: a > 0.00", "assert positivo: a > 3.00"),
+    )
+    .unwrap();
+    let failed = bin()
+        .arg(&failing)
+        .arg("--check")
+        .arg("--trace-valores")
+        .arg("--format")
+        .arg("json")
+        .output()
+        .unwrap();
+    assert!(!failed.status.success());
+    assert!(
+        failed.stdout.is_empty(),
+        "no se emite reporte de éxito en fallo"
+    );
+    let failed_stderr = String::from_utf8_lossy(&failed.stderr);
+    assert!(failed_stderr.contains("a = 2.00"), "{failed_stderr}");
+    assert!(failed_stderr.contains("FALSO"), "{failed_stderr}");
+}
+
+#[test]
 fn diagnostics_exporta_catalogo_json_versionado_y_completo() {
     let out = bin()
         .arg("diagnostics")
@@ -2588,6 +2655,10 @@ fn reportes_json_v1_compilacion_check_y_pdfinfo() {
     assert_eq!(compile.status.code(), Some(0));
     let compile_json = String::from_utf8(compile.stdout).unwrap();
     assert_json_object(&compile_json);
+    assert!(
+        !compile_json.contains("oracle_values"),
+        "campo opt-in: {compile_json}"
+    );
     assert!(
         compile_json.contains("\"schema_version\":1"),
         "{compile_json}"

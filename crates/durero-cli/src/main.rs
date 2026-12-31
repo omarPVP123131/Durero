@@ -61,6 +61,7 @@ enum OutputFormat {
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    let trace_values = args.iter().any(|a| a == "--trace-valores");
     let template_file = args
         .iter()
         .position(|a| a == "--template-file")
@@ -142,7 +143,7 @@ fn main() {
         eprintln!(
             concat!("durero ", env!("CARGO_PKG_VERSION"), " — documentos verificados\n\n\
              uso: durero <archivo.dur> [--html | --no-pdf | --epub] [--out <dir>] [--template-file <archivo.durt>]\n\
-             flags: --check · --stats · --timings · --typography-report · --format human|json · --embed · --no-color · --theme light|dark · --page-size A4|A5|B5 · --margin <pt>\n\
+             flags: --check · --stats · --timings · --trace-valores · --typography-report · --format human|json · --embed · --no-color · --theme light|dark · --page-size A4|A5|B5 · --margin <pt>\n\
              · --ttf <fuente.ttf>   incrusta un subconjunto de la fuente en el PDF\n\
              · --template-file <archivo.durt>   valida y carga una plantilla personalizada\n\
              otros: durero init [dir] · durero check|fmt|watch|serve <archivo.dur> · durero diagnostics [--format json] · durero lsp · durero pdfinfo <archivo.pdf> [--tounicode] · durero --version\n\n\
@@ -183,6 +184,11 @@ fn main() {
         );
         std::process::exit(EXIT_OK);
     }
+    if trace_values && ["diagnostics", "pdfinfo", "init", "fmt", "lsp"].contains(&args[0].as_str())
+    {
+        eprintln!("durero: --trace-valores solo aplica al compilar, check, watch o serve un documento .dur");
+        std::process::exit(EXIT_USAGE);
+    }
     if args[0] == "diagnostics" {
         let valid_args = args.len() == 1
             || (args.len() == 3
@@ -219,6 +225,7 @@ fn main() {
             a.iter().any(|x| x == "--timings"),
             a.iter().any(|x| x == "--stats"),
             a.iter().any(|x| x == "--typography-report"),
+            a.iter().any(|x| x == "--trace-valores"),
             a.iter().any(|x| x == "--embed"),
             use_color(&a),
             a.iter()
@@ -367,6 +374,7 @@ assert total > 0.00
                 false,
                 false,
                 false,
+                trace_values,
                 false,
                 false,
                 Some(out_dir.clone()),
@@ -436,6 +444,7 @@ assert total > 0.00
                 false,
                 false,
                 false,
+                trace_values,
                 false,
                 false,
                 out_dir.clone(),
@@ -530,6 +539,7 @@ assert total > 0.00
         timings,
         stats,
         typor,
+        trace_values,
         embed,
         color,
         out_dir,
@@ -892,6 +902,45 @@ fn json_string(value: &str) -> String {
     out
 }
 
+fn trace_oracle_human(
+    values: &BTreeMap<String, String>,
+    contracts: &[verify::ContractResult],
+    type_contracts: &[verify::TypeContractResult],
+) {
+    eprintln!("[trace-valores] valores expuestos por el oráculo de Ábada:");
+    if values.is_empty() {
+        eprintln!("  (ninguno)");
+    }
+    for (name, value) in values {
+        eprintln!("  {name} = {value}");
+    }
+    for contract in contracts {
+        let name = contract
+            .name
+            .as_deref()
+            .map(|name| format!("«{name}»"))
+            .unwrap_or_else(|| contract.n.to_string());
+        eprintln!(
+            "  contrato {name} (línea {}): {}",
+            contract.dur_line,
+            if contract.ok { "verdadero" } else { "FALSO" }
+        );
+    }
+    for contract in type_contracts {
+        eprintln!(
+            "  assert tipo {}: {} -> {} ({})",
+            contract.target,
+            contract.expected_type,
+            contract.actual_shape,
+            if contract.ok {
+                "coincide"
+            } else {
+                "no coincide"
+            }
+        );
+    }
+}
+
 fn emit_report_json(
     command: &str,
     path: &str,
@@ -899,6 +948,7 @@ fn emit_report_json(
     timings_ms: &[(String, f64)],
     verified: &verify::Verified,
     syn: &synth::Synthesis,
+    trace_values: bool,
 ) {
     let values_json = syn
         .interps
@@ -962,6 +1012,21 @@ fn emit_report_json(
         format!("\"values\":[{}]", values_json),
         format!("\"contracts\":[{}]", contracts_json),
     ];
+    if trace_values {
+        let oracle_values = verified
+            .values
+            .iter()
+            .map(|(name, value)| {
+                format!(
+                    "{{\"name\":{},\"value\":{}}}",
+                    json_string(name),
+                    json_string(value)
+                )
+            })
+            .collect::<Vec<_>>()
+            .join(",");
+        fields.push(format!("\"oracle_values\":[{}]", oracle_values));
+    }
     if let Some(stats) = stats {
         fields.push(format!("\"stats\":{}", stats_json(stats)));
     }
@@ -1012,6 +1077,7 @@ fn run(
     timings: bool,
     stats: bool,
     typor: bool,
+    trace_values: bool,
     embed: bool,
     color: bool,
     out_dir: Option<PathBuf>,
@@ -1277,7 +1343,10 @@ fn run(
             eprintln!("El documento NO se emite.");
             return EXIT_DOCUMENT;
         }
-        verify::VerifyOutcome::ContractViolated { results } => {
+        verify::VerifyOutcome::ContractViolated { results, values } => {
+            if trace_values {
+                trace_oracle_human(&values, &results, &[]);
+            }
             eprintln!("error[D0210]: contrato editorial violado — el documento NO se emite\n");
             for r in results.iter().filter(|r| !r.ok) {
                 let label = match &r.name {
@@ -1293,6 +1362,9 @@ fn run(
             return EXIT_DOCUMENT;
         }
         verify::VerifyOutcome::TypeContractViolated { results } => {
+            if trace_values {
+                eprintln!("[trace-valores] no se ejecutaron valores: falló la forma de tipo antes del oráculo.");
+            }
             eprintln!(
                 "error[D0211]: contrato de tipo de forma violado — el documento NO se emite\n"
             );
@@ -1320,6 +1392,14 @@ fn run(
             return EXIT_DOCUMENT;
         }
     };
+
+    if trace_values && format == OutputFormat::Human {
+        trace_oracle_human(
+            &verified.values,
+            &verified.contract_results,
+            &verified.type_contract_results,
+        );
+    }
 
     if timings {
         report_time(
@@ -1397,7 +1477,15 @@ fn run(
             );
         }
         if format == OutputFormat::Json {
-            emit_report_json("check", path, stats_value, &timing_values, &verified, &syn);
+            emit_report_json(
+                "check",
+                path,
+                stats_value,
+                &timing_values,
+                &verified,
+                &syn,
+                trace_values,
+            );
         }
         return EXIT_OK;
     }
@@ -1463,6 +1551,7 @@ fn run(
                 &timing_values,
                 &verified,
                 &syn,
+                trace_values,
             );
         }
         return EXIT_OK;
@@ -1669,6 +1758,7 @@ fn run(
             &timing_values,
             &verified,
             &syn,
+            trace_values,
         );
     }
     EXIT_OK

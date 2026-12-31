@@ -123,7 +123,7 @@
 | VER-15 | Tiempo por capa (parse/synth/verify/pdf) en `--json` | hecho (`parse`, `synth`, `verify`, `total` siempre en compile/check; `html`, `pdf`, `epub` solo si se ejecutan) |
 | VER-16 | Múltiples contratos en bloque con `assert … end` | hecho (cabeceras `nombre:`, expresiones multilínea y spans por contrato) |
 | VER-17 | Diagnóstico con código estable exportable (tabla de códigos) | hecho (`durero diagnostics --format json`, catálogo v1 de códigos D/W y E fijados; sincronizado con `DIAGNOSTICS.md` en CI) |
-| VER-18 | Modo `--trace-valores` que vuelca el oráculo | pendiente |
+| VER-18 | Modo `--trace-valores` que vuelca el oráculo | hecho (traza a stderr en modo humano; `oracle_values` aditivo en JSON v1; conserva valores aun si falla un `assert`) |
 | VER-19 | Verificación de `{ref}`: referencias rotas → error | pendiente |
 | VER-20 | Verificación de etiquetas duplicadas | hecho (Sprint 1, v0.0.3) |
 | VER-21 | Comprobación de figuras: aviso si falta el archivo | hecho (Sprint 1, v0.0.3) |
