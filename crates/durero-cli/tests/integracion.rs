@@ -496,6 +496,26 @@ fn referencia_a_etiqueta_inexistente_es_d0900() {
 }
 
 #[test]
+fn referencia_rota_en_caption_de_figura_es_d0900_con_linea() {
+    let d = tmpdir("ref-figure-caption");
+    let f = d.join("doc.dur");
+    std::fs::write(
+        &f,
+        "title T\n\nfigure Figura\ncaption Véase {ref:fantasma}.\nend\n",
+    )
+    .unwrap();
+    let out = bin().arg(&f).arg("--check").output().unwrap();
+    assert!(!out.status.success());
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(err.contains("D0900"), "{err}");
+    assert!(
+        err.contains("doc.dur:4:"),
+        "span de la referencia rota: {err}"
+    );
+    assert!(err.contains("fantasma"), "{err}");
+}
+
+#[test]
 fn comando_matematico_desconocido_es_d0900() {
     let d = tmpdir("mathbad");
     let f = d.join("doc.dur");

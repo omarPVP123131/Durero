@@ -2366,7 +2366,7 @@ pub fn check_refs(doc: &Document, numbering: &Numbering) -> Option<ParseError> {
             if missing.is_none() && !numbering.labels.contains_key(label) {
                 *missing = Some(ParseError {
                     msg: format!(
-                        "referencia `{{ref:{label}}}` a una etiqueta inexistente (usa `label {label}` tras un encabezado o una ecuación)"
+                        "referencia `{{ref:{label}}}` a una etiqueta inexistente (usa `label {label}` tras un encabezado, una ecuación, un teorema o una figura)"
                     ),
                     span,
                     hint: None,
@@ -2415,6 +2415,14 @@ pub fn check_refs(doc: &Document, numbering: &Numbering) -> Option<ParseError> {
                     visit(it, &mut missing);
                 }
             }
+            Block::Figure(f) => {
+                if let Some(title) = &f.title {
+                    visit(title, &mut missing);
+                }
+                if let Some(caption) = &f.caption {
+                    visit(caption, &mut missing);
+                }
+            }
             _ => {}
         }
     }
@@ -2459,6 +2467,24 @@ mod tests {
         let error = parse("title T\n\nassert\nx > 0\nsegundo: x < 5\nend\n").unwrap_err();
         assert!(error.msg.contains("debe iniciar con `nombre:`"));
         assert_eq!(error.span.line, 4);
+    }
+
+    #[test]
+    fn referencias_en_titulo_y_caption_de_figura_se_validan_con_spans() {
+        let mut valid = parse(
+            "title T\n\nsection Intro\nlabel sec:intro\n\nfigure Figura {ref:sec:intro}\ncaption Véase {ref:sec:intro}.\nend\nlabel fig:uno\n",
+        )
+        .unwrap();
+        let numbering = number_document(&mut valid);
+        assert!(check_refs(&valid, &numbering).is_none());
+
+        let mut invalid =
+            parse("title T\n\nfigure Figura {ref:fantasma}\ncaption Véase {ref:otra}.\nend\n")
+                .unwrap();
+        let numbering = number_document(&mut invalid);
+        let error = check_refs(&invalid, &numbering).expect("ref en título no resuelta");
+        assert!(error.msg.contains("{ref:fantasma}"), "{}", error.msg);
+        assert_eq!(error.span.line, 3);
     }
 
     #[test]

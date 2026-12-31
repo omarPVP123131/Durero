@@ -132,11 +132,13 @@ label calc
 … como se vio en la sección {ref:calc} …
 ```
 
-- `label nombre` va en la línea siguiente a un encabezado o a una ecuación, en la
-  columna 1. El nombre admite letras, dígitos, `_`, `-` y `:` (`eq:compuesto`).
-- `{ref:nombre}` en la prosa se sustituye por el número de esa sección o ecuación.
-- Una referencia a una etiqueta inexistente es un error de sintaxis (`D0900`): el
-  documento no se emite.
+- `label nombre` va en la línea siguiente a un encabezado, ecuación o teorema,
+  o después de `end` en una figura, en la columna 1. El nombre admite letras,
+  dígitos, `_`, `-` y `:` (`eq:compuesto`).
+- `{ref:nombre}` en texto en línea (prosa, títulos, captions, tablas y listas)
+  se sustituye por el número del encabezado, ecuación, teorema o figura etiquetada.
+- Una referencia a una etiqueta inexistente es un error de sintaxis (`D0900`),
+  con el span de la marca; el documento no se emite.
 
 ---
 
