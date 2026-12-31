@@ -14,7 +14,9 @@ Código | Significado breve
 :----- | :--------------
 D0101 | Ábada rechazó el módulo o un import; revisa el código E, span y fragmento resaltado del .dur/.aba.
 D0120 | Un contrato assert no produjo un Boolean o no pudo evaluarse.
+D0121 | Un assert tipo tiene un tipo Decimal inválido, un destino inexistente o una función con parámetros.
 D0210 | Un contrato editorial assert evaluó a falso; la emisión se bloquea.
+D0211 | La forma de tipo no coincide con assert tipo; la emisión se bloquea.
 D0900 | Error estructural o de sintaxis en el documento .dur.
 D0901 | Una cita con clave no tiene entrada bibliográfica.
 W0100 | Posible error tipográfico en una palabra clave.

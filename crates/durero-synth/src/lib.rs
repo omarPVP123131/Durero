@@ -26,12 +26,21 @@ pub struct Contract {
 }
 
 #[derive(Clone, Debug)]
+pub struct TypeShapeContract {
+    pub n: usize,
+    pub target: String,
+    pub expected_type: String,
+    pub dur_line: u32,
+}
+
+#[derive(Clone, Debug)]
 pub struct Synthesis {
     pub module: String,
     pub source: String,
     /// nombres interpolados, con su línea en el .dur (primera aparición)
     pub interps: Vec<(String, u32)>,
     pub contracts: Vec<Contract>,
+    pub type_contracts: Vec<TypeShapeContract>,
     /// por cada línea (1-based) del `.aba` sintetizado: línea del `.dur`.
     /// 0 = línea de infraestructura (cabecera, separadores…).
     pub line_map: Vec<u32>,
@@ -240,6 +249,7 @@ pub fn synthesize(doc: &Document) -> Synthesis {
         };
 
     let mut contracts: Vec<Contract> = Vec::new();
+    let mut type_contracts: Vec<TypeShapeContract> = Vec::new();
 
     push_line(
         format!(
@@ -295,6 +305,20 @@ pub fn synthesize(doc: &Document) -> Synthesis {
     // 2) aserciones → funciones Boolean, mapeadas a la línea del assert.
     for block in &doc.blocks {
         if let Block::Assert(a) = block {
+            if a.name.as_deref() == Some("tipo") {
+                let (target, expected_type) = a
+                    .expr
+                    .split_once(':')
+                    .map(|(target, expected)| (target.trim(), expected.trim()))
+                    .unwrap_or(("", ""));
+                type_contracts.push(TypeShapeContract {
+                    n: type_contracts.len(),
+                    target: target.to_owned(),
+                    expected_type: expected_type.to_owned(),
+                    dur_line: a.span.line,
+                });
+                continue;
+            }
             let n = contracts.len();
             let fn_name = format!("_c_{}", n);
             let aba_expr = call_transform(&a.expr.replace("==", "="), &zero_arg);
@@ -345,6 +369,7 @@ pub fn synthesize(doc: &Document) -> Synthesis {
         source: lines.join("\n"),
         interps,
         contracts,
+        type_contracts,
         line_map,
     }
 }
@@ -369,6 +394,18 @@ mod tests {
         // line_map cubre todas las líneas emitidas (el conteo difiere si el fuente cierra sin \n final)
         assert!(syn.line_map.len() >= syn.source.lines().count() - 1);
         assert!(syn.line_map.iter().any(|l| *l > 0));
+    }
+
+    #[test]
+    fn assert_tipo_separa_metadatos_y_no_emite_funcion_boolean() {
+        let src = "title T\n\ncalc\nconst x : Decimal<14, 2> = 1.25;\nend\n\nassert tipo: x : Decimal<14,2>\n";
+        let d = doc::parse(src).unwrap();
+        let syn = synthesize(&d);
+        assert!(syn.contracts.is_empty());
+        assert_eq!(syn.type_contracts.len(), 1);
+        assert_eq!(syn.type_contracts[0].target, "x");
+        assert_eq!(syn.type_contracts[0].expected_type, "Decimal<14,2>");
+        assert!(!syn.source.contains("_c_0"));
     }
 
     #[test]

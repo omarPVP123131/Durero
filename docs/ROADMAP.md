@@ -117,7 +117,7 @@
 | VER-09 | Re-mapeo de errores del `import` de usuario al fichero `.aba` | hecho (span y ruta original, sin exponer workdir) |
 | VER-10 | Re-mapeo con **columna** y fragmento resaltado | hecho (línea, columna y caret en `.dur`/`.aba`) |
 | VER-11 | Contratos sobre valores formateados (p. ej. `{x:2}`) | pendiente |
-| VER-12 | Contratos de tipo de forma: `assert tipo: x : Decimal<14,2>` | pendiente |
+| VER-12 | Contratos de tipo de forma: `assert tipo: x : Decimal<14,2>` | hecho (escala verificada contra el shape `esc(s=…)` de Ábada; precisión/unidades/cotas no están en el protocolo) |
 | VER-13 | Contratos de rango documentados en el PDF como nota técnica | pendiente |
 | VER-14 | Salida `--json` con valores, contratos y spans | pendiente |
 | VER-15 | Tiempo por capa (parse/synth/verify/pdf) en `--json` | pendiente |

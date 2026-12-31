@@ -25,7 +25,7 @@ for flag in ("--port", "--interval", "--times", "--tounicode", "--help", "-h", "
 for flag in ("--html", "--no-pdf", "--epub", "--out", "--check", "--stats", "--timings", "--typography-report", "--embed", "--theme", "--page-size", "--margin", "--ttf", "--version", "--format"):
     assert flag in cli, f"opción CLI no cotejada: {flag}"
 assert "identificadores estables" in diagnostics
-assert all(code in diagnostics for code in ("D0101", "D0210", "D0900", "D0901", "W0100", "W0101", "W0200"))
+assert all(code in diagnostics for code in ("D0101", "D0121", "D0210", "D0211", "D0900", "D0901", "W0100", "W0101", "W0200"))
 assert "D/W conservan ID y significado" in doc
 contract = (root / "docs/CLI-CONTRACT-0.1.md").read_text(encoding="utf-8")
 for requirement in (

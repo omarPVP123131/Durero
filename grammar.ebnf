@@ -86,7 +86,8 @@ calc_line      = any-char, { any-char }, newline ;   (* cualquier línea hasta e
 
 assert_block   = "assert", ws1, [ contract_name, ":", ws1 ], inline_text, newline   (* una línea *)
                | "assert", newline, { assert_line }, "end", newline ;                (* bloque *)
-contract_name  = identifier ;   (* `assert presupuesto_cuadra: total = 1450.00`
+contract_name  = identifier ;   (* `tipo` reservado para el contrato de forma; p. ej.
+                                   `assert presupuesto_cuadra: total = 1450.00`;
                                    el nombre (opcional) aparece en el D0210 *)
 assert_line    = nonblank_line ;
 

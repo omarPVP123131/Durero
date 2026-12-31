@@ -808,7 +808,7 @@ fn collect_stats(
         lists,
         pages,
         interpolations: syn.interps.len(),
-        contracts: syn.contracts.len(),
+        contracts: syn.contracts.len() + syn.type_contracts.len(),
     }
 }
 
@@ -1182,6 +1182,22 @@ fn run(
             eprintln!("\nCorrige el valor, el cálculo o la aserción. El PDF no se genera.");
             return EXIT_DOCUMENT;
         }
+        verify::VerifyOutcome::TypeContractViolated { results } => {
+            eprintln!(
+                "error[D0211]: contrato de tipo de forma violado — el documento NO se emite\n"
+            );
+            for result in results.iter().filter(|result| !result.ok) {
+                eprintln!(
+                    "  · assert tipo ({}:{}): {} : {}  →  forma recibida {}",
+                    path, result.dur_line, result.target, result.expected_type, result.actual_shape
+                );
+                if let Some(snippet) = source_excerpt(path, result.dur_line, None) {
+                    eprintln!("{}", snippet);
+                }
+            }
+            eprintln!("\nAjusta el tipo declarado o la forma exigida.");
+            return EXIT_DOCUMENT;
+        }
         verify::VerifyOutcome::EvalError {
             code,
             msg,
@@ -1504,7 +1520,9 @@ fn run(
     if format == OutputFormat::Human {
         println!(
             "{} documento verificado: {} interpolación(es), {} contrato(s), 0 transcripciones a mano",
-            ok_tag, syn.interps.len(), syn.contracts.len()
+            ok_tag,
+            syn.interps.len(),
+            syn.contracts.len() + syn.type_contracts.len()
         );
     }
     let stats_value = if stats {

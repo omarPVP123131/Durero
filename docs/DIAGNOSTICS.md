@@ -36,7 +36,9 @@ asocian a la versión fijada de Ábada.
 | `D0110` | Una función usada como interpolación no pudo evaluarse. | Revisa dominio, rango y operaciones de la función indicada. |
 | `D0111` | La interpolación nombra un valor inexistente o una función con parámetros. | Declara el valor en `calc` o interpola una función sin argumentos. |
 | `D0120` | Un `assert` no produjo un Boolean o falló al evaluarse. | Haz que la condición sea booleana y que las referencias existan. |
+| `D0121` | Un `assert tipo` tiene una forma Decimal inválida, un destino inexistente o una función con parámetros. | Usa un identificador de constante o función sin parámetros y `Decimal<precisión, escala>`. |
 | `D0210` | Un contrato editorial `assert` evaluó a falso. | Corrige los datos o la condición; Durero bloquea la emisión por diseño. |
+| `D0211` | La forma de tipo del destino no coincide con `assert tipo`. | Ajusta el tipo exigido o el tipo declarado; Durero bloquea la emisión por diseño. |
 | `D0900` | Error de sintaxis, bloque, plantilla o referencia estructural del `.dur`. | Usa el contexto y la línea señalados; consulta `SPEC.md` y `grammar.ebnf`. |
 | `D0901` | `[@clave]` no tiene entrada `clave: …` en un bloque `references`. | Añade la entrada bibliográfica correspondiente. |
 | `D0902` | Un carácter o secuencia requiere shaping/posicionamiento Unicode aún no soportado (RTL, escritura compleja, marcas combinantes, selectores o secuencias emoji). | El PDF no se emite; usa una secuencia base compatible o espera el soporte de shaping previsto para Sprint 18. |

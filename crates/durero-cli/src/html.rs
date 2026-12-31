@@ -906,7 +906,7 @@ pub(super) fn render_html(
         }
     }
 
-    let contracts: Vec<String> = syn
+    let mut contracts: Vec<String> = syn
         .contracts
         .iter()
         .map(|c| match &c.name {
@@ -918,6 +918,13 @@ pub(super) fn render_html(
             None => format!("<li><code>{}</code></li>", html_escape(&c.expr)),
         })
         .collect();
+    contracts.extend(syn.type_contracts.iter().map(|contract| {
+        format!(
+            "<li><code>tipo: {} : {}</code></li>",
+            html_escape(&contract.target),
+            html_escape(&contract.expected_type)
+        )
+    }));
     let vars: Vec<String> = syn
         .interps
         .iter()

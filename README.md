@@ -81,7 +81,8 @@ Dos capas de contenido y una de forma:
   `table … end`, `figure … end`, marcas `**negrita**` `*cursiva*` `` `código` ``
   `[texto](url)`, `{valor}`, `{valor:,}`, `{ref:etiqueta}`, `$…$` y notas al pie `[^texto]`;
 - **bloques** — `calc … end` (**Ábada literal**, con `import` de la stdlib o de módulos
-  hermanos) y `assert [nombre:] condición` (contrato: si es falso, no hay documento);
+  hermanos) y `assert [nombre:] condición` (contrato: si es falso, no hay documento;
+  `assert tipo: x : Decimal<p, s>` verifica el shape decimal);
 - **forma** — `template article | magazine | apa | ieee | book` (§12 del SPEC).
 
 ## Plantillas editoriales

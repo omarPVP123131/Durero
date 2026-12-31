@@ -28,6 +28,16 @@ pub struct ContractResult {
     pub ok: bool,
 }
 
+#[derive(Debug)]
+pub struct TypeContractResult {
+    pub n: usize,
+    pub target: String,
+    pub expected_type: String,
+    pub actual_shape: String,
+    pub dur_line: u32,
+    pub ok: bool,
+}
+
 static NEXT_ABADA_WORKDIR: AtomicU64 = AtomicU64::new(0);
 
 struct AbadaWorkdir(PathBuf);
@@ -70,6 +80,10 @@ pub enum VerifyOutcome {
     /// Un contrato editorial es falso → NO se emite.
     ContractViolated {
         results: Vec<ContractResult>,
+    },
+    /// La forma de tipo observada no coincide con un `assert tipo`.
+    TypeContractViolated {
+        results: Vec<TypeContractResult>,
     },
     /// Fallo de evaluación o del adaptador de ejecución.
     EvalError {
@@ -150,6 +164,70 @@ pub fn verify(doc: &Document, syn: &Synthesis, dur_path: &str, work_dir: &Path) 
         Ok(functions) => functions,
         Err(e) => return eval_error("D0100", e, None),
     };
+
+    let mut type_results = Vec::with_capacity(syn.type_contracts.len());
+    for contract in &syn.type_contracts {
+        let expected_shape = match decimal_type_shape(&contract.expected_type) {
+            Some(shape) => shape,
+            None => {
+                return eval_error(
+                    "D0121",
+                    format!(
+                    "el contrato de tipo {} requiere una forma Decimal<precisión, escala> válida",
+                    contract.n
+                ),
+                    Some(contract.dur_line),
+                )
+            }
+        };
+        if !valid_identifier(&contract.target) {
+            return eval_error(
+                "D0121",
+                format!(
+                    "el destino del contrato de tipo {} debe ser un identificador",
+                    contract.n
+                ),
+                Some(contract.dur_line),
+            );
+        }
+        let function_name = getters.get(&contract.target).unwrap_or(&contract.target);
+        let info = match functions.get(function_name) {
+            Some(info) if info.arity == 0 => info,
+            Some(info) => {
+                return eval_error(
+                    "D0121",
+                    format!(
+                        "el destino {} del contrato de tipo requiere {} argumentos",
+                        contract.target, info.arity
+                    ),
+                    Some(contract.dur_line),
+                )
+            }
+            None => {
+                return eval_error(
+                    "D0121",
+                    format!(
+                        "el destino {} del contrato de tipo no existe o no tiene tipo exportado",
+                        contract.target
+                    ),
+                    Some(contract.dur_line),
+                )
+            }
+        };
+        type_results.push(TypeContractResult {
+            n: contract.n,
+            target: contract.target.clone(),
+            expected_type: contract.expected_type.clone(),
+            actual_shape: info.return_shape.clone(),
+            dur_line: contract.dur_line,
+            ok: info.return_shape == expected_shape,
+        });
+    }
+    if type_results.iter().any(|result| !result.ok) {
+        return VerifyOutcome::TypeContractViolated {
+            results: type_results,
+        };
+    }
 
     let mut values = BTreeMap::new();
     for (name, dur_line) in &syn.interps {
@@ -399,9 +477,15 @@ fn append_constant_getters(
     syn: &Synthesis,
 ) -> BTreeMap<String, String> {
     let constants = constant_types(&syn.source);
+    let mut requested = syn.interps.clone();
+    for contract in &syn.type_contracts {
+        if !requested.iter().any(|(name, _)| name == &contract.target) {
+            requested.push((contract.target.clone(), contract.dur_line));
+        }
+    }
     let mut getters = BTreeMap::new();
     let mut added = Vec::new();
-    for (index, (name, dur_line)) in syn.interps.iter().enumerate() {
+    for (index, (name, dur_line)) in requested.iter().enumerate() {
         let Some(ty) = constants.get(name) else {
             continue;
         };
@@ -472,6 +556,19 @@ fn valid_identifier(name: &str) -> bool {
     let mut chars = name.chars();
     matches!(chars.next(), Some(c) if c == '_' || c.is_alphabetic())
         && chars.all(|c| c == '_' || c.is_alphanumeric())
+}
+
+/// Ábada expone Decimal<precisión, escala> como forma escalar por escala;
+/// no incluye la precisión ni las cotas/unidades en el shape JSON.
+fn decimal_type_shape(ty: &str) -> Option<String> {
+    let inner = ty.trim().strip_prefix("Decimal<")?.strip_suffix('>')?;
+    let (precision, scale) = inner.split_once(',')?;
+    let precision: u32 = precision.trim().parse().ok()?;
+    let scale: u32 = scale.trim().parse().ok()?;
+    if precision == 0 || scale > precision {
+        return None;
+    }
+    Some(format!("esc(s={scale})"))
 }
 
 #[cfg(test)]
@@ -549,6 +646,41 @@ mod tests {
             VerifyOutcome::EvalError { code, msg, .. } => panic!("EvalError {code}: {msg}"),
             VerifyOutcome::Rejected { raw, .. } => panic!("rejected: {raw}"),
             VerifyOutcome::ContractViolated { .. } => panic!("contrato inesperadamente falso"),
+            VerifyOutcome::TypeContractViolated { .. } => {
+                panic!("contrato de tipo inesperadamente falso")
+            }
+        }
+    }
+
+    #[test]
+    fn type_contract_checks_decimal_shape_of_constant_and_function() {
+        let src = "title T\n\ncalc\ntype Money = Decimal<14, 2> where 0.00 .. 999999999999.99;\nconst x : Money = 1.25;\nexport function total() -> Money is\nbegin\n    return x;\nend total;\nend\n\nassert tipo: x : Decimal<14,2>\nassert tipo: total : Decimal<8, 2>\n";
+        match verify_fixture("type-ok", src) {
+            VerifyOutcome::Ok(result) => assert!(result.contract_results.is_empty()),
+            VerifyOutcome::EvalError { code, msg, .. } => panic!("EvalError {code}: {msg}"),
+            VerifyOutcome::Rejected { raw, .. } => panic!("rejected: {raw}"),
+            VerifyOutcome::ContractViolated { .. } => panic!("contrato boolean inesperado"),
+            VerifyOutcome::TypeContractViolated { results } => {
+                panic!("type contract failed: {results:?}")
+            }
+        }
+    }
+
+    #[test]
+    fn type_contract_rejects_a_different_decimal_scale() {
+        let src = "title T\n\ncalc\ntype Money = Decimal<14, 2> where 0.00 .. 999999999999.99;\nconst x : Money = 1.25;\nend\n\nassert tipo: x : Decimal<14,3>\n";
+        match verify_fixture("type-bad", src) {
+            VerifyOutcome::TypeContractViolated { results } => {
+                assert_eq!(results.len(), 1);
+                assert_eq!(results[0].expected_type, "Decimal<14,3>");
+                assert_eq!(results[0].actual_shape, "esc(s=2)");
+                assert!(!results[0].ok);
+            }
+            VerifyOutcome::EvalError { code, msg, .. } => panic!("EvalError {code}: {msg}"),
+            other => panic!(
+                "se esperaba una infracción de tipo, se obtuvo {:?}",
+                std::mem::discriminant(&other)
+            ),
         }
     }
 

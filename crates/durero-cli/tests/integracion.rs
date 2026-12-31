@@ -273,6 +273,33 @@ fn contrato_editorial_violado_bloquea_la_salida() {
 }
 
 #[test]
+fn contrato_de_tipo_violado_bloquea_la_emision_y_muestra_el_shape() {
+    let d = tmpdir("tipo-violado");
+    let f = d.join("doc.dur");
+    let src = "title Tipo\n\ncalc\ntype A = Decimal<8, 2> where 0.00 .. 999999.99;\nconst x : A = 2.00;\nend\n\nassert tipo: x : Decimal<8,1>\n";
+    std::fs::write(&f, src).unwrap();
+
+    let out = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
+    assert!(!out.status.success());
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(err.contains("D0211"), "se esperaba D0211: {}", err);
+    assert!(
+        err.contains("esc(s=2)"),
+        "debe mostrar el shape real: {}",
+        err
+    );
+    assert!(
+        err.contains("assert tipo"),
+        "debe citar el contrato: {}",
+        err
+    );
+    assert!(
+        !d.join("doc.pdf").exists(),
+        "no debe emitir PDF si falla el tipo"
+    );
+}
+
+#[test]
 fn error_de_unidades_de_abada_rechaza_y_cita_el_dur() {
     let d = tmpdir("unidades");
     let f = d.join("doc.dur");

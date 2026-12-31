@@ -242,7 +242,8 @@ assert presupuesto_cuadra: total = 1450.00
 ```
 
 La forma `assert nombre: condición` da **nombre al contrato**; el nombre es un identificador
-Ábada (`[A-Za-z_][A-Za-z0-9_]*`) y aparece en el diagnóstico y en la salida:
+Ábada (`[A-Za-z_][A-Za-z0-9_]*`) y aparece en el diagnóstico y en la salida. El nombre `tipo`
+queda reservado para `assert tipo: destino : Decimal<precisión, escala>` (ver abajo).
 
 ```text
 error[D0210]: contrato editorial violado — el documento NO se emite
@@ -265,6 +266,22 @@ end
 - Los nombres son las `const` y las `function` sin parámetros del documento, escritas sin `()`.
 - Se evalúa en tiempo de compilación con los valores que Ábada calculó. **Si es falso, el documento no se produce** (`D0210`) — ni HTML ni PDF.
 - Un contrato es una *comprobación*, no una demostración. La prueba estática (`property` de Ábada) es una capa posterior y opcional.
+
+### Contrato de forma de tipo
+
+La forma especial `assert tipo: nombre : Decimal<precisión, escala>` comprueba la forma
+estática publicada por Ábada para una constante o función sin parámetros:
+
+```text
+assert tipo: total : Decimal<14,2>
+```
+
+No evalúa el valor de `total`. La comprobación compara la forma escalar y la escala;
+Ábada representa `Decimal<14,2>` en `--emit-json` como `esc(s=2)`, por lo que no
+expone precisión, unidades ni cotas en este contrato. La precisión escrita documenta
+la intención, pero no se compara en esta versión. Los aliases se aceptan al resolverse
+al mismo shape. Una forma distinta produce `D0211` y bloquea la emisión; destino o tipo
+no verificable produce `D0121`.
 
 ---
 
@@ -455,7 +472,9 @@ assert total > subtotal
 | `D0110` | una interpolación no se pudo evaluar |
 | `D0111` | `{x}` no existe, o es una función con parámetros |
 | `D0120` | un contrato no evalúa a Boolean |
+| `D0121` | un `assert tipo` no tiene una forma Decimal válida, un destino tipado o un destino sin parámetros |
 | `D0210` | **contrato editorial violado → no se emite documento**; cita el contrato por su nombre si lo tiene (`assert nombre: condición`) |
+| `D0211` | **contrato de tipo de forma violado → no se emite documento**; muestra forma esperada y shape obtenido |
 | `D0901` | **cita sin referencia** (RFC-0004): una `[@clave]` sin entrada `clave: …` en ningún bloque `references … end`; el diagnóstico da la línea exacta y recuerda la forma de la entrada |
 
 El catálogo completo, incluidos los códigos de Ábada y avisos del CLI, está en [`DIAGNOSTICS.md`](DIAGNOSTICS.md) y se verifica en CI.
@@ -486,6 +505,7 @@ El catálogo completo, incluidos los códigos de Ábada y avisos del CLI, está 
 | 18 | citas | RFC-0004 (v1.1): `[@clave]` + bloque `references … end`; el estilo lo decide la plantilla (APA autor-año alfabético, IEEE `[n]` por aparición); clave inexistente → `D0901` |
 | 19 | PDF navegable | `/Info` (Title/Author/CreationDate/Producer), `/Outlines` por encabezado, `{ref}` y enlaces como anotaciones `/Link` (`/Dest` interno, `/URI` externo); `--embed` (data URI) y `--typography-report` son opciones del binario, no del lenguaje |
 | 20 | tipografía | TIP-11: control de la línea final huérfana (runt) en párrafos justificados; `--typography-report` informa sin alterar la salida |
+| 21 | contrato de tipo de forma | VER-12: `assert tipo: x : Decimal<14,2>` coteja escala contra el shape serializado por Ábada; la precisión/unidades/cotas aún no se exponen |
 
 ## 11. Fuera de la v1.0 (abierto, sin fecha)
 
