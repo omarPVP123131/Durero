@@ -369,7 +369,7 @@ end
 
 ### Citas, avisos y código literal
 
-El ejemplo completo está en [`ejemplos/bloques-semanticos.dur`](../ejemplos/bloques-semanticos.dur).
+El ejemplo completo está en [`examples/semantic-blocks.dur`](../examples/semantic-blocks.dur).
 
 ```dur
 quote
@@ -385,7 +385,7 @@ fn main() { println!("<texto literal>"); }
 end
 ```
 
-**Comprueba:** `durero check ejemplos/bloques-semanticos.dur` acepta los bloques. `quote` y `note` admiten párrafos y marcas ya existentes; `code` es literal, seguro y sin resaltado/ejecución. El terminador exacto `end` cierra cada bloque.
+**Comprueba:** `durero check examples/semantic-blocks.dur` acepta los bloques. `quote` y `note` admiten párrafos y marcas ya existentes; `code` es literal, seguro y sin resaltado/ejecución. El terminador exacto `end` cierra cada bloque.
 
 ## Revisar y emitir
 

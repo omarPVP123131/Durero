@@ -9,7 +9,7 @@ if [ ! -x "$BIN" ]; then
   cargo build --locked -p durero-cli
 fi
 
-count=$(find arnes/casos/ok arnes/casos/error qa/corpus -type f -name '*.dur' | wc -l | tr -d '[:space:]')
+count=$(find conformance/cases/valid conformance/cases/error qa/corpus -type f -name '*.dur' | wc -l | tr -d '[:space:]')
 if [ "$count" -lt 50 ]; then
   echo "corpus: se requieren al menos 50 documentos; encontrados $count" >&2
   exit 1

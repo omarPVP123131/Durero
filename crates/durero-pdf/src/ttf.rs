@@ -24,6 +24,8 @@ pub struct Ttf {
     pub descent: i16,
     pub num_glyphs: u16,
     num_h_metrics: u16,
+    /// Kerning legado `kern` formato 0, en unidades de la fuente.
+    kern_pairs: BTreeMap<(u16, u16), i16>,
     /// Flags de embedding de `OS/2`.
     fs_type: u16,
     /// `loca` formato corto (offsets/2) o largo
@@ -190,6 +192,10 @@ impl Ttf {
                 "ttf: embedding/subsetting prohibido por OS/2.fsType 0x{fs_type:04X}"
             ));
         }
+        let kern_pairs = tables
+            .get(b"kern")
+            .map(|(offset, length)| parse_kern_table(bytes, *offset, *length))
+            .unwrap_or_default();
         Ok(Ttf {
             data: bytes.to_vec(),
             tables,
@@ -198,6 +204,7 @@ impl Ttf {
             descent,
             num_glyphs,
             num_h_metrics,
+            kern_pairs,
             fs_type,
             loca_short,
         })
@@ -247,6 +254,14 @@ impl Ttf {
     pub fn char_em(&self, c: char) -> Option<f64> {
         self.char_advance(c)
             .map(|a| a as f64 / self.units_per_em as f64)
+    }
+
+    /// Kerning horizontal entre dos caracteres, en em (negative = closer).
+    pub fn kern_em(&self, left: char, right: char) -> f64 {
+        let (Some(left), Some(right)) = (self.glyph_id(left), self.glyph_id(right)) else {
+            return 0.0;
+        };
+        self.kern_pairs.get(&(left, right)).copied().unwrap_or(0) as f64 / self.units_per_em as f64
     }
 
     /// Glyph id para un carácter Unicode (subtablas `cmap` format 4 y 12).
@@ -615,6 +630,49 @@ fn validate_name_table(bytes: &[u8], offset: usize, length: usize) -> Tres<()> {
     Ok(())
 }
 
+fn parse_kern_table(data: &[u8], offset: usize, length: usize) -> BTreeMap<(u16, u16), i16> {
+    let mut pairs = BTreeMap::new();
+    let Some(end) = offset.checked_add(length).filter(|end| *end <= data.len()) else {
+        return pairs;
+    };
+    if length < 4 || u16::from_be_bytes([data[offset], data[offset + 1]]) != 0 {
+        return pairs;
+    }
+    let subtables = u16::from_be_bytes([data[offset + 2], data[offset + 3]]) as usize;
+    let mut pos = offset + 4;
+    for _ in 0..subtables {
+        if pos + 6 > end {
+            break;
+        }
+        let sub_len = u16::from_be_bytes([data[pos + 2], data[pos + 3]]) as usize;
+        let coverage = u16::from_be_bytes([data[pos + 4], data[pos + 5]]);
+        let Some(sub_end) = pos.checked_add(sub_len).filter(|sub_end| *sub_end <= end) else {
+            break;
+        };
+        let format = coverage >> 8;
+        let horizontal = coverage & 1 != 0;
+        if format == 0 && horizontal && sub_len >= 14 {
+            let pair_count = u16::from_be_bytes([data[pos + 6], data[pos + 7]]) as usize;
+            let pairs_start = pos + 14;
+            let required = pairs_start.saturating_add(pair_count.saturating_mul(6));
+            if required <= sub_end {
+                for index in 0..pair_count {
+                    let pair = pairs_start + index * 6;
+                    let left = u16::from_be_bytes([data[pair], data[pair + 1]]);
+                    let right = u16::from_be_bytes([data[pair + 2], data[pair + 3]]);
+                    let value = i16::from_be_bytes([data[pair + 4], data[pair + 5]]);
+                    pairs.insert((left, right), value);
+                }
+            }
+        }
+        if sub_len < 6 {
+            break;
+        }
+        pos = sub_end;
+    }
+    pairs
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -638,6 +696,7 @@ mod tests {
         assert_eq!(f.char_advance('o'), Some(1139));
         let em = f.char_em('A').unwrap();
         assert!((em - 1366.0 / 2048.0).abs() < 1e-9, "{}", em);
+        assert!(f.kern_em('A', 'V') < 0.0, "Liberation Sans AV kerning");
         // el glifo 'A' tiene contorno (glyf no vacío) y el espacio no
         let gid_a = f.glyph_id('A').unwrap();
         assert!(

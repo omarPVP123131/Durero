@@ -12,7 +12,7 @@ BIN="$DURERO_TARGET_DIR/debug/durero"
 OUT=$(mktemp -d /tmp/durero-bench-size.XXXXXX)
 trap 'rm -rf "$OUT"' EXIT
 total=0
-for f in ejemplos/*.dur; do
+for f in examples/*.dur; do
     stem=$(basename "$f" .dur)
     mkdir -p "$OUT/$stem"
     if ! "$BIN" "$f" --out "$OUT/$stem" >/dev/null 2>&1; then echo "  (no compone) $f"; continue; fi

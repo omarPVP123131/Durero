@@ -16,7 +16,7 @@ bash tools/check-container.sh
 
 El checker prepara un contexto aislado, construye `durero:eco05` (o la etiqueta
 indicada por `DURERO_CONTAINER_IMAGE`), valida durante el build la plantilla
-`plantillas/informe/main.dur` y comprueba `durero --version` dentro de la imagen.
+`templates/report/main.dur` y comprueba `durero --version` dentro de la imagen.
 No publica la imagen a un registry.
 
 Ejemplo de uso con el directorio de entrada montado en solo lectura y la salida

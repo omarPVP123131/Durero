@@ -19,13 +19,13 @@
 |---|---|---|
 | pruebas por crate | `cargo test -p <crate>` | todo `ok` |
 | pruebas del binario | `cargo test -p durero-cli` | todo `ok` |
-| conformidad | `./arnes/arnes.sh` | `arnes: N conformes, 0 fallos` |
+| conformidad | `./conformance/conformance.sh` | `arnes: N conformes, 0 fallos` |
 | avisos | `cargo check --workspace` | 0 warnings |
 | determinismo | mismo `.dur` dos veces → `cmp` | idéntico byte a byte |
-| ejemplos | `durero ejemplos/*.dur` | exit 0, PDF y HTML |
+| ejemplos | `durero examples/*.dur` | exit 0, PDF y HTML |
 
 Cada fase añade al menos **una** prueba (unidad en el crate que toca, o un caso
-nuevo en `arnes/casos/`).
+nuevo en `conformance/cases/`).
 
 ---
 
@@ -36,7 +36,7 @@ Todas independientes: distintos archivos o funciones; ninguna necesita a otra.
 | # | Fase | Qué se hizo | Criterio de aceptación | Prueba |
 |---|---|---|---|---|
 | 1 | **LEN-15** | Aviso `W0100` «¿quisiste decir `section`?» para palabras clave mal escritas (distancia ≤ 2, umbral por longitud); `ParseError.hint` | `seccion Uno` → aviso con sugerencia `section`; prosa normal sin aviso; el `.dur` sigue compilando | `durero_doc::tests::sugerencias_de_palabras_clave` + `aviso_w0100_de_palabra_mal_escrita_no_bloquea` (integración) |
-| 2 | **VER-20** | Etiquetas duplicadas → `D0900` con la línea de la primera definición | `label x` dos veces falla con `etiqueta duplicada` y no emite PDF | `etiquetas_duplicadas_se_detectan` + arnés `casos/error/etiqueta-duplicada.dur` |
+| 2 | **VER-20** | Etiquetas duplicadas → `D0900` con la línea de la primera definición | `label x` dos veces falla con `etiqueta duplicada` y no emite PDF | `etiquetas_duplicadas_se_detectan` + arnés `cases/error/etiqueta-duplicada.dur` |
 | 3 | **VER-21** | Aviso `W0101` si `figure` declara `source` y el archivo no existe | `source x.png` ausente → aviso, el documento compila y la figura sale solo con rótulo | manual + `figure-sin-imagen.dur` del arnés (ya existente, sigue verde) |
 | 4 | **QA-03** | Fuzz determinista del parser con LCG: 400 documentos basura, nunca pánico | el test termina en verde en < 1 s | `durero_doc::tests::fuzz_el_parser_nunca_entra_en_panico` |
 | 5 | **ING-10** | Pruebas unitarias `#[cfg(test)]` en los 5 crates | hay tests en `doc` (3), `synth` (2), `verify` (2), `pdf` (4 + …), `cli` (integración 21) | `cargo test -p <crate>` por crate |
@@ -79,7 +79,7 @@ de verificación del propio sprint). Las fases entre sí: independientes.
 
 **Cierre Sprint 2** (v0.0.4): `cargo test` **43** pruebas en verde (integ 27, doc 6, pdf 6,
 synth 2, verify 2); arnés **29 conformes / 0 fallos** (25 casos: 11 ok + 14 error, + 4 ejemplos; 2 casos nuevos:
-`citas-bibliografia.dur` y `cita-sin-referencia.dur`); `tools/check-determinism.sh` **30 archivos idénticos byte a byte**;
+`citations-bibliography.dur` y `citation-without-reference.dur`); `tools/check-determinism.sh` **30 archivos idénticos byte a byte**;
 `bash tools/check-all.sh` → `check-all: OK` (ya con `pipefail`); ejemplos 4/4.
 
 | # | Fase | Hecha en | Prueba que la respalda |
@@ -88,13 +88,13 @@ synth 2, verify 2); arnés **29 conformes / 0 fallos** (25 casos: 11 ok + 14 err
 | 13 | PDF-05 `{ref}` → `/Dest` | `Seg::Ref`, `AnchorPos`, anotación `/Dest` | misma integración (`/Dest [`), fitz abre el enlace a la página 1 |
 | 14 | PDF-06 `/Outlines` | `emit` (raíz + nudo por `numbering.toc`) | misma integración (`/Outlines`, `/PageMode /UseOutlines`, `/Title (1  Introduccion)`), fitz `get_toc()` = 2 nudos |
 | 15 | PDF-14 `/URI` | `Seg::Link` → `/A <</S /URI …>>` | misma integración (`/S /URI /URI (https://portix.example/docs)`), fitz 3 enlaces |
-| 16 | BIB-02 `[@clave]` + `references` | `durero-doc` (`Cite`, `ReferencesBlock`), HTML y PDF | `durero_doc::tests::citas_se_numeran_por_aparicion_y_orden_apa_alfabetico` + arnés `citas-bibliografia.dur` |
+| 16 | BIB-02 `[@clave]` + `references` | `durero-doc` (`Cite`, `ReferencesBlock`), HTML y PDF | `durero_doc::tests::citas_se_numeran_por_aparicion_y_orden_apa_alfabetico` + arnés `citations-bibliography.dur` |
 | 17 | BIB-03 APA | `cite_display`/`references_ordered` | integ `plantilla_apa_e_ieee_cambian_la_cita` (`(Pérez, 2024)`) |
 | 18 | BIB-04 IEEE | idem `[n]` por aparición | misma integ + unit (`cite_order`, `cite_num`) |
-| 19 | BIB-09 clave inexistente → `D0901` | `check_citations` antes de numerar; CLI sale 1 | integ `cita_sin_referencia_es_d0901` + arnés `casos/error/cita-sin-referencia.dur` |
+| 19 | BIB-09 clave inexistente → `D0901` | `check_citations` antes de numerar; CLI sale 1 | integ `cita_sin_referencia_es_d0901` + arnés `cases/error/citation-without-reference.dur` |
 | 20 | OUT-05 `--embed` | `data_uri` + base64 propio en `durero-cli` | integ `embed_convierte_figuras_en_data_uri` |
 | 21 | TIP-11 viudas/huérfanas | `break_lines_narrow` (runt final) | unit `tip11_evita_la_linea_final_con_una_palabra`, `tip11_no_toca_una_distribucion_sana` |
-| 22 | TIP-16 inspector | `typography_report` + `--typography-report` | integ `informe_tipografico_no_cambia_el_pdf` + manual (`revista-portix`: 3 pág., 51 líneas, 7 guionadas, 0 viudas) |
+| 22 | TIP-16 inspector | `typography_report` + `--typography-report` | integ `informe_tipografico_no_cambia_el_pdf` + manual (`portix-magazine`: 3 pág., 51 líneas, 7 guionadas, 0 viudas) |
 | 23 | QA-11 determinismo | `tools/check-determinism.sh`; `check-all.sh` con `pipefail` | script en verde: `determinismo: 30 archivo(s) idénticos byte a byte (0 fallos)` |
 
 ---
@@ -213,7 +213,7 @@ ruta declarada por el workspace.
 | 62 | **ING-17** | Documentación Rust generada limpia | `cargo doc --workspace --no-deps` sin warnings y compuerta reproducible en CI | `tools/check-docs.sh` |
 | 63 | **ING-24** | Política SemVer explícita | reglas de cambio público documentadas para 0.0.x, 0.1.x y 1.x; binario y lenguaje quedan versionados por separado | `tools/check-versioning-policy.sh` |
 | 64 | **QA-05** | Fuzz determinista de PNG/JPEG truncados | bytes truncados/alterados nunca causan panic ni lecturas fuera de rango | unit `img::tests::fuzz_truncados_y_bytes_arbitrarios_no_panean` (prefijos + 2.048 casos LCG) |
-| 65 | **QA-12** | Corpus de regresión de 50 documentos | 25 casos existentes de conformidad + 25 `.dur` nuevos variados; CI verifica los 50 y espera las salidas previstas | `tools/check-corpus.sh` + `./arnes/arnes.sh` |
+| 65 | **QA-12** | Corpus de regresión de 50 documentos | 25 casos existentes de conformidad + 25 `.dur` nuevos variados; CI verifica los 50 y espera las salidas previstas | `tools/check-corpus.sh` + `./conformance/conformance.sh` |
 | 66 | **QA-15** | Validación externa de PDFs | PDFs de todos los ejemplos pasan `qpdf --check` y `mutool info`; CI instala `qpdf`/`mupdf-tools` | `tools/check-pdf-integrity.sh` |
 | 67 | **REN-04** | Banco de benchmarks sin dependencias nuevas | cinco rondas por ejemplo, mediana/mínimo/máximo por fase, número de versión y commit; CI conserva CSV | `tools/benchmarks.sh` → `target/benchmarks.csv` |
 | 68 | **REN-05** | Medir binario optimizado con LTO | reporte Markdown con tamaño binario, toolchain, commit y latencias de cinco rondas; CI lo publica como artefacto | `tools/bench-release.sh` → `target/release-benchmark.md` |
@@ -282,9 +282,9 @@ publicación automatizada ocurren solo después de CI verde.
 |---|---|---|---|---|
 | 84 | **DOC-08** | Recetario con 30 recetas | 30 tareas numeradas con objetivo, comandos/ejemplos, resultado esperado y enlaces locales válidos; los bloques `.dur` se verifican en CI | `tools/check-cookbook.sh`; CI #15 verde; **hecho** |
 | 85 | **DOC-09** | Guía de estilo y convenciones `.dur` | reglas normativas separadas de recomendaciones, coherencia con `SPEC.md` y enlaces comprobados | `docs/STYLE-GUIDE.md`; CI #16 verde; **hecho** |
-| 86 | **DOC-11** | Tutorial de figuras y tablas | tutorial de cero a PDF/HTML con fuentes `.dur` compiladas en CI | `docs/TUTORIAL-FIGURAS-TABLAS.md`; `ejemplos/tutorial/figuras-tablas.dur`; CI #17 verde; **hecho** |
+| 86 | **DOC-11** | Tutorial de figuras y tablas | tutorial de cero a PDF/HTML con fuentes `.dur` compiladas en CI | `docs/TUTORIAL-FIGURAS-TABLAS.md`; `examples/tutorial/figures-tables.dur`; CI #17 verde; **hecho** |
 | 87 | **DOC-12** | Guía de diseño de plantillas | geometría, color, tipografía y límites verificados contra perfiles existentes | `docs/TEMPLATE-DESIGN.md`; CI #18 verde; checker coteja los 10 perfiles con `params()`; **hecho** |
-| 88 | **ECO-14** | Plantillas iniciales para usuarios | proyectos pequeños listos para `durero init`, con licencia, instrucciones y smoke test | `plantillas/`; `tools/check-starter-templates.sh` inicializa, verifica y compone los 3 starter; CI #19 verde; **hecho** |
+| 88 | **ECO-14** | Plantillas iniciales para usuarios | proyectos pequeños listos para `durero init`, con licencia, instrucciones y smoke test | `templates/`; `tools/check-starter-templates.sh` inicializa, verifica y compone los 3 starter; CI #19 verde; **hecho** |
 | 89 | **HER-16** | Extensión VS Code | paquete instalable localmente con gramática y LSP; pruebas sin publicar a Marketplace | `editors/vscode/`; `tools/check-vscode-extension.sh` y smoke LSP; CI #20 verde; **hecho** |
 | 90 | **HER-11** | Servidor local con recarga | vista previa de acceso local, recompilación tras cambios y prueba en directorio temporal | `durero serve`; `docs/LOCAL-PREVIEW.md`; `tools/check-serve.sh` prueba recarga, errores y límites de loopback; CI #21 verde; **hecho** |
 | 91 | **ECO-05** | Contenedor reproducible | toolchain/dependencias fijados; CI construye la imagen y compila un ejemplo | `Dockerfile` con digests inmutables y Ábada fijada; `tools/check-container.sh` compila offline y verifica el starter dentro de la imagen; CI #25 verde; **hecho** |

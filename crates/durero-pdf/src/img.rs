@@ -5,8 +5,8 @@
 //!   cual** con `/FlateDecode` + `/Predictor 15` (el predictor PNG): el PDF
 //!   lleva los mismos `IDAT` del archivo y **no hace falta ImageMagick**
 //!   (RFC-0001). PNG con alfa/paleta y SVG se convierten con `magick` si está.
-//! · **SVG** → se rasteriza con `magick` a `WIDTH×HEIGHT` en el color de
-//!   tinta de la plantilla (fondo blanco). Sin `magick` no hay imagen.
+//! · **SVG** → se rasteriza con `magick` a 300 dpi y conserva los colores
+//!   definidos en el archivo (fondo blanco). Sin `magick` no hay imagen.
 //!
 //! El proceso es determinista: misma entrada → mismos bytes.
 
@@ -140,8 +140,8 @@ fn run_magick(args: &[&str]) -> bool {
 }
 
 /// Carga una imagen: JPEG directo; PNG o SVG mediante ImageMagick.
-/// `svg_ink` = color hex de la tinta de la plantilla (para SVG monocromo).
-pub fn load(path: &Path, svg_ink: &str) -> Option<Image> {
+/// Los SVG conservan los colores definidos en su propio contenido.
+pub fn load(path: &Path, _svg_ink: &str) -> Option<Image> {
     let ext = path
         .extension()
         .and_then(|e| e.to_str())
@@ -170,15 +170,16 @@ pub fn load(path: &Path, svg_ink: &str) -> Option<Image> {
                 });
             }
             // PNG con alfa/paleta/entrelazado: camino ImageMagick
-            convert_with_magick(path, ext.as_str(), svg_ink)
+            convert_with_magick(path, ext.as_str())
         }
-        "svg" | "webp" | "gif" | "bmp" => convert_with_magick(path, ext.as_str(), svg_ink),
+        "svg" | "webp" | "gif" | "bmp" => convert_with_magick(path, ext.as_str()),
         _ => None,
     }
 }
 
 /// Convierte cualquier formato que ImageMagick entienda a JPEG (camino de
-/// respaldo: PNG con alfa/paleta, SVG, webp, gif, bmp).
+/// respaldo: PNG con alfa/paleta, SVG, webp, gif, bmp), conservando los colores
+/// definidos en el SVG.
 #[cfg(test)]
 mod tests {
     use super::{jpeg_info, png_passthrough};
@@ -239,7 +240,7 @@ mod tests {
 }
 
 #[allow(clippy::items_after_test_module)] // kept with its related decoder tests
-fn convert_with_magick(path: &Path, ext: &str, svg_ink: &str) -> Option<Image> {
+fn convert_with_magick(path: &Path, ext: &str) -> Option<Image> {
     let tmp = std::env::temp_dir().join(format!(
         "durero-img-{}-{}.jpg",
         std::process::id(),
@@ -253,15 +254,9 @@ fn convert_with_magick(path: &Path, ext: &str, svg_ink: &str) -> Option<Image> {
         args.extend(["-density", d]);
     }
     let bg = "white";
-    let fill = if ext == "svg" { svg_ink } else { "black" };
-    // fondo blanco + tinta de la plantilla para SVG (símbolos en negro/blanco/color)
     args.extend([res_s, "-background", bg, "-alpha", "remove"]);
-    if ext == "svg" {
-        args.extend(["-colorize", "100", "-fill", fill]);
-    }
     args.extend(["-flatten", "-quality", "92", tmp_s]);
     let ok = run_magick(&args);
-    let _ = &fill;
     if !ok {
         let _ = std::fs::remove_file(&tmp);
         return None;

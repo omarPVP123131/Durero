@@ -1,0 +1,140 @@
+durt_version = 2
+extends = "article"
+
+# Rediseño Tech oscuro: sistema de una columna, lectura amplia y jerarquía clara.
+token.color.ink = "#EEF4FA"
+token.color.paper = "#111B2B"
+token.color.coral = "#FB7185"
+token.color.teal = "#4FD1C5"
+token.color.muted = "#A7B5C8"
+token.color.rule = "#33445A"
+token.space.unit_pt = 4
+
+page.width_pt = 595.28
+page.height_pt = 841.89
+page.margin_pt = [54, 46, 52, 46]
+palette.ink = "$token.color.ink"
+palette.accent = "$token.color.coral"
+palette.background = "$token.color.paper"
+palette.soft = "$token.color.muted"
+palette.rule = "$token.color.rule"
+
+font.body.file = "fonts/LiberationSans-Regular.ttf"
+font.heading.file = "fonts/LiberationSans-Regular.ttf"
+font.caption.file = "fonts/LiberationSans-Regular.ttf"
+font.mono.file = "fonts/LiberationSans-Regular.ttf"
+
+style.body.size_pt = 11
+style.body.leading_ratio = 1.52
+style.body.color = "$token.color.ink"
+style.body.space_after_pt = 10
+style.title.size_pt = 32
+style.title.weight = 700
+style.title.tracking_pt = -0.45
+style.title.color = "$token.color.ink"
+style.h1.size_pt = 24
+style.h1.weight = 700
+style.h1.color = "$token.color.ink"
+style.h2.size_pt = 16
+style.h2.weight = 700
+style.h2.color = "$token.color.teal"
+style.h3.size_pt = 12
+style.h3.weight = 700
+style.h3.color = "$token.color.coral"
+style.byline.size_pt = 9
+style.byline.color = "$token.color.muted"
+style.quote.size_pt = 14
+style.quote.leading_ratio = 1.38
+style.quote.color = "$token.color.teal"
+style.cover-lead.size_pt = 12
+style.cover-lead.leading_ratio = 1.4
+style.cover-lead.color = "$token.color.muted"
+style.note.background = "$token.color.paper"
+style.note.border_color = "$token.color.coral"
+style.note.border_width_pt = 2
+style.note.padding_pt = [9, 12, 9, 12]
+style.figure-caption.size_pt = 8.5
+style.figure-caption.color = "$token.color.muted"
+style.table-head.color = "$token.color.paper"
+style.table-head.background = "$token.color.ink"
+style.hero.width_pt = 440
+style.hero.background = "$token.color.paper"
+style.hero.border_color = "$token.color.coral"
+style.hero.border_width_pt = 1
+style.hero.padding_pt = [8, 8, 8, 8]
+style.debt.size_pt = 10.5
+style.debt.color = "$token.color.teal"
+style.total-row.color = "$token.color.coral"
+style.lead-caption.size_pt = 9
+style.lead-caption.weight = 700
+style.lead-caption.color = "$token.color.teal"
+
+layout.body.mode = "columns"
+layout.body.columns = 1
+layout.body.gap_pt = 0
+layout.flow = "continuous"
+
+region.cover.rect_pt = [54, 44, 487, 735]
+region.cover.role = "cover"
+region.cover.background = "$token.color.paper"
+region.cover.border_color = "$token.color.rule"
+region.cover.border_width_pt = 0.7
+region.body.rect_pt = [54, 50, 487, 742]
+region.body.role = "body"
+region.body.columns = 1
+region.body.gap_pt = 0
+region.body.background = "$token.color.paper"
+region.body.border_color = "$token.color.rule"
+region.body.border_width_pt = 0.7
+region.header.rect_pt = [54, 18, 487, 20]
+region.header.role = "header"
+region.header.border_color = "$token.color.coral"
+region.header.border_width_pt = 1
+region.header.border_side = "bottom"
+region.footer.rect_pt = [54, 808, 487, 17]
+region.footer.role = "footer"
+region.footer.border_color = "$token.color.rule"
+region.footer.border_width_pt = 0.6
+region.footer.border_side = "top"
+
+# Componentes identificables por label y reglas de cascada/contexto.
+selector.unsafe-chart.component = "figure"
+selector.unsafe-chart.label = "fig:unsafe"
+selector.unsafe-chart.style = "hero"
+selector.unsafe-chart.column = 1
+selector.unsafe-chart.column_span = 1
+selector.debt-prose.component = "paragraph"
+selector.debt-prose.within = "sec:deuda"
+selector.debt-prose.style = "debt"
+selector.last-table-row.component = "table-row"
+selector.last-table-row.occurrence = "last"
+selector.last-table-row.style = "total-row"
+selector.first-figure-caption.component = "figure-caption"
+selector.first-figure-caption.occurrence = "first"
+selector.first-figure-caption.style = "lead-caption"
+
+# Lead editorial: entradilla y cita pasan a la portada; el cuerpo conserva flujo continuo.
+selector.cover-lead.component = "paragraph"
+selector.cover-lead.occurrence = "first"
+selector.cover-lead.region = "cover"
+selector.cover-lead.order = 20
+selector.cover-lead.style = "cover-lead"
+selector.cover-quote.component = "quote"
+selector.cover-quote.occurrence = "first"
+selector.cover-quote.region = "cover"
+selector.cover-quote.order = 10
+
+# Adornos vectoriales sin rutas ni código ejecutable.
+ornament.cover-bar.kind = "rect"
+ornament.cover-bar.rect_pt = [54, 38, 165, 5]
+ornament.cover-bar.fill = "$token.color.coral"
+ornament.cover-bar.layer = "foreground"
+ornament.brand-dot.kind = "circle"
+ornament.brand-dot.rect_pt = [522, 35, 17, 17]
+ornament.brand-dot.fill = "$token.color.teal"
+ornament.brand-dot.layer = "foreground"
+ornament.footer-rule.kind = "line"
+ornament.footer-rule.rect_pt = [54, 792, 487, 0]
+ornament.footer-rule.stroke = "$token.color.coral"
+ornament.footer-rule.stroke_width_pt = 0.8
+ornament.footer-rule.layer = "background"

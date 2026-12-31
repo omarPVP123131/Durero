@@ -17,7 +17,7 @@ trap 'rm -rf "$WORK"' EXIT
 RAW="$WORK/raw.tsv"
 : > "$RAW"
 
-for file in ejemplos/*.dur; do
+for file in examples/*.dur; do
   stem=$(basename "$file" .dur)
   out="$WORK/$stem"
   mkdir -p "$out"

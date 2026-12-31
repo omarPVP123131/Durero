@@ -17,10 +17,10 @@ import subprocess
 import sys
 import tempfile
 
-readme = pathlib.Path("plantillas/README.md")
+readme = pathlib.Path("templates/README.md")
 text = readme.read_text()
-expected = {"informe", "articulo-academico", "presupuesto"}
-actual = {p.parent.name for p in pathlib.Path("plantillas").glob("*/main.dur")}
+expected = {"report", "academic-article", "budget"}
+actual = {p.parent.name for p in pathlib.Path("templates").glob("*/main.dur")}
 if actual != expected:
     raise SystemExit(f"starter templates: esperadas {sorted(expected)}, halladas {sorted(actual)}")
 
@@ -49,7 +49,7 @@ with tempfile.TemporaryDirectory(prefix="durero-starters-") as directory:
     for name in sorted(expected):
         project = root / name
         run("init", project)
-        shutil.copyfile(pathlib.Path("plantillas") / name / "main.dur", project / "main.dur")
+        shutil.copyfile(pathlib.Path("templates") / name / "main.dur", project / "main.dur")
         run("check", project / "main.dur")
         output = project / "out"
         run(project / "main.dur", "--out", output)

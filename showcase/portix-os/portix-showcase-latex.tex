@@ -147,11 +147,11 @@ Archivos sueltos & 38\\
 \end{tabularx}}
 
 \vspace{4pt}
-Las catorce filas suman exactamente 995: lo garantiza el contrato \texttt{inventario\_cuadra}, no una cuenta a ojo. La mediana por módulo es 23; la densidad es de 11.90 bloques por cada mil líneas de núcleo.
+Las catorce filas suman exactamente 995: lo garantiza el contrato \texttt{inventario\_cuadra}, no una cuenta a ojo. La mediana por módulo es 30.5; la densidad es de 11.88 bloques por cada mil líneas de núcleo.
 
 \columnbreak
 \begin{center}
-\includegraphics[width=\columnwidth]{images/unsafe-por-modulo.png}
+\includegraphics[width=\columnwidth]{images/unsafe-per-module.png}
 \captionof{figure}{Bloques \texttt{unsafe} por módulo: 14 filas, 995 en total.}
 \end{center}
 
@@ -166,8 +166,12 @@ La seguridad se juega en tres etapas —A, B y C— repartidas entre tres RFC. D
 La red de seguridad del proyecto es su suite: \textbf{3175 de 3175 comprobaciones}, cero fallos. El ABI de Linux va por 193 de 375 llamadas traducidas; 182 devuelven \texttt{ENOSYS} de forma honesta.
 
 \begin{center}
-\includegraphics[width=0.94\columnwidth]{images/suite.png}
-\captionof{figure}{Comprobaciones de la suite: 3175 pasan; 0 fallan.}
+\begin{tabular}{lr}
+\textbf{Indicador} & \textbf{Resultado} \\
+Comprobaciones ejecutadas & 3175 \\
+Aprobadas & 3175 \\
+Fallidas & 0 \\
+\end{tabular}
 \end{center}
 \end{multicols}
 

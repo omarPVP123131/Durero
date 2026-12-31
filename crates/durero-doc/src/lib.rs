@@ -232,7 +232,7 @@ pub struct AssertBlock {
 /// ```text
 /// figure
 /// caption La evolución de la suite
-/// source suite.png
+/// source figs/suite-results.png
 /// alt Cifra de comprobaciones por versión
 /// width 0.7
 /// end
@@ -2028,8 +2028,15 @@ pub fn number_document(doc: &mut Document) -> Numbering {
                 }
             }
             Block::Table(t) => {
-                table_no += 1;
-                t.number = Some(table_no.to_string());
+                if t.caption
+                    .as_ref()
+                    .is_some_and(|caption| !caption.is_empty())
+                {
+                    table_no += 1;
+                    t.number = Some(table_no.to_string());
+                } else {
+                    t.number = None;
+                }
             }
             Block::Figure(f) => {
                 fig += 1;
@@ -2570,6 +2577,23 @@ mod tests {
             ),
             "Datos propios"
         );
+    }
+
+    #[test]
+    fn tablas_sin_caption_no_consumen_numero() {
+        let src = "title T\n\ntable\nA | B\n:-- | --:\n1 | 2\nend\n\ntable\ncaption Con título\nA | B\n:-- | --:\n3 | 4\nend\n";
+        let mut d = parse(src).unwrap();
+        number_document(&mut d);
+        let tables = d
+            .blocks
+            .iter()
+            .filter_map(|block| match block {
+                Block::Table(table) => Some(table),
+                _ => None,
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(tables[0].number, None);
+        assert_eq!(tables[1].number.as_deref(), Some("1"));
     }
 
     #[test]

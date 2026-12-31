@@ -145,7 +145,7 @@ mod tests {
         assert!(CI.contains("cargo fmt --package durero-doc"));
         assert!(CHECK_ALL.contains("cargo check --workspace --locked"));
         assert!(CHECK_ALL.contains("cargo test --workspace --locked"));
-        assert!(CHECK_ALL.contains("arnes/arnes.sh"));
+        assert!(CHECK_ALL.contains("conformance/conformance.sh"));
         assert!(CHECK_ALL.contains("check-determinism.sh"));
         assert!(CHECK_ALL.contains("check-malformed-corpus.sh"));
         assert!(CHECK_ALL.contains("check-stress-1000.sh"));
@@ -161,13 +161,13 @@ mod tests {
         assert!(STYLE_GUIDE_CHECK.contains("Regla del lenguaje"));
         assert!(STYLE_GUIDE_CHECK.contains("durero-style-"));
         assert!(CHECK_ALL.contains("check-figures-tables-tutorial.sh"));
-        assert!(FIGURES_TABLES_TUTORIAL_CHECK.contains("figuras-tablas.dur"));
+        assert!(FIGURES_TABLES_TUTORIAL_CHECK.contains("figures-tables.dur"));
         assert!(FIGURES_TABLES_TUTORIAL_CHECK.contains("pdfinfo"));
         assert!(CHECK_ALL.contains("check-template-design-guide.sh"));
         assert!(TEMPLATE_DESIGN_CHECK.contains("PosterA0"));
         assert!(TEMPLATE_DESIGN_CHECK.contains("params()"));
         assert!(CHECK_ALL.contains("check-starter-templates.sh"));
-        assert!(STARTER_TEMPLATES_CHECK.contains("articulo-academico"));
+        assert!(STARTER_TEMPLATES_CHECK.contains("academic-article"));
         assert!(STARTER_TEMPLATES_CHECK.contains("durero-starters-"));
         assert!(CHECK_ALL.contains("check-vscode-extension.sh"));
         assert!(VSCODE_EXTENSION_CHECK.contains("test-vscode-lsp.js"));
@@ -178,7 +178,7 @@ mod tests {
         assert!(SERVE_TEST.contains("No se pudo compilar el documento"));
         assert!(CHECK_ALL.contains("test-container-config.py"));
         assert!(CONTAINER_CHECK.contains("--network=none"));
-        assert!(CONTAINER_TEST.contains("durero check plantillas/informe/main.dur"));
+        assert!(CONTAINER_TEST.contains("durero check templates/report/main.dur"));
         assert!(CONTAINER_DOC.contains("ECO-05"));
         assert!(CHECK_ALL.contains("check-compatibility-audit.py"));
         assert!(COMPATIBILITY_CHECK.contains("docs/DIAGNOSTICS.md"));

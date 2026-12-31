@@ -109,11 +109,13 @@ La revisión visual manual del PDF rasterizado con PyMuPDF cubrió portada y las
 `fig:unsafe` ahora usa el ancho completo de la retícula de dos columnas; el
 compositor reserva el mismo tramo vertical en ambas columnas y evita que el
 contenido posterior se superponga. En HTML se emite `column-span: all` para el
-mismo selector. El aviso de evidencia también se coloca en la segunda columna
-en la salida de aceptación. Se prueba el hueco compartido entre columnas. `column=2` en una retícula de
-dos columnas también tiene prueba PDF y atributo/CSS compartido en HTML. Los spans parciales y otras posiciones de columna todavía fallan con
-diagnóstico explícito en PDF; los roles de región distintos de cover/body siguen
-sin flujo PDF.
+mismo selector. La revisión visual detectó que forzar el aviso de evidencia a
+la segunda columna desequilibraba la página 2 del PDF nativo; el showcase ahora
+lo deja seguir el flujo natural desde la primera columna. Se prueba el hueco
+compartido entre columnas. `column=2` en una retícula de dos columnas también
+tiene prueba PDF y atributo/CSS compartido en HTML. Los spans parciales y otras
+posiciones de columna todavía fallan con diagnóstico explícito en PDF; los roles
+de región distintos de cover/body siguen sin flujo PDF.
 
 FASE-138 queda cerrada con este alcance limitado y trazable: regresiones `.durt`
 v1; modelo v2, cascade/selectores, estilos/tokens y adornos vectoriales que el
@@ -125,12 +127,21 @@ guardas completas de overflow, colisiones, legibilidad y activos a FASE-142; y
 galería, documentación y cierre del lote a FASE-143. La aceptación por fase
 registrará limitaciones y no convertirá gates no ejecutados en conformidad.
 
-En la continuación aprobada posterior a FASE-139, FASE-140 queda cerrada con
+En la continuación aprobada posterior a FASE-139, FASE-140 quedó cerrada con
 placements body por columna general, spans parciales y `order`, con pruebas de
 PDF/HTML y rechazo preflight para rangos fuera de retícula. La evidencia
 completa está en [`QA-FASE-140-2026-12-17.md`](QA-FASE-140-2026-12-17.md). La
-paridad visual real de HTML/PDF sigue siendo FASE-141; no se declara revisada en
-esta fase. FASE-142 y FASE-143 permanecen abiertas.
+aceptación de FASE-141 **sigue pendiente** según
+[`QA-FASE-141-2026-12-17.md`](QA-FASE-141-2026-12-17.md): se inspeccionaron
+capturas de pantalla HTML, PDF nativo e impresión Chromium; se corrigió el
+overflow horizontal del encabezado HTML y se retiró el placement que dejaba la
+primera columna de la página 2 vacía. La página final del PDF nativo conserva
+contenido en una sola columna; queda para clasificación formal antes de aceptar
+el criterio visual. No asumir que métricas de presencia de texto sustituyen esa
+decisión. La fase siguiente autorizada sigue siendo FASE-142, limitada a
+guardas editoriales y activos según RFC-0014; no implica conformidad completa
+del RFC. FASE-143 permanece abierta. Sin commit de cierre, tag, release ni
+publicación.
 
 El 2026-12-17 `bash tools/check-all.sh` terminó en `check-all: OK`: build,
 check/test workspace, arnés (31/0), ejemplos (6/6), corpus malformado (14/14),

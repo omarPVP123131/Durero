@@ -15,7 +15,7 @@ tree_sitter = read("editors/tree-sitter-durero/grammar.js")
 query = read("editors/tree-sitter-durero/queries/highlights.scm")
 lsp = read("crates/durero-cli/src/lsp.rs")
 test = read("crates/durero-cli/tests/integracion.rs")
-example = root / "ejemplos/bloques-semanticos.dur"
+example = root / "examples/semantic-blocks.dur"
 
 checks = {
     "RFC-0013 implemented": "Estado: Implementada" in rfc,

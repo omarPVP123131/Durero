@@ -1,0 +1,1463 @@
+use super::*;
+
+#[test]
+fn output_profile_srgb_incluye_colorantes_y_curvas_completos() {
+    let profile = icc::srgb_profile();
+    assert_eq!(
+        u32::from_be_bytes(profile[0..4].try_into().unwrap()) as usize,
+        profile.len()
+    );
+    assert_eq!(&profile[16..20], b"RGB ");
+    assert_eq!(&profile[20..24], b"XYZ ");
+    let count = u32::from_be_bytes(profile[128..132].try_into().unwrap()) as usize;
+    let tags = (0..count)
+        .map(|index| {
+            let start = 132 + 12 * index;
+            let name = profile[start..start + 4].to_vec();
+            let offset =
+                u32::from_be_bytes(profile[start + 4..start + 8].try_into().unwrap()) as usize;
+            let length =
+                u32::from_be_bytes(profile[start + 8..start + 12].try_into().unwrap()) as usize;
+            assert!(offset + length <= profile.len());
+            name
+        })
+        .collect::<BTreeSet<_>>();
+    for tag in [
+        b"rXYZ".to_vec(),
+        b"gXYZ".to_vec(),
+        b"bXYZ".to_vec(),
+        b"rTRC".to_vec(),
+        b"gTRC".to_vec(),
+        b"bTRC".to_vec(),
+    ] {
+        assert!(
+            tags.contains(&tag),
+            "falta {}",
+            String::from_utf8_lossy(&tag)
+        );
+    }
+}
+
+#[test]
+fn metricas_de_fuente_local_aplican_kerning_y_ancho_pdf_cuantizado() {
+    const FONT: &[u8] = include_bytes!("../../../test-assets/fonts/LiberationSans-Regular.ttf");
+    let roles = RoleFonts {
+        body: vec![ttf::Ttf::parse(FONT).unwrap()],
+        ..RoleFonts::default()
+    };
+    let face = &roles.body[0];
+    let width = role_text_w(Some(&roles), "AV", 10.0, Font::TemplateBody);
+    let advance = |ch| ((face.char_em(ch).unwrap() * 1000.0).round() / 1000.0) * 10.0;
+    let expected = advance('A') + advance('V') + face.kern_em('A', 'V') * 10.0;
+    assert!((width - expected).abs() < 1e-9);
+    assert!(width < advance('A') + advance('V'));
+}
+
+#[test]
+fn bold_de_fuente_heading_local_se_sintetiza_sin_cambiar_recurso() {
+    let mut stream = Stream::new(false, false, 0);
+    stream.text(
+        Font::TemplateHeadingBold,
+        24.0,
+        (0.08, 0.10, 0.13),
+        10.0,
+        20.0,
+        "Portix",
+    );
+    let operators = String::from_utf8(stream.buf).unwrap();
+    assert!(operators.contains("/F11 24.00 Tf"));
+    assert!(operators.contains("2 Tr"));
+    assert!(operators.contains("0 Tr ET"));
+}
+
+#[test]
+fn portada_v2_respeta_caja_de_titulo_autor_y_indice_compartido() {
+    let style = durero_template::parse(
+        "cover-v2.durt",
+        r##"durt_version = 2
+extends = "article"
+style.title.size_pt = 31
+style.title.weight = 700
+style.title.color = "#14253D"
+style.byline.size_pt = 9
+"##,
+    )
+    .unwrap()
+    .validate()
+    .unwrap()
+    .style_overrides();
+    let mut document = doc::parse(
+            "template magazine\ntitle Portix de prueba\nauthor Ana Rivera\n\nsection Primera\n\nTexto uno.\n\nsection Segunda\n\nTexto dos.\n",
+        )
+        .unwrap();
+    let numbering = doc::number_document(&mut document);
+    let pdf = render_with_style(
+        &document,
+        &BTreeMap::new(),
+        &numbering,
+        None,
+        None,
+        false,
+        None,
+        None,
+        &style,
+    );
+    let decoded = decode_pdf_streams(&pdf);
+    let content = String::from_utf8_lossy(&decoded);
+    assert!(content.contains("Portix"), "v2 retains title casing");
+    assert!(
+        !content.contains("PORTIX"),
+        "v2 must not uppercase the title"
+    );
+    assert!(
+        !content.contains("INFORME VERIFICADO"),
+        "v2 has no legacy kicker"
+    );
+    assert!(
+        content.to_lowercase().contains("ndice"),
+        "v2 emits an index label"
+    );
+    assert!(content.contains("Ana Rivera"), "v2 retains author casing");
+    assert!(
+        !content.contains("ANA RIVERA"),
+        "v2 must not uppercase the author"
+    );
+}
+
+#[test]
+fn metricas_de_rol_local_usan_los_avances_ttf_incrustados() {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../test-assets/fonts/LiberationSans-Regular.ttf");
+    let bytes = std::fs::read(path).unwrap();
+    let roles = RoleFonts::parse(LocalFontBytes {
+        body: Some(&bytes),
+        ..LocalFontBytes::default()
+    })
+    .unwrap();
+    let text = "«Que ningún";
+    let actual = role_text_w(Some(&roles), text, 13.0, Font::TemplateBody);
+    let mut expected = 0.0;
+    let mut previous = None;
+    for ch in text.chars() {
+        let face = &roles.body[0];
+        expected += (face.char_em(ch).unwrap() * 1000.0).round() / 1000.0 * 13.0;
+        if let Some(previous) = previous {
+            expected += face.kern_em(previous, ch) * 13.0;
+        }
+        previous = Some(ch);
+    }
+    assert!((actual - expected).abs() < 0.001);
+    assert!(actual > 0.0, "the embedded face has a usable advance");
+}
+
+#[test]
+fn cabecera_de_tabla_emite_fondo_de_alto_completo() {
+    let source = r##"durt_version = 2
+style.table-head.color = "#F4F1E8"
+style.table-head.background = "#14253D"
+"##;
+    let style = durero_template::parse("table-head.durt", source)
+        .unwrap()
+        .validate()
+        .unwrap()
+        .style_overrides();
+    let mut document = doc::parse(
+        "title Tabla\n\ntable\nIndicador | Resultado\n:--- | ---:\nPruebas | 3175\nend\n",
+    )
+    .unwrap();
+    let numbering = doc::number_document(&mut document);
+    let pdf = render_with_style(
+        &document,
+        &BTreeMap::new(),
+        &numbering,
+        None,
+        None,
+        false,
+        None,
+        None,
+        &style,
+    );
+    let decoded = decode_pdf_streams(&pdf);
+    let content = String::from_utf8_lossy(&decoded);
+    assert!(content.contains("0.078 0.145 0.239 rg"), "{content}");
+    assert!(content.contains("0.957 0.945 0.910 rg"), "{content}");
+}
+
+#[test]
+fn durt_v2_estilos_de_region_se_emiten_en_el_pdf() {
+    let source = r##"durt_version = 2
+region.body.rect_pt = [40, 50, 500, 700]
+region.body.role = "body"
+region.body.background = "#F4F1E8"
+region.body.border_color = "#E85D3F"
+region.body.border_width_pt = 2
+region.body.border_side = "left"
+"##;
+    let style = durero_template::parse("region.durt", source)
+        .unwrap()
+        .validate()
+        .unwrap()
+        .style_overrides();
+    let mut document = doc::parse("title Región\n\nTexto de prueba.\n").unwrap();
+    let numbering = doc::number_document(&mut document);
+    let pdf = render_with_style(
+        &document,
+        &BTreeMap::new(),
+        &numbering,
+        None,
+        None,
+        false,
+        None,
+        None,
+        &style,
+    );
+    let decoded = decode_pdf_streams(&pdf);
+    let content = String::from_utf8_lossy(&decoded);
+    assert!(
+        content.contains("40.00 91.89 500.00 700.00 re f"),
+        "{content}"
+    );
+    assert!(
+        content.contains("40.00 91.89 m 40.00 791.89 l S"),
+        "{content}"
+    );
+    assert!(content.contains("0.910 0.365 0.247 RG"), "{content}");
+}
+
+fn decode_pdf_streams(pdf: &[u8]) -> Vec<u8> {
+    let mut decoded = Vec::new();
+    let mut remaining = pdf;
+    while let Some(start) = remaining
+        .windows(7)
+        .position(|window| window == b"stream\n")
+    {
+        let body = &remaining[start + 7..];
+        let Some(end) = body.windows(10).position(|window| window == b"\nendstream") else {
+            break;
+        };
+        if let Ok(content) = zlib::decompress(&body[..end]) {
+            decoded.extend_from_slice(&content);
+            decoded.push(b'\n');
+        }
+        remaining = &body[end + 10..];
+    }
+    decoded
+}
+
+#[test]
+fn durt_v2_adornos_se_emiten_en_los_streams_pdf() {
+    let source = r##"durt_version = 2
+ornament.paper.kind = "rect"
+ornament.paper.rect_pt = [10, 10, 40, 20]
+ornament.paper.fill = "#F4F1E8"
+ornament.paper.layer = "background"
+ornament.rule.kind = "line"
+ornament.rule.rect_pt = [30, 40, 80, 0]
+ornament.rule.stroke = "#E85D3F"
+ornament.rule.stroke_width_pt = 2
+ornament.rule.layer = "foreground"
+ornament.dot.kind = "circle"
+ornament.dot.rect_pt = [50, 50, 20, 20]
+ornament.dot.fill = "#132238"
+"##;
+    let style = durero_template::parse("ornaments.durt", source)
+        .unwrap()
+        .validate()
+        .unwrap()
+        .style_overrides();
+    let mut document = doc::parse("title Adornos\n\nContenido de prueba.\n").unwrap();
+    let numbering = doc::number_document(&mut document);
+    let pdf = render_with_style(
+        &document,
+        &BTreeMap::new(),
+        &numbering,
+        None,
+        None,
+        false,
+        None,
+        None,
+        &style,
+    );
+    let mut decoded = Vec::new();
+    let mut remaining = pdf.as_slice();
+    while let Some(start) = remaining
+        .windows(7)
+        .position(|window| window == b"stream\n")
+    {
+        let body = &remaining[start + 7..];
+        let Some(end) = body.windows(10).position(|window| window == b"\nendstream") else {
+            break;
+        };
+        if let Ok(content) = zlib::decompress(&body[..end]) {
+            decoded.extend_from_slice(&content);
+            decoded.push(b'\n');
+        }
+        remaining = &body[end + 10..];
+    }
+    let content = String::from_utf8_lossy(&decoded);
+    assert!(content.contains("40.00 20.00 re f"), "{content}");
+    assert!(content.contains("110.00 801.89 l S"), "{content}");
+    assert!(content.contains(" c f"), "{content}");
+}
+
+fn ctx<'a>(
+    p: &'a P,
+    labels: &'a BTreeMap<String, String>,
+    numbering: &'a Numbering,
+    values: &'a BTreeMap<String, String>,
+) -> Ctx<'a> {
+    Ctx {
+        values,
+        labels,
+        p,
+        mf: MathFonts::serif(),
+        refs: BTreeMap::new(),
+        numbering,
+        template: Template::Article,
+        heading_font: None,
+        caption_font: None,
+        mono_font: None,
+        role_fonts: None,
+        style_within: None,
+        style_occurrence: 0,
+        style_is_last: false,
+    }
+}
+
+fn word(t: &str) -> Word {
+    let font = Font::Times;
+    let size = 10.5;
+    Word {
+        segs: vec![Seg::Txt {
+            text: t.to_string(),
+            font,
+            size,
+        }],
+        w: fonts::text_w(t, size, font),
+        chars: None,
+    }
+}
+
+fn words_of(ws: &[&str]) -> Vec<Word> {
+    ws.iter().map(|w| word(w)).collect()
+}
+
+fn palabras_de(l: &LineLay) -> usize {
+    l.spans
+        .iter()
+        .filter(|(_, s)| matches!(s, Seg::Txt { .. }))
+        .count()
+}
+
+/// TIP-11: ninguna línea final queda con una sola palabra si la anterior
+/// tiene tres o más y la palabra cabe en la última línea.
+#[test]
+fn v2_proyecta_tipografia_y_tokens_al_compositor_pdf() {
+    let source = r##"durt_version = 2
+extends = "article"
+token.color.ink = "#132238"
+token.space.unit_pt = 4
+style.body.size_pt = 10.5
+style.body.leading_ratio = 1.4
+style.body.color = "$token.color.ink"
+style.h1.size_pt = 32
+style.h1.color = "$token.color.ink"
+style.list.size_pt = 12
+style.list.leading_ratio = 1.5
+style.list.indent_pt = 9
+style.list.align = "justify"
+style.list.color = "$token.color.ink"
+"##;
+    let template = durero_template::parse("pdf-style.durt", source)
+        .unwrap()
+        .validate()
+        .unwrap();
+    let style = template.style_overrides();
+    let mut p = resolved_params(Template::Article, false, None, None, &style);
+    assert_eq!(p.body_size, 10.5);
+    assert!((p.lead - 14.7).abs() < 0.001);
+    assert_eq!(p.h1, 32.0);
+    assert_eq!(
+        p.pal.ink,
+        pdf_color(Rgb {
+            red: 0x13,
+            green: 0x22,
+            blue: 0x38
+        })
+    );
+    assert_eq!(p.pal.accent, p.pal.ink);
+
+    let list_style = style.design.resolve_style(StyleContext {
+        component: "list",
+        label: None,
+        heading_level: None,
+        within: None,
+        occurrence: 1,
+        is_last: false,
+    });
+    apply_resolved_pdf_style(&mut p, &list_style);
+    assert_eq!(p.body_size, 12.0);
+    assert_eq!(p.lead, 18.0);
+    assert_eq!(p.indent_pt, Some(9.0));
+    assert!(p.justify);
+    assert_eq!(
+        p.pal.ink,
+        pdf_color(Rgb {
+            red: 0x13,
+            green: 0x22,
+            blue: 0x38
+        })
+    );
+}
+
+#[test]
+fn plantilla_aplica_geometria_paleta_y_prioridad_de_flags_en_pdf() {
+    let style = StyleOverrides {
+        page_width_pt: Some(420.0),
+        page_height_pt: Some(700.0),
+        margins_pt: Some([30.0, 40.0, 50.0, 60.0]),
+        palette: durero_template::PaletteOverrides {
+            ink: Some(Rgb {
+                red: 0x11,
+                green: 0x22,
+                blue: 0x33,
+            }),
+            accent: Some(Rgb {
+                red: 0xaa,
+                green: 0xbb,
+                blue: 0xcc,
+            }),
+            background: Some(Rgb {
+                red: 0xff,
+                green: 0xee,
+                blue: 0xdd,
+            }),
+            soft: None,
+            rule: None,
+        },
+        ..StyleOverrides::default()
+    };
+    let p = resolved_params(Template::Article, false, None, None, &style);
+    assert_eq!((p.geo.page_w, p.geo.page_h), (420.0, 700.0));
+    assert_eq!(
+        (p.geo.mt, p.geo.mr, p.geo.mb, p.geo.ml),
+        (30.0, 40.0, 50.0, 60.0)
+    );
+    assert_eq!(p.pal.ink, pdf_color(style.palette.ink.unwrap()));
+    assert_eq!(p.pal.accent, pdf_color(style.palette.accent.unwrap()));
+    assert_eq!(
+        p.background_override,
+        Some(pdf_color(style.palette.background.unwrap()))
+    );
+
+    let flagged = resolved_params(
+        Template::Article,
+        false,
+        Some((300.0, 500.0)),
+        Some(18.0),
+        &style,
+    );
+    assert_eq!((flagged.geo.page_w, flagged.geo.page_h), (300.0, 500.0));
+    assert_eq!(
+        (
+            flagged.geo.mt,
+            flagged.geo.mr,
+            flagged.geo.mb,
+            flagged.geo.ml
+        ),
+        (18.0, 18.0, 18.0, 18.0)
+    );
+
+    let dark = resolved_params(Template::Article, true, None, None, &style);
+    assert!(dark.dark);
+    assert_eq!(dark.pal.accent, (0.36, 0.67, 0.98));
+}
+
+#[test]
+fn placement_de_columna_tres_se_resuelve_y_rutea_sin_diagnostico() {
+    let source = r##"durt_version = 2
+extends = "article"
+layout.body.columns = 3
+selector.third-column.component = "paragraph"
+selector.third-column.occurrence = "first"
+selector.third-column.column = 3
+"##;
+    let style = durero_template::parse("placement-column-3.durt", source)
+        .unwrap()
+        .validate()
+        .unwrap()
+        .style_overrides();
+    let mut document = doc::parse("Un párrafo en la tercera columna.\n\nOtro párrafo.").unwrap();
+    let numbering = doc::number_document(&mut document);
+    let p = resolved_params(document.template, false, None, None, &style);
+    let values = BTreeMap::new();
+    let ctx = ctx(&p, &numbering.labels, &numbering, &values);
+    let mut notes = Vec::new();
+    let mut images = Vec::new();
+    let routed = body_els(&document, &ctx, &mut notes, &mut images, None);
+    assert!(routed.unsupported_placements.is_empty());
+    assert!(routed
+        .body
+        .iter()
+        .any(|element| matches!(element, El::ColumnStart(3))));
+}
+
+#[test]
+fn placement_order_reordena_los_slots_body_segun_su_orden_numerico() {
+    let source = r##"durt_version = 2
+extends = "article"
+selector.a.component = "paragraph"
+selector.a.occurrence = "first"
+selector.a.order = 20
+selector.b.component = "paragraph"
+selector.b.occurrence = "last"
+selector.b.order = 10
+"##;
+    let style = durero_template::parse("placement-order-body.durt", source)
+        .unwrap()
+        .validate()
+        .unwrap()
+        .style_overrides();
+    let mut document = doc::parse("ORDEN A\n\nORDEN B").unwrap();
+    let numbering = doc::number_document(&mut document);
+    let p = resolved_params(document.template, false, None, None, &style);
+    let values = BTreeMap::new();
+    let ctx = ctx(&p, &numbering.labels, &numbering, &values);
+    let mut notes = Vec::new();
+    let mut images = Vec::new();
+    let routed = body_els(&document, &ctx, &mut notes, &mut images, None);
+    assert!(routed.unsupported_placements.is_empty());
+    let text = routed
+        .body
+        .iter()
+        .filter_map(|element| match element {
+            El::Line { spans, .. } => Some(
+                spans
+                    .iter()
+                    .filter_map(|(_, segment)| match segment {
+                        Seg::Txt { text, .. } | Seg::Link { text, .. } | Seg::Ref { text, .. } => {
+                            Some(text.as_str())
+                        }
+                        Seg::Space { .. } | Seg::Math { .. } | Seg::Note { .. } => None,
+                    })
+                    .collect::<Vec<_>>()
+                    .join(" "),
+            ),
+            _ => None,
+        })
+        .collect::<Vec<_>>()
+        .join(" ");
+    assert!(
+        text.find("ORDEN B").unwrap() < text.find("ORDEN A").unwrap(),
+        "{text}"
+    );
+}
+
+#[test]
+fn placement_de_span_parcial_se_resuelve_y_rutea_sin_diagnostico() {
+    let source = r##"durt_version = 2
+extends = "article"
+layout.body.columns = 4
+selector.partial.component = "paragraph"
+selector.partial.occurrence = "first"
+selector.partial.column = 2
+selector.partial.column_span = 2
+"##;
+    let style = durero_template::parse("placement-partial-span.durt", source)
+        .unwrap()
+        .validate()
+        .unwrap()
+        .style_overrides();
+    let mut document =
+        doc::parse("Un párrafo que ocupa las columnas dos y tres.\n\nOtro párrafo.").unwrap();
+    let numbering = doc::number_document(&mut document);
+    let p = resolved_params(document.template, false, None, None, &style);
+    let values = BTreeMap::new();
+    let ctx = ctx(&p, &numbering.labels, &numbering, &values);
+    let mut notes = Vec::new();
+    let mut images = Vec::new();
+    let routed = body_els(&document, &ctx, &mut notes, &mut images, None);
+    assert!(routed.unsupported_placements.is_empty());
+    assert!(routed
+        .body
+        .iter()
+        .any(|element| matches!(element, El::ColumnSpanRangeStart { column: 2, span: 2 })));
+    assert!(routed
+        .body
+        .iter()
+        .any(|element| matches!(element, El::ColumnSpanEnd)));
+}
+
+#[test]
+fn placement_de_componentes_lleva_contenido_semantico_a_la_portada() {
+    let source = r##"durt_version = 2
+extends = "article"
+region.cover.rect_pt = [40, 40, 500, 720]
+region.cover.role = "cover"
+region.body.rect_pt = [46, 50, 503, 742]
+region.body.role = "body"
+region.body.columns = 2
+selector.cover-lead.component = "paragraph"
+selector.cover-lead.occurrence = "first"
+selector.cover-lead.region = "cover"
+selector.cover-lead.order = 20
+selector.cover-quote.component = "quote"
+selector.cover-quote.occurrence = "first"
+selector.cover-quote.region = "cover"
+selector.cover-quote.order = 10
+selector.full-figure.component = "figure"
+selector.full-figure.column_span = 2
+"##;
+    let style = durero_template::parse("placement-cover.durt", source)
+        .unwrap()
+        .validate()
+        .unwrap()
+        .style_overrides();
+    let mut document = doc::parse(
+        r#"title Portada editorial
+
+Una entradilla que debe vivir en portada.
+
+quote
+Una cita destacada para la portada.
+end
+
+section Contenido
+
+El cuerpo continúa en su región.
+
+figure
+caption Figura que debe cruzar las dos columnas.
+end
+"#,
+    )
+    .unwrap();
+    let numbering = doc::number_document(&mut document);
+    let p = resolved_params(document.template, false, None, None, &style);
+    let values = BTreeMap::new();
+    let ctx = ctx(&p, &numbering.labels, &numbering, &values);
+    let mut notes = Vec::new();
+    let mut images = Vec::new();
+    let routed = body_els(&document, &ctx, &mut notes, &mut images, None);
+    let text = |elements: &[El]| {
+        let mut out = String::new();
+        for element in elements {
+            if let El::Line { spans, .. } = element {
+                for (_, segment) in spans {
+                    match segment {
+                        Seg::Txt { text, .. } | Seg::Link { text, .. } | Seg::Ref { text, .. } => {
+                            out.push_str(text);
+                        }
+                        Seg::Space { .. } => out.push(' '),
+                        Seg::Math { .. } | Seg::Note { .. } => {}
+                    }
+                }
+            }
+        }
+        out
+    };
+    let cover_text = text(&routed.cover);
+    let body_text = text(&routed.body);
+    assert!(
+        cover_text.contains("entradilla que debe vivir en portada"),
+        "cover={cover_text:?} body={body_text:?}"
+    );
+    assert!(cover_text.contains("cita destacada para la portada"));
+    assert!(
+        cover_text.find("cita destacada para la portada").unwrap()
+            < cover_text
+                .find("entradilla que debe vivir en portada")
+                .unwrap()
+    );
+    assert!(!body_text.contains("entradilla que debe vivir en portada"));
+    assert!(!body_text.contains("cita destacada para la portada"));
+    assert!(body_text.contains("cuerpo continúa en su región"));
+    assert!(routed.unsupported_regions.is_empty());
+    assert!(routed.unsupported_placements.is_empty());
+    assert!(routed
+        .body
+        .iter()
+        .any(|element| matches!(element, El::ColumnSpanStart)));
+    assert!(routed
+        .body
+        .iter()
+        .any(|element| matches!(element, El::ColumnSpanEnd)));
+}
+
+#[test]
+fn bloque_que_cruza_columnas_reserva_el_mismo_hueco_en_ambas() {
+    let line = |text: String| El::Line {
+        spans: vec![(
+            0.0,
+            Seg::Txt {
+                text,
+                font: Font::Helv,
+                size: 10.0,
+            },
+        )],
+        h: 14.0,
+        size: 10.0,
+        gap: 0.0,
+        color: None,
+        background: None,
+        drop: None,
+        tag: Tag::P,
+    };
+    let mut els = vec![
+        El::ColumnSpanStart,
+        line("panorámico".into()),
+        El::ColumnSpanEnd,
+    ];
+    els.extend((0..30).map(|index| line(format!("contenido {index}"))));
+    let pages = paginate(
+        &[Flow {
+            els,
+            geo: Geo {
+                page_w: 300.0,
+                page_h: 300.0,
+                columns: 2,
+                gutter: 10.0,
+                ml: 20.0,
+                mr: 20.0,
+                mt: 20.0,
+                mb: 20.0,
+            },
+            bg: None,
+            new_page_before: true,
+            top: None,
+            cover: false,
+        }],
+        &BTreeMap::new(),
+        &mut BTreeMap::new(),
+        &mut BTreeMap::new(),
+    );
+    let span_y = pages[0]
+        .placed
+        .iter()
+        .find_map(|placed| match &placed.kind {
+            PK::Line { spans, .. }
+                if spans.iter().any(
+                    |(_, segment)| matches!(segment, Seg::Txt { text, .. } if text == "panorámico"),
+                ) =>
+            {
+                Some(placed.y)
+            }
+            _ => None,
+        })
+        .unwrap();
+    let second_column_y = pages[0]
+        .placed
+        .iter()
+        .filter(|placed| placed.x >= 150.0)
+        .map(|placed| placed.y)
+        .collect::<Vec<_>>();
+    assert!(!second_column_y.is_empty());
+    assert!(second_column_y.iter().all(|y| *y < span_y));
+}
+
+#[test]
+fn keep_together_mueve_bloque_a_columna_siguiente_si_no_cabe() {
+    let line = |text: &str| El::Line {
+        spans: vec![(
+            0.0,
+            Seg::Txt {
+                text: text.into(),
+                font: Font::Helv,
+                size: 10.0,
+            },
+        )],
+        h: 14.0,
+        size: 10.0,
+        gap: 0.0,
+        color: None,
+        background: None,
+        drop: None,
+        tag: Tag::P,
+    };
+    let pages = paginate(
+        &[Flow {
+            els: vec![
+                line("primero"),
+                El::VSpace(230.0),
+                El::KeepTogetherStart,
+                line("encabezado"),
+                line("su texto"),
+                El::KeepTogetherEnd,
+            ],
+            geo: Geo {
+                page_w: 300.0,
+                page_h: 300.0,
+                columns: 2,
+                gutter: 10.0,
+                ml: 20.0,
+                mr: 20.0,
+                mt: 20.0,
+                mb: 20.0,
+            },
+            bg: None,
+            new_page_before: true,
+            top: None,
+            cover: false,
+        }],
+        &BTreeMap::new(),
+        &mut BTreeMap::new(),
+        &mut BTreeMap::new(),
+    );
+    assert_eq!(pages[0].placed.len(), 3);
+    assert_eq!(pages[0].placed[1].x, 155.0);
+    assert_eq!(pages[0].placed[2].x, 155.0);
+    assert_eq!(pages[0].placed[1].y - pages[0].placed[2].y, 14.0);
+}
+
+#[test]
+fn placement_column_2_ubica_el_bloque_en_la_segunda_columna() {
+    let line = |text: &str| El::Line {
+        spans: vec![(
+            0.0,
+            Seg::Txt {
+                text: text.into(),
+                font: Font::Helv,
+                size: 10.0,
+            },
+        )],
+        h: 14.0,
+        size: 10.0,
+        gap: 0.0,
+        color: None,
+        background: None,
+        drop: None,
+        tag: Tag::P,
+    };
+    let pages = paginate(
+        &[Flow {
+            els: vec![line("izquierda"), El::ColumnStart(2), line("derecha")],
+            geo: Geo {
+                page_w: 300.0,
+                page_h: 300.0,
+                columns: 2,
+                gutter: 10.0,
+                ml: 20.0,
+                mr: 20.0,
+                mt: 20.0,
+                mb: 20.0,
+            },
+            bg: None,
+            new_page_before: true,
+            top: None,
+            cover: false,
+        }],
+        &BTreeMap::new(),
+        &mut BTreeMap::new(),
+        &mut BTreeMap::new(),
+    );
+    assert_eq!(pages[0].placed.len(), 2);
+    assert_eq!(pages[0].placed[0].x, 20.0);
+    assert_eq!(pages[0].placed[1].x, 155.0);
+}
+
+#[test]
+fn placement_column_3_ubica_el_bloque_en_tercera_columna() {
+    let line = |text: &str| El::Line {
+        spans: vec![(
+            0.0,
+            Seg::Txt {
+                text: text.into(),
+                font: Font::Helv,
+                size: 10.0,
+            },
+        )],
+        h: 14.0,
+        size: 10.0,
+        gap: 0.0,
+        color: None,
+        background: None,
+        drop: None,
+        tag: Tag::P,
+    };
+    let pages = paginate(
+        &[Flow {
+            els: vec![line("primera"), El::ColumnStart(3), line("tercera")],
+            geo: Geo {
+                page_w: 400.0,
+                page_h: 300.0,
+                columns: 3,
+                gutter: 10.0,
+                ml: 20.0,
+                mr: 20.0,
+                mt: 20.0,
+                mb: 20.0,
+            },
+            bg: None,
+            new_page_before: true,
+            top: None,
+            cover: false,
+        }],
+        &BTreeMap::new(),
+        &mut BTreeMap::new(),
+        &mut BTreeMap::new(),
+    );
+    assert_eq!(pages[0].placed.len(), 2);
+    assert_eq!(pages[0].placed[0].x, 20.0);
+    assert!((pages[0].placed[1].x - (20.0 + 2.0 * ((360.0 - 20.0) / 3.0 + 10.0))).abs() < 0.01);
+}
+
+#[test]
+fn span_parcial_deja_el_bloque_y_el_flujo_en_el_tramo_seleccionado() {
+    let line = |text: &str| El::Line {
+        spans: vec![(
+            0.0,
+            Seg::Txt {
+                text: text.into(),
+                font: Font::Helv,
+                size: 10.0,
+            },
+        )],
+        h: 14.0,
+        size: 10.0,
+        gap: 0.0,
+        color: None,
+        background: None,
+        drop: None,
+        tag: Tag::P,
+    };
+    let pages = paginate(
+        &[Flow {
+            els: vec![
+                line("columna uno"),
+                El::ColumnSpanRangeStart { column: 2, span: 2 },
+                line("tramo dos a tres"),
+                El::ColumnSpanEnd,
+                line("continúa debajo"),
+            ],
+            geo: Geo {
+                page_w: 400.0,
+                page_h: 300.0,
+                columns: 4,
+                gutter: 10.0,
+                ml: 20.0,
+                mr: 20.0,
+                mt: 20.0,
+                mb: 20.0,
+            },
+            bg: None,
+            new_page_before: true,
+            top: None,
+            cover: false,
+        }],
+        &BTreeMap::new(),
+        &mut BTreeMap::new(),
+        &mut BTreeMap::new(),
+    );
+    let placed = &pages[0].placed;
+    assert_eq!(placed.len(), 3);
+    let span_x = 20.0 + (360.0 - 30.0) / 4.0 + 10.0;
+    assert!((placed[1].x - span_x).abs() < 0.01);
+    assert!((placed[2].x - span_x).abs() < 0.01);
+    assert!(placed[2].y < placed[1].y);
+}
+
+#[test]
+fn overflow_de_span_parcial_pagina_en_el_mismo_tramo_sin_solapar_siguiente_bloque() {
+    let line = |text: String| El::Line {
+        spans: vec![(
+            0.0,
+            Seg::Txt {
+                text,
+                font: Font::Helv,
+                size: 10.0,
+            },
+        )],
+        h: 14.0,
+        size: 10.0,
+        gap: 0.0,
+        color: None,
+        background: None,
+        drop: None,
+        tag: Tag::P,
+    };
+    let mut elements = vec![El::ColumnSpanRangeStart { column: 2, span: 2 }];
+    elements.extend((0..12).map(|index| line(format!("tramo {index}"))));
+    elements.push(El::ColumnSpanEnd);
+    elements.push(line("después del tramo".into()));
+    let pages = paginate(
+        &[Flow {
+            els: elements,
+            geo: Geo {
+                page_w: 240.0,
+                page_h: 100.0,
+                columns: 3,
+                gutter: 10.0,
+                ml: 20.0,
+                mr: 20.0,
+                mt: 10.0,
+                mb: 10.0,
+            },
+            bg: None,
+            new_page_before: true,
+            top: None,
+            cover: false,
+        }],
+        &BTreeMap::new(),
+        &mut BTreeMap::new(),
+        &mut BTreeMap::new(),
+    );
+    assert!(pages.len() >= 2);
+    let all_lines = pages
+        .iter()
+        .enumerate()
+        .flat_map(|(page, data)| {
+            data.placed
+                .iter()
+                .filter_map(move |placed| match &placed.kind {
+                    PK::Line { spans, .. } => {
+                        let text = spans
+                            .iter()
+                            .filter_map(|(_, segment)| match segment {
+                                Seg::Txt { text, .. } => Some(text.as_str()),
+                                Seg::Link { text, .. } | Seg::Ref { text, .. } => {
+                                    Some(text.as_str())
+                                }
+                                Seg::Space { .. } => Some(" "),
+                                Seg::Math { .. } | Seg::Note { .. } => None,
+                            })
+                            .collect::<String>();
+                        Some((page, placed.x, placed.y, text))
+                    }
+                    _ => None,
+                })
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(all_lines.len(), 13);
+    let expected_x = 20.0 + (200.0 - 20.0) / 3.0 + 10.0;
+    assert!(all_lines
+        .iter()
+        .all(|(_, x, _, _)| (*x - expected_x).abs() < 0.01));
+    let span_last = all_lines
+        .iter()
+        .find(|(_, _, _, text)| text.contains("tramo 11"))
+        .unwrap();
+    let following = all_lines.last().unwrap();
+    assert!(following.2 < span_last.2 || following.0 > span_last.0);
+}
+
+#[test]
+fn pdf_usa_region_body_columnas_y_gutter_tipados() {
+    let mut style = StyleOverrides::default();
+    style.layout.body_columns = Some(3);
+    style.layout.body_gap_pt = Some(17.0);
+    style.layout.regions.insert(
+        "body".into(),
+        durero_template::RegionOverrides {
+            role: Some(RegionRole::Body),
+            rect_pt: Some([60.0, 70.0, 400.0, 650.0]),
+            columns: Some(2),
+            gap_pt: Some(11.0),
+        },
+    );
+    let p = resolved_params(Template::Article, false, None, None, &style);
+    assert!((p.geo.ml - 60.0).abs() < 0.01);
+    assert!((p.geo.mr - 135.28).abs() < 0.01);
+    assert!((p.geo.mt - 70.0).abs() < 0.01);
+    assert!((p.geo.mb - 121.89).abs() < 0.01);
+    assert_eq!((p.geo.columns, p.geo.gutter), (2, 11.0));
+    assert_eq!(p.geo.col_w(), (400.0 - 11.0) / 2.0);
+
+    let cli_margin = resolved_params(Template::Article, false, None, Some(24.0), &style);
+    assert_eq!(
+        (
+            cli_margin.geo.ml,
+            cli_margin.geo.mr,
+            cli_margin.geo.mt,
+            cli_margin.geo.mb
+        ),
+        (24.0, 24.0, 24.0, 24.0)
+    );
+}
+
+#[test]
+fn rechaza_regiones_fuera_de_la_pagina_efectiva_y_marcos_sin_area() {
+    let mut style = StyleOverrides::default();
+    style.layout.regions.insert(
+        "body".into(),
+        durero_template::RegionOverrides {
+            role: Some(RegionRole::Body),
+            rect_pt: Some([100.0, 20.0, 600.0, 500.0]),
+            ..Default::default()
+        },
+    );
+    assert!(validate_style_layout(Template::Article, None, None, &style)
+        .unwrap_err()
+        .contains("region.body.rect_pt"));
+
+    style.layout.regions.clear();
+    style.margins_pt = Some([420.0, 400.0, 420.0, 400.0]);
+    assert!(validate_style_layout(Template::Article, None, None, &style)
+        .unwrap_err()
+        .contains("no deja área"));
+}
+
+#[test]
+fn rechaza_adornos_fuera_de_pagina_efectiva_por_flag() {
+    let source = r##"durt_version = 2
+page.width_pt = 612
+page.height_pt = 792
+ornament.mark.kind = "rect"
+ornament.mark.rect_pt = [500, 700, 100, 80]
+ornament.mark.fill = "#123456"
+"##;
+    let style = durero_template::parse("effective-ornament.durt", source)
+        .unwrap()
+        .validate()
+        .unwrap()
+        .style_overrides();
+    let error =
+        validate_style_layout(Template::Article, Some((419.53, 595.28)), None, &style).unwrap_err();
+    assert!(error.contains("ornament.mark.rect_pt"), "{error}");
+}
+
+#[test]
+fn pdf_resuelve_regiones_de_maestro_y_salto_de_seccion() {
+    let mut style = StyleOverrides::default();
+    style.layout.flow = Some(LayoutFlow::SectionBreak);
+    style.layout.regions.insert(
+        "cover".into(),
+        durero_template::RegionOverrides {
+            role: Some(RegionRole::Cover),
+            rect_pt: Some([20.0, 30.0, 500.0, 700.0]),
+            ..Default::default()
+        },
+    );
+    style.layout.regions.insert(
+        "header".into(),
+        durero_template::RegionOverrides {
+            role: Some(RegionRole::Header),
+            rect_pt: Some([40.0, 25.0, 510.0, 24.0]),
+            ..Default::default()
+        },
+    );
+    style.layout.regions.insert(
+        "footer".into(),
+        durero_template::RegionOverrides {
+            role: Some(RegionRole::Footer),
+            rect_pt: Some([40.0, 800.0, 510.0, 20.0]),
+            ..Default::default()
+        },
+    );
+    let p = resolved_params(Template::Article, false, None, None, &style);
+    assert!(p.section_break && p.cover);
+    assert_eq!(p.cover_region, Some([20.0, 30.0, 500.0, 700.0]));
+    assert_eq!(p.header_region, Some([40.0, 25.0, 510.0, 24.0]));
+    assert_eq!(p.footer_region, Some([40.0, 800.0, 510.0, 20.0]));
+    let cover = cover_geo(&p);
+    assert_eq!((cover.ml, cover.mt), (20.0, 30.0));
+    assert!((cover.mr - 75.28).abs() < 0.01);
+    assert!((cover.mb - 111.89).abs() < 0.01);
+
+    let mut document =
+        doc::parse("title Flujo\n\nsection Una\n\nTexto uno.\n\nsection Dos\n\nTexto dos.\n")
+            .unwrap();
+    let numbering = doc::number_document(&mut document);
+    let values = BTreeMap::new();
+    let ctx = Ctx {
+        values: &values,
+        labels: &numbering.labels,
+        p: &p,
+        mf: MathFonts::sans(),
+        refs: doc::reference_map(&document),
+        numbering: &numbering,
+        template: document.template,
+        heading_font: None,
+        caption_font: None,
+        mono_font: None,
+        role_fonts: None,
+        style_within: None,
+        style_occurrence: 0,
+        style_is_last: false,
+    };
+    let mut notes = Vec::new();
+    let mut images = Vec::new();
+    let elements = body_els(&document, &ctx, &mut notes, &mut images, None).body;
+    assert_eq!(
+        elements
+            .iter()
+            .filter(|element| matches!(element, El::PageBreak))
+            .count(),
+        1,
+        "solo los límites entre secciones fuerzan salto"
+    );
+    let flow = Flow {
+        els: elements,
+        geo: p.geo,
+        bg: None,
+        new_page_before: true,
+        top: None,
+        cover: false,
+    };
+    let mut note_page = BTreeMap::new();
+    let mut anchors = BTreeMap::new();
+    assert_eq!(
+        paginate(&[flow], &BTreeMap::new(), &mut note_page, &mut anchors).len(),
+        2,
+        "dos secciones deben empezar en páginas distintas"
+    );
+
+    let continuous = resolved_params(
+        Template::Article,
+        false,
+        None,
+        None,
+        &StyleOverrides::default(),
+    );
+    assert!(!continuous.section_break);
+}
+
+#[test]
+fn tip11_evita_la_linea_final_con_una_palabra() {
+    let p = params(Template::Article);
+    let values = BTreeMap::new();
+    let labels = BTreeMap::new();
+    let numbering = Numbering::default();
+    let c = ctx(&p, &labels, &numbering, &values);
+
+    let ws = words_of(&["aaa", "bbb", "ccc", "ddd", "eee", "fff", "ggg"]);
+    // ancho que cabe 4 palabras (3 huecos) pero no la 5ª → última línea quedaría con 3.
+    let w1 = ws[0].w;
+    let space = fonts::text_w(" ", 10.5, Font::Times);
+    let max_w = w1 * 4.0 + space * 3.0 + 1.0;
+    let lines = break_lines(&c, &ws, max_w, 14.0, false, space);
+    assert!(lines.len() >= 2, "debe haber al menos dos líneas");
+    let last_n = palabras_de(lines.last().unwrap());
+    assert!(
+        last_n >= 2,
+        "la última línea no debe quedar con {} palabra(s)",
+        last_n
+    );
+}
+
+#[test]
+fn tip11_evitar_linea_final_de_dos_palabras() {
+    let p = params(Template::Article);
+    let values = BTreeMap::new();
+    let labels = BTreeMap::new();
+    let numbering = Numbering::default();
+    let c = ctx(&p, &labels, &numbering, &values);
+    let ws = words_of(&[
+        "uno", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho",
+    ]);
+    let space = fonts::text_w(" ", 10.5, Font::Times);
+    let word_width = ws[0].w;
+    let max_w = word_width * 6.0 + space * 5.0 + 1.0;
+    let lines = break_lines(&c, &ws, max_w, 14.0, false, space);
+    assert!(lines.len() >= 2);
+    assert!(
+        palabras_de(lines.last().unwrap()) >= 3,
+        "dos palabras finales crearían viuda: {:?}",
+        lines.iter().map(palabras_de).collect::<Vec<_>>()
+    );
+}
+
+#[test]
+fn ttf_emite_fuente_type0_y_preserva_unicode_no_winansi() {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../test-assets/fonts/LiberationSans-Regular.ttf");
+    if !path.exists() {
+        eprintln!("skip: fixture TTF no encontrada");
+        return;
+    }
+    let mut document = doc::parse("title Prueba Unicode\n\nTexto: á Ω Ж y Latin Extended Ā.\n")
+        .expect("documento de fixture válido");
+    let numbering = doc::number_document(&mut document);
+    let pdf = render_with_style_and_fonts(
+        &document,
+        &BTreeMap::new(),
+        &numbering,
+        None,
+        Some(&path),
+        false,
+        None,
+        None,
+        &StyleOverrides::default(),
+        LocalFontBytes::default(),
+    )
+    .expect("glifos Unicode presentes en el fixture");
+    let raw = String::from_utf8_lossy(&pdf);
+    assert!(raw.contains("/Subtype /Type0"));
+    assert!(raw.contains("/Encoding /Identity-H"));
+    assert!(raw.contains("/Subtype /CIDFontType2"));
+    assert!(raw.contains("/CIDToGIDMap"));
+    assert!(raw.contains("/ToUnicode"));
+}
+
+#[test]
+fn cadena_unicode_emite_un_recurso_type0_por_fuente_que_aporta_glifos() {
+    let primary = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../test-assets/fonts/LiberationSans-Regular.ttf");
+    let fallback = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../test-assets/fonts/IPAGothic.ttf");
+    if !primary.exists() || !fallback.exists() {
+        panic!("faltan fixtures locales de fallback Latin/CJK");
+    }
+    let primary = std::fs::read(primary).unwrap();
+    let fallback = std::fs::read(fallback).unwrap();
+    let mut document = doc::parse("title Mixed scripts\n\nLatin: á. CJK: 中.\n").unwrap();
+    let numbering = doc::number_document(&mut document);
+    let pdf = render_with_font_chain(
+        &document,
+        &BTreeMap::new(),
+        &numbering,
+        None,
+        &[primary.as_slice(), fallback.as_slice()],
+    )
+    .unwrap();
+    let pdf_again = render_with_font_chain(
+        &document,
+        &BTreeMap::new(),
+        &numbering,
+        None,
+        &[primary.as_slice(), fallback.as_slice()],
+    )
+    .unwrap();
+    assert_eq!(pdf, pdf_again, "fallback PDF debe ser determinista");
+    let raw = String::from_utf8_lossy(&pdf);
+    assert_eq!(raw.matches("/Subtype /Type0").count(), 2);
+    assert!(raw.contains("/F15 ") && raw.contains("/F16 "));
+    assert_eq!(raw.matches("/Subtype /CIDFontType2").count(), 2);
+}
+
+#[test]
+fn fallback_durt_por_rol_emite_fuentes_unicode_y_actualtext() {
+    let primary_path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../test-assets/fonts/LiberationSans-Regular.ttf");
+    let fallback_path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../test-assets/fonts/IPAGothic.ttf");
+    if !primary_path.exists() || !fallback_path.exists() {
+        panic!("faltan fixtures locales Latin/CJK");
+    }
+    let primary = std::fs::read(primary_path).unwrap();
+    let fallback = std::fs::read(fallback_path).unwrap();
+    let fallback_slices = [fallback.as_slice()];
+    let mut document = doc::parse("title Mixed roles\n\nLatin á and CJK 中.\n").unwrap();
+    let numbering = doc::number_document(&mut document);
+    let pdf = render_with_style_and_fonts(
+        &document,
+        &BTreeMap::new(),
+        &numbering,
+        None,
+        None,
+        false,
+        None,
+        None,
+        &StyleOverrides::default(),
+        LocalFontBytes {
+            body: Some(primary.as_slice()),
+            body_fallbacks: &fallback_slices,
+            ..LocalFontBytes::default()
+        },
+    )
+    .unwrap();
+    let pdf_again = render_with_style_and_fonts(
+        &document,
+        &BTreeMap::new(),
+        &numbering,
+        None,
+        None,
+        false,
+        None,
+        None,
+        &StyleOverrides::default(),
+        LocalFontBytes {
+            body: Some(primary.as_slice()),
+            body_fallbacks: &fallback_slices,
+            ..LocalFontBytes::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(pdf, pdf_again, "fallback .durt debe ser determinista");
+    let raw = String::from_utf8_lossy(&pdf);
+    assert_eq!(raw.matches("/Subtype /Type0").count(), 2);
+    assert!(raw.contains("/F15 15 0 R") && raw.contains("/F16 21 0 R"));
+    assert!(raw.contains("/ToUnicode 18 0 R"));
+
+    let mut missing = doc::parse("title Missing fallback\n\nEmoji: 🫠\n").unwrap();
+    let missing_numbering = doc::number_document(&mut missing);
+    let missing_error = render_with_style_and_fonts(
+        &missing,
+        &BTreeMap::new(),
+        &missing_numbering,
+        None,
+        None,
+        false,
+        None,
+        None,
+        &StyleOverrides::default(),
+        LocalFontBytes {
+            body: Some(primary.as_slice()),
+            body_fallbacks: &fallback_slices,
+            ..LocalFontBytes::default()
+        },
+    )
+    .unwrap_err();
+    assert!(missing_error.contains("error[D0903]"), "{missing_error}");
+
+    let mut marks = doc::parse("title Unsupported marks\n\nCafe\u{301}\n").unwrap();
+    let marks_numbering = doc::number_document(&mut marks);
+    let marks_error = render_with_style_and_fonts(
+        &marks,
+        &BTreeMap::new(),
+        &marks_numbering,
+        None,
+        None,
+        false,
+        None,
+        None,
+        &StyleOverrides::default(),
+        LocalFontBytes {
+            body: Some(primary.as_slice()),
+            body_fallbacks: &fallback_slices,
+            ..LocalFontBytes::default()
+        },
+    )
+    .unwrap_err();
+    assert!(marks_error.contains("error[D0902]"), "{marks_error}");
+}
+
+#[test]
+fn ttf_rechaza_caracter_sin_glifo_en_vez_de_sustituirlo() {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../test-assets/fonts/LiberationSans-Regular.ttf");
+    if !path.exists() {
+        return;
+    }
+    let mut document = doc::parse("title Missing glyph\n\nCJK: 中\n").unwrap();
+    let numbering = doc::number_document(&mut document);
+    let error = render_with_style_and_fonts(
+        &document,
+        &BTreeMap::new(),
+        &numbering,
+        None,
+        Some(&path),
+        false,
+        None,
+        None,
+        &StyleOverrides::default(),
+        LocalFontBytes::default(),
+    )
+    .unwrap_err();
+    assert!(error.contains("U+4E2D"), "{error}");
+}
+
+/// TIP-11 no altera la partición cuando la última línea ya está bien.
+#[test]
+fn tip11_no_toca_una_distribucion_sana() {
+    let p = params(Template::Article);
+    let values = BTreeMap::new();
+    let labels = BTreeMap::new();
+    let numbering = Numbering::default();
+    let c = ctx(&p, &labels, &numbering, &values);
+    let ws = words_of(&["uno", "dos", "tres", "cuatro", "cinco", "seis"]);
+    let space = fonts::text_w(" ", 10.5, Font::Times);
+    let max_w = ws[0].w * 3.0 + space * 2.0 + 1.0;
+    let lines = break_lines(&c, &ws, max_w, 14.0, false, space);
+    let total: usize = lines.iter().map(palabras_de).sum();
+    assert_eq!(total, 6, "no se pierde ninguna palabra");
+}

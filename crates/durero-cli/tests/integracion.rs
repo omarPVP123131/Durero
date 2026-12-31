@@ -25,6 +25,15 @@ fn font_fixture(name: &str) -> std::path::PathBuf {
         .join(name)
 }
 
+fn pdf_utf16_hex(text: &str) -> String {
+    let mut encoded = String::from("<FEFF");
+    for unit in text.encode_utf16() {
+        encoded.push_str(&format!("{unit:04X}"));
+    }
+    encoded.push('>');
+    encoded
+}
+
 struct JsonParser<'a> {
     bytes: &'a [u8],
     pos: usize,
@@ -648,13 +657,16 @@ fn pdf_navegable_enlaces_marcadores_e_info() {
         "outlines"
     );
     assert!(
-        s.contains("/First ") && s.contains("/Title (1  Introduccion)"),
-        "marcador del capítulo: {}",
-        s.len()
+        s.contains("/First ")
+            && s.contains(&format!("/Title {}", pdf_utf16_hex("1  Introduccion"))),
+        "el marcador del capítulo usa UTF-16BE con BOM"
     );
     // PDF-07: /Info con metadatos y fecha del documento
     assert!(s.contains("/Producer (Durero "), "productor");
-    assert!(s.contains("/Title (Citas y bibliografia)"), "título");
+    assert!(
+        s.contains(&format!("/Title {}", pdf_utf16_hex("Citas y bibliografia"))),
+        "el título del documento usa UTF-16BE con BOM"
+    );
     assert!(s.contains("/Author (Ana Prueba)"), "autor");
     assert!(s.contains("/CreationDate (D:20261216000000Z)"), "fecha");
     assert!(
@@ -813,8 +825,8 @@ fn embed_convierte_figuras_en_data_uri() {
 fn revista_portix_con_tres_citas_compila_en_apa_e_ieee() {
     // criterio de aceptación de RFC-0004
     let base =
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ejemplos/revista-portix.dur");
-    let src = std::fs::read_to_string(&base).expect("leer revista-portix.dur");
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/portix-magazine.dur");
+    let src = std::fs::read_to_string(&base).expect("leer portix-magazine.dur");
     assert!(
         src.contains("[@portix-readme]")
             && src.contains("[@rfc-0024]")
@@ -822,7 +834,7 @@ fn revista_portix_con_tres_citas_compila_en_apa_e_ieee() {
     );
     for tpl in ["apa", "ieee", "magazine"] {
         let d = tmpdir(&format!("revista-{}", tpl));
-        let f = d.join("revista-portix.dur");
+        let f = d.join("portix-magazine.dur");
         let adapted = src.replace("template magazine", &format!("template {}", tpl));
         std::fs::write(&f, &adapted).unwrap();
         let out = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
@@ -832,7 +844,7 @@ fn revista_portix_con_tres_citas_compila_en_apa_e_ieee() {
             tpl,
             String::from_utf8_lossy(&out.stderr)
         );
-        let html = std::fs::read_to_string(d.join("revista-portix.html")).unwrap();
+        let html = std::fs::read_to_string(d.join("portix-magazine.html")).unwrap();
         assert!(
             html.contains("class=\"references\""),
             "{}: sección de referencias",
@@ -1810,9 +1822,19 @@ ornament.dot.fill = "#132238"
         String::from_utf8_lossy(&result.stderr)
     );
     let html = std::fs::read_to_string(d.join("doc.html")).unwrap();
+    assert!(
+        html.contains("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">")
+    );
+    assert!(html.contains("@media screen and (max-width: 830px)"));
+    assert!(html.contains("body.template-article a.fnback { color: #64748b; }"));
     assert!(html.contains("durt-ornaments-background"));
+    assert!(html
+        .contains(".durt-body-region p { break-inside: avoid-column; page-break-inside: avoid; }"));
     assert!(html.contains("<rect x=\"10\" y=\"10\" width=\"40\" height=\"20\""));
     assert!(html.contains("durt-ornaments-foreground"));
+    assert!(html.contains(".durt-ornaments{position:absolute;left:0;top:0;width:auto;height:auto;pointer-events:none}"));
+    assert!(html
+        .contains("@media print{main{position:relative}.durt-ornaments{position:absolute;inset:auto;left:0;top:0;width:auto;height:auto}}"));
     assert!(html.contains("<line x1=\"30\" y1=\"40\" x2=\"110\" y2=\"40\""));
     assert!(html.contains("<circle cx=\"60\" cy=\"60\" r=\"10\""));
     let pdf = std::fs::read(d.join("doc.pdf")).unwrap();
@@ -1876,8 +1898,12 @@ fn layout_compartido_aplica_regiones_columnas_y_section_break_en_pdf_html() {
     assert!(html.contains("<section class=\"durt-body-region\">"));
     assert!(html.contains("class=\"durt-header-region\">Diseño multipágina"));
     assert!(html.contains("class=\"durt-footer-region\">"));
+    assert!(html.contains("position: static; display: block;"));
+    assert!(!html.contains("position: fixed"));
+    assert!(!html.contains("counter(page)"));
+    assert!(html.contains("column-span: all; break-inside: avoid;"));
     assert!(html.contains(
-        "@page durero-body { size: 500.00pt 700.00pt; margin: 60.00pt 40.00pt 60.00pt 40.00pt; }"
+        "@page durero-body { size: 500.00pt 700.00pt; margin: 20.00pt 40.00pt 60.00pt 40.00pt; }"
     ));
     assert!(html.contains("column-count: 2; column-gap: 18.00pt"));
     assert!(html.contains("h2:not(:first-of-type) { break-before: page"));
@@ -1890,6 +1916,69 @@ fn layout_compartido_aplica_regiones_columnas_y_section_break_en_pdf_html() {
         2,
         "cada sección en página propia"
     );
+}
+
+#[test]
+fn header_html_se_ubica_tras_el_salto_inicial_y_no_emite_folio_fijo() {
+    let d = tmpdir("header-flow-html");
+    let source = d.join("header.dur");
+    let style = d.join("header.durt");
+    std::fs::write(
+        &source,
+        "title Encabezado sin solape\n\nPárrafo destinado a la segunda columna.\n",
+    )
+    .unwrap();
+    std::fs::write(
+        &style,
+        r##"durt_version = 2
+extends = "article"
+layout.body.columns = 2
+region.cover.rect_pt = [40, 40, 420, 620]
+region.cover.role = "cover"
+region.body.rect_pt = [40, 50, 420, 590]
+region.body.role = "body"
+region.header.rect_pt = [40, 20, 450, 24]
+region.header.role = "header"
+selector.second-column.component = "paragraph"
+selector.second-column.column = 2
+"##,
+    )
+    .unwrap();
+
+    let result = bin()
+        .arg(&source)
+        .arg("--template-file")
+        .arg(&style)
+        .arg("--out")
+        .arg(&d)
+        .output()
+        .unwrap();
+    assert!(
+        result.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let html = std::fs::read_to_string(d.join("header.html")).unwrap();
+    let header = html.find("class=\"durt-header-region\"").unwrap();
+    let step = html.find("class=\"durt-column-step\"").unwrap();
+    let paragraph = html.find("data-durt-component=\"paragraph\"").unwrap();
+    assert!(header < step && step < paragraph);
+    assert!(!html.contains("class=\"durt-column-reset\""));
+    assert!(html.contains(".durt-cover-region { page: durero-cover; break-after: page;"));
+    assert!(html.contains(
+        "@page durero-body { size: 595.28pt 841.89pt; margin: 20.00pt 135.28pt 201.89pt 40.00pt; }"
+    ));
+    assert!(html.contains("width: 420.00pt; height: 24.00pt; margin: 0.00pt 0 6.00pt 0.00pt;"));
+    assert!(html.contains("position: static; display: block;"));
+    assert!(!html.contains("position: fixed"));
+    assert!(!html.contains("counter(page)"));
+    assert!(html.contains("@media print { body > footer { display: none !important; } }"));
+    assert!(html.contains(
+        "@media screen { main { position: relative; display: flow-root; box-sizing: border-box; width: 595.28pt;"
+    ));
+    assert!(html.contains(
+        "width: 420.00pt; min-height: 590.00pt; margin-top: 50.00pt; margin-left: 40.00pt;"
+    ));
 }
 
 #[test]
@@ -2138,6 +2227,10 @@ fn template_local_fonts_se_incrustan_por_rol_y_ttf_explicito_prevalece() {
     assert!(
         pdf_text.contains("/F13 27 0 R >> >> /StructParents"),
         "all local font resources must remain inside the page /Font dictionary"
+    );
+    assert!(
+        !pdf_text.contains("/Font << /F1 3 0 R"),
+        "a document using embedded role fonts must not expose unembedded Base-14 resources"
     );
     assert!(
         !pdf_text.contains("/F13 27 0 R > >>"),
@@ -2919,6 +3012,8 @@ fn quote_y_note_tienen_render_semantico_y_estilo_en_pdf_html_epub() {
     assert!(html.contains("<aside class=\"note\" role=\"note\">"));
     assert!(html.contains("blockquote.quote { border-left"));
     assert!(html.contains("aside.note { display: block; border-left"));
+    assert!(html
+        .contains("aside.note > strong { display: block; margin-bottom: .35rem; color: inherit;"));
 
     let pdf = std::fs::read(d.join("blocks.pdf")).unwrap();
     assert!(pdf.starts_with(b"%PDF-"));
@@ -2930,6 +3025,51 @@ fn quote_y_note_tienen_render_semantico_y_estilo_en_pdf_html_epub() {
     assert!(
         pdf_text.contains("(viso)") && pdf_text.contains("[(edit) 12(or)"),
         "{pdf_text}"
+    );
+
+    let style = d.join("quote-style.durt");
+    std::fs::write(
+        &style,
+        "durt_version = 2\nextends = \"article\"\npalette.accent = \"#E85D3F\"\nstyle.quote.color = \"#237A78\"\nstyle.quote.size_pt = 13\nstyle.quote.leading_ratio = 1.38\nstyle.note.color = \"#223344\"\nstyle.code.color = \"#223344\"\nstyle.footnote.color = \"#556677\"\n",
+    )
+    .unwrap();
+    let styled_output = d.join("styled");
+    let styled = bin()
+        .arg(&f)
+        .arg("--template-file")
+        .arg(&style)
+        .arg("--out")
+        .arg(&styled_output)
+        .output()
+        .unwrap();
+    assert!(
+        styled.status.success(),
+        "{}",
+        String::from_utf8_lossy(&styled.stderr)
+    );
+    let styled_html = std::fs::read_to_string(styled_output.join("blocks.html")).unwrap();
+    assert!(styled_html.contains("blockquote.quote { border: 0; border-top: 0.70pt solid #e85d3f;"));
+    assert!(styled_html.contains(
+        "body.template-article .theorem, body.template-article .note, body.template-article aside.note {"
+    ));
+    assert!(styled_html.contains(
+        "body.template-article pre, body.template-article code, body.template-article .v {"
+    ));
+    assert!(styled_html.contains(
+        "body.template-article .footnotes, body.template-article .footnotes a.fnback { color: #556677;}"
+    ));
+    assert!(styled_html.contains("body.template-article .toc a { color: inherit; }"));
+    assert!(styled_html
+        .contains("body.template-article .toc-title { color: inherit; font-weight: 700; }"));
+    let styled_pdf = std::fs::read(styled_output.join("blocks.pdf")).unwrap();
+    let styled_pdf_content = contenido(&styled_pdf);
+    assert!(
+        styled_pdf_content.contains("0.137 0.478 0.471 rg"),
+        "{styled_pdf_content}"
+    );
+    assert!(
+        styled_pdf_content.contains("13.00 Tf"),
+        "{styled_pdf_content}"
     );
 
     let epub_output = bin()
@@ -3110,7 +3250,7 @@ fn epub_tres_archivos_minimos() {
 fn epub_incluye_figuras() {
     let d = tmpdir("epubfig");
     let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let png = root.join("ejemplos/figs/suite.png");
+    let png = root.join("examples/figs/suite-results.png");
     assert!(png.exists(), "falta {}", png.display());
     std::fs::create_dir_all(d.join("figs")).unwrap();
     std::fs::copy(&png, d.join("figs/suite.png")).unwrap();

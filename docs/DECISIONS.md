@@ -8,7 +8,7 @@ recibe un nuevo ID que enlaza a la anterior.
 
 ## D-0001 — Workspace Rust pequeño y Ábada fijada por ruta
 
-- **Fecha de registro:** 2026-12-17 · **Estado:** Aceptada
+- **Fecha de registro:** 2026-12-17 · **Estado:** Sustituida por D-0007
 - **Contexto:** Durero verifica sus bloques `calc` mediante el checker de Ábada;
   los builds deben ser reproducibles en checkout local y CI.
 - **Decisión:** Mantener los cinco crates de Durero en un workspace Cargo y
@@ -87,6 +87,14 @@ recibe un nuevo ID que enlaza a la anterior.
   versión, tag ni release.
 - **Referencia:** [`CLI-CONTRACT-0.1.md`](CLI-CONTRACT-0.1.md),
   [`COMPATIBILITY.md`](COMPATIBILITY.md), [`VERSIONING.md`](VERSIONING.md).
+
+## D-0007 — Frontera de Ábada y artefactos de release
+
+- **Fecha de registro:** 2026-12-17 · **Estado:** Aceptada
+- **Contexto:** El acoplamiento directo de `durero-verify` con `abada_checker` obliga a clonar y compilar el workspace de Ábada desde una ruta hermana. Además, hay salidas de pruebas y showcases dentro del árbol del repo.
+- **Decisión:** Definir un puerto de Durero para la ejecución/verificación de Ábada y aislar su adaptador. Los binarios de release incluirán el ejecutable oficial de Ábada, descargado para el target exacto y verificado por SHA-256. Resolver la estable más reciente; si no hay estable, usar la pre-release más reciente. Renombrar rutas fuente a inglés, conservar documentación y comentarios en español, y mantener salidas generadas fuera del repo.
+- **Consecuencias:** CI no clona ni compila el código fuente de Ábada. Si upstream no publica asset compatible o el checksum no valida, el build falla explícitamente. Los artefactos de showcase y test no se versionan. Los cambios de estructura se migran en etapas con pruebas de caracterización, suite completa y commits locales revisables; no se publica en GitHub hasta una aprobación posterior.
+- **Referencia:** [ADR-0004](adr/0004-abada-release-adapter.md), [Arquitectura objetivo](ARCHITECTURE.md), [workflow de CI](../.github/workflows/ci.yml), [workflow de binarios](../.github/workflows/release-binaries.yml).
 
 ## Añadir una decisión
 

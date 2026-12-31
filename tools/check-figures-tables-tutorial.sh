@@ -18,7 +18,7 @@ import tempfile
 
 page = pathlib.Path("docs/TUTORIAL-FIGURAS-TABLAS.md")
 text = page.read_text()
-source = pathlib.Path("ejemplos/tutorial/figuras-tablas.dur")
+source = pathlib.Path("examples/tutorial/figures-tables.dur")
 source_text = source.read_text()
 
 for phrase in ("## 1. Define la tabla", "## 2. Añade la figura", "## 3. Valida antes de emitir", "## 4. Genera PDF y HTML", "## 5. Revisa el PDF"):
@@ -48,8 +48,8 @@ run("check", source)
 with tempfile.TemporaryDirectory(prefix="durero-tutorial-") as directory:
     output = pathlib.Path(directory) / "out"
     run(source, "--out", output)
-    pdf = output / "figuras-tablas.pdf"
-    html = output / "figuras-tablas.html"
+    pdf = output / "figures-tables.pdf"
+    html = output / "figures-tables.html"
     for artifact in (pdf, html):
         if not artifact.is_file() or artifact.stat().st_size == 0:
             raise SystemExit(f"figures tutorial: falta artefacto no vacío: {artifact.name}")

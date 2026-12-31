@@ -11,7 +11,7 @@ WORKDIR /workspace/Durero
 
 RUN cargo build --release --locked --offline -p durero-cli
 # The final image is emitted only if an actual starter project verifies.
-RUN ./target/release/durero check plantillas/informe/main.dur
+RUN ./target/release/durero check templates/report/main.dur
 
 FROM debian:bookworm-slim@sha256:311f7a192fd9a92b165a86b32fa3aae9005b11849bfb1db2d4fd784559ee464f AS runtime
 COPY --from=build /workspace/Durero/target/release/durero /usr/local/bin/durero

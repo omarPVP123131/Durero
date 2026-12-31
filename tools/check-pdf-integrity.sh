@@ -19,7 +19,7 @@ WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 
 checked=0
-for file in ejemplos/*.dur; do
+for file in examples/*.dur; do
   out="$WORK/$(basename "$file" .dur)"
   mkdir -p "$out"
   "$BIN" "$file" --out "$out" >/dev/null

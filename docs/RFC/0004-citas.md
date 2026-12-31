@@ -27,7 +27,7 @@ Cambio de lenguaje → **v1.1** (v1.0 congelada). Debe acompañarse de SPEC §3.
 
 ## Criterios de aceptación
 
-- `revista-portix.dur` con 3 citas reales compila en APA e IEEE.
+- `portix-magazine.dur` con 3 citas reales compila en APA e IEEE.
 - Tests: numeración IEEE por aparición, orden alfabético APA, error de clave.
 
 ## Implementación (v0.0.4)
@@ -44,7 +44,7 @@ Cambio de lenguaje → **v1.1** (v1.0 congelada). Debe acompañarse de SPEC §3.
 - Pruebas: `durero_doc::tests::citas_se_numeran_por_aparicion_y_orden_apa_alfabetico`,
   `cita_a_clave_inexistente_da_error_con_linea`; integración `pdf_navegable_enlaces_marcadores_e_info`,
   `cita_sin_referencia_es_d0901`, `plantilla_apa_e_ieee_cambian_la_cita`; arnés
-  `casos/ok/citas-bibliografia.dur` y `casos/error/cita-sin-referencia.dur` (D0901).
+  `cases/valid/citations-bibliography.dur` y `cases/error/citation-without-reference.dur` (D0901).
 - Desviaciones del borrador: `[@a; @b]` múltiple **no** se implementó (se anota para v1.2);
   `{ref:bib:clave}` tampoco (la cita ya enlaza en HTML a `#ref-clave`); «referencia nunca
   citada → aviso» queda pendiente. El código de error de clave inexistente es `D0901`.

@@ -13,7 +13,7 @@ assert re.search(r"FROM debian:bookworm-slim@sha256:[0-9a-f]{64} AS runtime", do
 assert "RUSTUP_TOOLCHAIN=1.85.1" in dockerfile
 assert "cargo build --release --locked --offline -p durero-cli" in dockerfile
 assert "CARGO_NET_OFFLINE=true" in dockerfile
-assert "durero check plantillas/informe/main.dur" in dockerfile
+assert "durero check templates/report/main.dur" in dockerfile
 assert "USER 65532:65532" in dockerfile
 assert "4a9d8e1757f57e8d306d6c9ecc8cb60f5c85f6e8" in build
 assert "git -C \"$ABADA_REPO\" archive --format=tar \"$ABADA_COMMIT\"" in build

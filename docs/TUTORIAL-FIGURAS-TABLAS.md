@@ -2,7 +2,7 @@
 
 En este recorrido construirás un documento con una tabla y una imagen, validarás
 su estructura y generarás PDF y HTML. La fuente ejecutable es
-[`ejemplos/tutorial/figuras-tablas.dur`](../ejemplos/tutorial/figuras-tablas.dur);
+[`examples/tutorial/figures-tables.dur`](../examples/tutorial/figures-tables.dur);
 CI la verifica y compone en cada ejecución.
 
 ## Antes de empezar
@@ -39,7 +39,7 @@ El bloque `figure` declara los datos editoriales y de accesibilidad:
 ```text
 figure
 caption Vista del conjunto de pruebas
-source ../figs/suite.png
+source ../figs/suite-results.png
 alt Captura de una terminal mostrando las pruebas de la suite
 width 0.8
 end
@@ -62,7 +62,7 @@ Para formatos de imagen admitidos y límites de conversión consulta la sección
 Desde la raíz del repositorio:
 
 ```sh
-durero check ejemplos/tutorial/figuras-tablas.dur
+durero check examples/tutorial/figures-tables.dur
 ```
 
 `check` informa si el documento se verifica sin dejar salidas. Una ruta de imagen
@@ -72,7 +72,7 @@ ruta y el resultado visual.
 ## 4. Genera PDF y HTML
 
 ```sh
-durero ejemplos/tutorial/figuras-tablas.dur --out salida-tutorial
+durero examples/tutorial/figures-tables.dur --out salida-tutorial
 ```
 
 Se esperan `salida-tutorial/figuras-tablas.pdf` y

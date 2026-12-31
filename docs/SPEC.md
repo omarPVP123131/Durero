@@ -392,7 +392,7 @@ end
 ## 8. Ejemplo completo
 
 ```text
-% presupuesto.dur — el ejemplo canónico
+% budget.dur — el ejemplo canónico
 title Presupuesto del proyecto
 author Omar Palomares Velasco
 date 2026-12-16
@@ -431,7 +431,7 @@ subsection Pendiente
 
 figure
 caption Presupuesto acumulado por partida
-source figs/partidas.png
+source figs/suite-results.png
 alt Barras del presupuesto por partida
 width 0.8
 end
@@ -567,5 +567,5 @@ programa/documento válido, reutilizar diagnósticos con otro significado o romp
 público de una plantilla/salida publicada. Un cambio incompatible requiere RFC, migración y
 una línea normativa nueva (v2.0); no se introduce bajo el número v1.1.
 
-La conformidad se comprueba con el arnés [`arnes/`](../arnes/): cada ejemplo del SPEC compila
+La conformidad se comprueba con el arnés [`conformance/`](../conformance/): cada ejemplo del SPEC compila
 y cada caso inválido da el diagnóstico declarado.

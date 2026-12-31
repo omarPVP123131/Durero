@@ -43,7 +43,7 @@ clonado, compilado (`cargo build --release`, 0 warnings), binario
 ## 3. Recomendación de arquitectura v0 (sin tocar Ábada)
 
 ```
-presupuesto.dur
+budget.dur
    │  parser de marcado (Durero, propio)
    ▼
 árbol de documento (párrafos, bloques cálc, asserts, tablas…)

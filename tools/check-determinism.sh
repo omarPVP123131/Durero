@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tools/check-determinism.sh — QA-11: el compilador es determinista byte a byte
 #
-# Compone cada documento de `ejemplos/` y `arnes/casos/ok/` dos veces, en
+# Compone cada documento de `examples/` y `conformance/cases/valid/` dos veces, en
 # directorios distintos y con nombres de salida distintos, y compara los
 # SHA-256. Cualquier diferencia (fecha, hash de mapa, orden de iteración…)
 # se reporta con el archivo culpable.
@@ -33,9 +33,9 @@ comparar() {
         fi
     done
 }
-for f in ejemplos/*.dur arnes/casos/ok/*.dur; do comparar "$f"; done
+for f in examples/*.dur conformance/cases/valid/*.dur; do comparar "$f"; done
 # también el mismo documento en dos invocaciones seguidas al mismo dir
-f=$(ls ejemplos/*.dur | head -1)
+f=$(ls examples/*.dur | head -1)
 if [ -n "${f:-}" ]; then
     mkdir -p "$A/seg" "$B/seg"
     "$BIN" "$f" --out "$A/seg" >/dev/null 2>&1 && cp "$A/seg"/*.pdf "$A/seg/primero.pdf" 2>/dev/null

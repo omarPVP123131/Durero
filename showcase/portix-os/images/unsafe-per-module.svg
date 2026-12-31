@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900">
+<rect width="1600" height="900" fill="#FFFFFF"/>
+<line x1="340" y1="57" x2="340" y2="815" stroke="#14253D" stroke-width="2"/>
+<text x="60" y="99" font-family="Liberation Sans, Arial, sans-serif" font-size="30" fill="#14253D">process</text>
+<rect x="341" y="72" width="1037.0" height="30" rx="3" fill="#E85D3F"/>
+<text x="1390.0" y="99" font-family="Liberation Sans, Arial, sans-serif" font-size="29" font-weight="700" fill="#14253D">227</text>
+<text x="60" y="153" font-family="Liberation Sans, Arial, sans-serif" font-size="30" fill="#14253D">syscall</text>
+<rect x="341" y="126" width="931.9" height="30" rx="3" fill="#E85D3F"/>
+<text x="1284.9" y="153" font-family="Liberation Sans, Arial, sans-serif" font-size="29" font-weight="700" fill="#14253D">204</text>
+<text x="60" y="207" font-family="Liberation Sans, Arial, sans-serif" font-size="30" fill="#14253D">drivers</text>
+<rect x="341" y="180" width="840.6" height="30" rx="3" fill="#E85D3F"/>
+<text x="1193.6" y="207" font-family="Liberation Sans, Arial, sans-serif" font-size="29" font-weight="700" fill="#14253D">184</text>
+<text x="60" y="261" font-family="Liberation Sans, Arial, sans-serif" font-size="30" fill="#14253D">arch</text>
+<rect x="341" y="234" width="507.1" height="30" rx="3" fill="#E85D3F"/>
+<text x="860.1" y="261" font-family="Liberation Sans, Arial, sans-serif" font-size="29" font-weight="700" fill="#14253D">111</text>
+<text x="60" y="315" font-family="Liberation Sans, Arial, sans-serif" font-size="30" fill="#14253D">mem</text>
+<rect x="341" y="288" width="484.2" height="30" rx="3" fill="#E85D3F"/>
+<text x="837.2" y="315" font-family="Liberation Sans, Arial, sans-serif" font-size="29" font-weight="700" fill="#14253D">106</text>
+<text x="60" y="369" font-family="Liberation Sans, Arial, sans-serif" font-size="30" fill="#14253D">console</text>
+<rect x="341" y="342" width="173.6" height="30" rx="3" fill="#64748B"/>
+<text x="526.6" y="369" font-family="Liberation Sans, Arial, sans-serif" font-size="29" font-weight="700" fill="#14253D">38</text>
+<text x="60" y="423" font-family="Liberation Sans, Arial, sans-serif" font-size="30" fill="#14253D">archivos sueltos</text>
+<rect x="341" y="396" width="173.6" height="30" rx="3" fill="#64748B"/>
+<text x="526.6" y="423" font-family="Liberation Sans, Arial, sans-serif" font-size="29" font-weight="700" fill="#14253D">38</text>
+<text x="60" y="477" font-family="Liberation Sans, Arial, sans-serif" font-size="30" fill="#14253D">lkm</text>
+<rect x="341" y="450" width="105.1" height="30" rx="3" fill="#64748B"/>
+<text x="458.1" y="477" font-family="Liberation Sans, Arial, sans-serif" font-size="29" font-weight="700" fill="#14253D">23</text>
+<text x="60" y="531" font-family="Liberation Sans, Arial, sans-serif" font-size="30" fill="#14253D">graphics</text>
+<rect x="341" y="504" width="95.9" height="30" rx="3" fill="#64748B"/>
+<text x="448.9" y="531" font-family="Liberation Sans, Arial, sans-serif" font-size="29" font-weight="700" fill="#14253D">21</text>
+<text x="60" y="585" font-family="Liberation Sans, Arial, sans-serif" font-size="30" fill="#14253D">net</text>
+<rect x="341" y="558" width="82.2" height="30" rx="3" fill="#64748B"/>
+<text x="435.2" y="585" font-family="Liberation Sans, Arial, sans-serif" font-size="29" font-weight="700" fill="#14253D">18</text>
+<text x="60" y="639" font-family="Liberation Sans, Arial, sans-serif" font-size="30" fill="#14253D">time</text>
+<rect x="341" y="612" width="64.0" height="30" rx="3" fill="#64748B"/>
+<text x="417.0" y="639" font-family="Liberation Sans, Arial, sans-serif" font-size="29" font-weight="700" fill="#14253D">14</text>
+<text x="60" y="693" font-family="Liberation Sans, Arial, sans-serif" font-size="30" fill="#14253D">system</text>
+<rect x="341" y="666" width="32.0" height="30" rx="3" fill="#64748B"/>
+<text x="385.0" y="693" font-family="Liberation Sans, Arial, sans-serif" font-size="29" font-weight="700" fill="#14253D">7</text>
+<text x="60" y="747" font-family="Liberation Sans, Arial, sans-serif" font-size="30" fill="#14253D">ui</text>
+<rect x="341" y="720" width="9.1" height="30" rx="3" fill="#64748B"/>
+<text x="362.1" y="747" font-family="Liberation Sans, Arial, sans-serif" font-size="29" font-weight="700" fill="#14253D">2</text>
+<text x="60" y="801" font-family="Liberation Sans, Arial, sans-serif" font-size="30" fill="#14253D">fs</text>
+<rect x="341" y="774" width="9.1" height="30" rx="3" fill="#64748B"/>
+<text x="362.1" y="801" font-family="Liberation Sans, Arial, sans-serif" font-size="29" font-weight="700" fill="#14253D">2</text>
+</svg>

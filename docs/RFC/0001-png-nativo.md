@@ -48,7 +48,7 @@ zlib → mismos bytes.
 
 ## Plan de pruebas
 
-1. `revista-portix.dur` (2 PNG) debe bajar de ~230 ms a < 50 ms.
+1. `portix-magazine.dur` (2 PNG) debe bajar de ~230 ms a < 50 ms.
 2. El PDF debe contener `/Filter /FlateDecode` y `/Predictor 15`; sin `/DCTDecode`.
 3. PyMuPDF debe ver 2 imágenes por documento y extraerlas.
 4. Determinismo byte a byte; arnés 26/26; 14 tests.
@@ -56,5 +56,5 @@ zlib → mismos bytes.
 
 ## Criterios de aceptación
 
-- Sin ImageMagick en el PATH, `revista-portix.dur` emite las 2 figuras.
+- Sin ImageMagick en el PATH, `portix-magazine.dur` emite las 2 figuras.
 - Tiempo < 50 ms con las figuras PNG.

@@ -1,0 +1,67 @@
+durt_version = 2
+extends = "article"
+
+# Plantilla editorial única: jerarquía tipográfica y ritmo, sin marcos ni adornos.
+page.width_pt = 595.28
+page.height_pt = 841.89
+page.margin_pt = [58, 58, 54, 58]
+
+token.color.ink = "#172536"
+token.color.accent = "#176B68"
+token.color.background = "#FFFFFF"
+token.color.soft = "#5C6876"
+token.color.rule = "#D9E0E6"
+palette.ink = "$token.color.ink"
+palette.accent = "$token.color.accent"
+palette.background = "$token.color.background"
+palette.soft = "$token.color.soft"
+palette.rule = "$token.color.rule"
+
+font.body.file = "fonts/LiberationSans-Regular.ttf"
+font.heading.file = "fonts/LiberationSans-Regular.ttf"
+font.caption.file = "fonts/LiberationSans-Regular.ttf"
+font.mono.file = "fonts/LiberationMono-Regular.ttf"
+
+style.body.size_pt = 10.6
+style.body.leading_ratio = 1.42
+style.body.color = "$token.color.ink"
+style.body.space_after_pt = 7.5
+
+style.title.size_pt = 27
+style.title.weight = 700
+style.title.color = "$token.color.ink"
+style.title.space_after_pt = 5
+
+style.h1.size_pt = 18
+style.h1.weight = 700
+style.h1.color = "$token.color.ink"
+style.h1.space_before_pt = 16
+style.h1.space_after_pt = 7
+
+style.h2.size_pt = 13.5
+style.h2.weight = 700
+style.h2.color = "$token.color.accent"
+style.h2.space_before_pt = 11
+style.h2.space_after_pt = 5
+
+style.h3.size_pt = 11.5
+style.h3.weight = 700
+style.h3.color = "$token.color.ink"
+style.h3.space_before_pt = 8
+style.h3.space_after_pt = 4
+
+style.table-caption.size_pt = 11.2
+style.table-caption.weight = 700
+style.table-caption.color = "$token.color.accent"
+style.table-head.size_pt = 9.3
+style.table-head.weight = 700
+style.table-head.color = "$token.color.accent"
+style.table-row.size_pt = 9.2
+style.table-row.color = "$token.color.ink"
+
+style.figure-caption.size_pt = 9
+style.figure-caption.color = "$token.color.soft"
+style.quote.color = "$token.color.soft"
+style.note.color = "$token.color.ink"
+style.code.background = "#F1F4F6"
+style.code.color = "$token.color.ink"

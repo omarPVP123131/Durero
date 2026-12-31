@@ -44,7 +44,7 @@ for label, target in re.findall(r"\[([^\]]+)\]\(([^)]+)\)", doc):
         assert fragment in headings, f"fragmento local inexistente: [{label}]({target})"
 
 source = re.findall(r"```dur\n(.*?)\n```", doc, re.S)
-fixture = (root / "ejemplos/migracion-0.1-sin-cambios.dur").read_text(encoding="utf-8").rstrip()
+fixture = (root / "examples/migration-0.1-no-changes.dur").read_text(encoding="utf-8").rstrip()
 assert source == [fixture], "el ejemplo .dur debe coincidir con el fixture verificado por check-all"
 commands = re.findall(r"```sh\n(durero informe\.dur --out salida)\n```", doc)
 assert len(commands) == 2 and commands[0] == commands[1], "ejemplo antes/después debe mostrar el comando sin cambios"

@@ -1,2 +1,7 @@
-/target
+/target/
+/dist/
 /lcov.info
+/showcase/**/output/
+/**/output/
+__pycache__/
+*.py[cod]

@@ -45,7 +45,7 @@
 | ING-01 | Workspace Cargo de 5 crates sin dependencias externas | hecho |
 | ING-02 | `cargo check --workspace` sin avisos | hecho |
 | ING-03 | `cargo test -p durero-cli` (27 tests de integración) | hecho |
-| ING-04 | Arnés de conformidad `arnes/arnes.sh` (25 casos + 4 ejemplos) | hecho |
+| ING-04 | Arnés de conformidad `conformance/conformance.sh` (25 casos + 4 ejemplos) | hecho |
 | ING-05 | CHANGELOG desde v0.1 | hecho |
 | ING-06 | Tarball de release reproducible (`git archive`) | hecho |
 | ING-07 | CI en GitHub Actions: fmt + clippy + check + test + arnés | hecho (Sprint 4; sin fmt/clippy en sandbox) |
@@ -196,7 +196,7 @@
 | PLA-18 | Índice analítico (`index` + `[palabra]`) | pendiente |
 | PLA-19 | Tabla de contenido automática en PDF (book ya en HTML) | pendiente |
 | PLA-20 | CSS print de respaldo por plantilla | pendiente |
-| PLA-21 | Galería de plantillas (`docs/plantillas/`) con PDF de muestra | pendiente |
+| PLA-21 | Galería de plantillas (`docs/templates/`) con PDF de muestra | pendiente |
 | PLA-22 | Compatibilidad LaTeX: mapear `\documentclass` y entornos básicos | pendiente |
 | PLA-23 | Derivación de plantilla desde un `.dur` (diseño inverso) | pendiente |
 | PLA-24 | Plantillas cargables PDF + HTML, layouts propios y fuentes TTF/OTF (`.durt`) | RFC-0012 Borrador para v0.2.0 |
@@ -346,7 +346,7 @@
 | OUT-03 | Índice de figuras/tablas en HTML (`<figure>`, `figcaption`) | hecho |
 | OUT-04 | Retorno de nota `#fn-N` → `#fnref-N` en HTML | hecho (RFC-0005, v0.0.2) |
 | OUT-05 | HTML autocontenido (`--embed` con data URI) | hecho (v0.0.4) |
-| OUT-06 | EPUB 3 desde book/magazine | hecho (Sprint 3, OUT-06a/b) |
+| OUT-06 | EPUB 3 desde bovalid/magazine | hecho (Sprint 3, OUT-06a/b) |
 | OUT-07 | Markdown de paso (round-trip) | pendiente |
 | OUT-08 | LaTeX generado (para comparar fidelidad) | pendiente |
 | OUT-09 | Docx (OOXML) básico | pendiente |

@@ -16,8 +16,8 @@ echo "== cargo check --workspace --locked"; cargo check --workspace --locked 2>&
 echo "== cargo test (todos los crates, --locked)"
 TEST_OUT=$(cargo test --workspace --locked 2>&1) || { echo "$TEST_OUT" | grep -E "FAILED|panicked|error\[" | head -20; echo "check-all: FALLAN TESTS"; exit 1; }
 echo "$TEST_OUT" | grep -E "test result" | tail -8
-echo "== arnés"; ./arnes/arnes.sh | tail -1
-echo "== ejemplos"; for f in ejemplos/*.dur; do "$BIN" "$f" --out /tmp/check-all >/dev/null 2>&1 && echo "  ok $f" || { echo "  FALLA $f"; exit 1; }; done
+echo "== arnés"; ./conformance/conformance.sh | tail -1
+echo "== ejemplos"; for f in examples/*.dur; do "$BIN" "$f" --out /tmp/check-all >/dev/null 2>&1 && echo "  ok $f" || { echo "  FALLA $f"; exit 1; }; done
 echo "== corpus malformado (QA-04)"; bash tools/check-malformed-corpus.sh "$BIN"
 echo "== rendimiento 1000 párrafos (QA-13)"; bash tools/check-stress-1000.sh
 echo "== manual de plantillas (DOC-07)"; bash tools/check-template-manual.sh

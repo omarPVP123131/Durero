@@ -334,8 +334,8 @@ Cierre del **Sprint 2** (12 fases independientes, filas 12–23 de `docs/SPRINTS
   la lista alfabéticamente; `ieee`/`article` citan `[n]` por orden de primera aparición; la
   sección «Referencias»/«References» se compone al final (sangría francesa, filete IEEE).
 - **`D0901`** (BIB-09): cita a clave inexistente → error con la línea exacta y recordatorio de
-  la forma de la entrada; no se emite nada. Arnés: `casos/ok/citas-bibliografia.dur` y
-  `casos/error/cita-sin-referencia.dur` (29 casos en total).
+  la forma de la entrada; no se emite nada. Arnés: `cases/valid/citations-bibliography.dur` y
+  `cases/error/citation-without-reference.dur` (29 casos en total).
 - **PDF navegable** (RFC-0007): `/Info` con `/Title`, `/Author`, `/CreationDate` (de `date`) y
   `/Producer (Durero 0.0.4 (Ábada rc.1))`; `/Outlines` con un nudo por encabezado y
   `/PageMode /UseOutlines`; `{ref}` → anotación `/Subtype /Link` con `/Dest` a la página;
@@ -355,7 +355,7 @@ Cierre del **Sprint 2** (12 fases independientes, filas 12–23 de `docs/SPRINTS
 - `grammar.ebnf` v1.1 (bloque `references`, marca `cite`, `citation_key`).
 - Versión del workspace a 0.0.4 (el salto a 0.0.3 se había quedado sin hacer en `Cargo.toml`).
 - Pruebas: 27 integración + 6 doc + 6 pdf + 2 synth + 2 verify = **43** (antes 32).
-- `revista-portix.dur` con 3 citas reales (`[@portix-readme]`, `[@rfc-0024]`, `[@plan-seguridad]`)
+- `portix-magazine.dur` con 3 citas reales (`[@portix-readme]`, `[@rfc-0024]`, `[@plan-seguridad]`)
   compila en APA, IEEE y magazine (criterio de RFC-0004): prueba
   `revista_portix_con_tres_citas_compila_en_apa_e_ieee`.
 - Claves de cita al estilo BibTeX (`portix-readme`, `rfc:0024`, `perez.2024`) admitidas.
@@ -438,8 +438,8 @@ cinco plantillas. A partir de aquí, añadir cualquier cosa es romper la versió
 
 ### Añadido
 
-- **Arnés de conformidad** (`arnes/`): `arnes/arnes.sh` + `casos/ok/*.dur` +
-  `casos/error/*.dur`. Cada ejemplo del SPEC compila; cada caso de error declara en su
+- **Arnés de conformidad** (`conformance/`): `conformance/conformance.sh` + `cases/valid/*.dur` +
+  `cases/error/*.dur`. Cada ejemplo del SPEC compila; cada caso de error declara en su
   primera línea `% espera: DXXXX` y el arnés exige que el binario lo dé **y que no
   emita PDF**. Los casos de error se declaran a sí mismos: no hay lista aparte.
 - **Contratos con nombre** — `assert nombre: condición`. El nombre (identificador
@@ -482,7 +482,7 @@ cinco plantillas. A partir de aquí, añadir cualquier cosa es romper la versió
 - `durero-synth` reescribe `assert nombre: expr` → `_c_N` igual que antes; los nombres
   viven en `Contract::name`.
 - Pruebas de integración: 8 → **14** (contrato nombrado en D0210, clase de plantilla,
-  plantilla desconocida, nota al pie, figura, import de stdlib). `arnes.sh`: **24 casos**.
+  plantilla desconocida, nota al pie, figura, import de stdlib). `conformance.sh`: **24 casos**.
 
 ### Corregido
 

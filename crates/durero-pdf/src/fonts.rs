@@ -21,6 +21,8 @@ pub enum Font {
     /// Fontes de rol locales de `.durt`, con recurso PDF propio.
     TemplateBody,
     TemplateHeading,
+    /// Negrita sintética del rol heading local, compartiendo su recurso PDF.
+    TemplateHeadingBold,
     TemplateCaption,
     TemplateMono,
 }
@@ -40,7 +42,7 @@ impl Font {
             Font::Symbol => "/F9",
             Font::Courier => "/F14",
             Font::TemplateBody => "/F10",
-            Font::TemplateHeading => "/F11",
+            Font::TemplateHeading | Font::TemplateHeadingBold => "/F11",
             Font::TemplateCaption => "/F12",
             Font::TemplateMono => "/F13",
         }
@@ -59,7 +61,7 @@ impl Font {
             Font::Symbol => "Symbol",
             Font::Courier => "Courier",
             Font::TemplateBody => "DureroTemplateBody",
-            Font::TemplateHeading => "DureroTemplateHeading",
+            Font::TemplateHeading | Font::TemplateHeadingBold => "DureroTemplateHeading",
             Font::TemplateCaption => "DureroTemplateCaption",
             Font::TemplateMono => "DureroTemplateMono",
         }
@@ -67,15 +69,20 @@ impl Font {
     pub fn is_bold(&self) -> bool {
         matches!(
             self,
-            Font::HelvBold | Font::HelvBoldItalic | Font::TimesBold | Font::TimesBoldItalic
+            Font::HelvBold
+                | Font::HelvBoldItalic
+                | Font::TimesBold
+                | Font::TimesBoldItalic
+                | Font::TemplateHeadingBold
         )
     }
     pub fn family_bold(&self) -> Font {
         match self {
             Font::Helv | Font::HelvItalic | Font::HelvBold | Font::HelvBoldItalic => Font::HelvBold,
+            Font::TemplateHeading => Font::TemplateHeadingBold,
             Font::Courier
             | Font::TemplateBody
-            | Font::TemplateHeading
+            | Font::TemplateHeadingBold
             | Font::TemplateCaption
             | Font::TemplateMono => *self,
             _ => Font::TimesBold,
@@ -84,6 +91,7 @@ impl Font {
     pub fn family_regular(&self) -> Font {
         match self {
             Font::Helv | Font::HelvBold | Font::HelvItalic | Font::HelvBoldItalic => Font::Helv,
+            Font::TemplateHeadingBold => Font::TemplateHeading,
             Font::Courier
             | Font::TemplateBody
             | Font::TemplateHeading
@@ -100,6 +108,7 @@ impl Font {
             Font::Courier
             | Font::TemplateBody
             | Font::TemplateHeading
+            | Font::TemplateHeadingBold
             | Font::TemplateCaption
             | Font::TemplateMono => *self,
             _ => Font::TimesItalic,
@@ -1549,6 +1558,7 @@ fn width_table(font: Font) -> &'static [u16; 95] {
         Font::Symbol
         | Font::TemplateBody
         | Font::TemplateHeading
+        | Font::TemplateHeadingBold
         | Font::TemplateCaption
         | Font::TemplateMono => &W_HELV,
     }
@@ -1568,6 +1578,7 @@ fn kern_table(font: Font) -> &'static [(u8, u8, i16)] {
         Font::Symbol
         | Font::TemplateBody
         | Font::TemplateHeading
+        | Font::TemplateHeadingBold
         | Font::TemplateCaption
         | Font::TemplateMono => &K_HELV,
     }
@@ -1605,11 +1616,86 @@ pub fn char_w(c: char, font: Font) -> f64 {
         // el llamador debe usar symbol_byte; estimación razonable
         return 600.0;
     }
-    // anchos que no salen de la tabla ASCII: raya y semirraya (em/en dash)
+    // Anchos exactos WinAnsi que no salen de la tabla ASCII. Mapear estos
+    // signos a su aproximación ASCII subestimaba el avance real del PDF (por
+    // ejemplo, « mide 556 y no el ancho de una comilla), pegando la palabra
+    // siguiente a la anterior.
+    let times = matches!(
+        font,
+        Font::Times | Font::TimesBold | Font::TimesItalic | Font::TimesBoldItalic
+    );
+    let bold = matches!(
+        font,
+        Font::HelvBold | Font::HelvBoldItalic | Font::TimesBold | Font::TimesBoldItalic
+    );
+    let italic = matches!(
+        font,
+        Font::HelvItalic | Font::HelvBoldItalic | Font::TimesItalic
+    );
     match c {
-        '—' => return 1000.0,
-        '–' => return 500.0,
+        '«' | '»' => return if times { 500.0 } else { 556.0 },
+        '“' | '”' => {
+            return if times {
+                if italic {
+                    556.0
+                } else if bold {
+                    500.0
+                } else {
+                    444.0
+                }
+            } else if bold {
+                500.0
+            } else {
+                333.0
+            }
+        }
+        '‘' | '’' => {
+            return if times {
+                333.0
+            } else if bold {
+                278.0
+            } else {
+                222.0
+            }
+        }
+        '—' => {
+            return if times && italic && !bold {
+                889.0
+            } else {
+                1000.0
+            }
+        }
+        '–' => return if times { 500.0 } else { 556.0 },
+        '…' => return if times && italic { 889.0 } else { 1000.0 },
+        '·' => return if times { 250.0 } else { 278.0 },
+        '°' => return 400.0,
+        '²' | '³' => return if times { 300.0 } else { 333.0 },
+        '×' | '±' => {
+            return if times && italic {
+                675.0
+            } else if times {
+                564.0
+            } else {
+                584.0
+            }
+        }
+        '¿' => {
+            return if times {
+                if bold {
+                    500.0
+                } else {
+                    444.0
+                }
+            } else {
+                611.0
+            }
+        }
+        '¡' => return if times && italic { 389.0 } else { 333.0 },
+        '€' => return if times { 500.0 } else { 556.0 },
         _ => {}
+    }
+    if font == Font::Courier && !(32..=126).contains(&(c as u32)) {
+        return 600.0;
     }
     let table = width_table(font);
     if (c as u32) >= 32 && (c as u32) <= 126 {
@@ -1820,6 +1906,25 @@ pub fn pdf_escape(bytes: &[u8]) -> Vec<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn negrita_sintetica_del_heading_conserva_el_recurso_y_metricas() {
+        let regular = Font::TemplateHeading;
+        let bold = regular.family_bold();
+        assert_eq!(bold, Font::TemplateHeadingBold);
+        assert_eq!(bold.res(), regular.res());
+        assert!(bold.is_bold());
+        assert_eq!(bold.family_regular(), regular);
+        assert_eq!(char_w('M', bold), char_w('M', regular));
+    }
+
+    #[test]
+    fn signos_winansi_usan_el_ancho_real_del_pdf() {
+        assert_eq!(char_w('«', Font::HelvItalic), 556.0);
+        assert_eq!(char_w('»', Font::HelvBold), 556.0);
+        assert_eq!(char_w('«', Font::TimesItalic), 500.0);
+        assert_eq!(char_w('—', Font::TimesItalic), 889.0);
+    }
 
     #[test]
     fn kerning_y_anchos_exactos() {

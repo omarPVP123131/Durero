@@ -22,16 +22,16 @@ estar clonado en `../abada-src`; los pasos están en [`docs/QUICKSTART.md`](docs
 - `docs/DECISIONS.md` — registro fechado de decisiones de arquitectura/gobernanza
 - `docs/ROADMAP.md` — **roadmap maestro: 340 fases en 17 áreas**
 - `docs/RFC/` — proceso de cambio y las RFC abiertas/implementadas
-- `arnes/` — arnés de conformidad (25 casos: 11 conformes + 14 de error; + 4 ejemplos = 29)
-- `ejemplos/` — cuatro documentos que se compilan de verdad
+- `conformance/` — arnés de conformidad (25 casos: 11 válidos + 14 errores esperados; + 6 ejemplos = 31 conformes)
+- `examples/` — seis documentos que se compilan de verdad
 - `CHANGELOG.md` — historia de versiones
 
 ## Uso
 
 ```bash
 cargo build --release
-./target/release/durero ejemplos/presupuesto.dur
-./target/release/durero ejemplos/revista-portix.dur
+./target/release/durero examples/budget.dur
+./target/release/durero examples/portix-magazine.dur
 ```
 
 ```bash
@@ -127,22 +127,22 @@ La referencia completa de errores y avisos (`D0xxx`, `E0xxx`, `W0xxx`) está en 
 ## Pruebas
 
 ```bash
-cargo test -p durero-cli     # 14 de integración
-./arnes/arnes.sh             # arnés de conformidad: 25 casos + 4 ejemplos = 29 conformes
+cargo test -p durero-cli     # unitarias + integración
+./conformance/conformance.sh # 31/31: 11 válidos, 14 errores esperados y 6 ejemplos
 ```
 
-El arnés [`arnes/`](arnes/) comprueba que **cada ejemplo del SPEC compila** y que cada
+El arnés [`conformance/`](conformance/) comprueba que **cada ejemplo del SPEC compila** y que cada
 caso de error da exactamente su diagnóstico (`% espera: D0900` en la primera línea).
 
 ## Estructura
 
 ```
-crates/      los 5 crates
+crates/      los 6 crates
 docs/        SPEC.md (v1.0, congelada) · IDEA.md · HALLAZGOS-v0.md
 grammar.ebnf gramática formal del .dur (v1.0)
-ejemplos/    presupuesto.dur · informe-portix.dur · auditoria-seguridad-portix.dur
-             revista-portix.dur (revista) · figs/ (imágenes)
-arnes/       casos/ok/*.dur · casos/error/*.dur · arnes.sh
+examples/    budget.dur · portix-report.dur · portix-security-audit.dur
+             portix-magazine.dur (revista) · figs/ (imágenes)
+conformance/       cases/valid/*.dur · cases/error/*.dur · conformance.sh
 CHANGELOG.md historia de versiones
 ```
 
