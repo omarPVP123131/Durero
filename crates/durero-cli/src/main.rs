@@ -875,11 +875,75 @@ fn json_string(value: &str) -> String {
     out
 }
 
-fn emit_report_json(command: &str, path: &str, stats: Option<Stats>, timings_ms: &[(String, f64)]) {
+fn emit_report_json(
+    command: &str,
+    path: &str,
+    stats: Option<Stats>,
+    timings_ms: &[(String, f64)],
+    verified: &verify::Verified,
+    syn: &synth::Synthesis,
+) {
+    let values_json = syn
+        .interps
+        .iter()
+        .filter_map(|interp| {
+            let value = verified.values.get(&interp.name)?;
+            Some(format!(
+                "{{\"name\":{},\"value\":{},\"span\":{{\"line\":{}}}}}",
+                json_string(&interp.name),
+                json_string(value),
+                interp.dur_line
+            ))
+        })
+        .collect::<Vec<_>>()
+        .join(",");
+    let mut contract_entries = Vec::new();
+    for contract in &verified.contract_results {
+        let order = contract_entries.len();
+        contract_entries.push((
+            contract.dur_line,
+            order,
+            format!(
+                "{{\"kind\":\"expression\",\"number\":{},\"name\":{},\"expression\":{},\"ok\":{},\"span\":{{\"line\":{},\"column\":{}}}}}",
+                contract.n,
+                contract.name.as_deref().map(json_string).unwrap_or_else(|| "null".into()),
+                json_string(&contract.expr),
+                contract.ok,
+                contract.dur_line,
+                contract.dur_col
+            ),
+        ));
+    }
+    for contract in &verified.type_contract_results {
+        let order = contract_entries.len();
+        contract_entries.push((
+            contract.dur_line,
+            order,
+            format!(
+                "{{\"kind\":\"type_shape\",\"number\":{},\"target\":{},\"expected_type\":{},\"actual_shape\":{},\"ok\":{},\"span\":{{\"line\":{},\"column\":{}}}}}",
+                contract.n,
+                json_string(&contract.target),
+                json_string(&contract.expected_type),
+                json_string(&contract.actual_shape),
+                contract.ok,
+                contract.dur_line,
+                contract.dur_col
+            ),
+        ));
+    }
+    contract_entries.sort_by_key(|(line, order, _)| (*line, *order));
+    let contracts_json = contract_entries
+        .into_iter()
+        .map(|(_, _, json)| json)
+        .collect::<Vec<_>>()
+        .join(",");
+
     let mut fields = vec![
         "\"schema_version\":1".to_string(),
         format!("\"command\":{}", json_string(command)),
         format!("\"document\":{}", json_string(path)),
+        format!("\"values\":[{}]", values_json),
+        format!("\"contracts\":[{}]", contracts_json),
     ];
     if let Some(stats) = stats {
         fields.push(format!("\"stats\":{}", stats_json(stats)));
@@ -1316,7 +1380,7 @@ fn run(
             );
         }
         if format == OutputFormat::Json {
-            emit_report_json("check", path, stats_value, &timing_values);
+            emit_report_json("check", path, stats_value, &timing_values, &verified, &syn);
         }
         return EXIT_OK;
     }
@@ -1375,7 +1439,14 @@ fn run(
                     &mut timing_values,
                 );
             }
-            emit_report_json("compile", path, stats_value, &timing_values);
+            emit_report_json(
+                "compile",
+                path,
+                stats_value,
+                &timing_values,
+                &verified,
+                &syn,
+            );
         }
         return EXIT_OK;
     }
@@ -1574,7 +1645,14 @@ fn run(
         );
     }
     if format == OutputFormat::Json {
-        emit_report_json("compile", path, stats_value, &timing_values);
+        emit_report_json(
+            "compile",
+            path,
+            stats_value,
+            &timing_values,
+            &verified,
+            &syn,
+        );
     }
     EXIT_OK
 }

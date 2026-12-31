@@ -23,6 +23,7 @@ pub struct Contract {
     pub expr: String,
     pub fn_name: String,
     pub dur_line: u32,
+    pub dur_col: u32,
 }
 
 #[derive(Clone, Debug)]
@@ -30,6 +31,13 @@ pub struct TypeShapeContract {
     pub n: usize,
     pub target: String,
     pub expected_type: String,
+    pub dur_line: u32,
+    pub dur_col: u32,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Interpolation {
+    pub name: String,
     pub dur_line: u32,
 }
 
@@ -46,8 +54,8 @@ pub struct DeclaredRange {
 pub struct Synthesis {
     pub module: String,
     pub source: String,
-    /// nombres interpolados, con su línea en el .dur (primera aparición)
-    pub interps: Vec<(String, u32)>,
+    /// interpolaciones únicas, con span de la primera aparición en el `.dur`
+    pub interps: Vec<Interpolation>,
     pub contracts: Vec<Contract>,
     pub type_contracts: Vec<TypeShapeContract>,
     pub declared_ranges: Vec<DeclaredRange>,
@@ -154,14 +162,21 @@ fn call_transform(expr: &str, zero_arg: &BTreeSet<String>) -> String {
     out
 }
 
+fn push_interp(interps: &mut Vec<Interpolation>, name: String, line: u32) {
+    if !interps.iter().any(|interp| interp.name == name) {
+        interps.push(Interpolation {
+            name,
+            dur_line: line,
+        });
+    }
+}
+
 /// Recoge las interpolaciones de una secuencia en línea (y de sus marcas).
-fn collect_inline(inlines: &[Inline], interps: &mut Vec<(String, u32)>) {
+fn collect_inline(inlines: &[Inline], interps: &mut Vec<Interpolation>) {
     for inl in inlines {
         match inl {
             Inline::Interp { name, span, .. } => {
-                if !interps.iter().any(|(n, _)| n == name) {
-                    interps.push((name.clone(), span.line));
-                }
+                push_interp(interps, name.clone(), span.line);
             }
             Inline::Bold(v) | Inline::Italic(v) => collect_inline(v, interps),
             Inline::Link { text, .. } => collect_inline(text, interps),
@@ -169,9 +184,7 @@ fn collect_inline(inlines: &[Inline], interps: &mut Vec<(String, u32)>) {
                 let mut names: Vec<String> = Vec::new();
                 durero_doc::math::collect_interps(node, &mut names);
                 for name in names {
-                    if !interps.iter().any(|(n, _)| n == &name) {
-                        interps.push((name, span.line));
-                    }
+                    push_interp(interps, name, span.line);
                 }
             }
             Inline::Footnote { content, .. } => collect_inline(content, interps),
@@ -233,8 +246,8 @@ fn collect_declared_ranges(doc: &Document) -> Vec<DeclaredRange> {
     ranges
 }
 
-fn collect_inlines(doc: &Document) -> Vec<(String, u32)> {
-    let mut interps: Vec<(String, u32)> = Vec::new();
+fn collect_inlines(doc: &Document) -> Vec<Interpolation> {
+    let mut interps: Vec<Interpolation> = Vec::new();
     if let Some(t) = &doc.meta.title {
         collect_inline(t, &mut interps);
     }
@@ -281,9 +294,7 @@ fn collect_inlines(doc: &Document) -> Vec<(String, u32)> {
                 let mut names: Vec<String> = Vec::new();
                 durero_doc::math::collect_interps(&m.ast, &mut names);
                 for name in names {
-                    if !interps.iter().any(|(n, _)| n == &name) {
-                        interps.push((name, m.span.line));
-                    }
+                    push_interp(&mut interps, name, m.span.line);
                 }
             }
             Block::Figure(f) => {
@@ -379,6 +390,7 @@ pub fn synthesize(doc: &Document) -> Synthesis {
                     target: target.to_owned(),
                     expected_type: expected_type.to_owned(),
                     dur_line: a.span.line,
+                    dur_col: a.span.col,
                 });
                 continue;
             }
@@ -391,6 +403,7 @@ pub fn synthesize(doc: &Document) -> Synthesis {
                 expr: a.expr.clone(),
                 fn_name: fn_name.clone(),
                 dur_line: a.span.line,
+                dur_col: a.span.col,
             });
             push_line(
                 format!(
@@ -452,7 +465,8 @@ mod tests {
         assert!(syn.source.contains("module documento_durero;"));
         assert!(syn.source.contains("-- módulo sintetizado por Durero"));
         assert_eq!(syn.interps.len(), 1);
-        assert_eq!(syn.interps[0].0, "a");
+        assert_eq!(syn.interps[0].name, "a");
+        assert_eq!(syn.interps[0].dur_line, 7);
         assert_eq!(syn.contracts.len(), 1);
         assert_eq!(syn.contracts[0].name.as_deref(), Some("positivo"));
         // el mapa de líneas no tiene huecos: cada línea del .aba apunta a una del .dur (o 0)
@@ -470,6 +484,7 @@ mod tests {
         assert_eq!(syn.type_contracts.len(), 1);
         assert_eq!(syn.type_contracts[0].target, "x");
         assert_eq!(syn.type_contracts[0].expected_type, "Decimal<14,2>");
+        assert_eq!(syn.type_contracts[0].dur_col, 1);
         assert!(!syn.source.contains("_c_0"));
     }
 

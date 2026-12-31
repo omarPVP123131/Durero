@@ -2542,6 +2542,15 @@ fn reportes_json_v1_compilacion_check_y_pdfinfo() {
         "{compile_json}"
     );
     assert!(
+        compile_json.contains(r#""values":[{"name":"total","value":"1450.00","span":{"line":"#),
+        "JSON debe incluir valores y sus spans: {compile_json}"
+    );
+    assert!(
+        compile_json.contains(r#""contracts":[{"kind":"expression","number":0"#)
+            && compile_json.contains(r#""column":1}"#),
+        "JSON debe incluir contratos y ubicación: {compile_json}"
+    );
+    assert!(
         !compile_json.contains("[ok]"),
         "JSON stdout no mezcla salida humana"
     );
@@ -2559,6 +2568,31 @@ fn reportes_json_v1_compilacion_check_y_pdfinfo() {
     assert_json_object(&check_json);
     assert!(check_json.contains("\"command\":\"check\""), "{check_json}");
     assert!(check_json.contains("\"pages\":0"), "check no genera PDF");
+    assert!(check_json.contains("\"values\":["), "{check_json}");
+    assert!(check_json.contains("\"contracts\":["), "{check_json}");
+
+    let type_file = d.join("type-contract.dur");
+    std::fs::write(
+        &type_file,
+        "title Type\n\ncalc\ntype Money = Decimal<6, 2> where 0.00 .. 9999.99;\nconst amount : Money = 123.45;\nend\n\nAmount: {amount}.\n\nassert tipo: amount : Decimal<10,2>\nassert positivo: amount >= 0.00\n",
+    )
+    .unwrap();
+    let type_report = bin()
+        .arg(&type_file)
+        .arg("--check")
+        .arg("--format")
+        .arg("json")
+        .output()
+        .unwrap();
+    assert_eq!(type_report.status.code(), Some(0));
+    let type_json = String::from_utf8(type_report.stdout).unwrap();
+    assert_json_object(&type_json);
+    assert!(type_json.contains(r#""kind":"type_shape""#), "{type_json}");
+    assert!(
+        type_json.contains(r#""actual_shape":"esc(s=2)""#),
+        "{type_json}"
+    );
+    assert!(type_json.contains(r#""span":{"line":"#), "{type_json}");
 
     // El formato se admite antes del path o al final del comando.
     let pdfinfo = bin()

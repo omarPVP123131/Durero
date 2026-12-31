@@ -928,11 +928,11 @@ pub(super) fn render_html(
     let vars: Vec<String> = syn
         .interps
         .iter()
-        .map(|(name, _)| {
+        .map(|interp| {
             format!(
                 "<tr><td><code>{}</code></td><td>{}</td></tr>",
-                html_escape(name),
-                html_escape(values.get(name).map(|s| s.as_str()).unwrap_or("?")),
+                html_escape(&interp.name),
+                html_escape(values.get(&interp.name).map(|s| s.as_str()).unwrap_or("?"),),
             )
         })
         .collect();

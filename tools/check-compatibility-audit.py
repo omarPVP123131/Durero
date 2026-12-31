@@ -30,6 +30,9 @@ assert "D/W conservan ID y significado" in doc
 contract = (root / "docs/CLI-CONTRACT-0.1.md").read_text(encoding="utf-8")
 for requirement in (
     "schema_version",
+    "values",
+    "contracts",
+    "span",
     "timings_ms",
     "tounicode_maps",
     "`didChange`",

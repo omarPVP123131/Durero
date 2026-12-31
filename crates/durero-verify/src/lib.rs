@@ -18,6 +18,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 pub struct Verified {
     pub values: BTreeMap<String, String>,
     pub contract_results: Vec<ContractResult>,
+    pub type_contract_results: Vec<TypeContractResult>,
 }
 
 pub struct ContractResult {
@@ -25,6 +26,7 @@ pub struct ContractResult {
     pub name: Option<String>,
     pub expr: String,
     pub dur_line: u32,
+    pub dur_col: u32,
     pub ok: bool,
 }
 
@@ -35,6 +37,7 @@ pub struct TypeContractResult {
     pub expected_type: String,
     pub actual_shape: String,
     pub dur_line: u32,
+    pub dur_col: u32,
     pub ok: bool,
 }
 
@@ -220,6 +223,7 @@ pub fn verify(doc: &Document, syn: &Synthesis, dur_path: &str, work_dir: &Path) 
             expected_type: contract.expected_type.clone(),
             actual_shape: info.return_shape.clone(),
             dur_line: contract.dur_line,
+            dur_col: contract.dur_col,
             ok: info.return_shape == expected_shape,
         });
     }
@@ -230,7 +234,9 @@ pub fn verify(doc: &Document, syn: &Synthesis, dur_path: &str, work_dir: &Path) 
     }
 
     let mut values = BTreeMap::new();
-    for (name, dur_line) in &syn.interps {
+    for interpolation in &syn.interps {
+        let name = interpolation.name.as_str();
+        let dur_line = interpolation.dur_line;
         let function_name = if let Some(getter) = getters.get(name) {
             getter.clone()
         } else if let Some(info) = functions.get(name) {
@@ -241,12 +247,12 @@ pub fn verify(doc: &Document, syn: &Synthesis, dur_path: &str, work_dir: &Path) 
                         "{{{name}}} es una función con {} parámetro(s): no puede interpolarse",
                         info.arity
                     ),
-                    Some(*dur_line),
+                    Some(dur_line),
                 );
             }
-            name.clone()
+            name.to_owned()
         } else {
-            return eval_error("D0111", format!("{{{name}}} no existe en el documento (no es const, binding ni función del bloque calc)"), Some(*dur_line));
+            return eval_error("D0111", format!("{{{name}}} no existe en el documento (no es const, binding ni función del bloque calc)"), Some(dur_line));
         };
         let info = match functions.get(&function_name) {
             Some(info) => info,
@@ -254,7 +260,7 @@ pub fn verify(doc: &Document, syn: &Synthesis, dur_path: &str, work_dir: &Path) 
                 return eval_error(
                     "D0100",
                     format!("Ábada no publicó el getter sintetizado {function_name}"),
-                    Some(*dur_line),
+                    Some(dur_line),
                 )
             }
         };
@@ -264,11 +270,11 @@ pub fn verify(doc: &Document, syn: &Synthesis, dur_path: &str, work_dir: &Path) 
                 return eval_error(
                     "D0110",
                     format!("la interpolación {{{name}}} no se pudo evaluar: {e}"),
-                    Some(*dur_line),
+                    Some(dur_line),
                 )
             }
         };
-        values.insert(name.clone(), unwrap_ok_result(value, &info.return_shape));
+        values.insert(name.to_owned(), unwrap_ok_result(value, &info.return_shape));
     }
 
     let mut results = Vec::with_capacity(syn.contracts.len());
@@ -312,6 +318,7 @@ pub fn verify(doc: &Document, syn: &Synthesis, dur_path: &str, work_dir: &Path) 
                 name: contract.name.clone(),
                 expr: contract.expr.clone(),
                 dur_line: contract.dur_line,
+                dur_col: contract.dur_col,
                 ok: true,
             }),
             "false" => results.push(ContractResult {
@@ -319,6 +326,7 @@ pub fn verify(doc: &Document, syn: &Synthesis, dur_path: &str, work_dir: &Path) 
                 name: contract.name.clone(),
                 expr: contract.expr.clone(),
                 dur_line: contract.dur_line,
+                dur_col: contract.dur_col,
                 ok: false,
             }),
             other => {
@@ -342,6 +350,7 @@ pub fn verify(doc: &Document, syn: &Synthesis, dur_path: &str, work_dir: &Path) 
     VerifyOutcome::Ok(Verified {
         values,
         contract_results: results,
+        type_contract_results: type_results,
     })
 }
 
@@ -477,7 +486,11 @@ fn append_constant_getters(
     syn: &Synthesis,
 ) -> BTreeMap<String, String> {
     let constants = constant_types(&syn.source);
-    let mut requested = syn.interps.clone();
+    let mut requested: Vec<(String, u32)> = syn
+        .interps
+        .iter()
+        .map(|interp| (interp.name.clone(), interp.dur_line))
+        .collect();
     for contract in &syn.type_contracts {
         if !requested.iter().any(|(name, _)| name == &contract.target) {
             requested.push((contract.target.clone(), contract.dur_line));
@@ -642,6 +655,7 @@ mod tests {
                 assert_eq!(result.values.get("a").map(String::as_str), Some("2.00"));
                 assert_eq!(result.contract_results.len(), 1);
                 assert!(result.contract_results[0].ok);
+                assert_eq!(result.contract_results[0].dur_col, 1);
             }
             VerifyOutcome::EvalError { code, msg, .. } => panic!("EvalError {code}: {msg}"),
             VerifyOutcome::Rejected { raw, .. } => panic!("rejected: {raw}"),
@@ -656,7 +670,14 @@ mod tests {
     fn type_contract_checks_decimal_shape_of_constant_and_function() {
         let src = "title T\n\ncalc\ntype Money = Decimal<14, 2> where 0.00 .. 999999999999.99;\nconst x : Money = 1.25;\nexport function total() -> Money is\nbegin\n    return x;\nend total;\nend\n\nassert tipo: x : Decimal<14,2>\nassert tipo: total : Decimal<8, 2>\n";
         match verify_fixture("type-ok", src) {
-            VerifyOutcome::Ok(result) => assert!(result.contract_results.is_empty()),
+            VerifyOutcome::Ok(result) => {
+                assert!(result.contract_results.is_empty());
+                assert_eq!(result.type_contract_results.len(), 2);
+                assert!(result
+                    .type_contract_results
+                    .iter()
+                    .all(|contract| contract.ok));
+            }
             VerifyOutcome::EvalError { code, msg, .. } => panic!("EvalError {code}: {msg}"),
             VerifyOutcome::Rejected { raw, .. } => panic!("rejected: {raw}"),
             VerifyOutcome::ContractViolated { .. } => panic!("contrato boolean inesperado"),

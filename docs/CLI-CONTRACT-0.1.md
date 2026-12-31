@@ -44,6 +44,28 @@ La forma superior es:
   "schema_version": 1,
   "command": "compile",
   "document": "informe.dur",
+  "values": [
+    { "name": "total", "value": "1450.00", "span": { "line": 30 } }
+  ],
+  "contracts": [
+    {
+      "kind": "expression",
+      "number": 0,
+      "name": "presupuesto_cuadra",
+      "expression": "total = 1450.00",
+      "ok": true,
+      "span": { "line": 31, "column": 1 }
+    },
+    {
+      "kind": "type_shape",
+      "number": 0,
+      "target": "total",
+      "expected_type": "Decimal<14,2>",
+      "actual_shape": "esc(s=2)",
+      "ok": true,
+      "span": { "line": 32, "column": 1 }
+    }
+  ],
   "stats": {
     "words": 0,
     "paragraphs": 0,
@@ -60,7 +82,17 @@ La forma superior es:
 }
 ```
 
-`command` vale `compile` o `check`. `stats` solo aparece si se pidió `--stats`;
+`command` vale `compile` o `check`. `values` y `contracts` siempre aparecen, incluso
+vacíos, cuando la verificación termina con éxito. Cada valor es la representación
+exacta de Ábada para una interpolación única, en orden de primera aparición; su
+`span` da la línea (base 1) de esa aparición. Cada contrato contiene su clase,
+resultado y `span` de origen (línea y columna, base 1). Los contratos booleanos usan
+`kind: "expression"`, `name` puede ser `null`; los de forma de tipo usan
+`kind: "type_shape"` con `target`, `expected_type` y `actual_shape`. El esquema v1
+admite estos campos adicionales; los consumidores deben ignorar campos que no
+reconozcan.
+
+`stats` solo aparece si se pidió `--stats`;
 `timings_ms` solo aparece si se pidió `--timings`. `stats` define `words` como
 palabras contadas en prosa de párrafos/encabezados/listas; los demás campos son
 conteos de los bloques correspondientes y del sintetizador. `pages` cuenta las
