@@ -1152,6 +1152,16 @@ fn run(
                     out = relabel_span_line(&out, *dl);
                 }
                 eprintln!("{}", out.trim_end());
+                let (source_path, source_line) = if *dl > 0 {
+                    (path, *dl)
+                } else {
+                    (d.context.as_str(), d.line.unwrap_or(0))
+                };
+                if source_line > 0 {
+                    if let Some(snippet) = source_excerpt(source_path, source_line, d.col) {
+                        eprintln!("{}", snippet);
+                    }
+                }
                 eprintln!();
             }
             eprintln!("El documento NO se emite.");
@@ -1525,18 +1535,22 @@ fn run(
 /// sustituye la línea por la del `.dur`.
 fn relabel_span_line(rendered: &str, dur_line: u32) -> String {
     let mut out = String::new();
+    let mut relabeled = false;
     for line in rendered.lines() {
-        if let Some(idx) = line.find("--> ") {
-            // forma: "-- > mod > fn x > stmt:12:3"
-            let head = &line[..idx];
-            let target = &line[idx + 4..];
-            if let Some(colon) = target.rfind(':') {
-                if let Some(colon2) = target[..colon].rfind(':') {
-                    let ctx = &target[..colon2];
-                    let col = &target[colon + 1..];
-                    out.push_str(&format!("{}--> {}:{}:{}", head, ctx, dur_line, col));
-                    out.push('\n');
-                    continue;
+        if !relabeled {
+            if let Some(idx) = line.find("--> ") {
+                // forma: "--> módulo > función > sentencia:12:3"
+                let head = &line[..idx];
+                let target = &line[idx + 4..];
+                if let Some(colon) = target.rfind(':') {
+                    if let Some(colon2) = target[..colon].rfind(':') {
+                        let ctx = &target[..colon2];
+                        let col = &target[colon + 1..];
+                        out.push_str(&format!("{}--> {}:{}:{}", head, ctx, dur_line, col));
+                        out.push('\n');
+                        relabeled = true;
+                        continue;
+                    }
                 }
             }
         }
@@ -1544,4 +1558,33 @@ fn relabel_span_line(rendered: &str, dur_line: u32) -> String {
         out.push('\n');
     }
     out
+}
+
+fn source_excerpt(path: &str, line: u32, col: Option<u32>) -> Option<String> {
+    let source = std::fs::read_to_string(path).ok()?;
+    let text = source.lines().nth(line.checked_sub(1)? as usize)?;
+    let expanded = expand_tabs(text);
+    let mut out = format!("   |\n{:>3} | {}\n", line, expanded);
+    if let Some(col) = col {
+        let prefix: String = text.chars().take(col.saturating_sub(1) as usize).collect();
+        let caret_col = expand_tabs(&prefix).chars().count();
+        out.push_str(&format!("   | {}^\n", " ".repeat(caret_col)));
+    }
+    Some(out.trim_end().to_owned())
+}
+
+fn expand_tabs(text: &str) -> String {
+    let mut expanded = String::new();
+    let mut column = 0usize;
+    for ch in text.chars() {
+        if ch == '\t' {
+            let spaces = 4 - column % 4;
+            expanded.push_str(&" ".repeat(spaces));
+            column += spaces;
+        } else {
+            expanded.push(ch);
+            column += 1;
+        }
+    }
+    expanded
 }

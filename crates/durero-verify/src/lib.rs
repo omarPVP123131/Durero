@@ -117,7 +117,19 @@ pub fn verify(doc: &Document, syn: &Synthesis, dur_path: &str, work_dir: &Path) 
                     dur_lines.push(0);
                     continue;
                 }
-                let original = diagnostic.line.unwrap_or(0);
+                let parser_span = nested_parser_span(&diagnostic.detail);
+                let original = diagnostic
+                    .line
+                    .or_else(|| parser_span.map(|(line, _)| line))
+                    .unwrap_or(0);
+                if diagnostic.line.is_none() {
+                    if let Some((_, col)) = parser_span {
+                        diagnostic.col = Some(col);
+                        if diagnostic.context.is_empty() {
+                            diagnostic.context = syn.module.clone();
+                        }
+                    }
+                }
                 let line = original
                     .checked_sub(1)
                     .and_then(|i| line_map.get(i as usize).copied())
@@ -602,6 +614,25 @@ mod tests {
             _ => panic!("Ábada debió rechazar la sintaxis del módulo importado"),
         }
         fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn parser_span_de_calc_se_reubica_con_columna_al_dur() {
+        let source = "title T\n\ncalc\nfunction broken() -> Boolean is\nbegin\n    return );\nend broken;\nend\n";
+        let (_, synthesis) = source_and_synthesis(source);
+        match verify_fixture("parser-span", source) {
+            VerifyOutcome::Rejected {
+                diags, dur_lines, ..
+            } => {
+                assert_eq!(diags[0].code, "E0100");
+                assert_eq!(diags[0].context, synthesis.module);
+                assert_eq!(diags[0].line, Some(6));
+                assert_eq!(diags[0].col, Some(12));
+                assert_eq!(dur_lines[0], 6);
+            }
+            VerifyOutcome::EvalError { code, msg, .. } => panic!("EvalError {code}: {msg}"),
+            _ => panic!("Ábada debió rechazar el `return )` inválido"),
+        }
     }
 
     #[test]

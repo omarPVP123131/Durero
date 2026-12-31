@@ -12,7 +12,7 @@ section Errores frecuentes
 table
 Código | Significado breve
 :----- | :--------------
-D0101 | Ábada rechazó el módulo o un import; revisa el código E y el span del .dur/.aba indicado.
+D0101 | Ábada rechazó el módulo o un import; revisa el código E, span y fragmento resaltado del .dur/.aba.
 D0120 | Un contrato assert no produjo un Boolean o no pudo evaluarse.
 D0210 | Un contrato editorial assert evaluó a falso; la emisión se bloquea.
 D0900 | Error estructural o de sintaxis en el documento .dur.

@@ -321,10 +321,43 @@ fn error_de_import_usuario_cita_el_archivo_aba_y_su_linea() {
         err.contains(&format!("{}:2:25", imported.display())),
         "el span debe apuntar al `.aba` original: {err}"
     );
+    assert!(err.contains("  2 | export function broken( -> Boolean is"));
+    assert!(err.lines().any(|line| line.trim_end().ends_with('^')));
     assert!(
         !err.contains("durero-work-"),
         "no debe exponer una ruta temporal: {err}"
     );
+    assert!(!d.join("doc.pdf").exists());
+}
+
+#[test]
+fn error_sintactico_en_calc_muestra_columna_y_fragmento() {
+    let d = tmpdir("calc-span");
+    let f = d.join("doc.dur");
+    std::fs::write(
+        &f,
+        "title T\n\ncalc\nfunction broken() -> Boolean is\nbegin\n    return );\nend broken;\nend\n",
+    )
+    .unwrap();
+
+    let out = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
+    assert!(!out.status.success());
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(err.contains("D0101"), "se esperaba D0101: {err}");
+    assert!(err.contains("E0100"), "se esperaba E0100: {err}");
+    assert!(
+        err.contains(&format!("{} (línea del .dur):6:12", f.display())),
+        "el span debe apuntar a línea 6, columna 12 del `.dur`: {err}"
+    );
+    assert!(
+        err.contains("  6 |     return );"),
+        "falta el source excerpt: {err}"
+    );
+    let caret = err
+        .lines()
+        .find(|line| line.trim_start().starts_with('|') && line.trim_end().ends_with('^'))
+        .expect("el excerpt debe incluir caret");
+    assert_eq!(caret.find('^'), Some(16), "caret desalineado: {caret:?}");
     assert!(!d.join("doc.pdf").exists());
 }
 

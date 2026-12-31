@@ -46,7 +46,7 @@ e `import` de la stdlib dentro de `calc` (§4, §6.2–§6.4, §12).
 **Qué hace `durero` con el archivo**
 
 1. lee las líneas; un error de sintaxis se detiene aquí → `D0900`;
-2. junta **todos** los bloques `calc` en un módulo Ábada y resuelve los imports hermanos `.aba`; si Ábada rechaza el módulo sintetizado, `D0101` conserva el código `E0xxx` y reubica el span al `.dur`; si falla la sintaxis de un import de usuario, el span señala el archivo `.aba` original, no la copia temporal;
+2. junta **todos** los bloques `calc` en un módulo Ábada y resuelve los imports hermanos `.aba`; si Ábada rechaza el módulo sintetizado, `D0101` conserva el código `E0xxx` y reubica el span al `.dur`; si falla la sintaxis de un import de usuario, el span señala el archivo `.aba` original, no la copia temporal. Cuando hay columna disponible, el CLI imprime el fragmento fuente con un caret bajo el punto señalado;
 3. llena cada hueco `{nombre}` con el valor que Ábada calculó y evalúa cada `assert`; **un contrato falso se detiene aquí** → `D0210`: no se produce documento;
 4. si todo pasa, escribe HTML y PDF con los valores demostrados en los huecos.
 

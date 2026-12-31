@@ -5,9 +5,12 @@ son emitidos por Durero; `E` proviene del verificador Ábada fijado en
 `v1.0.0-rc.1` (ejecutable externo con SHA-256 registrado). El CLI puede presentar un `D0101` envolviendo el `E0xxx` que
 explica el rechazo: conserva ambos códigos al reportarlo.
 
-El campo de línea apunta al `.dur` cuando existe mapeo de spans. Un diagnóstico
-no siempre implica que Durero haya escrito un artefacto: ante error, no se
-emite un PDF válido ficticio.
+El span apunta al `.dur` cuando el diagnóstico proviene del módulo sintetizado;
+los errores dentro de un módulo importado apuntan al `.aba` original y conservan
+línea y columna. Cuando existen archivo y span, el CLI muestra la línea fuente y
+un caret bajo la columna. Nunca se expone la ruta del workdir temporal. Un
+diagnóstico no siempre implica que Durero haya escrito un artefacto: ante error,
+no se emite un PDF válido ficticio.
 
 ## Códigos de salida del CLI
 
