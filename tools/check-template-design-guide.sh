@@ -9,7 +9,9 @@ import re
 
 page = pathlib.Path("docs/TEMPLATE-DESIGN.md")
 text = page.read_text()
-source = pathlib.Path("crates/durero-pdf/src/lib.rs").read_text()
+source = pathlib.Path("crates/durero-pdf/src/layout_config.rs").read_text()
+core_source = pathlib.Path("crates/durero-pdf/src/lib.rs").read_text()
+cli_source = pathlib.Path("crates/durero-cli/src/main.rs").read_text()
 
 # Key profile facts documented in the guide must remain present in params().
 profiles = {
@@ -38,8 +40,11 @@ for name, facts in profiles.items():
     if f"`{alias}`" not in text:
         raise SystemExit(f"template design: falta el perfil {alias} en la guía")
 
-for source_phrase in ("const PAGE_W: f64 = 595.28", "const PAGE_H: f64 = 841.89", "--margin", "--page-size", "--theme"):
-    if source_phrase not in source and source_phrase not in pathlib.Path("crates/durero-cli/src/main.rs").read_text():
+for source_phrase in ("const PAGE_W: f64 = 595.28", "const PAGE_H: f64 = 841.89"):
+    if source_phrase not in core_source:
+        raise SystemExit(f"template design: la descripción ya no coincide con el código ({source_phrase})")
+for source_phrase in ("--margin", "--page-size", "--theme"):
+    if source_phrase not in cli_source:
         raise SystemExit(f"template design: la descripción ya no coincide con el código ({source_phrase})")
 
 for destination in re.findall(r"\[[^\]]+\]\(([^)]+)\)", text):

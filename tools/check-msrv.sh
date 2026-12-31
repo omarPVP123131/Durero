@@ -11,7 +11,7 @@ actual = {
     for package in packages
     if package["id"] in workspace
 }
-expected = {"durero-cli", "durero-doc", "durero-pdf", "durero-synth", "durero-verify"}
+expected = {"durero-cli", "durero-doc", "durero-pdf", "durero-synth", "durero-template", "durero-verify"}
 if set(actual) != expected:
     raise SystemExit(f"workspace crates differ: {sorted(actual)}")
 wrong = {name: version for name, version in actual.items() if version != "1.85"}

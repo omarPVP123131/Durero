@@ -290,15 +290,17 @@ fn diagnostic(template: &Template, line: usize, key: &str, message: String) -> D
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::atomic::{AtomicU64, Ordering};
 
     const TEST_FONT: &[u8] =
         include_bytes!("../../../test-assets/fonts/LiberationSans-Regular.ttf");
+    static NEXT_TEMP_ROOT: AtomicU64 = AtomicU64::new(0);
 
     fn temp_root(label: &str) -> PathBuf {
+        let sequence = NEXT_TEMP_ROOT.fetch_add(1, Ordering::Relaxed);
         let path = std::env::temp_dir().join(format!(
-            "durero-assets-{label}-{}-{}",
+            "durero-assets-{label}-{}-{sequence}",
             std::process::id(),
-            std::thread::current().name().unwrap_or("test")
         ));
         let _ = fs::remove_dir_all(&path);
         fs::create_dir_all(&path).unwrap();
