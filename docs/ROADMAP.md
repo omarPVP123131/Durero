@@ -121,7 +121,7 @@
 | VER-13 | Contratos de rango documentados en el PDF como nota técnica | hecho (alias Decimal con `where` aceptados por Ábada se resumen al final del PDF; no se agregan al HTML) |
 | VER-14 | Salida `--json` con valores, contratos y spans | hecho (valores interpolados y contratos booleanos/de forma; spans de origen en base 1, schema v1 aditivo) |
 | VER-15 | Tiempo por capa (parse/synth/verify/pdf) en `--json` | hecho (`parse`, `synth`, `verify`, `total` siempre en compile/check; `html`, `pdf`, `epub` solo si se ejecutan) |
-| VER-16 | Múltiples contratos en bloque con `assert … end` | pendiente |
+| VER-16 | Múltiples contratos en bloque con `assert … end` | hecho (cabeceras `nombre:`, expresiones multilínea y spans por contrato) |
 | VER-17 | Diagnóstico con código estable exportable (tabla de códigos) | pendiente |
 | VER-18 | Modo `--trace-valores` que vuelca el oráculo | pendiente |
 | VER-19 | Verificación de `{ref}`: referencias rotas → error | pendiente |

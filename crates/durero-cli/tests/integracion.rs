@@ -529,6 +529,26 @@ fn contrato_con_nombre_aparece_en_d0210() {
 }
 
 #[test]
+fn bloque_assert_informa_cada_contrato_falso() {
+    let d = tmpdir("assert-block");
+    let f = d.join("doc.dur");
+    let src = "title T\n\ncalc\ntype C = Decimal<4, 2> where 0.00 .. 99.99;\nconst a : C = 2.00;\nend\n\nassert\npositivo: a > 0.00\nmenor_que_cero: a < 0.00\ndistinto: a /= 2.00\nend\n";
+    std::fs::write(&f, src).unwrap();
+
+    let out = bin().arg(&f).arg("--out").arg(&d).output().unwrap();
+    assert!(!out.status.success());
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(err.contains("D0210"), "{err}");
+    assert!(err.contains("«menor_que_cero»"), "{err}");
+    assert!(err.contains("«distinto»"), "{err}");
+    assert!(
+        !err.contains("«positivo»"),
+        "el contrato verdadero no es fallo: {err}"
+    );
+    assert!(!d.join("doc.pdf").exists());
+}
+
+#[test]
 fn plantilla_magazine_pone_clase_y_portada() {
     let d = tmpdir("mag");
     let f = d.join("doc.dur");

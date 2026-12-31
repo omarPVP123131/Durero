@@ -254,14 +254,18 @@ error[D0210]: contrato editorial violado — el documento NO se emite
 
 Un contrato sin nombre se cita por su número (`contrato 3`).
 
-o un bloque, para condiciones largas:
+o un bloque. Si el bloque no contiene varias cabeceras, conserva una sola condición multilínea. Para varias condiciones, cada `nombre:` inicia un contrato independiente y las líneas siguientes lo continúan hasta la siguiente cabecera `nombre:`.
 
 ```text
 assert
-cuadra:
-total = 1450.00 and total > subtotal
+presupuesto_cuadra:
+total = 1450.00 and
+total >= subtotal
+subtotal_positivo: subtotal > 0.00
 end
 ```
+
+Los contratos múltiples del bloque deben llevar nombre para separar sus expresiones sin ambigüedad. Se evalúan todos; si cualquiera es falso, se bloquea la emisión y `D0210` cita cada contrato falso por separado. El bloque histórico con una única condición (nombrada o sin nombre) conserva la unión de sus líneas con espacios.
 
 - La condición es una **expresión booleana en Ábada** (`=`, `/=`, `<`, `<=`, `>`, `>=`, `and`, `or`, `not`). La igualdad es `=` — el operador propio de Ábada; no existe `==`.
 - Los nombres son las `const` y las `function` sin parámetros del documento, escritas sin `()`.

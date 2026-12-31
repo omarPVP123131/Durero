@@ -89,7 +89,10 @@ assert_block   = "assert", ws1, [ contract_name, ":", ws1 ], inline_text, newlin
 contract_name  = identifier ;   (* `tipo` reservado para el contrato de forma; p. ej.
                                    `assert presupuesto_cuadra: total = 1450.00`;
                                    el nombre (opcional) aparece en el D0210 *)
-assert_line    = nonblank_line ;
+assert_line    = nonblank_line ; (* en bloque: sin cabeceras `nombre:` es una sola
+                                    expresión multilínea; con cabeceras, cada
+                                    `nombre:` abre un contrato y las demás líneas
+                                    continúan su expresión hasta otra cabecera *)
 
 (* ---- math: ecuación en bloque (SPEC §6) ----------------------------------- *)
 

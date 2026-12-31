@@ -543,8 +543,8 @@ pub fn parse(src: &str) -> Result<Document, ParseError> {
                     i = next;
                 }
                 "assert" => {
-                    let (block, next) = parse_assert(&lines, i, rest)?;
-                    doc.blocks.push(Block::Assert(block));
+                    let (blocks, next) = parse_assert(&lines, i, rest)?;
+                    doc.blocks.extend(blocks.into_iter().map(Block::Assert));
                     i = next;
                 }
                 "table" => {
@@ -1070,14 +1070,24 @@ fn parse_references(lines: &[&str], at: usize) -> Result<(ReferencesBlock, usize
 }
 
 /// `assert [nombre:] condición` — un contrato editorial, con nombre opcional.
-fn parse_assert(lines: &[&str], at: usize, rest: &str) -> Result<(AssertBlock, usize), ParseError> {
+///
+/// Un bloque sin cabeceras `nombre:` conserva el contrato booleano multilínea
+/// original. Si aparecen cabeceras, cada una inicia un contrato nombrado nuevo;
+/// las líneas siguientes continúan su expresión hasta la siguiente cabecera.
+fn split_assert_header(line: &str) -> Option<(String, String)> {
+    let (name, expression) = line.split_once(':')?;
+    let name = name.trim();
+    is_ident(name).then(|| (name.to_owned(), expression.trim().to_owned()))
+}
+
+fn parse_assert(
+    lines: &[&str],
+    at: usize,
+    rest: &str,
+) -> Result<(Vec<AssertBlock>, usize), ParseError> {
     let split = |expr: &str| -> (Option<String>, String) {
-        // `nombre: condición` — solo si el prefijo es un identificador simple
-        if let Some(pos) = expr.find(':') {
-            let head = expr[..pos].trim();
-            if is_ident(head) {
-                return (Some(head.to_string()), expr[pos + 1..].trim().to_string());
-            }
+        if let Some((name, expression)) = split_assert_header(expr) {
+            return (Some(name), expression);
         }
         (None, expr.trim().to_string())
     };
@@ -1085,18 +1095,19 @@ fn parse_assert(lines: &[&str], at: usize, rest: &str) -> Result<(AssertBlock, u
     if !rest.is_empty() {
         let (name, expr) = split(rest);
         return Ok((
-            AssertBlock {
+            vec![AssertBlock {
                 name,
                 expr,
                 span: Span {
                     line: start_line,
                     col: 1,
                 },
-            },
+            }],
             at + 1,
         ));
     }
-    let mut parts: Vec<String> = Vec::new();
+
+    let mut parts: Vec<(u32, String)> = Vec::new();
     let mut j = at + 1;
     loop {
         if j >= lines.len() {
@@ -1109,32 +1120,109 @@ fn parse_assert(lines: &[&str], at: usize, rest: &str) -> Result<(AssertBlock, u
         if lines[j] == "end" {
             break;
         }
-        let t = lines[j].trim();
-        if !t.is_empty() {
-            parts.push(t.to_string());
+        let text = lines[j].trim();
+        if !text.is_empty() {
+            parts.push((j as u32 + 1, text.to_owned()));
         }
         j += 1;
     }
-    let joined = parts.join(" ");
-    if joined.is_empty() {
+    if parts.is_empty() {
         return Err(ParseError::new(
             "bloque `assert` vacío: escribe la condición a exigir",
             start_line,
             1,
         ));
     }
-    let (name, expr) = split(&joined);
-    Ok((
-        AssertBlock {
-            name,
+
+    let has_headers = parts
+        .iter()
+        .any(|(_, text)| split_assert_header(text).is_some());
+    if !has_headers {
+        let joined = parts
+            .into_iter()
+            .map(|(_, text)| text)
+            .collect::<Vec<_>>()
+            .join(" ");
+        let (name, expr) = split(&joined);
+        return Ok((
+            vec![AssertBlock {
+                name,
+                expr,
+                span: Span {
+                    line: start_line,
+                    col: 1,
+                },
+            }],
+            j + 1,
+        ));
+    }
+
+    if parts
+        .first()
+        .is_none_or(|(_, text)| split_assert_header(text).is_none())
+    {
+        return Err(ParseError::new(
+            "cada contrato de un bloque `assert` múltiple debe iniciar con `nombre:`",
+            parts[0].0,
+            1,
+        ));
+    }
+
+    let mut clauses: Vec<(String, String, u32)> = Vec::new();
+    let mut current: Option<(String, u32, Vec<String>)> = None;
+    for (line, text) in parts {
+        if let Some((name, expression)) = split_assert_header(&text) {
+            if let Some((previous_name, header_line, expression_lines)) = current.take() {
+                let expression = expression_lines.join(" ");
+                if expression.is_empty() {
+                    return Err(ParseError::new(
+                        format!("el contrato `{}:` está vacío", previous_name),
+                        header_line,
+                        1,
+                    ));
+                }
+                clauses.push((previous_name, expression, header_line));
+            }
+            let mut expression_lines = Vec::new();
+            if !expression.is_empty() {
+                expression_lines.push(expression);
+            }
+            current = Some((name, line, expression_lines));
+        } else if let Some((_, _, expression_lines)) = &mut current {
+            expression_lines.push(text);
+        }
+    }
+    if let Some((name, header_line, expression_lines)) = current {
+        let expression = expression_lines.join(" ");
+        if expression.is_empty() {
+            return Err(ParseError::new(
+                format!("el contrato `{}:` está vacío", name),
+                header_line,
+                1,
+            ));
+        }
+        clauses.push((name, expression, header_line));
+    }
+
+    let single_clause = clauses.len() == 1;
+    let contracts = clauses
+        .into_iter()
+        .map(|(name, expr, header_line)| AssertBlock {
+            name: Some(name),
             expr,
             span: Span {
-                line: start_line,
+                // Conserva el span histórico del bloque único; en una lista,
+                // cada contrato apunta a su cabecera propia.
+                line: if single_clause {
+                    start_line
+                } else {
+                    header_line
+                },
                 col: 1,
             },
-        },
-        j + 1,
-    ))
+        })
+        .collect();
+    Ok((contracts, j + 1))
 }
 
 /// `table … end`: encabezado, fila de alineación (`:---` / `---:` / `:---:`) y filas.
@@ -2336,6 +2424,42 @@ pub fn check_refs(doc: &Document, numbering: &Numbering) -> Option<ParseError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn assert_multiple_separa_condiciones_y_asigna_spans_de_cabecera() {
+        let src = "title T\n\nassert\nprimero: x > 0 and\nx < 5\nsegundo:\nx = 2\nend\n";
+        let doc = parse(src).unwrap();
+        let contracts: Vec<_> = doc
+            .blocks
+            .iter()
+            .filter_map(|block| match block {
+                Block::Assert(contract) => Some(contract),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(contracts.len(), 2);
+        assert_eq!(contracts[0].name.as_deref(), Some("primero"));
+        assert_eq!(contracts[0].expr, "x > 0 and x < 5");
+        assert_eq!(contracts[0].span.line, 4);
+        assert_eq!(contracts[1].name.as_deref(), Some("segundo"));
+        assert_eq!(contracts[1].expr, "x = 2");
+        assert_eq!(contracts[1].span.line, 6);
+
+        let legacy = parse("title T\n\nassert\nx > 0 and\nx < 5\nend\n").unwrap();
+        let Block::Assert(contract) = &legacy.blocks[0] else {
+            panic!("esperaba el bloque assert histórico")
+        };
+        assert_eq!(contract.name, None);
+        assert_eq!(contract.expr, "x > 0 and x < 5");
+        assert_eq!(contract.span.line, 3);
+    }
+
+    #[test]
+    fn assert_multiple_rechaza_lineas_antes_de_la_primera_cabecera() {
+        let error = parse("title T\n\nassert\nx > 0\nsegundo: x < 5\nend\n").unwrap_err();
+        assert!(error.msg.contains("debe iniciar con `nombre:`"));
+        assert_eq!(error.span.line, 4);
+    }
 
     #[test]
     fn bloques_semanticos_parsean_con_spans_y_contenido() {

@@ -501,6 +501,33 @@ mod tests {
     }
 
     #[test]
+    fn assert_end_sintetiza_contratos_nombrados_multilinea_por_separado() {
+        let src = "title T\n\ncalc\nconst x : Decimal<4, 2> = 2.00;\nend\n\nassert\npositivo:\nx > 0.00 and\nx < 10.00\nacotado: x <= 9.00\nend\n";
+        let d = doc::parse(src).unwrap();
+        let syn = synthesize(&d);
+        assert_eq!(syn.contracts.len(), 2);
+        assert_eq!(syn.contracts[0].name.as_deref(), Some("positivo"));
+        assert_eq!(syn.contracts[0].expr, "x > 0.00 and x < 10.00");
+        assert_eq!(syn.contracts[0].dur_line, 8);
+        assert_eq!(syn.contracts[1].name.as_deref(), Some("acotado"));
+        assert_eq!(syn.contracts[1].expr, "x <= 9.00");
+        assert_eq!(syn.contracts[1].dur_line, 11);
+        assert!(syn.source.contains("export function _c_0() -> Boolean is"));
+        assert!(syn.source.contains("export function _c_1() -> Boolean is"));
+    }
+
+    #[test]
+    fn bloque_assert_nombrado_de_un_solo_contrato_conserva_su_semantica() {
+        let src = "title T\n\nassert\ncuadra:\nx = 2.00 and\nx > 0.00\nend\n";
+        let d = doc::parse(src).unwrap();
+        let syn = synthesize(&d);
+        assert_eq!(syn.contracts.len(), 1);
+        assert_eq!(syn.contracts[0].name.as_deref(), Some("cuadra"));
+        assert_eq!(syn.contracts[0].expr, "x = 2.00 and x > 0.00");
+        assert_eq!(syn.contracts[0].dur_line, 3);
+    }
+
+    #[test]
     fn documento_vacio_sintetiza_modulo_valido() {
         let d = doc::parse("title Vacío\n").unwrap();
         let syn = synthesize(&d);

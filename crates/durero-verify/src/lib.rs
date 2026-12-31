@@ -789,6 +789,47 @@ mod tests {
     }
 
     #[test]
+    fn process_adapter_evaluates_multiple_named_contracts_in_assert_block() {
+        let src = "title T\n\ncalc\ntype A = Decimal<4, 2> where 0.00 .. 99.99;\nconst a : A = 2.00;\nend\n\nassert\npositivo:\na > 0.00\nacotado: a < 3.00\nend\n";
+        match verify_fixture("assert-block-multiple", src) {
+            VerifyOutcome::Ok(verified) => {
+                assert_eq!(verified.contract_results.len(), 2);
+                assert_eq!(
+                    verified.contract_results[0].name.as_deref(),
+                    Some("positivo")
+                );
+                assert_eq!(
+                    verified.contract_results[1].name.as_deref(),
+                    Some("acotado")
+                );
+                assert!(verified.contract_results.iter().all(|contract| contract.ok));
+            }
+            VerifyOutcome::EvalError { code, msg, .. } => panic!("EvalError {code}: {msg}"),
+            VerifyOutcome::Rejected { raw, .. } => panic!("rejected: {raw}"),
+            other => panic!(
+                "se esperaba que ambos contratos cumplieran: {:?}",
+                std::mem::discriminant(&other)
+            ),
+        }
+    }
+
+    #[test]
+    fn assert_block_false_reports_all_named_contracts() {
+        let src = "title T\n\ncalc\ntype A = Decimal<4, 2> where 0.00 .. 99.99;\nconst a : A = 2.00;\nend\n\nassert\npositivo: a > 0.00\nfallido: a > 5.00\nend\n";
+        match verify_fixture("assert-block-false", src) {
+            VerifyOutcome::ContractViolated { results } => {
+                assert_eq!(results.len(), 2);
+                assert_eq!(results[0].name.as_deref(), Some("positivo"));
+                assert_eq!(results[1].name.as_deref(), Some("fallido"));
+                assert!(results[0].ok);
+                assert!(!results[1].ok);
+            }
+            VerifyOutcome::EvalError { code, msg, .. } => panic!("EvalError {code}: {msg}"),
+            _ => panic!("el bloque debió reportar el contrato falso"),
+        }
+    }
+
+    #[test]
     fn process_adapter_rejects_false_editorial_contract() {
         let src = "title T\n\ncalc\ntype A = Decimal<3, 2> where 0.00 .. 100.00;\nconst a : A = 2.00;\nend\n\nassert falso: a > 5.00\n";
         match verify_fixture("contract", src) {
