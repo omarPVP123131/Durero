@@ -254,6 +254,9 @@ DAG con máximo ocho niveles; ciclos son error localizado.
   contrato de RFC-0012 y por RFC-0015 para la codificación Unicode.
 - Tamaños/leading son puntos o razones tipadas, no cadenas CSS. Los valores que
   necesitan unidades llevan sufijo en el nombre de clave.
+- `tracking_pt` (opcional, −5…20 pt; defecto `0`) se aplica en PDF a la
+  medición, composición y emisión de texto, y en HTML se proyecta como
+  `letter-spacing` en puntos. Omitirlo conserva el espaciado previo.
 
 ### Cajas, figuras y tablas
 

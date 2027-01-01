@@ -11,6 +11,7 @@ pub(super) enum PK {
     Line {
         spans: Vec<(f64, Seg)>,
         size: f64,
+        tracking_pt: f64,
         color: Option<Color>,
         drop: Option<DropCap>,
         tag: Tag,
@@ -94,6 +95,7 @@ fn replay_table_header(header: &[El], pages: &mut [Page], cur: &mut Cursor, geo:
                 spans,
                 h,
                 size,
+                tracking_pt,
                 gap,
                 color,
                 background,
@@ -118,6 +120,7 @@ fn replay_table_header(header: &[El], pages: &mut [Page], cur: &mut Cursor, geo:
                     kind: PK::Line {
                         spans: spans.clone(),
                         size: *size,
+                        tracking_pt: *tracking_pt,
                         color: *color,
                         drop: drop.clone(),
                         tag: *tag,
@@ -506,6 +509,7 @@ pub(super) fn paginate(
                     spans,
                     h,
                     size,
+                    tracking_pt,
                     gap,
                     color,
                     background,
@@ -536,6 +540,7 @@ pub(super) fn paginate(
                         kind: PK::Line {
                             spans: spans.clone(),
                             size: *size,
+                            tracking_pt: *tracking_pt,
                             color: *color,
                             drop: drop.clone(),
                             tag: *tag,

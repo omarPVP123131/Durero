@@ -78,6 +78,7 @@ pub(super) fn push_lines_tag(
                 spans: line.spans,
                 h: line.h,
                 size,
+                tracking_pt: line.tracking_pt,
                 gap: if i + 1 == n { gap_last } else { 0.0 },
                 color,
                 background: None,
@@ -322,6 +323,9 @@ pub(super) fn paragraph_els_in_region_for_component(
     if let Some(size) = resolved_number(&paragraph_style, "size_pt") {
         local_params.body_size = size;
     }
+    if let Some(tracking) = resolved_number(&paragraph_style, "tracking_pt") {
+        local_params.tracking_pt = tracking;
+    }
     if let Some(ratio) = resolved_number(&paragraph_style, "leading_ratio") {
         local_params.lead = local_params.body_size * ratio;
     }
@@ -507,9 +511,17 @@ pub(super) fn code_block_els(out: &mut Out, ctx: &Ctx, code: &doc::CodeBlock) {
         let mut chunk_width = 0.0;
         for ch in expanded.chars() {
             let char_width = ctx.text_w(&ch.to_string(), size, font);
-            if !chunk.is_empty() && chunk_width + char_width > width {
+            let gap = if chunk.is_empty() {
+                0.0
+            } else {
+                ctx.p.tracking_pt
+            };
+            if !chunk.is_empty() && chunk_width + gap + char_width > width {
                 rendered_lines.push(std::mem::take(&mut chunk));
                 chunk_width = 0.0;
+            }
+            if !chunk.is_empty() {
+                chunk_width += ctx.p.tracking_pt;
             }
             chunk.push(ch);
             chunk_width += char_width;
@@ -535,6 +547,7 @@ pub(super) fn code_block_els(out: &mut Out, ctx: &Ctx, code: &doc::CodeBlock) {
             spans,
             h: line_height,
             size,
+            tracking_pt: ctx.p.tracking_pt,
             gap: 0.0,
             color: Some(ctx.p.pal.ink),
             background: background.map(|color| (color, pad_y)),
@@ -695,6 +708,7 @@ pub(super) fn list_els(out: &mut Out, ctx: &Ctx, notes: &mut Vec<FootNote>, l: &
                 spans: line.spans,
                 h: line.h,
                 size: p.body_size,
+                tracking_pt: line.tracking_pt,
                 gap: if i + 1 == n { 2.5 } else { 0.0 },
                 color: (p.design.version == 2).then_some(p.pal.ink),
                 background: None,
@@ -817,6 +831,8 @@ pub(super) fn table_els(
         .map(|weight| if weight >= 600.0 { bold_font } else { regular })
         .unwrap_or(bold_font);
     let head_size = resolved_number(&table_head_style, "size_pt").unwrap_or(size);
+    let head_tracking_pt =
+        resolved_number(&table_head_style, "tracking_pt").unwrap_or(p.tracking_pt);
     let mut decimal_left = vec![0.0f64; ncol];
     for (row_index, row) in rows_txt.iter().enumerate() {
         let row_style = &row_styles[row_index];
@@ -827,7 +843,15 @@ pub(super) fn table_els(
         for (c, cell) in row.iter().enumerate().take(ncol) {
             if t.align.get(c) == Some(&Align::Decimal) {
                 if let Some((whole, _)) = numeric_parts(cell) {
-                    decimal_left[c] = decimal_left[c].max(ctx.text_w(whole, row_size, row_font));
+                    let row_tracking_pt =
+                        resolved_number(row_style, "tracking_pt").unwrap_or(p.tracking_pt);
+                    decimal_left[c] = decimal_left[c].max(tracked_text_w(
+                        ctx.role_fonts,
+                        whole,
+                        row_size,
+                        row_font,
+                        row_tracking_pt,
+                    ));
                 }
             }
         }
@@ -836,7 +860,7 @@ pub(super) fn table_els(
     // reparto water-fill de anchos
     let mut natural = vec![0.0f64; ncol];
     for (c, h) in header_txt.iter().enumerate() {
-        natural[c] = ctx.text_w(h, head_size, head_font);
+        natural[c] = tracked_text_w(ctx.role_fonts, h, head_size, head_font, head_tracking_pt);
     }
     for (row_index, row) in rows_txt.iter().enumerate() {
         let row_style = &row_styles[row_index];
@@ -845,7 +869,15 @@ pub(super) fn table_els(
             .map(|weight| if weight >= 600.0 { bold_font } else { regular })
             .unwrap_or(regular);
         for (c, cell) in row.iter().enumerate() {
-            natural[c] = natural[c].max(ctx.text_w(cell, row_size, row_font));
+            let row_tracking_pt =
+                resolved_number(row_style, "tracking_pt").unwrap_or(p.tracking_pt);
+            natural[c] = natural[c].max(tracked_text_w(
+                ctx.role_fonts,
+                cell,
+                row_size,
+                row_font,
+                row_tracking_pt,
+            ));
         }
     }
     let mut remaining = col_w - 2.0 * pad * ncol as f64;
@@ -931,19 +963,23 @@ pub(super) fn table_els(
                     row_background: Option<Color>,
                     row_align: Option<Align>,
                     row_justify: bool,
+                    row_tracking_pt: f64,
                     out: &mut Out,
                     _no_notes: &mut Vec<FootNote>| {
+        let mut row_params = ctx.p.clone();
+        row_params.tracking_pt = row_tracking_pt;
+        let row_ctx = context_with_params(ctx, &row_params);
         let row_line_h = text_size + 3.0;
-        let row_space_w = ctx.text_w(" ", text_size, font);
+        let row_space_w = row_ctx.text_w(" ", text_size, font);
         let wrapped: Vec<Vec<LineLay>> = cells
             .iter()
             .enumerate()
             .map(|(c, cell)| {
                 let mut sink = WordSink::new();
-                sink.add_text(cell, font, text_size, ctx);
+                sink.add_text(cell, font, text_size, &row_ctx);
                 sink.close();
                 break_lines(
-                    ctx,
+                    &row_ctx,
                     &sink.words,
                     (w[c] - 2.0 * pad).max(8.0),
                     row_line_h,
@@ -961,7 +997,7 @@ pub(super) fn table_els(
                     let cw: f64 = l
                         .spans
                         .iter()
-                        .map(|(sx, s)| *sx + seg_w(ctx, s))
+                        .map(|(sx, s)| *sx + seg_w(&row_ctx, s))
                         .fold(0.0f64, f64::max);
                     let slack = (w[c] - 2.0 * pad - cw).max(0.0);
                     let source_align = t.align.get(c).copied();
@@ -978,7 +1014,7 @@ pub(super) fn table_els(
                             if !bold {
                                 numeric_parts(&cells[c])
                                     .map(|(whole, _)| {
-                                        (decimal_left[c] - ctx.text_w(whole, text_size, font))
+                                        (decimal_left[c] - row_ctx.text_w(whole, text_size, font))
                                             .max(0.0)
                                     })
                                     .unwrap_or(slack / 2.0)
@@ -1009,6 +1045,7 @@ pub(super) fn table_els(
                 spans,
                 h: row_line_h,
                 size: text_size,
+                tracking_pt: row_tracking_pt,
                 gap: if li + 1 == nlines { 2.0 } else { 0.0 },
                 color: row_color,
                 background: None,
@@ -1051,6 +1088,7 @@ pub(super) fn table_els(
         head_background,
         head_align,
         head_justify,
+        resolved_number(&table_head_style, "tracking_pt").unwrap_or(p.tracking_pt),
         out,
         &mut no_notes,
     );
@@ -1094,6 +1132,7 @@ pub(super) fn table_els(
                 None,
                 row_align,
                 row_justify,
+                resolved_number(row_style, "tracking_pt").unwrap_or(p.tracking_pt),
                 out,
                 &mut no_notes,
             );
@@ -1297,6 +1336,7 @@ pub(super) fn figure_els(
                 spans: l.spans,
                 h: l.h,
                 size: cap_size,
+                tracking_pt: l.tracking_pt,
                 gap: if i + 1 == n {
                     resolved_number(&figure_text_style, "space_after_pt")
                         .unwrap_or(p.para_gap + 5.0)
@@ -1389,6 +1429,10 @@ pub(super) fn cover_els(
             occurrence: 1,
             is_last: true,
         });
+        let mut title_params = p.clone();
+        title_params.tracking_pt =
+            resolved_number(&title_style, "tracking_pt").unwrap_or(p.tracking_pt);
+        let title_ctx = context_with_params(ctx, &title_params);
         let title_weight = resolved_number(&title_style, "weight");
         let title_font = if p.design.version == 2 {
             let family = ctx.heading_font.unwrap_or(p.body_font);
@@ -1424,16 +1468,16 @@ pub(super) fn cover_els(
         };
         loop {
             let mut s = WordSink::new();
-            s.add_text(&display_title, title_font, size, ctx);
+            s.add_text(&display_title, title_font, size, &title_ctx);
             s.close();
             let words = s.words.clone();
             let mut lines = break_lines(
-                ctx,
+                &title_ctx,
                 &words,
                 cw,
                 size * title_leading,
                 false,
-                ctx.text_w(" ", size, title_font),
+                title_ctx.text_w(" ", size, title_font),
             );
             if lines.len() <= 3 || size < 24.0 {
                 if matches!(
@@ -1445,7 +1489,7 @@ pub(super) fn cover_els(
                         let width = line
                             .spans
                             .iter()
-                            .map(|(x, span)| *x + seg_w(ctx, span))
+                            .map(|(x, span)| *x + seg_w(&title_ctx, span))
                             .fold(0.0_f64, f64::max);
                         let slack = (cw - width).max(0.0);
                         let offset = if center { slack / 2.0 } else { slack };
@@ -1489,6 +1533,10 @@ pub(super) fn cover_els(
             occurrence: 1,
             is_last: true,
         });
+        let mut byline_params = p.clone();
+        byline_params.tracking_pt =
+            resolved_number(&byline_style, "tracking_pt").unwrap_or(p.tracking_pt);
+        let byline_ctx = context_with_params(ctx, &byline_params);
         let t = if p.design.version == 2 {
             by.join(" · ")
         } else {
@@ -1521,16 +1569,16 @@ pub(super) fn cover_els(
                 font,
                 size,
             },
-            ctx.text_w(&t, size, font),
+            byline_ctx.text_w(&t, size, font),
         );
         s.close();
         let mut lines = break_lines(
-            ctx,
+            &byline_ctx,
             &s.words,
             cw,
             resolved_number(&byline_style, "leading_ratio").unwrap_or(14.0 / 9.6) * size,
             false,
-            ctx.text_w(" ", size, font),
+            byline_ctx.text_w(" ", size, font),
         );
         if matches!(alignment, Some(PdfTextAlign::Center | PdfTextAlign::Right)) {
             let center = matches!(alignment, Some(PdfTextAlign::Center));
@@ -1538,7 +1586,7 @@ pub(super) fn cover_els(
                 let width = line
                     .spans
                     .iter()
-                    .map(|(x, segment)| *x + seg_w(ctx, segment))
+                    .map(|(x, segment)| *x + seg_w(&byline_ctx, segment))
                     .fold(0.0f64, f64::max);
                 let slack = (cw - width).max(0.0);
                 let offset = if center { slack / 2.0 } else { slack };
@@ -1569,6 +1617,10 @@ pub(super) fn cover_els(
             occurrence: 1,
             is_last: true,
         });
+        let mut toc_params = p.clone();
+        toc_params.tracking_pt =
+            resolved_number(&toc_style, "tracking_pt").unwrap_or(p.tracking_pt);
+        let toc_ctx = context_with_params(ctx, &toc_params);
         let toc_title_size = resolved_number(&toc_style, "size_pt").unwrap_or(8.2);
         let toc_color = toc_style
             .properties
@@ -1593,17 +1645,17 @@ pub(super) fn cover_els(
                 font: toc_title_font,
                 size: toc_title_size,
             },
-            ctx.text_w(t, toc_title_size, toc_title_font),
+            toc_ctx.text_w(t, toc_title_size, toc_title_font),
         );
         s.close();
         let toc_leading = resolved_number(&toc_style, "leading_ratio").unwrap_or(12.0 / 8.2);
         let mut lines = break_lines(
-            ctx,
+            &toc_ctx,
             &s.words,
             cw,
             toc_title_size * toc_leading,
             false,
-            ctx.text_w(" ", toc_title_size, toc_title_font),
+            toc_ctx.text_w(" ", toc_title_size, toc_title_font),
         );
         if let Some(align) = toc_style.properties.get("align").and_then(pdf_text_align) {
             if matches!(align, PdfTextAlign::Center | PdfTextAlign::Right) {
@@ -1612,7 +1664,7 @@ pub(super) fn cover_els(
                     let used = line
                         .spans
                         .iter()
-                        .map(|(x, segment)| *x + seg_w(ctx, segment))
+                        .map(|(x, segment)| *x + seg_w(&toc_ctx, segment))
                         .fold(0.0f64, f64::max);
                     let slack = (cw - used).max(0.0);
                     let offset = if center { slack / 2.0 } else { slack };
@@ -1662,7 +1714,7 @@ pub(super) fn cover_els(
             let entry = format!("{}  {}", e.number, ttl);
             let spans = if let Some(page) = toc_pages.and_then(|pages| pages.get(&e.anchor)) {
                 let page_text = page.to_string();
-                let page_width = ctx.text_w(&page_text, size, font);
+                let page_width = toc_ctx.text_w(&page_text, size, font);
                 vec![
                     (
                         colx,
@@ -1696,6 +1748,7 @@ pub(super) fn cover_els(
                 spans,
                 h: size * 1.64,
                 size,
+                tracking_pt: resolved_number(&toc_style, "tracking_pt").unwrap_or(p.tracking_pt),
                 gap: 0.0,
                 color: Some(
                     toc_style
@@ -1771,6 +1824,10 @@ pub(super) fn article_head_els(
             occurrence: 1,
             is_last: true,
         });
+        let mut title_params = p.clone();
+        title_params.tracking_pt =
+            resolved_number(&title_style, "tracking_pt").unwrap_or(p.tracking_pt);
+        let title_ctx = context_with_params(ctx, &title_params);
         let size = resolved_number(&title_style, "size_pt").unwrap_or(24.0);
         let title_font = if p.design.version == 2 {
             let family = ctx.heading_font.unwrap_or(p.body_font);
@@ -1784,15 +1841,15 @@ pub(super) fn article_head_els(
         };
         let color = title_style.properties.get("color").and_then(value_color);
         let mut s = WordSink::new();
-        s.add_text(&title, title_font, size, ctx);
+        s.add_text(&title, title_font, size, &title_ctx);
         s.close();
         let lines = break_lines(
-            ctx,
+            &title_ctx,
             &s.words,
             cw,
             size * resolved_number(&title_style, "leading_ratio").unwrap_or(1.16),
             false,
-            ctx.text_w(" ", size, title_font),
+            title_ctx.text_w(" ", size, title_font),
         );
         push_lines(&mut out, lines, size, 0.0, 6.0, color, None, 0.0);
     }
@@ -1804,6 +1861,18 @@ pub(super) fn article_head_els(
         by.push(doc::plain_text_in(d, ctx.values, ctx.labels));
     }
     if !by.is_empty() {
+        let byline_style = p.design.resolve_style(StyleContext {
+            component: "byline",
+            label: None,
+            heading_level: None,
+            within: None,
+            occurrence: 1,
+            is_last: true,
+        });
+        let mut byline_params = p.clone();
+        byline_params.tracking_pt =
+            resolved_number(&byline_style, "tracking_pt").unwrap_or(p.tracking_pt);
+        let byline_ctx = context_with_params(ctx, &byline_params);
         let mut s = WordSink::new();
         let t = by.join(" · ");
         s.add(
@@ -1812,16 +1881,16 @@ pub(super) fn article_head_els(
                 font: Font::Helv,
                 size: 10.5,
             },
-            ctx.text_w(&t, 10.5, Font::Helv),
+            byline_ctx.text_w(&t, 10.5, Font::Helv),
         );
         s.close();
         let lines = break_lines(
-            ctx,
+            &byline_ctx,
             &s.words,
             cw,
             13.5,
             false,
-            ctx.text_w(" ", 10.5, Font::Helv),
+            byline_ctx.text_w(" ", 10.5, Font::Helv),
         );
         push_lines(
             &mut out,
@@ -1835,6 +1904,18 @@ pub(super) fn article_head_els(
         );
     }
     if p.toc && numbering.toc.len() >= 2 {
+        let toc_style = p.design.resolve_style(StyleContext {
+            component: "toc",
+            label: None,
+            heading_level: None,
+            within: None,
+            occurrence: 1,
+            is_last: true,
+        });
+        let mut toc_params = p.clone();
+        toc_params.tracking_pt =
+            resolved_number(&toc_style, "tracking_pt").unwrap_or(p.tracking_pt);
+        let toc_ctx = context_with_params(ctx, &toc_params);
         let toc_label = if p.design.version == 2 {
             "ÍNDICE"
         } else {
@@ -1847,10 +1928,10 @@ pub(super) fn article_head_els(
                 font: Font::HelvBold,
                 size: 13.5,
             },
-            ctx.text_w(toc_label, 13.5, Font::HelvBold),
+            toc_ctx.text_w(toc_label, 13.5, Font::HelvBold),
         );
         s.close();
-        let lines = break_lines(ctx, &s.words, cw, 17.0, false, 3.0);
+        let lines = break_lines(&toc_ctx, &s.words, cw, 17.0, false, 3.0);
         push_lines(&mut out, lines, 13.5, 0.0, 4.0, None, None, 0.0);
         for e in &numbering.toc {
             let indent = 14.0 * (e.level.saturating_sub(1) as f64);
@@ -1858,7 +1939,7 @@ pub(super) fn article_head_els(
             let entry = format!("{}  {}", e.number, ttl);
             let spans = if let Some(page) = toc_pages.and_then(|pages| pages.get(&e.anchor)) {
                 let page_text = page.to_string();
-                let page_width = ctx.text_w(&page_text, 10.0, Font::Helv);
+                let page_width = toc_ctx.text_w(&page_text, 10.0, Font::Helv);
                 vec![
                     (
                         indent,
@@ -1892,6 +1973,7 @@ pub(super) fn article_head_els(
                 spans,
                 h: 15.0,
                 size: 10.0,
+                tracking_pt: resolved_number(&toc_style, "tracking_pt").unwrap_or(p.tracking_pt),
                 gap: 0.0,
                 color: None,
                 background: None,
@@ -2104,6 +2186,7 @@ pub(super) fn book_toc_els(_doc: &Document, ctx: &Ctx, numbering: &Numbering) ->
             )],
             h: 16.0,
             size,
+            tracking_pt: p.tracking_pt,
             gap: 0.0,
             color: None,
             background: None,

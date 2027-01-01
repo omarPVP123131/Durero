@@ -177,6 +177,23 @@ fn role_text_w(roles: Option<&RoleFonts>, text: &str, size: f64, font: Font) -> 
     width
 }
 
+fn tracked_text_w(
+    roles: Option<&RoleFonts>,
+    text: &str,
+    size: f64,
+    font: Font,
+    tracking_pt: f64,
+) -> f64 {
+    let rendered_font = role_font_for(roles, font);
+    let glyphs = fonts::glyph_count(text, rendered_font);
+    let tracking_gaps = if text == " " {
+        1
+    } else {
+        glyphs.saturating_sub(1)
+    };
+    role_text_w(roles, text, size, font) + tracking_pt * tracking_gaps as f64
+}
+
 const PAGE_W: f64 = 595.28; // A4
 const PAGE_H: f64 = 841.89;
 
@@ -243,6 +260,7 @@ struct P {
     geo: Geo,
     body_font: Font,
     body_size: f64,
+    tracking_pt: f64,
     lead: f64,
     para_gap: f64,
     justify: bool,
@@ -295,7 +313,7 @@ struct Ctx<'a> {
 
 impl Ctx<'_> {
     fn text_w(&self, text: &str, size: f64, font: Font) -> f64 {
-        role_text_w(self.role_fonts, text, size, font)
+        tracked_text_w(self.role_fonts, text, size, font, self.p.tracking_pt)
     }
 }
 
@@ -369,6 +387,7 @@ struct Word {
 struct LineLay {
     spans: Vec<(f64, Seg)>,
     h: f64,
+    tracking_pt: f64,
 }
 
 #[derive(Clone)]
@@ -790,7 +809,11 @@ fn break_lines_narrow(
                 x += space_width + extra;
             }
         }
-        LineLay { spans, h: lead }
+        LineLay {
+            spans,
+            h: lead,
+            tracking_pt: ctx.p.tracking_pt,
+        }
     }
 
     #[allow(clippy::too_many_arguments)] // accumulator state is intentionally explicit
@@ -1056,6 +1079,7 @@ enum El {
         spans: Vec<(f64, Seg)>,
         h: f64,
         size: f64,
+        tracking_pt: f64,
         gap: f64,
         color: Option<Color>,
         background: Option<(Color, f64)>,
@@ -1327,6 +1351,7 @@ struct UnicodeTextOp {
     color: Color,
     x: f64,
     y: f64,
+    tracking_pt: f64,
     text: String,
 }
 
@@ -1345,6 +1370,7 @@ fn actual_text_line(
     spans: &[(f64, Seg)],
     drop: Option<&DropCap>,
     roles: Option<&RoleFonts>,
+    tracking_pt: f64,
 ) -> Option<String> {
     let mut actual = drop.map_or_else(String::new, |cap| cap.text.clone());
     let mut previous_right: Option<f64> = None;
@@ -1361,10 +1387,13 @@ fn actual_text_line(
             }
             | Seg::Ref {
                 text, font, size, ..
-            } => (text.as_str(), role_text_w(roles, text, *size, *font)),
+            } => (
+                text.as_str(),
+                tracked_text_w(roles, text, *size, *font, tracking_pt),
+            ),
             Seg::Note { n, size } => {
                 let text = format!("[{n}]");
-                let width = role_text_w(roles, &text, *size, Font::Helv);
+                let width = tracked_text_w(roles, &text, *size, Font::Helv, tracking_pt);
                 if actual.chars().last().is_some_and(|ch| !ch.is_whitespace())
                     && previous_right.is_some_and(|right| *x - right > 0.5)
                 {
@@ -1399,6 +1428,7 @@ fn draw_text_span(
     color: Color,
     x: f64,
     y: f64,
+    tracking_pt: f64,
     text: &str,
 ) {
     let font = role_font_for(roles, font);
@@ -1407,12 +1437,20 @@ fn draw_text_span(
         && !text.chars().next().is_some_and(char::is_whitespace)
         && previous_right.is_some_and(|right| x - right > 0.5);
     if needs_space {
-        let space_width = role_text_w(roles, " ", size, font);
-        stream.text(font, size, color, x - space_width, y, &format!(" {text}"));
+        let space_width = tracked_text_w(roles, " ", size, font, tracking_pt);
+        stream.text_with_tracking(
+            font,
+            size,
+            color,
+            x - space_width,
+            y,
+            tracking_pt,
+            &format!(" {text}"),
+        );
     } else {
-        stream.text(font, size, color, x, y, text);
+        stream.text_with_tracking(font, size, color, x, y, tracking_pt, text);
     }
-    *previous_right = Some(x + role_text_w(roles, text, size, font));
+    *previous_right = Some(x + tracked_text_w(roles, text, size, font, tracking_pt));
 }
 
 pub fn render(doc: &Document, values: &BTreeMap<String, String>, numbering: &Numbering) -> Vec<u8> {

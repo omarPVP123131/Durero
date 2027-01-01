@@ -176,6 +176,9 @@ pub(super) fn apply_resolved_pdf_style(params: &mut P, style: &ResolvedStyle) {
     if let Some(size) = resolved_number(style, "size_pt") {
         params.body_size = size;
     }
+    if let Some(tracking) = resolved_number(style, "tracking_pt") {
+        params.tracking_pt = tracking;
+    }
     if let Some(ratio) = resolved_number(style, "leading_ratio") {
         params.lead = params.body_size * ratio;
     }

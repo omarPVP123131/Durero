@@ -154,6 +154,7 @@ pub(super) fn emit(
                 PK::Line {
                     spans,
                     size,
+                    tracking_pt,
                     color,
                     drop,
                     tag,
@@ -164,7 +165,7 @@ pub(super) fn emit(
                     mcid_next[pi] += 1;
                     structs.push((*tag, pi, mcid));
                     let actual_text = if unicode_mode || role_unicode_mode {
-                        actual_text_line(spans, drop.as_ref(), ctx.role_fonts)
+                        actual_text_line(spans, drop.as_ref(), ctx.role_fonts, *tracking_pt)
                     } else {
                         None
                     };
@@ -177,9 +178,25 @@ pub(super) fn emit(
                     for (sx, seg) in spans {
                         match seg {
                             Seg::Space { font, size: ssz } => {
-                                st.text(*font, *ssz, col, pl.x + sx, pl.y, " ");
-                                previous_span_right =
-                                    Some(pl.x + sx + ctx.text_w(" ", *ssz, *font));
+                                st.text_with_tracking(
+                                    *font,
+                                    *ssz,
+                                    col,
+                                    pl.x + sx,
+                                    pl.y,
+                                    *tracking_pt,
+                                    " ",
+                                );
+                                previous_span_right = Some(
+                                    pl.x + sx
+                                        + tracked_text_w(
+                                            ctx.role_fonts,
+                                            " ",
+                                            *ssz,
+                                            *font,
+                                            *tracking_pt,
+                                        ),
+                                );
                             }
                             Seg::Txt {
                                 text,
@@ -196,6 +213,7 @@ pub(super) fn emit(
                                     col,
                                     pl.x + sx,
                                     pl.y,
+                                    *tracking_pt,
                                     text,
                                 );
                             }
@@ -224,6 +242,7 @@ pub(super) fn emit(
                                     p.pal.accent,
                                     pl.x + sx,
                                     pl.y + size * 0.36,
+                                    *tracking_pt,
                                     &txt,
                                 );
                             }
@@ -244,9 +263,11 @@ pub(super) fn emit(
                                     p.pal.accent,
                                     pl.x + sx,
                                     pl.y,
+                                    *tracking_pt,
                                     text,
                                 );
-                                let w = ctx.text_w(text, *ssz, *font);
+                                let w =
+                                    tracked_text_w(ctx.role_fonts, text, *ssz, *font, *tracking_pt);
                                 annots.push(LinkSpec {
                                     rect: [
                                         pl.x + sx,
@@ -273,9 +294,11 @@ pub(super) fn emit(
                                     p.pal.accent,
                                     pl.x + sx,
                                     pl.y,
+                                    *tracking_pt,
                                     text,
                                 );
-                                let w = ctx.text_w(text, *ssz, *font);
+                                let w =
+                                    tracked_text_w(ctx.role_fonts, text, *ssz, *font, *tracking_pt);
                                 if let Some(ap) = anchors.get(label) {
                                     annots.push(LinkSpec {
                                         rect: [
@@ -480,12 +503,17 @@ pub(super) fn emit(
             for (op, runs) in page_ops {
                 let mut replacement = String::new();
                 let mut x = op.x;
+                let total_glyphs = runs
+                    .iter()
+                    .map(|(_, run_text)| run_text.chars().count())
+                    .sum::<usize>();
+                let mut glyph_index = 0usize;
                 for (font_index, run_text) in runs {
                     let chars: Vec<char> = run_text.chars().collect();
                     let resource_index = *font_index;
                     if op.synthetic_bold {
                         replacement.push_str(&format!(
-                            "BT {:.3} {:.3} {:.3} rg {:.3} {:.3} {:.3} RG 0.35 w 2 Tr /F{} {:.2} Tf 1 0 0 1 {:.2} {:.2} Tm [",
+                            "BT {:.3} {:.3} {:.3} rg {:.3} {:.3} {:.3} RG 0.35 w 2 Tr /F{} {:.2} Tf 1 0 0 1 {:.2} {:.2} Tm ",
                             op.color.0,
                             op.color.1,
                             op.color.2,
@@ -499,7 +527,7 @@ pub(super) fn emit(
                         ));
                     } else {
                         replacement.push_str(&format!(
-                            "BT {:.3} {:.3} {:.3} rg /F{} {:.2} Tf 1 0 0 1 {:.2} {:.2} Tm [",
+                            "BT {:.3} {:.3} {:.3} rg /F{} {:.2} Tf 1 0 0 1 {:.2} {:.2} Tm ",
                             op.color.0,
                             op.color.1,
                             op.color.2,
@@ -509,6 +537,10 @@ pub(super) fn emit(
                             op.y
                         ));
                     }
+                    if op.tracking_pt != 0.0 {
+                        replacement.push_str(&format!("{:.3} Tc ", op.tracking_pt));
+                    }
+                    replacement.push('[');
                     for (index, ch) in chars.iter().copied().enumerate() {
                         let encoded = cid_maps[*font_index].encode(&ch.to_string())?;
                         replacement.push_str(&format!("<{}>", hex_bytes(&encoded)));
@@ -520,18 +552,28 @@ pub(super) fn emit(
                                 )
                             })?;
                         x += (advance * 1000.0).round() / 1000.0 * op.size;
-                        if let Some(next) = chars.get(index + 1).copied() {
-                            let kern = unicode_face_fonts[*font_index].kern_em(ch, next);
-                            if kern != 0.0 {
-                                replacement.push_str(&format!(" {:.3} ", -kern * 1000.0));
-                                x += kern * op.size;
-                            }
+                        let kern = chars
+                            .get(index + 1)
+                            .copied()
+                            .map(|next| unicode_face_fonts[*font_index].kern_em(ch, next))
+                            .unwrap_or(0.0);
+                        if chars.get(index + 1).is_some() && kern != 0.0 {
+                            replacement.push_str(&format!(" {:.3} ", -kern * 1000.0));
                         }
+                        x += kern * op.size;
+                        if glyph_index + 1 < total_glyphs {
+                            x += op.tracking_pt;
+                        }
+                        glyph_index += 1;
+                    }
+                    replacement.push_str("] TJ ");
+                    if op.tracking_pt != 0.0 {
+                        replacement.push_str("0 Tc ");
                     }
                     replacement.push_str(if op.synthetic_bold {
-                        "] TJ 0 Tr ET\n"
+                        "0 Tr ET\n"
                     } else {
-                        "] TJ ET\n"
+                        "ET\n"
                     });
                 }
                 let marker = format!("@@{}@@", op.marker);

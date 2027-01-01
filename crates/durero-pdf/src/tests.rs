@@ -829,6 +829,7 @@ fn bloque_que_cruza_columnas_reserva_el_mismo_hueco_en_ambas() {
         )],
         h: 14.0,
         size: 10.0,
+        tracking_pt: 0.0,
         gap: 0.0,
         color: None,
         background: None,
@@ -900,6 +901,7 @@ fn keep_together_mueve_bloque_a_columna_siguiente_si_no_cabe() {
         )],
         h: 14.0,
         size: 10.0,
+        tracking_pt: 0.0,
         gap: 0.0,
         color: None,
         background: None,
@@ -954,6 +956,7 @@ fn placement_column_2_ubica_el_bloque_en_la_segunda_columna() {
         )],
         h: 14.0,
         size: 10.0,
+        tracking_pt: 0.0,
         gap: 0.0,
         color: None,
         background: None,
@@ -1000,6 +1003,7 @@ fn placement_column_3_ubica_el_bloque_en_tercera_columna() {
         )],
         h: 14.0,
         size: 10.0,
+        tracking_pt: 0.0,
         gap: 0.0,
         color: None,
         background: None,
@@ -1046,6 +1050,7 @@ fn span_parcial_deja_el_bloque_y_el_flujo_en_el_tramo_seleccionado() {
         )],
         h: 14.0,
         size: 10.0,
+        tracking_pt: 0.0,
         gap: 0.0,
         color: None,
         background: None,
@@ -1101,6 +1106,7 @@ fn overflow_de_span_parcial_pagina_en_el_mismo_tramo_sin_solapar_siguiente_bloqu
         )],
         h: 14.0,
         size: 10.0,
+        tracking_pt: 0.0,
         gap: 0.0,
         color: None,
         background: None,
@@ -1341,6 +1347,66 @@ fn pdf_resuelve_regiones_de_maestro_y_salto_de_seccion() {
         &StyleOverrides::default(),
     );
     assert!(!continuous.section_break);
+}
+
+#[test]
+fn tracking_se_mide_y_emite_segun_el_estilo_pdf() {
+    let p = params(Template::Article);
+    let numbering = Numbering::default();
+    let values = BTreeMap::new();
+    let plain_ctx = ctx(&p, &numbering.labels, &numbering, &values);
+    let mut tracked_params = p.clone();
+    tracked_params.tracking_pt = 0.5;
+    let tracked_ctx = ctx(&tracked_params, &numbering.labels, &numbering, &values);
+    assert!(
+        (tracked_ctx.text_w("abc", 10.0, Font::Helv)
+            - plain_ctx.text_w("abc", 10.0, Font::Helv)
+            - 1.0)
+            .abs()
+            < 1e-8
+    );
+    assert!(
+        (tracked_ctx.text_w(" ", 10.0, Font::Helv) - plain_ctx.text_w(" ", 10.0, Font::Helv) - 0.5)
+            .abs()
+            < 1e-8
+    );
+    assert_eq!(
+        tracked_ctx.text_w("fi", 10.0, Font::Helv) - plain_ctx.text_w("fi", 10.0, Font::Helv),
+        0.0,
+        "la ligadura cuenta como un glifo para el tracking"
+    );
+
+    let style = durero_template::parse(
+        "tracking.durt",
+        "durt_version = 2\nextends = \"article\"\nstyle.title.tracking_pt = 0.75\nstyle.paragraph.tracking_pt = 0.5\n",
+    )
+    .unwrap()
+    .validate()
+    .unwrap()
+    .style_overrides();
+    let mut document = doc::parse("title Tracking\n\nTexto con tracking aplicado.\n").unwrap();
+    let numbering = doc::number_document(&mut document);
+    let pdf = render_with_style(
+        &document,
+        &BTreeMap::new(),
+        &numbering,
+        None,
+        None,
+        false,
+        None,
+        None,
+        &style,
+    );
+    let decoded = decode_pdf_streams(&pdf);
+    let content = String::from_utf8_lossy(&decoded);
+    assert!(
+        content.contains("0.750 Tc"),
+        "tracking del título: {content}"
+    );
+    assert!(
+        content.contains("0.500 Tc"),
+        "tracking del párrafo: {content}"
+    );
 }
 
 #[test]

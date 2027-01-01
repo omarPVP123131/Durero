@@ -47,6 +47,20 @@ impl Stream {
         self.s(&format!("{:.3} {:.3} {:.3} rg ", c.0, c.1, c.2));
     }
     pub(super) fn text(&mut self, font: Font, size: f64, color: Color, x: f64, y: f64, text: &str) {
+        self.text_with_tracking(font, size, color, x, y, 0.0, text);
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn text_with_tracking(
+        &mut self,
+        font: Font,
+        size: f64,
+        color: Color,
+        x: f64,
+        y: f64,
+        tracking_pt: f64,
+        text: &str,
+    ) {
         if self.unicode_mode && font == Font::Courier {
             self.unsupported_base_chars.extend(
                 text.chars()
@@ -75,6 +89,7 @@ impl Stream {
                 color,
                 x,
                 y,
+                tracking_pt,
                 text: text.to_string(),
             });
             self.s(&format!("@@{marker}@@"));
@@ -92,13 +107,11 @@ impl Stream {
                 color.0, color.1, color.2
             ));
         }
-        self.s(&format!(
-            "{} {:.2} Tf 1 0 0 1 {:.2} {:.2} Tm ",
-            font.res(),
-            size,
-            x,
-            y
-        ));
+        self.s(&format!("{} {:.2} Tf ", font.res(), size));
+        if tracking_pt != 0.0 {
+            self.s(&format!("{tracking_pt:.3} Tc "));
+        }
+        self.s(&format!("1 0 0 1 {:.2} {:.2} Tm ", x, y));
         if fonts::has_kern(text, font) {
             // kerning real: [(tramo) k (tramo)] TJ (RFC-0003)
             self.s("[");
@@ -111,6 +124,9 @@ impl Stream {
                     self.s(&format!(" {:.0}", k));
                 }
             }
+            if tracking_pt != 0.0 {
+                self.s("0 Tc ");
+            }
             self.s(if synthetic_bold {
                 "] TJ 0 Tr ET\n"
             } else {
@@ -121,11 +137,11 @@ impl Stream {
             let esc = fonts::pdf_escape(&bytes);
             self.buf.push(b'(');
             self.buf.extend_from_slice(&esc);
-            self.s(if synthetic_bold {
-                ") Tj 0 Tr ET\n"
-            } else {
-                ") Tj ET\n"
-            });
+            self.s(") Tj ");
+            if tracking_pt != 0.0 {
+                self.s("0 Tc ");
+            }
+            self.s(if synthetic_bold { "0 Tr ET\n" } else { "ET\n" });
         }
     }
     pub(super) fn rect(&mut self, x: f64, y: f64, w: f64, h: f64, color: Color) {

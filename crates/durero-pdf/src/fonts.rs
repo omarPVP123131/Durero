@@ -1776,6 +1776,11 @@ fn pair_kern(left: &TextUnit, right: &TextUnit, font: Font) -> f64 {
     kern(font, left.last, right.first)
 }
 
+/// Número de glifos que emite el codificador de texto para la fuente dada.
+pub fn glyph_count(text: &str, font: Font) -> usize {
+    text_units(text, font).len()
+}
+
 /// Ancho de una cadena en una fuente y tamaño, en puntos, **con kerning** y
 /// ligaduras `fi`/`fl` reales en las ocho fuentes Times/Helvetica estándar.
 pub fn text_w(s: &str, size: f64, font: Font) -> f64 {
