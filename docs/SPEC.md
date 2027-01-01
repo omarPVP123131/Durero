@@ -345,6 +345,7 @@ end
 - Una fila por línea, celdas separadas por `|`, las celdas aceptan `{…}`, marcas y `{ref:…}`.
 - La fila `:---:` fija la alineación por columna (`:---` izquierda, `---:` derecha, `:---:` centro).
 - La fila de encabezado va en negrita; la primera línea es el encabezado.
+- Totales automáticos (VER-23): un encabezado exactamente `Total` (sin distinguir mayúsculas) activa `row_sum` para cada fila de datos. Se suma desde la segunda celda hasta la celda anterior a `Total`; la primera celda es la etiqueta y no participa. Una última fila de datos cuya primera celda sea exactamente `Total` activa `col_sum`: comprueba las celdas numéricas de esa fila contra la suma de las filas anteriores en su columna. Se aceptan decimales con punto, literales numéricos o interpolaciones `{const}`; se suma con aritmética decimal exacta. Las celdas que participan deben ser numéricas; de lo contrario se informa `D0122`. Una diferencia bloquea la emisión con `D0212`.
 
 ---
 
@@ -481,8 +482,10 @@ assert total > subtotal
 | `D0111` | `{x}` no existe, o es una función con parámetros |
 | `D0120` | un contrato no evalúa a Boolean o usa `len()`/`contiene()` con argumentos no literales o aridad incorrecta |
 | `D0121` | un `assert tipo` no tiene una forma Decimal válida, un destino tipado o un destino sin parámetros |
+| `D0122` | un total automático de tabla no puede calcularse por celdas no numéricas o desbordamiento |
 | `D0210` | **contrato editorial violado → no se emite documento**; cita el contrato por su nombre si lo tiene (`assert nombre: condición`) |
 | `D0211` | **contrato de tipo de forma violado → no se emite documento**; muestra forma esperada y shape obtenido |
+| `D0212` | **total automático de tabla incorrecto → no se emite documento**; indica fila o columna afectada |
 | `D0901` | **cita sin referencia** (RFC-0004): una `[@clave]` sin entrada `clave: …` en ningún bloque `references … end`; el diagnóstico da la línea exacta y recuerda la forma de la entrada |
 
 El catálogo completo, incluidos los códigos de Ábada y avisos del CLI, está en [`DIAGNOSTICS.md`](DIAGNOSTICS.md) y se verifica en CI.

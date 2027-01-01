@@ -50,6 +50,13 @@
       "guidance": "Usa un identificador de constante o función sin parámetros y `Decimal<precisión, escala>`."
     },
     {
+      "code": "D0122",
+      "origin": "durero",
+      "severity": "error",
+      "description": "Un total automático de tabla no puede calcularse por celdas no numéricas o desbordamiento decimal.",
+      "guidance": "Usa celdas numéricas o interpolaciones de constantes numéricas dentro de las filas/columnas marcadas como total."
+    },
+    {
       "code": "D0210",
       "origin": "durero",
       "severity": "error",
@@ -62,6 +69,13 @@
       "severity": "error",
       "description": "La forma de tipo del destino no coincide con `assert tipo`.",
       "guidance": "Ajusta el tipo exigido o el tipo declarado; Durero bloquea la emisión por diseño."
+    },
+    {
+      "code": "D0212",
+      "origin": "durero",
+      "severity": "error",
+      "description": "La suma indicada automáticamente en una fila o columna de tabla no coincide con su celda `Total`.",
+      "guidance": "Corrige los valores de la fila/columna o su total; Durero bloquea la emisión por diseño."
     },
     {
       "code": "D0900",

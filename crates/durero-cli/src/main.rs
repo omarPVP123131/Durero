@@ -1389,6 +1389,9 @@ fn run(
                 Some(l) => eprintln!("error[{}]: {}\n  --> {}:{}", code, msg, path, l),
                 None => eprintln!("error[{}]: {}", code, msg),
             }
+            if matches!(code, "D0122" | "D0212") {
+                eprintln!("El documento NO se emite.");
+            }
             return EXIT_DOCUMENT;
         }
     };

@@ -6,7 +6,7 @@
 
 mod engine;
 
-use durero_doc::Document;
+use durero_doc::{Block, Document, Inline};
 use durero_synth::Synthesis;
 pub use engine::EngineDiagnostic;
 use engine::{AbadaEngine, CheckError};
@@ -351,12 +351,333 @@ pub fn verify(doc: &Document, syn: &Synthesis, dur_path: &str, work_dir: &Path) 
         return VerifyOutcome::ContractViolated { results, values };
     }
 
+    if let Err(error) = check_table_totals(doc, &values) {
+        return eval_error(error.code, error.message, Some(error.dur_line));
+    }
+
     let _ = doc;
     VerifyOutcome::Ok(Verified {
         values,
         contract_results: results,
         type_contract_results: type_results,
     })
+}
+
+struct TableTotalError {
+    code: &'static str,
+    message: String,
+    dur_line: u32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct ExactDecimal {
+    coefficient: i128,
+    scale: u32,
+}
+
+impl ExactDecimal {
+    fn parse(text: &str) -> Option<Self> {
+        let text = text.trim();
+        if text.is_empty() {
+            return None;
+        }
+        let (negative, unsigned) = match text.as_bytes()[0] {
+            b'-' => (true, &text[1..]),
+            b'+' => (false, &text[1..]),
+            _ => (false, text),
+        };
+        let mut parts = unsigned.split('.');
+        let whole = parts.next()?;
+        let fractional = parts.next();
+        if parts.next().is_some()
+            || whole.is_empty()
+            || !whole.bytes().all(|byte| byte.is_ascii_digit())
+            || fractional.is_some_and(|part| {
+                part.is_empty() || !part.bytes().all(|byte| byte.is_ascii_digit())
+            })
+        {
+            return None;
+        }
+        let scale = fractional.map_or(0, |part| part.len() as u32);
+        let mut digits = String::with_capacity(whole.len() + scale as usize);
+        digits.push_str(whole);
+        if let Some(fractional) = fractional {
+            digits.push_str(fractional);
+        }
+        let mut coefficient = digits.parse::<i128>().ok()?;
+        if negative {
+            coefficient = coefficient.checked_neg()?;
+        }
+        Some(Self { coefficient, scale })
+    }
+
+    fn add(self, other: Self) -> Option<Self> {
+        let scale = self.scale.max(other.scale);
+        let left = self.coefficient.checked_mul(pow10(scale - self.scale)?)?;
+        let right = other.coefficient.checked_mul(pow10(scale - other.scale)?)?;
+        Some(Self {
+            coefficient: left.checked_add(right)?,
+            scale,
+        })
+    }
+
+    fn equivalent(mut self, mut other: Self) -> bool {
+        while self.scale > 0 && self.coefficient % 10 == 0 {
+            self.coefficient /= 10;
+            self.scale -= 1;
+        }
+        while other.scale > 0 && other.coefficient % 10 == 0 {
+            other.coefficient /= 10;
+            other.scale -= 1;
+        }
+        self == other
+    }
+
+    fn display(self) -> String {
+        let negative = self.coefficient < 0;
+        let digits = self.coefficient.unsigned_abs().to_string();
+        if self.scale == 0 {
+            return format!("{}{}", if negative { "-" } else { "" }, digits);
+        }
+        let scale = self.scale as usize;
+        let padded = if digits.len() <= scale {
+            format!("{}{}", "0".repeat(scale + 1 - digits.len()), digits)
+        } else {
+            digits
+        };
+        let split = padded.len() - scale;
+        let whole = &padded[..split];
+        let fractional = padded[split..].trim_end_matches('0');
+        let sign = if negative { "-" } else { "" };
+        if fractional.is_empty() {
+            format!("{sign}{whole}")
+        } else {
+            format!("{sign}{whole}.{fractional}")
+        }
+    }
+}
+
+fn pow10(exponent: u32) -> Option<i128> {
+    (0..exponent).try_fold(1_i128, |value, _| value.checked_mul(10))
+}
+
+fn cell_text(cell: &[Inline], values: &BTreeMap<String, String>) -> Option<String> {
+    fn append(
+        inlines: &[Inline],
+        values: &BTreeMap<String, String>,
+        output: &mut String,
+    ) -> Option<()> {
+        for inline in inlines {
+            match inline {
+                Inline::Text(text) | Inline::Code(text) => output.push_str(text),
+                Inline::Bold(children) | Inline::Italic(children) => {
+                    append(children, values, output)?;
+                }
+                Inline::Link { text, .. } => append(text, values, output)?,
+                Inline::Interp { name, .. } => output.push_str(values.get(name)?),
+                Inline::Ref { .. }
+                | Inline::Math { .. }
+                | Inline::Footnote { .. }
+                | Inline::Cite { .. } => return None,
+            }
+        }
+        Some(())
+    }
+
+    let mut output = String::new();
+    append(cell, values, &mut output)?;
+    Some(output.trim().to_owned())
+}
+
+fn table_total_error(table_label: &str, message: String, line: u32) -> TableTotalError {
+    TableTotalError {
+        code: "D0122",
+        message: format!("{table_label}: {message}"),
+        dur_line: line,
+    }
+}
+
+fn check_table_totals(
+    doc: &Document,
+    values: &BTreeMap<String, String>,
+) -> Result<(), TableTotalError> {
+    let mut table_ordinal = 0usize;
+    for block in &doc.blocks {
+        let Block::Table(table) = block else {
+            continue;
+        };
+        table_ordinal += 1;
+        let label = table
+            .number
+            .as_ref()
+            .map(|number| format!("Tabla {number}"))
+            .unwrap_or_else(|| format!("tabla {table_ordinal}"));
+        let total_columns: Vec<usize> = table
+            .header
+            .iter()
+            .enumerate()
+            .filter_map(|(index, cell)| {
+                cell_text(cell, values)
+                    .filter(|text| text.trim().eq_ignore_ascii_case("Total"))
+                    .map(|_| index)
+            })
+            .collect();
+
+        // Un encabezado `Total` señala una suma horizontal por cada fila.
+        if total_columns.len() > 1 {
+            return Err(table_total_error(
+                &label,
+                "solo puede haber una columna con encabezado `Total`".into(),
+                table.span.line,
+            ));
+        }
+        for &total_column in &total_columns {
+            if total_column <= 1 {
+                return Err(table_total_error(
+                    &label,
+                    "la columna `Total` requiere una etiqueta y al menos una columna sumable antes de ella".into(),
+                    table.span.line,
+                ));
+            }
+            for (row_index, row) in table.rows.iter().enumerate() {
+                let total_text = cell_text(&row[total_column], values).ok_or_else(|| {
+                    table_total_error(
+                        &label,
+                        format!("fila {}, celda Total no evaluable", row_index + 1),
+                        table.span.line,
+                    )
+                })?;
+                let total = ExactDecimal::parse(&total_text).ok_or_else(|| {
+                    table_total_error(
+                        &label,
+                        format!(
+                            "fila {}, `Total` no es un decimal: `{total_text}`",
+                            row_index + 1
+                        ),
+                        table.span.line,
+                    )
+                })?;
+                let mut sum = ExactDecimal {
+                    coefficient: 0,
+                    scale: 0,
+                };
+                for (column, cell) in row.iter().enumerate().take(total_column).skip(1) {
+                    let text = cell_text(cell, values).ok_or_else(|| {
+                        table_total_error(
+                            &label,
+                            format!(
+                                "fila {}, columna {} no evaluable",
+                                row_index + 1,
+                                column + 1
+                            ),
+                            table.span.line,
+                        )
+                    })?;
+                    let value = ExactDecimal::parse(&text).ok_or_else(|| {
+                        table_total_error(
+                            &label,
+                            format!(
+                                "fila {}, columna {} no es un decimal: `{text}`",
+                                row_index + 1,
+                                column + 1
+                            ),
+                            table.span.line,
+                        )
+                    })?;
+                    sum = sum.add(value).ok_or_else(|| {
+                        table_total_error(
+                            &label,
+                            "la suma excede el rango decimal exacto admitido".into(),
+                            table.span.line,
+                        )
+                    })?;
+                }
+                if !sum.equivalent(total) {
+                    return Err(TableTotalError {
+                        code: "D0212",
+                        message: format!(
+                            "{label}: suma de fila {} incorrecta; se esperaba {} y la celda `Total` contiene {}",
+                            row_index + 1,
+                            sum.display(),
+                            total.display()
+                        ),
+                        dur_line: table.span.line,
+                    });
+                }
+            }
+        }
+
+        // Una fila final cuyo primer rótulo sea `Total` señala sumas verticales.
+        if let Some((row_index, total_row)) = table.rows.iter().enumerate().last() {
+            let row_label = total_row
+                .first()
+                .and_then(|cell| cell_text(cell, values))
+                .unwrap_or_default();
+            if row_label.eq_ignore_ascii_case("Total") {
+                for column in 1..table.header.len() {
+                    let total_text = cell_text(&total_row[column], values).ok_or_else(|| {
+                        table_total_error(
+                            &label,
+                            format!("fila Total, columna {} no evaluable", column + 1),
+                            table.span.line,
+                        )
+                    })?;
+                    let Some(total) = ExactDecimal::parse(&total_text) else {
+                        // Las columnas de texto pueden quedar vacías en la fila Total.
+                        continue;
+                    };
+                    let mut sum = ExactDecimal {
+                        coefficient: 0,
+                        scale: 0,
+                    };
+                    for (data_row_index, row) in table.rows[..row_index].iter().enumerate() {
+                        let text = cell_text(&row[column], values).ok_or_else(|| {
+                            table_total_error(
+                                &label,
+                                format!(
+                                    "fila {}, columna {} no evaluable",
+                                    data_row_index + 1,
+                                    column + 1
+                                ),
+                                table.span.line,
+                            )
+                        })?;
+                        let value = ExactDecimal::parse(&text).ok_or_else(|| {
+                            table_total_error(
+                                &label,
+                                format!(
+                                    "fila {}, columna {} no es un decimal: `{text}`",
+                                    data_row_index + 1,
+                                    column + 1
+                                ),
+                                table.span.line,
+                            )
+                        })?;
+                        sum = sum.add(value).ok_or_else(|| {
+                            table_total_error(
+                                &label,
+                                "la suma excede el rango decimal exacto admitido".into(),
+                                table.span.line,
+                            )
+                        })?;
+                    }
+                    if !sum.equivalent(total) {
+                        return Err(TableTotalError {
+                            code: "D0212",
+                            message: format!(
+                                "{label}: suma de columna {} incorrecta; se esperaba {} y la fila `Total` contiene {}",
+                                column + 1,
+                                sum.display(),
+                                total.display()
+                            ),
+                            dur_line: table.span.line,
+                        });
+                    }
+                }
+            }
+        }
+    }
+    Ok(())
 }
 
 fn eval_error(code: &'static str, msg: String, dur_line: Option<u32>) -> VerifyOutcome {
@@ -697,6 +1018,132 @@ assert texto: contiene("Durero")
                 assert_eq!(dur_line, Some(3));
             }
             _ => panic!("la aridad incorrecta debe producir D0120"),
+        }
+    }
+
+    #[test]
+    fn table_row_sum_validates_interpolated_exact_values() {
+        let src = r#"title T
+
+calc
+type N = Decimal<4, 2> where 0.00 .. 99.99;
+const a : N = 2.10;
+const b : N = 3.00;
+const total : N = 5.10;
+end
+
+table
+Concepto | A | B | Total
+:--- | ---: | ---: | ---:
+Uno | {a} | {b} | {total}
+end
+"#;
+        match verify_fixture("table-row-sum", src) {
+            VerifyOutcome::Ok(result) => {
+                assert_eq!(result.values.get("a").map(String::as_str), Some("2.10"));
+            }
+            VerifyOutcome::EvalError { code, msg, .. } => panic!("EvalError {code}: {msg}"),
+            VerifyOutcome::Rejected { raw, .. } => panic!("rejected: {raw}"),
+            other => panic!(
+                "la suma horizontal válida se rechazó: {:?}",
+                std::mem::discriminant(&other)
+            ),
+        }
+    }
+
+    #[test]
+    fn table_column_sum_validates_bottom_total_row() {
+        let src = r#"title T
+
+table
+Producto | Enero | Febrero
+:--- | ---: | ---:
+Uno | 2.10 | 3
+Dos | 4 | 5.00
+Total | 6.10 | 8
+end
+"#;
+        match verify_fixture("table-column-sum", src) {
+            VerifyOutcome::Ok(_) => {}
+            VerifyOutcome::EvalError { code, msg, .. } => panic!("EvalError {code}: {msg}"),
+            VerifyOutcome::Rejected { raw, .. } => panic!("rejected: {raw}"),
+            other => panic!(
+                "la suma vertical válida se rechazó: {:?}",
+                std::mem::discriminant(&other)
+            ),
+        }
+    }
+
+    #[test]
+    fn table_total_mismatch_reports_d0212_and_table_span() {
+        let src = r#"title T
+
+table
+Concepto | A | B | Total
+:--- | ---: | ---: | ---:
+Uno | 2 | 3 | 6
+end
+"#;
+        match verify_fixture("table-row-sum-bad", src) {
+            VerifyOutcome::EvalError {
+                code,
+                msg,
+                dur_line,
+            } => {
+                assert_eq!(code, "D0212");
+                assert!(msg.contains("suma de fila 1 incorrecta"));
+                assert_eq!(dur_line, Some(3));
+            }
+            other => panic!(
+                "la suma incorrecta debía emitir D0212: {:?}",
+                std::mem::discriminant(&other)
+            ),
+        }
+    }
+
+    #[test]
+    fn table_total_rejects_non_numeric_sum_cells_with_d0122() {
+        let src = r#"title T
+
+table
+Concepto | A | Total
+:--- | ---: | ---:
+Uno | N/D | 5
+end
+"#;
+        match verify_fixture("table-row-sum-nonnumeric", src) {
+            VerifyOutcome::EvalError {
+                code,
+                msg,
+                dur_line,
+            } => {
+                assert_eq!(code, "D0122");
+                assert!(msg.contains("no es un decimal"));
+                assert_eq!(dur_line, Some(3));
+            }
+            other => panic!(
+                "la celda no numérica debía producir D0122: {:?}",
+                std::mem::discriminant(&other)
+            ),
+        }
+    }
+
+    #[test]
+    fn ordinary_table_without_total_markers_is_not_checked() {
+        let src = r#"title T
+
+table
+Concepto | Estado
+:--- | :---
+Uno | pendiente
+end
+"#;
+        match verify_fixture("table-no-total-marker", src) {
+            VerifyOutcome::Ok(_) => {}
+            other => panic!(
+                "una tabla sin marcador Total no debe inferir sumas: {:?}",
+                std::mem::discriminant(&other)
+            ),
         }
     }
 
