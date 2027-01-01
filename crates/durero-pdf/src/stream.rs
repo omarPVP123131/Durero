@@ -103,7 +103,7 @@ impl Stream {
             // kerning real: [(tramo) k (tramo)] TJ (RFC-0003)
             self.s("[");
             for (run, k) in fonts::tj_runs(text, font) {
-                let esc = fonts::pdf_escape(&fonts::winansi_bytes(&run));
+                let esc = fonts::pdf_escape(&run);
                 self.buf.push(b'(');
                 self.buf.extend_from_slice(&esc);
                 self.buf.push(b')');
@@ -117,7 +117,7 @@ impl Stream {
                 "] TJ ET\n"
             });
         } else {
-            let bytes = fonts::winansi_bytes(text);
+            let bytes = fonts::winansi_bytes_for_font(text, font);
             let esc = fonts::pdf_escape(&bytes);
             self.buf.push(b'(');
             self.buf.extend_from_slice(&esc);

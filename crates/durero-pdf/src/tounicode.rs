@@ -57,9 +57,14 @@ fn cmap(name: &str, pairs: &[(u8, u32)]) -> String {
     s
 }
 
-/// CMap WinAnsi → Unicode (lo comparten F1..F8).
+/// CMap WinAnsi → Unicode (lo comparten F1..F8), incluyendo las ligaduras
+/// tipográficas, que se extraen como sus dos letras originales.
 pub fn winansi_cmap() -> String {
-    cmap("Durero-WinAnsi-UCS", &winansi_pairs())
+    let base = cmap("Durero-WinAnsi-UCS", &winansi_pairs());
+    base.replace(
+        "endcmap",
+        "2 beginbfchar\n<1D> <00660069>\n<1E> <0066006C>\nendbfchar\nendcmap",
+    )
 }
 
 /// CMap de la fuente Symbol → Unicode (F9).
@@ -88,11 +93,15 @@ pub fn parse_bfchar(cmap_text: &str) -> Vec<(u32, u32)> {
         if let Some(rest) = t.strip_prefix('<') {
             if let Some((a, b)) = rest.split_once("> <") {
                 if let Some(b) = b.strip_suffix('>') {
-                    if let (Ok(c0), Ok(c1)) = (
-                        u32::from_str_radix(a, 16),
-                        u32::from_str_radix(b.get(..b.len().min(4)).unwrap_or(b), 16),
-                    ) {
-                        out.push((c0, c1));
+                    // Esta vista de pares representa un único scalar Unicode;
+                    // los destinos UTF-16 de varios scalars (p. ej. `fi`) se
+                    // mantienen en el CMap, pero no se truncan a su primer byte.
+                    if b.len() == 4 {
+                        if let (Ok(c0), Ok(c1)) =
+                            (u32::from_str_radix(a, 16), u32::from_str_radix(b, 16))
+                        {
+                            out.push((c0, c1));
+                        }
                     }
                 }
             }
@@ -123,6 +132,14 @@ mod tests {
         let cm = winansi_cmap();
         assert!(cm.contains("<97> <2014>"), "{}", cm);
         assert!(cm.contains("<80> <20AC>"));
+        assert!(
+            cm.contains("<1D> <00660069>"),
+            "fi se copia como dos letras"
+        );
+        assert!(
+            cm.contains("<1E> <0066006C>"),
+            "fl se copia como dos letras"
+        );
         assert!(cm.contains("beginbfchar") && cm.contains("endbfchar"));
         // la cabecera del CMap queda bien formada
         assert!(cm.starts_with("/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n"));
@@ -147,5 +164,6 @@ mod tests {
         let p = parse_bfchar(&winansi_cmap());
         assert!(p.iter().any(|(b, cp)| *b == 0x97 && *cp == 0x2014));
         assert_eq!(p.len(), winansi_pairs().len());
+        assert!(!p.iter().any(|(b, _)| matches!(*b, 0x1D | 0x1E)));
     }
 }

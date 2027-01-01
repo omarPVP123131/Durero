@@ -1710,45 +1710,102 @@ pub fn char_w(c: char, font: Font) -> f64 {
     }
 }
 
-/// Ancho de una cadena en una fuente y tamaño, en puntos, **con kerning**.
-pub fn text_w(s: &str, size: f64, font: Font) -> f64 {
-    let mut w = 0.0f64;
-    let mut prev: Option<char> = None;
-    for c in s.chars() {
-        if let Some(p) = prev {
-            w += kern(font, p, c);
-        }
-        w += char_w(c, font);
-        prev = Some(c);
-    }
-    w * size / 1000.0
+#[derive(Clone, Debug)]
+struct TextUnit {
+    encoded: Vec<u8>,
+    width: f64,
+    first: char,
+    last: char,
 }
 
-/// ¿La cadena lleva algún par con kerning distinto de cero? (para `TJ` vs `Tj`)
-pub fn has_kern(s: &str, font: Font) -> bool {
-    let mut prev: Option<char> = None;
-    for c in s.chars() {
-        if let Some(p) = prev {
-            if kern(font, p, c) != 0.0 {
-                return true;
-            }
-        }
-        prev = Some(c);
-    }
-    false
+fn supports_ligatures(font: Font) -> bool {
+    matches!(
+        font,
+        Font::Helv
+            | Font::HelvBold
+            | Font::HelvItalic
+            | Font::HelvBoldItalic
+            | Font::Times
+            | Font::TimesBold
+            | Font::TimesItalic
+            | Font::TimesBoldItalic
+    )
 }
 
-/// Parte la cadena en tramos separados por pares con kerning: `(texto, k)`
-/// donde `k` es lo que hay que **avanzar de más** en milésimas de em (kerning
-/// negativo → k positivo, como pide el arreglo de `TJ`).
-pub fn tj_runs(s: &str, font: Font) -> Vec<(String, f64)> {
+fn ligature_width(font: Font) -> f64 {
+    match font {
+        Font::HelvBold | Font::HelvBoldItalic => 611.0,
+        Font::Helv | Font::HelvItalic => 500.0,
+        Font::Times | Font::TimesBold | Font::TimesItalic | Font::TimesBoldItalic => 556.0,
+        _ => unreachable!("las ligaduras solo se usan en Times/Helvetica"),
+    }
+}
+
+fn text_units(s: &str, font: Font) -> Vec<TextUnit> {
     let chars: Vec<char> = s.chars().collect();
-    let mut out: Vec<(String, f64)> = Vec::new();
-    let mut cur = String::new();
-    for (i, &c) in chars.iter().enumerate() {
-        cur.push(c);
-        if i + 1 < chars.len() {
-            let k = kern(font, c, chars[i + 1]);
+    let mut units = Vec::with_capacity(chars.len());
+    let mut i = 0;
+    while i < chars.len() {
+        if supports_ligatures(font)
+            && chars[i] == 'f'
+            && chars.get(i + 1).is_some_and(|c| matches!(c, 'i' | 'l'))
+        {
+            let second = chars[i + 1];
+            units.push(TextUnit {
+                encoded: vec![if second == 'i' { 0x1D } else { 0x1E }],
+                width: ligature_width(font),
+                first: 'f',
+                last: second,
+            });
+            i += 2;
+        } else {
+            let c = chars[i];
+            units.push(TextUnit {
+                encoded: winansi_bytes(&c.to_string()),
+                width: char_w(c, font),
+                first: c,
+                last: c,
+            });
+            i += 1;
+        }
+    }
+    units
+}
+
+fn pair_kern(left: &TextUnit, right: &TextUnit, font: Font) -> f64 {
+    kern(font, left.last, right.first)
+}
+
+/// Ancho de una cadena en una fuente y tamaño, en puntos, **con kerning** y
+/// ligaduras `fi`/`fl` reales en las ocho fuentes Times/Helvetica estándar.
+pub fn text_w(s: &str, size: f64, font: Font) -> f64 {
+    let units = text_units(s, font);
+    let mut width: f64 = units.iter().map(|unit| unit.width).sum();
+    for pair in units.windows(2) {
+        width += pair_kern(&pair[0], &pair[1], font);
+    }
+    width * size / 1000.0
+}
+
+/// ¿La cadena necesita ajustes `TJ` entre unidades tipográficas?
+pub fn has_kern(s: &str, font: Font) -> bool {
+    text_units(s, font)
+        .windows(2)
+        .any(|pair| pair_kern(&pair[0], &pair[1], font) != 0.0)
+}
+
+/// Parte la cadena en tramos de bytes separados por pares con kerning. `k` es
+/// lo que hay que **avanzar de más** en milésimas de em (kerning negativo → k
+/// positivo, como pide el arreglo `TJ`). Las unidades `fi`/`fl` permanecen
+/// indivisibles y se codifican como sus glifos ligadura.
+pub fn tj_runs(s: &str, font: Font) -> Vec<(Vec<u8>, f64)> {
+    let units = text_units(s, font);
+    let mut out = Vec::new();
+    let mut cur = Vec::new();
+    for (i, unit) in units.iter().enumerate() {
+        cur.extend_from_slice(&unit.encoded);
+        if let Some(next) = units.get(i + 1) {
+            let k = pair_kern(unit, next, font);
             if k != 0.0 {
                 out.push((std::mem::take(&mut cur), -k));
             }
@@ -1888,6 +1945,15 @@ pub fn winansi_bytes(s: &str) -> Vec<u8> {
     out
 }
 
+/// Codifica texto WinAnsi y usa los códigos reservados de ligadura únicamente
+/// para las fuentes Type 1 Times y Helvetica estándar.
+pub fn winansi_bytes_for_font(s: &str, font: Font) -> Vec<u8> {
+    text_units(s, font)
+        .into_iter()
+        .flat_map(|unit| unit.encoded)
+        .collect()
+}
+
 /// Escapa los bytes para una cadena literal PDF `(…)`.
 pub fn pdf_escape(bytes: &[u8]) -> Vec<u8> {
     let mut out = Vec::with_capacity(bytes.len() + 8);
@@ -1924,6 +1990,19 @@ mod tests {
         assert_eq!(char_w('»', Font::HelvBold), 556.0);
         assert_eq!(char_w('«', Font::TimesItalic), 500.0);
         assert_eq!(char_w('—', Font::TimesItalic), 889.0);
+    }
+
+    #[test]
+    fn ligaduras_fi_fl_tienen_avance_y_codificacion_de_fuente() {
+        assert_eq!(text_w("fi", 10.0, Font::Helv), 5.0);
+        assert_eq!(text_w("fl", 10.0, Font::HelvBold), 6.11);
+        assert_eq!(text_w("fi", 10.0, Font::Times), 5.56);
+        assert_eq!(text_w("fl", 10.0, Font::TimesBoldItalic), 5.56);
+        assert_eq!(winansi_bytes_for_font("office", Font::Times), b"of\x1dce");
+        assert_eq!(winansi_bytes_for_font("fi fl", Font::Helv), b"\x1d \x1e");
+        assert_eq!(winansi_bytes_for_font("fi", Font::Courier), b"fi");
+        assert!(!has_kern("fi", Font::Helv));
+        assert!(has_kern("AV", Font::Helv));
     }
 
     #[test]

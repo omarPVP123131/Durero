@@ -59,6 +59,22 @@ fn ieee_aplica_versalitas_reales_a_h1_y_no_a_las_mayusculas() {
 }
 
 #[test]
+fn pdf_emite_ligaduras_y_conserva_la_codificacion_original() {
+    let mut document = doc::parse("template article\n\noffice file flow.\n").unwrap();
+    let numbering = doc::number_document(&mut document);
+    let pdf = render(&document, &BTreeMap::new(), &numbering);
+    let content = decode_pdf_streams(&pdf);
+    let content = String::from_utf8_lossy(&content);
+    assert!(content.contains("\\035"), "se usa el glifo fi: {content}");
+    assert!(content.contains("\\036"), "se usa el glifo fl: {content}");
+    let pdf = String::from_utf8_lossy(&pdf);
+    assert!(
+        pdf.contains("/Differences [29 /fi 30 /fl]"),
+        "las fuentes base declaran la codificación de las ligaduras"
+    );
+}
+
+#[test]
 fn apendice_de_verificacion_es_opcional_y_comienza_en_pagina_nueva() {
     let mut document = doc::parse("title Prueba\n\nTexto principal.\n").unwrap();
     let numbering = doc::number_document(&mut document);

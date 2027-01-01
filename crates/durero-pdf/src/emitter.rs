@@ -2,6 +2,17 @@
 
 use super::*;
 
+fn type1_encoding(index: usize, spec: &str) -> String {
+    if index < 8 {
+        "/Encoding <</Type /Encoding /BaseEncoding /WinAnsiEncoding /Differences [29 /fi 30 /fl]>>"
+            .to_string()
+    } else if let Some((_, encoding)) = spec.split_once(' ') {
+        format!("/Encoding {}", encoding)
+    } else {
+        String::new()
+    }
+}
+
 #[allow(clippy::too_many_arguments)] // Emisión coordina recursos independientes del documento y de página.
 pub(super) fn emit(
     doc: &Document,
@@ -660,10 +671,11 @@ pub(super) fn emit(
                     .into_bytes(),
                 ),
                 spec => {
-                    let (base, encoding) = spec.split_once(' ').unwrap();
+                    let (base, _) = spec.split_once(' ').unwrap();
+                    let encoding = type1_encoding(i, spec);
                     objs.push(
                         format!(
-                            "<</Type /Font /Subtype /Type1 /BaseFont {} /Encoding {}{}>>",
+                            "<</Type /Font /Subtype /Type1 /BaseFont {} {}{}>>",
                             base, encoding, to_unicode
                         )
                         .into_bytes(),
@@ -728,11 +740,12 @@ pub(super) fn emit(
                     format!("<</Type /Font /Subtype /Type1 /BaseFont /Symbol{}>>", tu).into_bytes(),
                 ),
                 spec => {
-                    let (base, enc) = spec.split_once(' ').unwrap();
+                    let (base, _) = spec.split_once(' ').unwrap();
+                    let encoding = type1_encoding(i, spec);
                     objs.push(
                         format!(
-                            "<</Type /Font /Subtype /Type1 /BaseFont {} /Encoding {}{}>>",
-                            base, enc, tu
+                            "<</Type /Font /Subtype /Type1 /BaseFont {} {}{}>>",
+                            base, encoding, tu
                         )
                         .into_bytes(),
                     );
