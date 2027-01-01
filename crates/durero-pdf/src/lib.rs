@@ -254,7 +254,7 @@ struct P {
     h2: f64,
     h3: f64,
     h1_rule: bool,
-    h1_upper: bool,
+    h1_small_caps: bool,
     cover: bool,
     drop_cap: bool,
     fig_label: &'static str,
@@ -361,6 +361,8 @@ struct Word {
     w: f64,
     /// letra a letra (solo si la palabra es elegible para guionado)
     chars: Option<Vec<Seg>>,
+    /// override del tamaño de espacio siguiente (p. ej. versalitas mixtas)
+    gap: Option<(Font, f64)>,
 }
 
 #[derive(Clone)]
@@ -414,6 +416,7 @@ impl WordSink {
             segs: Vec::new(),
             w: 0.0,
             chars: None,
+            gap: None,
         });
         c.segs.push(seg);
         c.w += w;
@@ -447,6 +450,7 @@ impl WordSink {
                 segs: Vec::new(),
                 w: 0.0,
                 chars: None,
+                gap: None,
             });
             c.segs.push(Seg::Txt {
                 text: part.to_string(),
@@ -459,6 +463,38 @@ impl WordSink {
             }
         }
     }
+}
+
+fn small_caps_words(ctx: &Ctx, text: &str, font: Font, size: f64) -> Vec<Word> {
+    let mut sink = WordSink::new();
+    for character in text.chars() {
+        if character.is_whitespace() {
+            sink.close();
+            continue;
+        }
+        let glyph_size = if character.is_lowercase() {
+            size * 0.78
+        } else {
+            size
+        };
+        for uppercase in character.to_uppercase() {
+            let text = uppercase.to_string();
+            let width = ctx.text_w(&text, glyph_size, font);
+            sink.add(
+                Seg::Txt {
+                    text,
+                    font,
+                    size: glyph_size,
+                },
+                width,
+            );
+        }
+    }
+    sink.close();
+    for word in &mut sink.words {
+        word.gap = Some((font, size));
+    }
+    sink.words
 }
 
 fn flat_text(ctx: &Ctx, inls: &[Inline], out: &mut String) {
@@ -688,17 +724,20 @@ fn break_lines_narrow(
                 x += sw;
             }
             if i + 1 < cur.len() {
-                let (mut font, mut size) = w
-                    .segs
-                    .last()
-                    .map(|seg| match seg {
-                        Seg::Txt { font, size, .. }
-                        | Seg::Link { font, size, .. }
-                        | Seg::Ref { font, size, .. }
-                        | Seg::Space { font, size } => (*font, *size),
-                        Seg::Math { size, .. } | Seg::Note { size, .. } => (ctx.p.body_font, *size),
-                    })
-                    .unwrap_or((ctx.p.body_font, ctx.p.body_size));
+                let (mut font, mut size) = w.gap.unwrap_or_else(|| {
+                    w.segs
+                        .last()
+                        .map(|seg| match seg {
+                            Seg::Txt { font, size, .. }
+                            | Seg::Link { font, size, .. }
+                            | Seg::Ref { font, size, .. }
+                            | Seg::Space { font, size } => (*font, *size),
+                            Seg::Math { size, .. } | Seg::Note { size, .. } => {
+                                (ctx.p.body_font, *size)
+                            }
+                        })
+                        .unwrap_or((ctx.p.body_font, ctx.p.body_size))
+                });
                 // Una palabra de código mide con Mono, pero el espacio que la
                 // separa de la prosa debe conservar el ancho de espacio corporal.
                 if matches!(font, Font::Courier | Font::TemplateMono) {
@@ -780,6 +819,7 @@ fn break_lines_narrow(
                 .collect(),
             w: ctx.text_w(head, size, font) + dash_w,
             chars: None,
+            gap: w.gap,
         };
         hw_word.segs.push(dash);
         let tail_word = Word {
@@ -789,6 +829,7 @@ fn break_lines_narrow(
                 size,
             }],
             w: ctx.text_w(tail, size, font),
+            gap: w.gap,
             chars: Some(
                 tail.chars()
                     .map(|c| Seg::Txt {

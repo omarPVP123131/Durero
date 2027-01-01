@@ -122,9 +122,7 @@ pub(super) fn heading_els(out: &mut Out, ctx: &Ctx, h: &doc::Heading) {
             title = format!("{}  {}", n, title);
         }
     }
-    if p.h1_upper && h.level == 1 {
-        title = title.to_uppercase();
-    }
+    let small_caps = h.level == 1 && (p.h1_small_caps || p.ieee);
     let heading_family = ctx.heading_font.unwrap_or(p.body_font);
     let bold = heading_family.family_bold();
     let italic = heading_family.family_italic();
@@ -185,34 +183,25 @@ pub(super) fn heading_els(out: &mut Out, ctx: &Ctx, h: &doc::Heading) {
         .or_else(|| design_number(&p.design, &format!("style.{component}.leading_ratio")))
         .map(|ratio| size * ratio)
         .unwrap_or(if p.double_space { p.lead } else { size * 1.2 });
-    let mut sink = WordSink::new();
-    // los encabezados van en plano (sin notas al pie)
-    let mut no_notes = Vec::new();
-    walk_inlines(ctx, &h.content, font, size, &mut sink, &mut no_notes);
-    sink.close();
-    let mut words = sink.words;
-    if p.numbered || title != doc::plain_text_in(&h.content, ctx.values, ctx.labels) {
-        // el título con su número/case: reconstruido como texto plano
-        let mut s2 = WordSink::new();
-        s2.add_text(&title, font, size, ctx);
-        s2.close();
-        words = s2.words;
-    }
+    let words = if small_caps {
+        small_caps_words(ctx, &title, font, size)
+    } else {
+        let mut sink = WordSink::new();
+        // los encabezados van en plano (sin notas al pie)
+        let mut no_notes = Vec::new();
+        walk_inlines(ctx, &h.content, font, size, &mut sink, &mut no_notes);
+        sink.close();
+        if p.numbered || title != doc::plain_text_in(&h.content, ctx.values, ctx.labels) {
+            // el título con su número/case: reconstruido como texto plano
+            let mut s2 = WordSink::new();
+            s2.add_text(&title, font, size, ctx);
+            s2.close();
+            s2.words
+        } else {
+            sink.words
+        }
+    };
     let mut lines = break_lines(ctx, &words, col_w, lead, false, ctx.text_w(" ", size, font));
-    if h.level == 1 && p.ieee {
-        // IEEE: el título de sección va centrado y en versalitas
-        let mut s2 = WordSink::new();
-        s2.add_text(&title.to_uppercase(), font, size, ctx);
-        s2.close();
-        lines = break_lines(
-            ctx,
-            &s2.words,
-            col_w,
-            lead,
-            false,
-            ctx.text_w(" ", size, font),
-        );
-    }
     if center || right {
         for line in lines.iter_mut() {
             let total: f64 = line
@@ -1281,6 +1270,7 @@ pub(super) fn figure_els(
                 }],
                 w: lw,
                 chars: None,
+                gap: None,
             });
         }
         let mut rest = words_of(ctx, &cap_inls, caption_font, cap_size, notes);

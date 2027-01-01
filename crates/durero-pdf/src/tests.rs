@@ -1,6 +1,64 @@
 use super::*;
 
 #[test]
+fn small_caps_convierte_minusculas_a_mayusculas_al_78_por_ciento() {
+    let p = params(Template::Article);
+    let numbering = Numbering::default();
+    let values = BTreeMap::new();
+    let ctx = ctx(&p, &numbering.labels, &numbering, &values);
+    let words = small_caps_words(&ctx, "aB ß3", Font::Times, 10.0);
+    assert_eq!(words.len(), 2);
+    let first: Vec<_> = words[0]
+        .segs
+        .iter()
+        .map(|seg| match seg {
+            Seg::Txt { text, size, .. } => (text.as_str(), *size),
+            _ => panic!("se esperaba texto"),
+        })
+        .collect();
+    assert_eq!(
+        first.iter().map(|(text, _)| *text).collect::<Vec<_>>(),
+        ["A", "B"]
+    );
+    assert!((first[0].1 - 7.8).abs() < 1e-9);
+    assert_eq!(first[1].1, 10.0);
+    let second: Vec<_> = words[1]
+        .segs
+        .iter()
+        .map(|seg| match seg {
+            Seg::Txt { text, size, .. } => (text.as_str(), *size),
+            _ => panic!("se esperaba texto"),
+        })
+        .collect();
+    assert_eq!(
+        second.iter().map(|(text, _)| *text).collect::<Vec<_>>(),
+        ["S", "S", "3"]
+    );
+    assert!(second[..2]
+        .iter()
+        .all(|(_, size)| (*size - 7.8).abs() < 1e-9));
+    assert_eq!(second[2].1, 10.0);
+    assert_eq!(words[1].gap, Some((Font::Times, 10.0)));
+}
+
+#[test]
+fn ieee_aplica_versalitas_reales_a_h1_y_no_a_las_mayusculas() {
+    let mut document = doc::parse("template ieee\n\nsection Mixta Case\n").unwrap();
+    let numbering = doc::number_document(&mut document);
+    let pdf = render(&document, &BTreeMap::new(), &numbering);
+    let content = decode_pdf_streams(&pdf);
+    let content = String::from_utf8_lossy(&content);
+    assert!(
+        content.contains("10.40 Tf"),
+        "las mayúsculas conservan talla completa: {content}"
+    );
+    assert!(
+        content.contains("8.11 Tf"),
+        "las minúsculas suben a versalitas al 78 %"
+    );
+}
+
+#[test]
 fn apendice_de_verificacion_es_opcional_y_comienza_en_pagina_nueva() {
     let mut document = doc::parse("title Prueba\n\nTexto principal.\n").unwrap();
     let numbering = doc::number_document(&mut document);
@@ -392,6 +450,7 @@ fn word(t: &str) -> Word {
         }],
         w: fonts::text_w(t, size, font),
         chars: None,
+        gap: None,
     }
 }
 

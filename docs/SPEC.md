@@ -548,6 +548,7 @@ sola palabra clave, con diez valores cerrados; no hay más opciones:
 | `letter` | **carta formal**: A4, serif, márgenes amplios, título y byline sobrios, párrafos sin sangría |
 | `memo` | **memorando interno**: A4, sans, rótulo de título en versales, jerarquía compacta y filete de acento |
 
+- Las versalitas de los encabezados `magazine`/`ieee`/`memo` son reales: las minúsculas se dibujan como mayúsculas a `0,78 em`, mientras las mayúsculas escritas conservan el tamaño completo.
 - `template` es una línea en la columna 1, como mucho una vez, antes o después de
   `title`/`author`/`date`; cualquier valor fuera de la lista cerrada es `D0900`.
 - Las plantillas cambian **cómo** se compone el documento, no **qué** dice: el mismo `.dur`

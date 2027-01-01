@@ -146,7 +146,7 @@
 | TIP-09 | Guionado español por reglas (silabeador; sin diccionario) | hecho (RFC-0002, v0.0.2) |
 | TIP-10 | Guionado solo en columnas estrechas (< 330 pt) y con justificación | hecho (RFC-0002, v0.0.2) |
 | TIP-11 | Control de líneas viudas/huérfanas | hecho (v0.0.4; línea final huérfana) |
-| TIP-12 | Versalitas reales por escalado 0,78 em | pendiente |
+| TIP-12 | Versalitas reales por escalado 0,78 em | hecho (magazine/IEEE: minúsculas convertidas a mayúsculas al 78 %; mayúsculas originales mantienen tamaño completo) |
 | TIP-13 | Ligaduras `fi`/`fl` en fuentes Times/Helvetica | pendiente |
 | TIP-14 | Microtipografía: protrusión de puntuación al margen | pendiente |
 | TIP-15 | Tracking/`letter-spacing` opcional por estilo | pendiente |
