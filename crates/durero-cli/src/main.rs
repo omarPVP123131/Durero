@@ -62,6 +62,24 @@ enum OutputFormat {
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let trace_values = args.iter().any(|a| a == "--trace-valores");
+    let verification_report = args.iter().any(|a| a == "--informe-verificacion");
+    if verification_report
+        && [
+            "serve",
+            "watch",
+            "init",
+            "fmt",
+            "pdfinfo",
+            "lsp",
+            "diagnostics",
+            "--version",
+            "-V",
+        ]
+        .contains(&args.first().map(String::as_str).unwrap_or(""))
+    {
+        eprintln!("durero: --informe-verificacion solo aplica al generar un PDF directamente");
+        std::process::exit(EXIT_USAGE);
+    }
     let template_file = args
         .iter()
         .position(|a| a == "--template-file")
@@ -143,7 +161,7 @@ fn main() {
         eprintln!(
             concat!("durero ", env!("CARGO_PKG_VERSION"), " — documentos verificados\n\n\
              uso: durero <archivo.dur> [--html | --no-pdf | --epub] [--out <dir>] [--template-file <archivo.durt>]\n\
-             flags: --check · --stats · --timings · --trace-valores · --typography-report · --format human|json · --embed · --no-color · --theme light|dark · --page-size A4|A5|B5 · --margin <pt>\n\
+             flags: --check · --stats · --timings · --trace-valores · --informe-verificacion · --typography-report · --format human|json · --embed · --no-color · --theme light|dark · --page-size A4|A5|B5 · --margin <pt>\n\
              · --ttf <fuente.ttf>   incrusta un subconjunto de la fuente en el PDF\n\
              · --template-file <archivo.durt>   valida y carga una plantilla personalizada\n\
              otros: durero init [dir] · durero check|fmt|watch|serve <archivo.dur> · durero diagnostics [--format json] · durero lsp · durero pdfinfo <archivo.pdf> [--tounicode] · durero --version\n\n\
@@ -226,6 +244,7 @@ fn main() {
             a.iter().any(|x| x == "--stats"),
             a.iter().any(|x| x == "--typography-report"),
             a.iter().any(|x| x == "--trace-valores"),
+            a.iter().any(|x| x == "--informe-verificacion"),
             a.iter().any(|x| x == "--embed"),
             use_color(&a),
             a.iter()
@@ -377,6 +396,7 @@ assert total > 0.00
                 trace_values,
                 false,
                 false,
+                false,
                 Some(out_dir.clone()),
                 None,
                 template_file.clone(),
@@ -445,6 +465,7 @@ assert total > 0.00
                 false,
                 false,
                 trace_values,
+                false,
                 false,
                 false,
                 out_dir.clone(),
@@ -540,6 +561,7 @@ assert total > 0.00
         stats,
         typor,
         trace_values,
+        verification_report,
         embed,
         color,
         out_dir,
@@ -941,6 +963,46 @@ fn trace_oracle_human(
     }
 }
 
+fn verification_report_lines(verified: &verify::Verified) -> Vec<String> {
+    let mut lines = vec!["Resultado: todas las comprobaciones pasaron.".to_string()];
+    if verified.contract_results.is_empty()
+        && verified.type_contract_results.is_empty()
+        && verified.table_total_results.is_empty()
+    {
+        lines.push("No había contratos ni totales de tabla declarados.".into());
+        return lines;
+    }
+
+    for contract in &verified.contract_results {
+        let name = contract
+            .name
+            .as_deref()
+            .map(|name| format!("«{name}»"))
+            .unwrap_or_else(|| format!("contrato {}", contract.n));
+        lines.push(format!(
+            "Contrato {name} (línea {}): {} — correcto.",
+            contract.dur_line, contract.expr
+        ));
+    }
+    for contract in &verified.type_contract_results {
+        lines.push(format!(
+            "Contrato de tipo {} (línea {}): {} tiene forma {}; se esperaba {} — correcto.",
+            contract.n,
+            contract.dur_line,
+            contract.target,
+            contract.actual_shape,
+            contract.expected_type
+        ));
+    }
+    for total in &verified.table_total_results {
+        lines.push(format!(
+            "{}: suma de {} {} — {} = {}.",
+            total.table, total.direction, total.index, total.calculated, total.declared
+        ));
+    }
+    lines
+}
+
 fn emit_report_json(
     command: &str,
     path: &str,
@@ -1078,6 +1140,7 @@ fn run(
     stats: bool,
     typor: bool,
     trace_values: bool,
+    verification_report: bool,
     embed: bool,
     color: bool,
     out_dir: Option<PathBuf>,
@@ -1092,6 +1155,10 @@ fn run(
 ) -> i32 {
     use std::time::Instant;
     let t_all = Instant::now();
+    if verification_report && (only_html || no_pdf || check || only_epub) {
+        eprintln!("durero: --informe-verificacion requiere una compilación que emita PDF; no se combina con --check, --html, --no-pdf o --epub");
+        return EXIT_USAGE;
+    }
     let mut timing_values: Vec<(String, f64)> = Vec::new();
     let mut resolved_assets = None;
     let mut style_overrides = None;
@@ -1630,7 +1697,9 @@ fn run(
             })
             .unwrap_or_default();
         let pdf_doc = pdf_document_with_range_note(&parsed, &syn.declared_ranges);
-        let pdf_bytes = match durero_pdf::render_with_style_and_fonts(
+        let verification_report_lines =
+            verification_report.then(|| verification_report_lines(&verified));
+        let pdf_bytes = match durero_pdf::render_with_style_and_fonts_and_report(
             &pdf_doc,
             &verified.values,
             &numbering,
@@ -1641,6 +1710,7 @@ fn run(
             margin,
             &pdf_style,
             local_fonts,
+            verification_report_lines.as_deref(),
         ) {
             Ok(bytes) => bytes,
             Err(error) => {

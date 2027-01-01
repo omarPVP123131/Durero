@@ -1416,6 +1416,7 @@ pub fn render_with_style(
         legacy.as_ref(),
         None,
         None,
+        None,
     )
     .unwrap_or_default()
 }
@@ -1448,6 +1449,7 @@ pub fn render_with_font_chain(
         None,
         Some(&parsed),
         None,
+        None,
     )
 }
 
@@ -1466,6 +1468,27 @@ pub fn render_with_style_and_fonts(
     style: &StyleOverrides,
     fonts: LocalFontBytes<'_>,
 ) -> Result<Vec<u8>, String> {
+    render_with_style_and_fonts_and_report(
+        doc, values, numbering, base_dir, ttf_path, dark, page_size, margin, style, fonts, None,
+    )
+}
+
+/// Como `render_with_style_and_fonts`, con un apéndice de informe opcional
+/// que empieza en una página nueva y se limita al PDF.
+#[allow(clippy::too_many_arguments)]
+pub fn render_with_style_and_fonts_and_report(
+    doc: &Document,
+    values: &BTreeMap<String, String>,
+    numbering: &Numbering,
+    base_dir: Option<&Path>,
+    ttf_path: Option<&Path>,
+    dark: bool,
+    page_size: Option<(f64, f64)>,
+    margin: Option<f64>,
+    style: &StyleOverrides,
+    fonts: LocalFontBytes<'_>,
+    report: Option<&[String]>,
+) -> Result<Vec<u8>, String> {
     let legacy = ttf_path.map(ttf::Ttf::open).transpose()?;
     if let Some(legacy) = legacy.as_ref() {
         return render_core(
@@ -1480,6 +1503,7 @@ pub fn render_with_style_and_fonts(
             Some(legacy),
             None,
             None,
+            report,
         );
     }
     let roles = RoleFonts::parse(fonts)?;
@@ -1495,7 +1519,50 @@ pub fn render_with_style_and_fonts(
         None,
         None,
         Some(&roles),
+        report,
     )
+}
+
+fn body_els_with_verification_report(
+    doc: &Document,
+    ctx: &Ctx,
+    notes: &mut Vec<FootNote>,
+    images: &mut Vec<img::Image>,
+    base_dir: Option<&Path>,
+    report: Option<&[String]>,
+) -> flow::BodyElements {
+    let mut body = body_els(doc, ctx, notes, images, base_dir);
+    let Some(report) = report else {
+        return body;
+    };
+
+    let mut report_doc = Document {
+        template: doc.template,
+        ..Document::default()
+    };
+    let title = vec![Inline::Bold(vec![Inline::Text(
+        "Informe de verificación".into(),
+    )])];
+    report_doc.blocks.push(Block::Paragraph(doc::Paragraph {
+        content: title,
+        theorem: None,
+        span: doc::Span { line: 0, col: 0 },
+    }));
+    for text in report {
+        report_doc.blocks.push(Block::Paragraph(doc::Paragraph {
+            content: vec![Inline::Text(text.clone())],
+            theorem: None,
+            span: doc::Span { line: 0, col: 0 },
+        }));
+    }
+    let mut appendix = body_els(&report_doc, ctx, notes, images, base_dir);
+    body.body.push(El::PageBreak);
+    body.body.append(&mut appendix.body);
+    body.unsupported_regions
+        .extend(appendix.unsupported_regions);
+    body.unsupported_placements
+        .extend(appendix.unsupported_placements);
+    body
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1511,6 +1578,7 @@ fn render_core(
     legacy_ttf: Option<&ttf::Ttf>,
     font_chain: Option<&[ttf::Ttf]>,
     role_fonts: Option<&RoleFonts>,
+    verification_report: Option<&[String]>,
 ) -> Result<Vec<u8>, String> {
     let mut p = resolved_params(doc.template, dark, page_size, margin, style);
     let mf = if p.body_font.family_regular() == Font::Helv {
@@ -1566,7 +1634,14 @@ fn render_core(
             .get("background")
             .and_then(value_color)
             .unwrap_or((0.945, 0.925, 0.885));
-        let routed = body_els(doc, &ctx, &mut notes, &mut images, base_dir);
+        let routed = body_els_with_verification_report(
+            doc,
+            &ctx,
+            &mut notes,
+            &mut images,
+            base_dir,
+            verification_report,
+        );
         if let Some(region) = routed.unsupported_regions.first() {
             return Err(format!(
                 "placement a region.{region} todavía no tiene un flujo de texto PDF"
@@ -1626,7 +1701,14 @@ fn render_core(
             top: None,
             cover: false,
         });
-        let routed = body_els(doc, &ctx, &mut notes, &mut images, base_dir);
+        let routed = body_els_with_verification_report(
+            doc,
+            &ctx,
+            &mut notes,
+            &mut images,
+            base_dir,
+            verification_report,
+        );
         if let Some(region) = routed.unsupported_regions.first() {
             return Err(format!(
                 "placement a region.{region} todavía no tiene un flujo de texto PDF"
@@ -1676,7 +1758,14 @@ fn render_core(
                 all = Vec::new();
             }
         }
-        let mut routed = body_els(doc, &ctx, &mut notes, &mut images, base_dir);
+        let mut routed = body_els_with_verification_report(
+            doc,
+            &ctx,
+            &mut notes,
+            &mut images,
+            base_dir,
+            verification_report,
+        );
         if let Some(region) = routed.unsupported_regions.first() {
             return Err(format!(
                 "placement a region.{region} todavía no tiene un flujo de texto PDF"

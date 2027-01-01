@@ -19,6 +19,7 @@ pub struct Verified {
     pub values: BTreeMap<String, String>,
     pub contract_results: Vec<ContractResult>,
     pub type_contract_results: Vec<TypeContractResult>,
+    pub table_total_results: Vec<TableTotalResult>,
 }
 
 pub struct ContractResult {
@@ -39,6 +40,16 @@ pub struct TypeContractResult {
     pub dur_line: u32,
     pub dur_col: u32,
     pub ok: bool,
+}
+
+#[derive(Clone, Debug)]
+pub struct TableTotalResult {
+    pub table: String,
+    pub direction: String,
+    pub index: usize,
+    pub calculated: String,
+    pub declared: String,
+    pub dur_line: u32,
 }
 
 static NEXT_ABADA_WORKDIR: AtomicU64 = AtomicU64::new(0);
@@ -351,15 +362,16 @@ pub fn verify(doc: &Document, syn: &Synthesis, dur_path: &str, work_dir: &Path) 
         return VerifyOutcome::ContractViolated { results, values };
     }
 
-    if let Err(error) = check_table_totals(doc, &values) {
-        return eval_error(error.code, error.message, Some(error.dur_line));
-    }
+    let table_total_results = match check_table_totals(doc, &values) {
+        Ok(results) => results,
+        Err(error) => return eval_error(error.code, error.message, Some(error.dur_line)),
+    };
 
-    let _ = doc;
     VerifyOutcome::Ok(Verified {
         values,
         contract_results: results,
         type_contract_results: type_results,
+        table_total_results,
     })
 }
 
@@ -500,7 +512,8 @@ fn table_total_error(table_label: &str, message: String, line: u32) -> TableTota
 fn check_table_totals(
     doc: &Document,
     values: &BTreeMap<String, String>,
-) -> Result<(), TableTotalError> {
+) -> Result<Vec<TableTotalResult>, TableTotalError> {
+    let mut results = Vec::new();
     let mut table_ordinal = 0usize;
     for block in &doc.blocks {
         let Block::Table(table) = block else {
@@ -604,6 +617,14 @@ fn check_table_totals(
                         dur_line: table.span.line,
                     });
                 }
+                results.push(TableTotalResult {
+                    table: label.clone(),
+                    direction: "fila".into(),
+                    index: row_index + 1,
+                    calculated: sum.display(),
+                    declared: total.display(),
+                    dur_line: table.span.line,
+                });
             }
         }
 
@@ -673,11 +694,19 @@ fn check_table_totals(
                             dur_line: table.span.line,
                         });
                     }
+                    results.push(TableTotalResult {
+                        table: label.clone(),
+                        direction: "columna".into(),
+                        index: column + 1,
+                        calculated: sum.display(),
+                        declared: total.display(),
+                        dur_line: table.span.line,
+                    });
                 }
             }
         }
     }
-    Ok(())
+    Ok(results)
 }
 
 fn eval_error(code: &'static str, msg: String, dur_line: Option<u32>) -> VerifyOutcome {
@@ -1041,6 +1070,10 @@ end
         match verify_fixture("table-row-sum", src) {
             VerifyOutcome::Ok(result) => {
                 assert_eq!(result.values.get("a").map(String::as_str), Some("2.10"));
+                assert_eq!(result.table_total_results.len(), 1);
+                assert_eq!(result.table_total_results[0].direction, "fila");
+                assert_eq!(result.table_total_results[0].calculated, "5.1");
+                assert_eq!(result.table_total_results[0].declared, "5.1");
             }
             VerifyOutcome::EvalError { code, msg, .. } => panic!("EvalError {code}: {msg}"),
             VerifyOutcome::Rejected { raw, .. } => panic!("rejected: {raw}"),
@@ -1064,7 +1097,13 @@ Total | 6.10 | 8
 end
 "#;
         match verify_fixture("table-column-sum", src) {
-            VerifyOutcome::Ok(_) => {}
+            VerifyOutcome::Ok(result) => {
+                assert_eq!(result.table_total_results.len(), 2);
+                assert!(result
+                    .table_total_results
+                    .iter()
+                    .all(|total| total.direction == "columna"));
+            }
             VerifyOutcome::EvalError { code, msg, .. } => panic!("EvalError {code}: {msg}"),
             VerifyOutcome::Rejected { raw, .. } => panic!("rejected: {raw}"),
             other => panic!(

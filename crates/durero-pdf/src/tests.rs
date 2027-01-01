@@ -1,6 +1,63 @@
 use super::*;
 
 #[test]
+fn apendice_de_verificacion_es_opcional_y_comienza_en_pagina_nueva() {
+    let mut document = doc::parse("title Prueba\n\nTexto principal.\n").unwrap();
+    let numbering = doc::number_document(&mut document);
+    let values = BTreeMap::new();
+    let style = StyleOverrides::default();
+    let normal = render_with_style_and_fonts(
+        &document,
+        &values,
+        &numbering,
+        None,
+        None,
+        false,
+        None,
+        None,
+        &style,
+        LocalFontBytes::default(),
+    )
+    .unwrap();
+    let report = vec!["QXZ".to_string()];
+    let with_report = render_with_style_and_fonts_and_report(
+        &document,
+        &values,
+        &numbering,
+        None,
+        None,
+        false,
+        None,
+        None,
+        &style,
+        LocalFontBytes::default(),
+        Some(&report),
+    )
+    .unwrap();
+    let page_count = |pdf: &[u8]| {
+        let raw = String::from_utf8_lossy(pdf);
+        let pages = raw.split("/Type /Pages /Kids [").nth(1).unwrap();
+        pages
+            .split("/Count ")
+            .nth(1)
+            .unwrap()
+            .split('>')
+            .next()
+            .unwrap()
+            .parse::<usize>()
+            .unwrap()
+    };
+    assert_eq!(page_count(&normal), 1);
+    assert_eq!(page_count(&with_report), 2);
+    let content = decode_pdf_streams(&with_report);
+    assert!(
+        String::from_utf8_lossy(&content).contains("(QXZ)"),
+        "{}",
+        String::from_utf8_lossy(&content)
+    );
+}
+
+#[test]
 fn output_profile_srgb_incluye_colorantes_y_curvas_completos() {
     let profile = icc::srgb_profile();
     assert_eq!(

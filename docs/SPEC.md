@@ -514,7 +514,7 @@ El catálogo completo, incluidos los códigos de Ábada y avisos del CLI, está 
 | 16 | plantillas | palabra clave `template` (una sola, cerrada): `article`, `magazine`, `apa`, `ieee`, `book`, `slides`, `poster`/`poster-a0`, `poster-a1`, `letter`, `memo` — estética y reglas de composición, no un lenguaje de estilos |
 | 17 | congelación | v1.0: la lista de palabras clave y la gramática de la Parte A quedan congeladas (ver §13) |
 | 18 | citas | RFC-0004 (v1.1): `[@clave]` + bloque `references … end`; el estilo lo decide la plantilla (APA autor-año alfabético, IEEE `[n]` por aparición); clave inexistente → `D0901` |
-| 19 | PDF navegable | `/Info` (Title/Author/CreationDate/Producer), `/Outlines` por encabezado, `{ref}` y enlaces como anotaciones `/Link` (`/Dest` interno, `/URI` externo); `--embed` (data URI) y `--typography-report` son opciones del binario, no del lenguaje |
+| 19 | PDF navegable | `/Info` (Title/Author/CreationDate/Producer), `/Outlines` por encabezado, `{ref}` y enlaces como anotaciones `/Link` (`/Dest` interno, `/URI` externo); `--embed`, `--typography-report` y `--informe-verificacion` son opciones del binario, no del lenguaje |
 | 20 | tipografía | TIP-11: control de la línea final huérfana (runt) en párrafos justificados; `--typography-report` informa sin alterar la salida |
 | 21 | contrato de tipo de forma | VER-12: `assert tipo: x : Decimal<14,2>` coteja escala contra el shape serializado por Ábada; la precisión/unidades/cotas aún no se exponen |
 

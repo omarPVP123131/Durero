@@ -129,7 +129,7 @@
 | VER-21 | Comprobación de figuras: aviso si falta el archivo | hecho (Sprint 1, v0.0.3) |
 | VER-22 | `assert` sobre cadenas (texto) con predicados `len()`, `contiene()` | hecho (literales con escapes; longitud en puntos de código Unicode y búsqueda de subcadena sensible a mayúsculas; argumentos dinámicos producen `D0120`) |
 | VER-23 | Verificación de totales en tablas (`row_sum`/`col_sum`) | hecho (automático: encabezado `Total` valida sumas horizontales; fila final `Total` valida sumas verticales; decimales exactos, fallos `D0122`/`D0212`) |
-| VER-24 | Informe de verificación embebido en el PDF (apéndice opcional) | pendiente |
+| VER-24 | Informe de verificación embebido en el PDF (apéndice opcional) | hecho (`--informe-verificacion`; empieza en página nueva, incluye contratos booleanos/de tipo y sumas de tabla aprobados; solo PDF, opt-in) |
 
 ## M3 · Tipografía y composición (TIP) — 36 fases
 

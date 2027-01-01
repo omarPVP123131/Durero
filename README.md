@@ -40,6 +40,7 @@ cargo build --release
 durero informe.dur            # verifica → contratos → HTML + PDF
 durero informe.dur --html     # solo HTML
 durero informe.dur --no-pdf   # sin PDF
+durero informe.dur --informe-verificacion # añade informe como apéndice al PDF
 durero informe.dur --out dir  # directorio de salida
 durero informe.dur --check --stats --timings --format json  # reportes versionados
 ```
