@@ -1344,6 +1344,46 @@ fn pdf_resuelve_regiones_de_maestro_y_salto_de_seccion() {
 }
 
 #[test]
+fn puntuacion_final_protruye_al_margen_en_lineas_justificadas() {
+    let p = params(Template::Article);
+    let numbering = Numbering::default();
+    let values = BTreeMap::new();
+    let ctx = ctx(&p, &numbering.labels, &numbering, &values);
+    let font = Font::Helv;
+    let size = 10.0;
+    let mut sink = WordSink::new();
+    sink.add_text("alpha beta gamma, delta", font, size, &ctx);
+    sink.close();
+    let words = sink.words;
+    let space = ctx.text_w(" ", size, font);
+    let measure = words[..3].iter().map(|word| word.w).sum::<f64>() + 2.0 * space;
+    let lines = break_lines(&ctx, &words, measure, 12.0, true, space);
+    assert!(lines.len() >= 2);
+    let visual_end = lines[0]
+        .spans
+        .iter()
+        .map(|(x, seg)| x + seg_w(&ctx, seg))
+        .fold(0.0_f64, f64::max);
+    assert!(
+        visual_end > measure,
+        "la coma debe sobrepasar levemente el margen: {visual_end} > {measure}"
+    );
+
+    let mut plain_sink = WordSink::new();
+    plain_sink.add_text("alpha beta gamma delta", font, size, &ctx);
+    plain_sink.close();
+    let plain_words = plain_sink.words;
+    let plain_measure = plain_words[..3].iter().map(|word| word.w).sum::<f64>() + 2.0 * space;
+    let plain_lines = break_lines(&ctx, &plain_words, plain_measure, 12.0, true, space);
+    let plain_end = plain_lines[0]
+        .spans
+        .iter()
+        .map(|(x, seg)| x + seg_w(&ctx, seg))
+        .fold(0.0_f64, f64::max);
+    assert!((plain_end - plain_measure).abs() < 1e-8);
+}
+
+#[test]
 fn tip11_evita_la_linea_final_con_una_palabra() {
     let p = params(Template::Article);
     let values = BTreeMap::new();

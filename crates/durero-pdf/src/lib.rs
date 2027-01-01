@@ -392,6 +392,39 @@ fn seg_w(ctx: &Ctx, seg: &Seg) -> f64 {
     }
 }
 
+/// Fracción del avance que puede sobresalir del margen derecho en una línea
+/// justificada. Se limita a los signos finales de puntuación, no a guiones de
+/// partición ni a símbolos matemáticos.
+fn punctuation_protrusion(ctx: &Ctx, seg: &Seg) -> f64 {
+    let (text, font, size) = match seg {
+        Seg::Txt { text, font, size }
+        | Seg::Link {
+            text, font, size, ..
+        }
+        | Seg::Ref {
+            text, font, size, ..
+        } => (text, *font, *size),
+        _ => return 0.0,
+    };
+    let Some(last) = text.chars().last() else {
+        return 0.0;
+    };
+    let fraction = match last {
+        '.' | ',' => 0.5,
+        ':' | ';' | '!' | '?' | '…' => 0.4,
+        ')' | ']' | '}' | '”' | '’' | '»' => 0.35,
+        _ => return 0.0,
+    };
+    ctx.text_w(&last.to_string(), size, font) * fraction
+}
+
+fn word_protrusion(ctx: &Ctx, word: &Word) -> f64 {
+    word.segs
+        .last()
+        .map(|seg| punctuation_protrusion(ctx, seg))
+        .unwrap_or(0.0)
+}
+
 struct WordSink {
     words: Vec<Word>,
     cur: Option<Word>,
@@ -710,8 +743,15 @@ fn break_lines_narrow(
         lead: f64,
     ) -> LineLay {
         let gaps = cur.len().saturating_sub(1);
+        let protrusion = if justify {
+            cur.last()
+                .map(|word| word_protrusion(ctx, word))
+                .unwrap_or(0.0)
+        } else {
+            0.0
+        };
         let extra = if justify && gaps > 0 {
-            ((line_w - cur_w) / gaps as f64).clamp(0.0, space_w * 2.0)
+            ((line_w - cur_w + protrusion) / gaps as f64).clamp(0.0, space_w * 2.0)
         } else {
             0.0
         };
@@ -847,7 +887,13 @@ fn break_lines_narrow(
     for w in words {
         let gap = if cur.is_empty() { 0.0 } else { space_w };
         let line_w = width_of(out.len());
-        if !cur.is_empty() && cur_w + gap + w.w > line_w {
+        let fitting_width = w.w
+            - if justify {
+                word_protrusion(ctx, w)
+            } else {
+                0.0
+            };
+        if !cur.is_empty() && cur_w + gap + fitting_width > line_w {
             if hyphenation && !cur.is_empty() {
                 let avail = line_w - cur_w - gap;
                 if let Some((head, tail)) = try_hyphen(w, avail, ctx) {

@@ -148,7 +148,7 @@
 | TIP-11 | Control de líneas viudas/huérfanas | hecho (v0.0.4; línea final huérfana) |
 | TIP-12 | Versalitas reales por escalado 0,78 em | hecho (magazine/IEEE: minúsculas convertidas a mayúsculas al 78 %; mayúsculas originales mantienen tamaño completo) |
 | TIP-13 | Ligaduras `fi`/`fl` en fuentes Times/Helvetica | hecho (PDF: glifos AFM `/fi`/`/fl`, avances por variante, encoding Differences y ToUnicode que preserva la extracción) |
-| TIP-14 | Microtipografía: protrusión de puntuación al margen | pendiente |
+| TIP-14 | Microtipografía: protrusión de puntuación al margen | hecho (el signo final sobresale proporcionalmente en líneas justificadas, sin alterar el texto ni la extracción) |
 | TIP-15 | Tracking/`letter-spacing` opcional por estilo | pendiente |
 | TIP-16 | Radiografía de línea: contar huérfanos, ríos y huecos (métrica) | hecho (v0.0.4; `--typography-report`) |
 | TIP-17 | Escalado óptico de titulares (óptica de display) | pendiente |
