@@ -1,6 +1,30 @@
 use super::*;
 
 #[test]
+fn book_folio_alterna_entre_los_margenes_exteriores() {
+    let p = params(Template::Book);
+    let width = 24.0;
+    let odd_x = emitter::folio_x(&p, Template::Book, 1, width);
+    let even_x = emitter::folio_x(&p, Template::Book, 2, width);
+    let next_odd_x = emitter::folio_x(&p, Template::Book, 3, width);
+    assert!((odd_x - (p.geo.page_w - p.geo.mr - width)).abs() < 1e-9);
+    assert!((even_x - p.geo.ml).abs() < 1e-9);
+    assert!((next_odd_x - odd_x).abs() < 1e-9);
+
+    let article = params(Template::Article);
+    assert!(
+        (emitter::folio_x(&article, Template::Article, 1, width)
+            - (article.geo.page_w - width) / 2.0)
+            .abs()
+            < 1e-9
+    );
+
+    let mut region_book = p.clone();
+    region_book.footer_region = Some([100.0, 20.0, 180.0, 16.0]);
+    assert!((emitter::folio_x(&region_book, Template::Book, 2, width) - 178.0).abs() < 1e-9);
+}
+
+#[test]
 fn small_caps_convierte_minusculas_a_mayusculas_al_78_por_ciento() {
     let p = params(Template::Article);
     let numbering = Numbering::default();

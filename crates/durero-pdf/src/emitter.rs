@@ -2,6 +2,21 @@
 
 use super::*;
 
+pub(super) fn folio_x(p: &P, template: Template, page_number: usize, width: f64) -> f64 {
+    if let Some([x, _, region_width, _]) = p.footer_region {
+        return x + (region_width - width) / 2.0;
+    }
+    if template == Template::Book {
+        if page_number % 2 == 1 {
+            p.geo.page_w - p.geo.mr - width
+        } else {
+            p.geo.ml
+        }
+    } else {
+        (p.geo.page_w - width) / 2.0
+    }
+}
+
 fn type1_encoding(index: usize, spec: &str) -> String {
     if index < 8 {
         "/Encoding <</Type /Encoding /BaseEncoding /WinAnsiEncoding /Differences [29 /fi 30 /fl]>>"
@@ -404,12 +419,11 @@ pub(super) fn emit(
         if !page.cover && (!show_running || p.footer_region.is_some()) {
             let folio = format!("{} / {}", pi + 1, n_pages);
             let fw = ctx.text_w(&folio, 8.0, Font::Helv);
-            let (fx, fy) = p
+            let fx = folio_x(p, ctx.template, pi + 1, fw);
+            let fy = p
                 .footer_region
-                .map(|[x, y, width, height]| {
-                    (x + (width - fw) / 2.0, p.geo.page_h - y - height * 0.5)
-                })
-                .unwrap_or(((p.geo.page_w - fw) / 2.0, p.geo.mb / 2.0));
+                .map(|[_, y, _, height]| p.geo.page_h - y - height * 0.5)
+                .unwrap_or(p.geo.mb / 2.0);
             st.text(
                 role_font_for(role_fonts, Font::Helv),
                 8.0,
