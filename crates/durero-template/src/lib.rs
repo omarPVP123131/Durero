@@ -932,9 +932,9 @@ fn value_kind_for_version(key: &str, version: u8) -> Option<ValueKind> {
         ["style", _name, prop] => match *prop {
             "extends" | "color" | "background" | "border_color" | "border_side" | "align"
             | "fit" => Some(ValueKind::String),
-            "size_pt" | "weight" | "leading_ratio" | "tracking_pt" | "indent_pt"
-            | "space_before_pt" | "space_after_pt" | "border_width_pt" | "radius_pt"
-            | "width_pt" => Some(ValueKind::Number),
+            "size_pt" | "weight" | "leading_ratio" | "tracking_pt" | "optical_scale"
+            | "indent_pt" | "space_before_pt" | "space_after_pt" | "border_width_pt"
+            | "radius_pt" | "width_pt" => Some(ValueKind::Number),
             "padding_pt" | "margin_pt" => Some(ValueKind::NumberList),
             _ => None,
         },
@@ -1164,6 +1164,10 @@ fn validate_v2_semantics(
         if key.ends_with(".tracking_pt") && number(key).is_some_and(|n| !(-5.0..=20.0).contains(&n))
         {
             report(key, "tracking_pt debe estar entre -5 y 20 pt", diagnostics);
+        }
+        if key.ends_with(".optical_scale") && number(key).is_some_and(|n| !(0.8..=1.2).contains(&n))
+        {
+            report(key, "optical_scale debe estar entre 0.8 y 1.2", diagnostics);
         }
         if key.ends_with(".weight") {
             if let Some(n) = number(key) {

@@ -116,7 +116,8 @@ pub(super) fn heading_els(out: &mut Out, ctx: &Ctx, h: &doc::Heading) {
             1 => p.h1,
             2 => p.h2,
             _ => p.h3,
-        });
+        })
+        * resolved_number(&resolved_style, "optical_scale").unwrap_or(1.0);
     let mut title = doc::plain_text_in(&h.content, ctx.values, ctx.labels);
     if p.numbered {
         if let Some(n) = &h.number {
@@ -1452,7 +1453,8 @@ pub(super) fn cover_els(
                 })
                 .unwrap_or_else(|| ctx.heading_font.unwrap_or(Font::TimesBold))
         };
-        let mut size = resolved_number(&title_style, "size_pt").unwrap_or(44.0f64);
+        let mut size = resolved_number(&title_style, "size_pt").unwrap_or(44.0f64)
+            * resolved_number(&title_style, "optical_scale").unwrap_or(1.0);
         let title_color = title_style
             .properties
             .get("color")
@@ -1828,7 +1830,8 @@ pub(super) fn article_head_els(
         title_params.tracking_pt =
             resolved_number(&title_style, "tracking_pt").unwrap_or(p.tracking_pt);
         let title_ctx = context_with_params(ctx, &title_params);
-        let size = resolved_number(&title_style, "size_pt").unwrap_or(24.0);
+        let size = resolved_number(&title_style, "size_pt").unwrap_or(24.0)
+            * resolved_number(&title_style, "optical_scale").unwrap_or(1.0);
         let title_font = if p.design.version == 2 {
             let family = ctx.heading_font.unwrap_or(p.body_font);
             if resolved_number(&title_style, "weight").unwrap_or(700.0) >= 600.0 {

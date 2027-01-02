@@ -1350,6 +1350,72 @@ fn pdf_resuelve_regiones_de_maestro_y_salto_de_seccion() {
 }
 
 #[test]
+fn optical_scale_ajusta_titulares_pdf_solo_si_se_configura() {
+    assert!(durero_template::parse(
+        "optica-invalida.durt",
+        "durt_version = 2\nextends = \"article\"\nstyle.h1.optical_scale = 1.3\n",
+    )
+    .unwrap()
+    .validate()
+    .is_err());
+    let style = durero_template::parse(
+        "optica.durt",
+        "durt_version = 2\nextends = \"article\"\nstyle.h1.optical_scale = 1.1\n",
+    )
+    .unwrap()
+    .validate()
+    .unwrap()
+    .style_overrides();
+    let mut document = doc::parse("section Óptica de display\n\nContenido.\n").unwrap();
+    let numbering = doc::number_document(&mut document);
+    let pdf = render_with_style(
+        &document,
+        &BTreeMap::new(),
+        &numbering,
+        None,
+        None,
+        false,
+        None,
+        None,
+        &style,
+    );
+    let decoded = decode_pdf_streams(&pdf);
+    let content = String::from_utf8_lossy(&decoded);
+    assert!(
+        content.contains("18.70 Tf"),
+        "el H1 de 17 pt se escala 1.1x: {content}"
+    );
+
+    let plain = durero_template::parse(
+        "optica-default.durt",
+        "durt_version = 2\nextends = \"article\"\n",
+    )
+    .unwrap()
+    .validate()
+    .unwrap()
+    .style_overrides();
+    let mut document = doc::parse("section Óptica de display\n\nContenido.\n").unwrap();
+    let numbering = doc::number_document(&mut document);
+    let pdf = render_with_style(
+        &document,
+        &BTreeMap::new(),
+        &numbering,
+        None,
+        None,
+        false,
+        None,
+        None,
+        &plain,
+    );
+    let decoded = decode_pdf_streams(&pdf);
+    let content = String::from_utf8_lossy(&decoded);
+    assert!(
+        content.contains("17.00 Tf"),
+        "sin optical_scale no cambia el H1: {content}"
+    );
+}
+
+#[test]
 fn tracking_se_mide_y_emite_segun_el_estilo_pdf() {
     let p = params(Template::Article);
     let numbering = Numbering::default();

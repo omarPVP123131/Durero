@@ -247,8 +247,9 @@ DAG con máximo ocho niveles; ciclos son error localizado.
 - Roles iniciales: `body`, `heading`, `caption`, `mono`; cualquier rol adicional
   requiere declarar consumidores en los renderizadores.
 - Propiedades: `file`, `weight`, `style`, `size_pt`, `leading_ratio`,
-  `tracking_pt`, `color`, `align`, `indent_pt`, `space_before_pt` y
-  `space_after_pt`, con rangos que se publican en la referencia de esquema.
+  `tracking_pt`, `optical_scale`, `color`, `align`, `indent_pt`,
+  `space_before_pt` y `space_after_pt`, con rangos que se publican en la
+  referencia de esquema.
 - `weight` usa valores discretos declarados; no se sintetiza una variante si el
   PDF no puede representarla de modo estable. Fuentes locales se validan por el
   contrato de RFC-0012 y por RFC-0015 para la codificación Unicode.
@@ -257,6 +258,9 @@ DAG con máximo ocho niveles; ciclos son error localizado.
 - `tracking_pt` (opcional, −5…20 pt; defecto `0`) se aplica en PDF a la
   medición, composición y emisión de texto, y en HTML se proyecta como
   `letter-spacing` en puntos. Omitirlo conserva el espaciado previo.
+- `optical_scale` (opcional, 0.8…1.2; defecto `1`) multiplica el tamaño final
+  de `title` y de titulares H1–H4 en PDF. Permite una corrección óptica
+  explícita por estilo; omitirlo conserva exactamente el tamaño definido.
 
 ### Cajas, figuras y tablas
 
