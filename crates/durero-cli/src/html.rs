@@ -1133,6 +1133,33 @@ selector.hero.style = "hero"
     }
 
     #[test]
+    fn estilo_de_parrafo_etiquetado_proyecta_sangria_francesa_al_css() {
+        let template = template::parse(
+            "hanging.durt",
+            "durt_version = 2\nextends = \"article\"\nstyle.hanging.hanging_indent_pt = 18\nselector.hanging.component = \"paragraph\"\nselector.hanging.label = \"thm:target\"\nselector.hanging.style = \"hanging\"\n",
+        )
+        .unwrap()
+        .validate()
+        .unwrap();
+        let css = design_component_css(&template.design_model(), "body.template-article");
+        assert!(css.contains("padding-left: 18pt"));
+        assert!(css.contains("text-indent: -18pt"));
+        assert!(
+            css.contains("[data-durt-component=\"paragraph\"][data-durt-label=\"thm\\3a target\"]")
+        );
+
+        let unlabeled_selector = template::parse(
+            "hanging.durt",
+            "durt_version = 2\nextends = \"article\"\nstyle.hanging.hanging_indent_pt = 18\nselector.hanging.component = \"paragraph\"\nselector.hanging.style = \"hanging\"\n",
+        )
+        .unwrap()
+        .validate()
+        .unwrap();
+        let css = design_component_css(&unlabeled_selector.design_model(), "body.template-article");
+        assert!(css.contains("[data-durt-component=\"paragraph\"][data-durt-label]"));
+    }
+
+    #[test]
     fn placement_html_coloca_columna_arbitraria_con_reinicio_de_pagina() {
         let (attrs, markers) = html_column_placement(3, 1, 4, false).unwrap();
         assert_eq!(attrs, " data-durt-column=\"3\"");

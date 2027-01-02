@@ -319,6 +319,9 @@ pub(super) fn paragraph_els_in_region_for_component(
         occurrence: ctx.style_occurrence,
         is_last: ctx.style_is_last,
     });
+    let hanging_indent = paragraph_label
+        .and_then(|_| resolved_number(&paragraph_style, "hanging_indent_pt"))
+        .unwrap_or(0.0);
     if let Some(weight) = resolved_number(&paragraph_style, "weight") {
         local_params.body_font = if weight >= 600.0 {
             local_params.body_font.family_bold()
@@ -391,7 +394,7 @@ pub(super) fn paragraph_els_in_region_for_component(
     // ---- capitular: se decide antes de romper, porque estrecha 2 líneas -----
     let mut drop: Option<DropCap> = None;
     let mut narrow: Vec<f64> = Vec::new();
-    if drop_cap && !is_refs {
+    if drop_cap && !is_refs && hanging_indent <= 0.0 {
         if let Some(Seg::Txt { text, .. }) = words[0].segs.first_mut() {
             let mut chars = text.chars();
             if let Some(c0) = chars.next() {
@@ -422,6 +425,12 @@ pub(super) fn paragraph_els_in_region_for_component(
         }
     }
 
+    if hanging_indent > 0.0 {
+        // La primera línea usa el ancho completo; cada continuación reserva el
+        // espacio que luego se añade a sus coordenadas x.
+        narrow = vec![hanging_indent; words.len()];
+        narrow[0] = 0.0;
+    }
     let mut lines = break_lines_narrow(ctx, &words, col_w, p.lead, p.justify, space_w, &narrow);
     if lines.is_empty() {
         return;
@@ -436,6 +445,13 @@ pub(super) fn paragraph_els_in_region_for_component(
         if lines.len() > 1 {
             for (x, _) in lines[1].spans.iter_mut() {
                 *x += first_x;
+            }
+        }
+    } else if hanging_indent > 0.0 {
+        first_x = 0.0;
+        for line in lines.iter_mut().skip(1) {
+            for (x, _) in line.spans.iter_mut() {
+                *x += hanging_indent;
             }
         }
     } else if p.indent_first && !is_refs {

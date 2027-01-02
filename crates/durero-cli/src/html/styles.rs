@@ -434,6 +434,8 @@ pub(super) fn design_component_css(design: &template::DesignModel, scope: &str) 
         };
         let selector = if component == "page" {
             scope.to_owned()
+        } else if property == "hanging_indent_pt" && component == "paragraph" {
+            format!("{scope} {base_selector}[data-durt-label]")
         } else if matches!(property, "fit" | "width_pt") && component == "figure" {
             format!("{scope} {base_selector} img")
         } else {
@@ -451,6 +453,11 @@ pub(super) fn design_component_css(design: &template::DesignModel, scope: &str) 
         }
         let declarations = grouped.entry(selector).or_default();
         declarations.insert(property_name, css_value);
+        if property == "hanging_indent_pt" {
+            if let Value::Number(indent) = value {
+                declarations.insert("text-indent", format!("-{indent}pt"));
+            }
+        }
         if property == "border_width_pt" {
             declarations.insert("border-style", "solid".into());
         }
@@ -497,6 +504,13 @@ pub(super) fn design_component_css(design: &template::DesignModel, scope: &str) 
             continue;
         }
         let target = format!("{scope} {}", predicates.join(""));
+        let paragraph_selector = matches!(
+            design.get(&format!("selector.{name}.component")),
+            Some(Value::String(component)) if component == "paragraph"
+        );
+        let selector_has_label = predicates
+            .iter()
+            .any(|predicate| predicate.starts_with("[data-durt-label="));
         let Some(Value::String(style_name)) = design.get(&format!("selector.{name}.style")) else {
             continue;
         };
@@ -513,11 +527,21 @@ pub(super) fn design_component_css(design: &template::DesignModel, scope: &str) 
                 let property_target =
                     if figure_selector && matches!(property.as_str(), "width_pt" | "fit") {
                         format!("{target} img")
+                    } else if property == "hanging_indent_pt"
+                        && paragraph_selector
+                        && !selector_has_label
+                    {
+                        format!("{target}[data-durt-label]")
                     } else {
                         target.clone()
                     };
                 let declarations = declarations_by_target.entry(property_target).or_default();
                 declarations.insert(css_name, css_value);
+                if property == "hanging_indent_pt" {
+                    if let Value::Number(indent) = value {
+                        declarations.insert("text-indent", format!("-{indent}pt"));
+                    }
+                }
                 if property == "border_width_pt" {
                     declarations.insert("border-style", "solid".into());
                 }
@@ -644,6 +668,7 @@ fn design_property_css(property: &str, value: &Value) -> Option<(&'static str, S
         ("leading_ratio", Value::Number(n)) => ("line-height", format!("{n}")),
         ("tracking_pt", Value::Number(n)) => ("letter-spacing", format!("{n}pt")),
         ("indent_pt", Value::Number(n)) => ("text-indent", format!("{n}pt")),
+        ("hanging_indent_pt", Value::Number(n)) => ("padding-left", format!("{n}pt")),
         ("space_before_pt", Value::Number(n)) => ("margin-top", format!("{n}pt")),
         ("space_after_pt", Value::Number(n)) => ("margin-bottom", format!("{n}pt")),
         ("border_width_pt", Value::Number(n)) => ("border-width", format!("{n}pt")),

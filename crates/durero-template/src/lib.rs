@@ -933,8 +933,8 @@ fn value_kind_for_version(key: &str, version: u8) -> Option<ValueKind> {
             "extends" | "color" | "background" | "border_color" | "border_side" | "align"
             | "fit" => Some(ValueKind::String),
             "size_pt" | "weight" | "leading_ratio" | "tracking_pt" | "optical_scale"
-            | "indent_pt" | "space_before_pt" | "space_after_pt" | "border_width_pt"
-            | "radius_pt" | "width_pt" => Some(ValueKind::Number),
+            | "indent_pt" | "hanging_indent_pt" | "space_before_pt" | "space_after_pt"
+            | "border_width_pt" | "radius_pt" | "width_pt" => Some(ValueKind::Number),
             "padding_pt" | "margin_pt" => Some(ValueKind::NumberList),
             _ => None,
         },
@@ -1187,6 +1187,7 @@ fn validate_v2_semantics(
             Some((1.0, 24.0, true))
         } else if key.ends_with(".gap_pt")
             || key.ends_with(".border_width_pt")
+            || key.ends_with(".hanging_indent_pt")
             || key.ends_with(".radius_pt")
             || key.ends_with(".stroke_width_pt")
         {

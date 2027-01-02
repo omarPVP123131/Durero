@@ -1,6 +1,64 @@
 use super::*;
 
 #[test]
+fn hanging_indent_se_aplica_solo_a_parrafos_etiquetados() {
+    let style = durero_template::parse(
+        "hanging.durt",
+        "durt_version = 2\nextends = \"article\"\nstyle.hanging.hanging_indent_pt = 18\nselector.hanging.component = \"paragraph\"\nselector.hanging.label = \"thm:target\"\nselector.hanging.style = \"hanging\"\n",
+    )
+    .unwrap()
+    .validate()
+    .unwrap()
+    .style_overrides();
+    let mut document = doc::parse(
+        "[theorem] Alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma tau upsilon phi chi psi omega.\nlabel thm:target\n\nUnlabeled alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma tau upsilon phi chi psi omega.\n",
+    )
+    .unwrap();
+    let numbering = doc::number_document(&mut document);
+    let paragraphs = document
+        .blocks
+        .iter()
+        .filter_map(|block| match block {
+            doc::Block::Paragraph(paragraph) => Some(paragraph),
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(paragraphs.len(), 2);
+
+    let mut p = params(Template::Article);
+    p.design = style.design.clone();
+    let values = BTreeMap::new();
+    let ctx = ctx(&p, &numbering.labels, &numbering, &values);
+    let mut notes = Vec::new();
+    let mut labeled = Out::new();
+    paragraph_els(&mut labeled, &ctx, &mut notes, paragraphs[0], false, None);
+    let labeled_x = labeled
+        .els
+        .iter()
+        .filter_map(|el| match el {
+            El::Line { spans, .. } => spans.first().map(|(x, _)| *x),
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    assert!(labeled_x.len() >= 2);
+    assert!(labeled_x[0].abs() < 1e-9);
+    assert!((labeled_x[1] - 18.0).abs() < 1e-9);
+
+    let mut unlabeled = Out::new();
+    paragraph_els(&mut unlabeled, &ctx, &mut notes, paragraphs[1], false, None);
+    let unlabeled_x = unlabeled
+        .els
+        .iter()
+        .filter_map(|el| match el {
+            El::Line { spans, .. } => spans.first().map(|(x, _)| *x),
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    assert!(unlabeled_x.len() >= 2);
+    assert!(unlabeled_x.iter().all(|x| x.abs() < 1e-9));
+}
+
+#[test]
 fn book_pdf_emite_el_encabezado_corriente_de_seccion() {
     let mut document = doc::parse(
         "title Book Header\ntemplate book\n\nsection Chapter Alpha\n\nsubsection Section Beta\n\nTexto del capítulo.\n",
