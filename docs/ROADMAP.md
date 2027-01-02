@@ -17,11 +17,11 @@
 
 | Área | Prefijo | Fases | Hechas | Parciales | RFC |
 |---|---|---:|---:|---:|---|
-| Ingeniería y calidad | ING | 24 | 20 | 1 | — |
-| Lenguaje `.dur` | LEN | 30 | 13 | 1 | — |
-| Verificación y contratos | VER | 24 | 15 | 0 | — |
+| Ingeniería y calidad | ING | 24 | 24 | 0 | — |
+| Lenguaje `.dur` | LEN | 30 | 14 | 1 | — |
+| Verificación y contratos | VER | 24 | 23 | 0 | — |
 | Tipografía y composición | TIP | 36 | 25 | 0 | 0002, 0003 |
-| Plantillas y sistemas de diseño | PLA | 24 | 12 | 0 | — |
+| Plantillas y sistemas de diseño | PLA | 24 | 12 | 1 | — |
 | Matemática | MAT | 20 | 10 | 0 | 0009 |
 | Tablas y datos | TAB | 18 | 7 | 0 | 0010, 0011 |
 | Figuras e imágenes | FIG | 16 | 5 | 0 | 0001 |
@@ -29,12 +29,12 @@
 | PDF profesional y accesibilidad | PDF | 22 | 12 | 0 | 0007 |
 | Rendimiento | REN | 14 | 6 | 0 | 0001 |
 | Otros formatos de salida | OUT | 16 | 7 | 0 | 0005, 0008 |
-| Herramientas | HER | 24 | 17 | 0 | — |
-| Ecosistema y extensiones | ECO | 14 | 2 | 0 | — |
-| QA (fuzz, benchmarks, cobertura) | QA | 16 | 9 | 0 | — |
-| Documentación | DOC | 14 | 9 | 1 | — |
-| Gobernanza y versionado | GOB | 12 | 9 | 0 | — |
-| **Total** | | **340** | **173** | **2** | |
+| Herramientas | HER | 24 | 19 | 0 | — |
+| Ecosistema y extensiones | ECO | 14 | 4 | 0 | — |
+| QA (fuzz, benchmarks, cobertura) | QA | 16 | 10 | 0 | — |
+| Documentación | DOC | 15 | 15 | 0 | — |
+| Gobernanza y versionado | GOB | 12 | 11 | 0 | — |
+| **Total** | | **341** | **209** | **2** | |
 
 ---
 
@@ -415,7 +415,7 @@
 | QA-03 | Fuzz del parser con LCG propio (determinista) | hecho (Sprint 1, v0.0.3) |
 | QA-04 | Corpus de `.dur` malformados | hecho (Sprint 7, 14 fixtures con diagnóstico esperado y sin artefactos) |
 | QA-05 | Fuzz de `img` (PNG/JPEG truncados) | hecho (Sprint 6, LCG determinista) |
-| QA-06 | Comprobación en cada commit: arnés + tests | pendiente |
+| QA-06 | Comprobación en cada commit: arnés + tests | hecho (CI ejecuta `check-all.sh` en push y pull request; tests completos y arnés pasan) |
 | QA-07 | `cargo test` en parallel y `--nocapture` | pendiente |
 | QA-08 | Benchmarks de `break_lines` y `table_els` | pendiente |
 | QA-09 | Pruebas diferenciales PDF (bytes) contra expectativas | pendiente |
@@ -427,7 +427,7 @@
 | QA-15 | Verificación con `qpdf --check` y `mutool info` en CI | hecho (Sprint 6; gate ejecutado en Actions, incluida la validación del tag v0.0.9) |
 | QA-16 | Comparación visual PNG (diff de imagen) por página | pendiente |
 
-## M15 · Documentación (DOC) — 14 fases
+## M15 · Documentación (DOC) — 15 fases
 
 | ID | Fase | Estado / cierre |
 |---|---|---|

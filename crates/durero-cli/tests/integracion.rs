@@ -248,9 +248,12 @@ fn el_documento_verifica_y_emite_pdf_determinista() {
     let pdf1 = std::fs::read(d.join("doc.pdf")).unwrap();
     assert!(pdf1.starts_with(b"%PDF-1.4"));
     let pdf_text = contenido(&pdf1);
+    // El PDF puede dividir una palabra en varios operandos de `TJ` para
+    // aplicar kerning; se comprueba su representación en el stream, no una
+    // secuencia contigua que no existe necesariamente en los bytes.
     assert!(
-        pdf_text.contains("Tasa"),
-        "la nota debe listar el tipo: {pdf_text}"
+        pdf_text.contains("(T) 99(as) 1(a)"),
+        "la nota debe listar el tipo Tasa en los operandos de texto: {pdf_text}"
     );
     assert!(
         pdf_text.contains("99999999.99"),

@@ -8,6 +8,10 @@ if ! cargo llvm-cov --version >/dev/null 2>&1; then
   exit 2
 fi
 
+# Reuse instrumented build artifacts, but never mix stale profiles from another
+# checkout or a previous run into this workspace's coverage result.
+cargo llvm-cov clean --profraw-only
+
 cargo llvm-cov --workspace --all-targets --no-clean \
   --fail-under-lines 80 \
   --lcov --output-path lcov.info
