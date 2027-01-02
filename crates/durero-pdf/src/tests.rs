@@ -1476,6 +1476,43 @@ fn tracking_se_mide_y_emite_segun_el_estilo_pdf() {
 }
 
 #[test]
+fn break_lines_elige_saltos_por_coste_global_de_raggedness() {
+    let p = params(Template::Article);
+    let numbering = Numbering::default();
+    let values = BTreeMap::new();
+    let ctx = ctx(&p, &numbering.labels, &numbering, &values);
+    let font = Font::Helv;
+    let words = [40.0, 40.0, 20.0, 50.0, 30.0]
+        .into_iter()
+        .enumerate()
+        .map(|(i, w)| Word {
+            segs: vec![Seg::Txt {
+                text: char::from(b'a' + i as u8).to_string(),
+                font,
+                size: 10.0,
+            }],
+            w,
+            chars: None,
+            gap: None,
+        })
+        .collect::<Vec<_>>();
+    let lines = break_lines(&ctx, &words, 100.0, 12.0, false, 6.0);
+    let actual: Vec<Vec<String>> = lines
+        .iter()
+        .map(|line| {
+            line.spans
+                .iter()
+                .filter_map(|(_, seg)| match seg {
+                    Seg::Txt { text, .. } => Some(text.clone()),
+                    _ => None,
+                })
+                .collect()
+        })
+        .collect();
+    assert_eq!(actual, vec![vec!["a"], vec!["b", "c"], vec!["d", "e"]]);
+}
+
+#[test]
 fn comillas_y_rayas_se_alinean_opticamente_en_los_margenes() {
     let p = params(Template::Article);
     let numbering = Numbering::default();

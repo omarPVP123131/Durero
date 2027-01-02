@@ -733,9 +733,9 @@ fn walk_inlines(
     }
 }
 
-/// Rompe un flujo en líneas del ancho dado. Con `justify`, reparte el sobrante
-/// entre los huecos (tope de 2 espacios por hueco, como un `\spaceskip` con
-/// tolerancia) — la última línea nunca se estira.
+/// Rompe un flujo en líneas del ancho dado mediante coste global de raggedness
+/// (Knuth–Plass simplificado). Con `justify`, reparte el sobrante entre los
+/// huecos (tope de 2 espacios por hueco) — la última línea nunca se estira.
 fn break_lines(
     ctx: &Ctx,
     words: &[Word],
@@ -760,6 +760,98 @@ fn words_last_width(ws: &[Word]) -> f64 {
 }
 fn w_last_of(total: f64) -> f64 {
     total
+}
+
+/// Selecciona los saltos por programación dinámica con coste de raggedness
+/// cuadrático (Knuth–Plass simplificado). Devuelve rangos `[inicio, fin)`.
+/// El guionado angosto conserva su ruta específica para no perder puntos
+/// silábicos que no coinciden con límites entre palabras.
+fn dynamic_break_ranges(
+    ctx: &Ctx,
+    words: &[Word],
+    line_w: f64,
+    justify: bool,
+    space_w: f64,
+) -> Option<Vec<(usize, usize)>> {
+    if words.is_empty() {
+        return Some(Vec::new());
+    }
+
+    const LINE_PENALTY: f64 = 20.0;
+    let n = words.len();
+    let mut prefix = vec![0.0; n + 1];
+    for (i, word) in words.iter().enumerate() {
+        prefix[i + 1] = prefix[i] + word.w;
+    }
+
+    // best_nonfinal[k] cubre [0,k) con líneas que aún pueden extenderse;
+    // el costo del último renglón se evalúa por separado para que tenga
+    // comportamiento ragged-right aunque el párrafo esté justificado.
+    let mut best_nonfinal = vec![f64::INFINITY; n];
+    let mut previous = vec![None; n];
+    best_nonfinal[0] = 0.0;
+    let mut final_cost = f64::INFINITY;
+    let mut final_start = None;
+
+    for end in 1..=n {
+        for start in (0..end).rev() {
+            let prior = best_nonfinal[start];
+            if !prior.is_finite() {
+                continue;
+            }
+            let count = end - start;
+            let gaps = count.saturating_sub(1);
+            let natural = prefix[end] - prefix[start] + space_w * gaps as f64;
+            let is_final = end == n;
+            let protrusion = if justify && !is_final {
+                word_protrusion(ctx, &words[end - 1])
+            } else {
+                0.0
+            };
+            let fitting = natural - protrusion;
+            let overflow = (fitting - line_w).max(0.0);
+            if overflow > 0.0 && count > 1 {
+                // Al retroceder start, natural solo crece; no habrá otra opción
+                // factible para este end.
+                break;
+            }
+            let slack = (line_w - fitting).max(0.0);
+            let badness = if overflow > 0.0 {
+                10_000.0 + overflow * overflow * 100.0
+            } else if justify && !is_final && gaps > 0 {
+                let capacity = gaps as f64 * space_w.max(0.1);
+                let ratio = slack / capacity;
+                if ratio <= 2.0 {
+                    100.0 * ratio.powi(3)
+                } else {
+                    1_000.0 + 100.0 * (ratio - 2.0).powi(2)
+                }
+            } else {
+                100.0 * (slack / line_w.max(1.0)).powi(2)
+            };
+            let cost = prior + LINE_PENALTY + badness;
+            if is_final {
+                if cost < final_cost {
+                    final_cost = cost;
+                    final_start = Some(start);
+                }
+            } else if cost < best_nonfinal[end] {
+                best_nonfinal[end] = cost;
+                previous[end] = Some(start);
+            }
+        }
+    }
+
+    let mut end = n;
+    let mut start = final_start?;
+    let mut ranges = vec![(start, end)];
+    while start > 0 {
+        end = start;
+        start = previous[end]?;
+        ranges.push((start, end));
+    }
+    ranges.reverse();
+    Some(ranges)
 }
 
 fn break_lines_narrow(
@@ -937,38 +1029,77 @@ fn break_lines_narrow(
         Some((hw_word, tail_word))
     }
 
-    for w in words {
-        let gap = if cur.is_empty() { 0.0 } else { space_w };
-        let line_w = width_of(out.len());
-        let fitting_width = w.w
-            - if justify {
-                word_protrusion(ctx, w)
-            } else {
-                0.0
-            };
-        if !cur.is_empty() && cur_w + gap + fitting_width > line_w {
-            if hyphenation && !cur.is_empty() {
-                let avail = line_w - cur_w - gap;
-                if let Some((head, tail)) = try_hyphen(w, avail, ctx) {
-                    cur_w += gap + head.w;
-                    cur.push(head);
-                    flush(
-                        ctx,
-                        &mut cur,
-                        &mut cur_w,
-                        &mut out,
-                        &mut lines_words,
-                        lead,
-                        justify,
-                        space_w,
-                        line_w,
-                    );
-                    let tw = tail.w;
-                    cur.push(tail);
-                    cur_w = tw;
-                    continue;
+    if narrow.is_empty() && !hyphenation {
+        let ranges = dynamic_break_ranges(ctx, words, max_w, justify, space_w)
+            .expect("a single word always provides a line-break path");
+        for (line_index, (start, end)) in ranges.iter().copied().enumerate() {
+            let line_words = words[start..end].to_vec();
+            let natural =
+                words_last_width(&line_words) + space_w * line_words.len().saturating_sub(1) as f64;
+            out.push(make_line(
+                ctx,
+                &line_words,
+                natural,
+                max_w,
+                justify && line_index + 1 < ranges.len(),
+                space_w,
+                lead,
+            ));
+            lines_words.push(line_words);
+        }
+    } else {
+        for w in words {
+            let gap = if cur.is_empty() { 0.0 } else { space_w };
+            let line_w = width_of(out.len());
+            let fitting_width = w.w
+                - if justify {
+                    word_protrusion(ctx, w)
+                } else {
+                    0.0
+                };
+            if !cur.is_empty() && cur_w + gap + fitting_width > line_w {
+                if hyphenation && !cur.is_empty() {
+                    let avail = line_w - cur_w - gap;
+                    if let Some((head, tail)) = try_hyphen(w, avail, ctx) {
+                        cur_w += gap + head.w;
+                        cur.push(head);
+                        flush(
+                            ctx,
+                            &mut cur,
+                            &mut cur_w,
+                            &mut out,
+                            &mut lines_words,
+                            lead,
+                            justify,
+                            space_w,
+                            line_w,
+                        );
+                        let tw = tail.w;
+                        cur.push(tail);
+                        cur_w = tw;
+                        continue;
+                    }
                 }
+                flush(
+                    ctx,
+                    &mut cur,
+                    &mut cur_w,
+                    &mut out,
+                    &mut lines_words,
+                    lead,
+                    justify,
+                    space_w,
+                    line_w,
+                );
+                cur.push(w.clone());
+                cur_w = w.w;
+            } else {
+                cur.push(w.clone());
+                cur_w += gap + w.w;
             }
+        }
+        if !cur.is_empty() {
+            let line_w = width_of(out.len());
             flush(
                 ctx,
                 &mut cur,
@@ -976,30 +1107,11 @@ fn break_lines_narrow(
                 &mut out,
                 &mut lines_words,
                 lead,
-                justify,
+                false,
                 space_w,
                 line_w,
             );
-            cur.push(w.clone());
-            cur_w = w.w;
-        } else {
-            cur.push(w.clone());
-            cur_w += gap + w.w;
         }
-    }
-    if !cur.is_empty() {
-        let line_w = width_of(out.len());
-        flush(
-            ctx,
-            &mut cur,
-            &mut cur_w,
-            &mut out,
-            &mut lines_words,
-            lead,
-            false,
-            space_w,
-            line_w,
-        );
     }
 
     // TIP-11: control de la línea final huérfana (runt). Si la última línea se
