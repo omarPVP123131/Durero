@@ -1,6 +1,56 @@
 use super::*;
 
 #[test]
+fn book_pdf_emite_el_encabezado_corriente_de_seccion() {
+    let mut document = doc::parse(
+        "title Book Header\ntemplate book\n\nsection Chapter Alpha\n\nsubsection Section Beta\n\nTexto del capítulo.\n",
+    )
+    .unwrap();
+    let numbering = doc::number_document(&mut document);
+    let pdf = render(&document, &BTreeMap::new(), &numbering);
+    let decoded = decode_pdf_streams(&pdf);
+    let content = String::from_utf8_lossy(&decoded);
+    assert!(
+        content.contains("(1.1  SE)"),
+        "el running head del folio impar usa la última subsección: {content}"
+    );
+}
+
+#[test]
+fn encabezados_corrientes_book_siguen_marcas_de_capitulo_y_seccion() {
+    let pages = (0..4).map(|_| Page::new()).collect::<Vec<_>>();
+    let mut anchors = BTreeMap::new();
+    anchors.insert(
+        "\0durero-running:1:Capítulo Uno".to_string(),
+        AnchorPos {
+            page: 0,
+            col: 0,
+            y: 720.0,
+        },
+    );
+    anchors.insert(
+        "\0durero-running:2:Sección Uno".to_string(),
+        AnchorPos {
+            page: 0,
+            col: 0,
+            y: 690.0,
+        },
+    );
+    anchors.insert(
+        "\0durero-running:2:Sección Dos".to_string(),
+        AnchorPos {
+            page: 2,
+            col: 0,
+            y: 680.0,
+        },
+    );
+    assert_eq!(
+        emitter::section_running_heads(&pages, &anchors, "Libro"),
+        ["Sección Uno", "Capítulo Uno", "Sección Dos", "Capítulo Uno"]
+    );
+}
+
+#[test]
 fn book_folio_alterna_entre_los_margenes_exteriores() {
     let p = params(Template::Book);
     let width = 24.0;

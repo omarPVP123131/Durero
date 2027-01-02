@@ -2,6 +2,54 @@
 
 use super::*;
 
+pub(super) fn section_running_heads(
+    pages: &[Page],
+    anchors: &BTreeMap<String, AnchorPos>,
+    fallback: &str,
+) -> Vec<String> {
+    let prefix = "\0durero-running:";
+    let mut marks = anchors
+        .iter()
+        .filter_map(|(key, pos)| {
+            let rest = key.strip_prefix(prefix)?;
+            let (level, title) = rest.split_once(':')?;
+            Some((
+                pos.page,
+                pos.y,
+                level.parse::<u8>().ok()?,
+                title.to_string(),
+            ))
+        })
+        .filter(|(page, _, _, _)| *page < pages.len() && !pages[*page].cover)
+        .collect::<Vec<_>>();
+    marks.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| b.1.total_cmp(&a.1)));
+
+    let mut chapter = fallback.to_string();
+    let mut section = fallback.to_string();
+    let mut mark_index = 0usize;
+    let mut heads = Vec::with_capacity(pages.len());
+    for (page_index, page) in pages.iter().enumerate() {
+        if !page.cover {
+            while mark_index < marks.len() && marks[mark_index].0 == page_index {
+                let (_, _, level, title) = &marks[mark_index];
+                if *level == 1 {
+                    chapter.clone_from(title);
+                    section.clone_from(title);
+                } else {
+                    section.clone_from(title);
+                }
+                mark_index += 1;
+            }
+        }
+        heads.push(if (page_index + 1) % 2 == 0 {
+            chapter.clone()
+        } else {
+            section.clone()
+        });
+    }
+    heads
+}
+
 pub(super) fn folio_x(p: &P, template: Template, page_number: usize, width: f64) -> f64 {
     if let Some([x, _, region_width, _]) = p.footer_region {
         return x + (region_width - width) / 2.0;
@@ -87,7 +135,14 @@ pub(super) fn emit(
         .as_ref()
         .map(|t| doc::plain_text_in(t, ctx.values, ctx.labels))
         .unwrap_or_default();
-    let show_running = doc.template == Template::Magazine || p.header_region.is_some();
+    let show_running = doc.template == Template::Magazine
+        || doc.template == Template::Book
+        || p.header_region.is_some();
+    let running_heads = if ctx.template == Template::Book {
+        section_running_heads(pages, anchors, &title_txt)
+    } else {
+        vec![title_txt.clone(); n_pages]
+    };
     let show_head_rule = p.head_rule;
 
     for (pi, page) in pages.iter().enumerate() {
@@ -121,14 +176,18 @@ pub(super) fn emit(
         let header_box = p
             .header_region
             .map(|[x, y, w, h]| (x, p.geo.page_h - y - h * 0.5, w, p.geo.page_h - y - h));
-        if show_head_rule && !page.cover {
+        if show_head_rule && !show_running && !page.cover {
             let (x, rule_y, width) = header_box
                 .map(|(x, _, width, rule_y)| (x, rule_y, width))
                 .unwrap_or((p.geo.ml, p.geo.page_h - p.geo.mt + 18.0, p.geo.content_w()));
             st.rect(x, rule_y, width, 0.5, p.pal.rule);
         }
         if show_running && !page.cover {
-            let head = title_txt.to_uppercase();
+            let head = running_heads
+                .get(pi)
+                .map(String::as_str)
+                .unwrap_or(&title_txt)
+                .to_uppercase();
             let (x, baseline, width, rule_y) = header_box.unwrap_or((
                 p.geo.ml,
                 p.geo.page_h - p.geo.mt + 22.0,
@@ -143,21 +202,23 @@ pub(super) fn emit(
                 baseline,
                 &head,
             );
-            let page_number = if p.header_region.is_some() {
-                pi + 1
-            } else {
-                pi
-            };
-            let rr = format!("{}", page_number); // número de página a la derecha
-            let w = ctx.text_w(&rr, 7.2, Font::HelvBold);
-            st.text(
-                role_font_for(role_fonts, Font::HelvBold),
-                7.2,
-                p.pal.accent,
-                x + width - w,
-                baseline,
-                &rr,
-            );
+            if ctx.template != Template::Book {
+                let page_number = if p.header_region.is_some() {
+                    pi + 1
+                } else {
+                    pi
+                };
+                let rr = format!("{}", page_number); // número de página a la derecha
+                let w = ctx.text_w(&rr, 7.2, Font::HelvBold);
+                st.text(
+                    role_font_for(role_fonts, Font::HelvBold),
+                    7.2,
+                    p.pal.accent,
+                    x + width - w,
+                    baseline,
+                    &rr,
+                );
+            }
             st.rect(x, rule_y, width, 0.4, p.pal.rule);
         }
         // cuerpo colocado
@@ -416,7 +477,9 @@ pub(super) fn emit(
             );
         }
         // folio (en magazine vive en la cornisa: no se duplica abajo)
-        if !page.cover && (!show_running || p.footer_region.is_some()) {
+        if !page.cover
+            && (!show_running || p.footer_region.is_some() || ctx.template == Template::Book)
+        {
             let folio = format!("{} / {}", pi + 1, n_pages);
             let fw = ctx.text_w(&folio, 8.0, Font::Helv);
             let fx = folio_x(p, ctx.template, pi + 1, fw);

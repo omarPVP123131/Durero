@@ -232,6 +232,11 @@ pub(super) fn heading_els(out: &mut Out, ctx: &Ctx, h: &doc::Heading) {
         0.0,
         Tag::H(h.level),
     );
+    // Marca interna (sin salida visible) para resolver encabezados corrientes
+    // después de la paginación, cuando ya se conoce la página física del título.
+    out.els.push(El::Anchor {
+        key: format!("\0durero-running:{}:{}", h.level, title),
+    });
     if p.h1_rule && h.level == 1 {
         out.vspace(2.5);
         out.rule(0.0, col_w, 1.3, p.pal.accent);
