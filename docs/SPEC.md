@@ -550,7 +550,7 @@ sola palabra clave, con diez valores cerrados; no hay más opciones:
 
 - Las versalitas de los encabezados `magazine`/`ieee`/`memo` son reales: las minúsculas se dibujan como mayúsculas a `0,78 em`, mientras las mayúsculas escritas conservan el tamaño completo.
 - El PDF compone ligaduras `fi`/`fl` en las ocho fuentes base Times y Helvetica (regular, negrita y cursiva): usa los glifos AFM `/fi` y `/fl` con sus avances propios, y `/ToUnicode` extrae la secuencia original de dos letras. No se aplican a Courier, Symbol ni fuentes locales.
-- En líneas PDF justificadas, la puntuación final puede sobresalir ópticamente del margen derecho: punto y coma/coma hasta el 50 % de su avance, y otros cierres tipográficos hasta el 40 % o 35 %. El efecto se limita a líneas justificadas y no cambia el texto extraído.
+- En PDF, la puntuación de cierre puede sobresalir ópticamente del margen derecho en líneas justificadas: punto/coma hasta el 50 % de su avance, otros cierres hasta el 40 % o 35 %; comillas de cierre y rayas largas/medias también reciben protrusión. Comillas de apertura y rayas al inicio pueden colgar del margen izquierdo. El ajuste solo cambia la posición visual, nunca el texto extraído; el guion de partición no se trata como raya colgante.
 - `template` es una línea en la columna 1, como mucho una vez, antes o después de
   `title`/`author`/`date`; cualquier valor fuera de la lista cerrada es `D0900`.
 - Las plantillas cambian **cómo** se compone el documento, no **qué** dice: el mismo `.dur`

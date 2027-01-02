@@ -1476,6 +1476,57 @@ fn tracking_se_mide_y_emite_segun_el_estilo_pdf() {
 }
 
 #[test]
+fn comillas_y_rayas_se_alinean_opticamente_en_los_margenes() {
+    let p = params(Template::Article);
+    let numbering = Numbering::default();
+    let values = BTreeMap::new();
+    let ctx = ctx(&p, &numbering.labels, &numbering, &values);
+    let font = Font::Helv;
+    let size = 10.0;
+
+    let mut quoted = WordSink::new();
+    quoted.add_text("“alpha beta gamma delta", font, size, &ctx);
+    quoted.close();
+    let space = ctx.text_w(" ", size, font);
+    let lines = break_lines(&ctx, &quoted.words, 120.0, 12.0, false, space);
+    assert!(
+        lines[0].spans[0].0 < 0.0,
+        "la comilla de apertura debe colgar a la izquierda"
+    );
+
+    for ending in ["”", "—"] {
+        let text = format!("alpha beta gamma{ending} delta");
+        let mut sink = WordSink::new();
+        sink.add_text(&text, font, size, &ctx);
+        sink.close();
+        let measure = sink.words[..3].iter().map(|word| word.w).sum::<f64>() + 2.0 * space;
+        let lines = break_lines(&ctx, &sink.words, measure, 12.0, true, space);
+        assert!(lines.len() >= 2);
+        let visual_end = lines[0]
+            .spans
+            .iter()
+            .map(|(x, seg)| x + seg_w(&ctx, seg))
+            .fold(0.0_f64, f64::max);
+        assert!(
+            visual_end > measure,
+            "{ending} debe sobresalir ópticamente: {visual_end} > {measure}"
+        );
+        let extracted: String = lines[0]
+            .spans
+            .iter()
+            .filter_map(|(_, seg)| match seg {
+                Seg::Txt { text, .. } => Some(text.as_str()),
+                _ => None,
+            })
+            .collect();
+        assert!(
+            extracted.ends_with(ending),
+            "el texto debe conservar {ending}"
+        );
+    }
+}
+
+#[test]
 fn puntuacion_final_protruye_al_margen_en_lineas_justificadas() {
     let p = params(Template::Article);
     let numbering = Numbering::default();

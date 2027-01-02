@@ -20,7 +20,7 @@
 | Ingeniería y calidad | ING | 24 | 20 | 1 | — |
 | Lenguaje `.dur` | LEN | 30 | 13 | 1 | — |
 | Verificación y contratos | VER | 24 | 15 | 0 | — |
-| Tipografía y composición | TIP | 36 | 20 | 0 | 0002, 0003 |
+| Tipografía y composición | TIP | 36 | 21 | 0 | 0002, 0003 |
 | Plantillas y sistemas de diseño | PLA | 24 | 12 | 0 | — |
 | Matemática | MAT | 20 | 10 | 0 | 0009 |
 | Tablas y datos | TAB | 18 | 7 | 0 | 0010, 0011 |
@@ -152,7 +152,7 @@
 | TIP-15 | Tracking/`letter-spacing` opcional por estilo | hecho (PDF y HTML; `tracking_pt`, defecto 0) |
 | TIP-16 | Radiografía de línea: contar huérfanos, ríos y huecos (métrica) | hecho (v0.0.4; `--typography-report`) |
 | TIP-17 | Escalado óptico de titulares (óptica de display) | hecho (`optical_scale`, opcional por estilo; 0.8–1.2 en PDF) |
-| TIP-18 | Alineación óptica de comillas y guiones | pendiente |
+| TIP-18 | Alineación óptica de comillas y guiones | hecho (comillas/rayas cuelgan de los márgenes sin alterar el texto extraído; guion de partición excluido) |
 | TIP-19 | `break_lines` con penalización dinámica (Knuth–Plass simplificado) | pendiente |
 | TIP-20 | Folio alterno (par/impar) en book | pendiente |
 | TIP-21 | Encabezados corrientes por sección (`\markboth`-like) | pendiente |

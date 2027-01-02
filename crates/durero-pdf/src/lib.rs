@@ -431,10 +431,37 @@ fn punctuation_protrusion(ctx: &Ctx, seg: &Seg) -> f64 {
     let fraction = match last {
         '.' | ',' => 0.5,
         ':' | ';' | '!' | '?' | '…' => 0.4,
-        ')' | ']' | '}' | '”' | '’' | '»' => 0.35,
+        ')' | ']' | '}' | '”' | '’' | '»' | '›' | '"' | '\'' => 0.35,
+        '—' | '–' => 0.4,
         _ => return 0.0,
     };
     ctx.text_w(&last.to_string(), size, font) * fraction
+}
+
+/// Avance que puede colgar a la izquierda si la línea empieza con comillas
+/// de apertura o una raya de diálogo. Solo se modifica la posición visual.
+fn leading_optical_protrusion(ctx: &Ctx, word: &Word) -> f64 {
+    let Some((text, font, size)) = word.segs.first().and_then(|seg| match seg {
+        Seg::Txt { text, font, size }
+        | Seg::Link {
+            text, font, size, ..
+        }
+        | Seg::Ref {
+            text, font, size, ..
+        } => Some((text, *font, *size)),
+        _ => None,
+    }) else {
+        return 0.0;
+    };
+    let Some(first) = text.chars().next() else {
+        return 0.0;
+    };
+    let fraction = match first {
+        '“' | '‘' | '„' | '‚' | '«' | '‹' | '"' | '\'' => 0.55,
+        '—' | '–' => 0.35,
+        _ => return 0.0,
+    };
+    ctx.text_w(&first.to_string(), size, font) * fraction
 }
 
 fn word_protrusion(ctx: &Ctx, word: &Word) -> f64 {
@@ -775,7 +802,10 @@ fn break_lines_narrow(
             0.0
         };
         let mut spans: Vec<(f64, Seg)> = Vec::new();
-        let mut x = 0.0f64;
+        let mut x = cur
+            .first()
+            .map(|word| -leading_optical_protrusion(ctx, word))
+            .unwrap_or(0.0);
         for (i, w) in cur.iter().enumerate() {
             for seg in &w.segs {
                 let sw = seg_w(ctx, seg);
